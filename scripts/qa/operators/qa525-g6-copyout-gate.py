@@ -12,14 +12,17 @@ Flow (each step prints one `G6CO_*` line; any failure => STOP, exit 1, no retry)
   3. Destination /home/soporte (real dir, owned by soporte, no group/other write) must NOT contain the name.
   4. Create destination with O_CREAT|O_EXCL|O_NOFOLLOW mode 0600, stream copy, fsync, fchown soporte:soporte.
   5. sha256(destination) == pin and size == pin; source re-hashed (AFTER) and its identity (dev/ino/mtime/size) unchanged.
-  On a failure after step 4 the gate unlinks ONLY the destination file it created in this run.
+  Space: free bytes on the destination filesystem >= 3 x size.
+  On a failure after step 4 the destination is NOT deleted: it is renamed to `<name>.copy-failed-<ns>` (non-destructive).
 """
 import hashlib
 import os
 import pwd
 import re
+import shutil
 import stat
 import sys
+import time
 
 STATE_ROOT = "/var/lib/pmgm-qa525-g6-v2"
 EXPORTS = "exports-v2"
@@ -93,6 +96,10 @@ def run(opts, out, state_root=STATE_ROOT, home=None, dest_user=DEST_USER, euid=N
     home_info = _dir(home, None, pw.pw_uid)
     if stat.S_IMODE(home_info.st_mode) & 0o022 or os.path.realpath(home) != home:
         raise Stop("G6CO_HOME_INVALID")
+    free = shutil.disk_usage(home).free
+    out("G6CO_FREE_BYTES=%d" % free)
+    if free < 3 * size:
+        raise Stop("G6CO_SPACE")
     out("G6CO_PRECHECK=OK")
 
     src_path = os.path.join(exports, name)
@@ -109,7 +116,7 @@ def run(opts, out, state_root=STATE_ROOT, home=None, dest_user=DEST_USER, euid=N
         if (not stat.S_ISREG(before.st_mode) or before.st_uid != 0 or stat.S_IMODE(before.st_mode) != 0o600
                 or before.st_nlink != 1 or before.st_size != size):
             raise Stop("G6CO_SRC_META_MISMATCH")
-        out("G6CO_SRC_META=root:0600:nlink1:size%d" % before.st_size)
+        out("G6CO_SRC_META=root:0600:nlink1:size%d dev:ino=%d:%d" % (before.st_size, before.st_dev, before.st_ino))
         if _hash_fd(sfd) != pin:
             raise Stop("G6CO_SRC_HASH_BEFORE")
         out("G6CO_SRC_SHA256_BEFORE=OK")
@@ -146,7 +153,7 @@ def run(opts, out, state_root=STATE_ROOT, home=None, dest_user=DEST_USER, euid=N
                 raise Stop("G6CO_DST_HASH")
         finally:
             os.close(rfd)
-        out("G6CO_DST_META=%s:0600:nlink1:size%d" % (dest_user, size))
+        out("G6CO_DST_META=%s:0600:nlink1:size%d dev:ino=%d:%d" % (dest_user, size, dinfo.st_dev, dinfo.st_ino))
         out("G6CO_DST_SHA256=OK")
 
         if _hash_fd(sfd) != pin or _ident(os.fstat(sfd)) != _ident(before):
@@ -156,11 +163,12 @@ def run(opts, out, state_root=STATE_ROOT, home=None, dest_user=DEST_USER, euid=N
         created = False
     except BaseException:
         if created:
+            failed = "%s.copy-failed-%d" % (dst_path, time.time_ns())
             try:
-                os.unlink(dst_path)
-                out("G6CO_PARTIAL_DEST_REMOVED=YES")
+                os.rename(dst_path, failed)
+                out("G6CO_DEST_RENAMED=%s" % failed)
             except OSError:
-                out("G6CO_PARTIAL_DEST_REMOVED=NO")
+                out("G6CO_DEST_RENAMED=NO")
         raise
     finally:
         os.close(sfd)
