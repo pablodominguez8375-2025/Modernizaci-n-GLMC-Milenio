@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
-"""QA525 G6 COPY-OUT gate: copy the ENCRYPTED backup archive from exports-v2 to the operator's home (O_EXCL).
+"""QA525 G6 COPY-OUT gate v2: copy the ENCRYPTED backup archive from exports-v2 to a NEW root-owned staging dir.
 
 Run as root on glmdch:
   sudo python3 -I qa525-g6-copyout-gate.py --archive-name N --archive-sha256 H --archive-size B
-It reads ONLY the pinned archive (restic-encrypted tar.gz).  It never opens key-v2 / repo-v2 / state-v2 contents,
-never uses the network, Docker, restic or systemd, and never prints secrets.
+Reads ONLY the pinned archive (restic-encrypted tar.gz).  Never opens key-v2 / repo-v2 / state-v2 contents, no
+network, Docker, restic or systemd, never prints secrets.
 
-Flow (each step prints one `G6CO_*` line; any failure => STOP, exit 1, no retry):
-  1. state root / exports-v2: real dirs, root, 0700; source regular file, root, 0600, nlink 1, exact size.
-  2. sha256(source) == pin (BEFORE).
-  3. Destination /home/soporte (real dir, owned by soporte, no group/other write) must NOT contain the name.
-  4. Create destination with O_CREAT|O_EXCL|O_NOFOLLOW mode 0600, stream copy, fsync, fchown soporte:soporte.
-  5. sha256(destination) == pin and size == pin; source re-hashed (AFTER) and its identity (dev/ino/mtime/size) unchanged.
-  Space: free bytes on the destination filesystem >= 3 x size.
-  On a failure after step 4 the destination is NOT deleted: it is renamed to `<name>.copy-failed-<ns>` (non-destructive).
+Design (no name races): the destination is a directory this run creates with mkdir (fails if it exists) under /var/lib,
+root:root 0755, NOT writable by soporte; so soporte cannot rename/unlink/replace names inside it.  The file is created
+with openat(O_CREAT|O_EXCL|O_NOFOLLOW, 0600) relative to the directory FD, owner soporte:soporte, and every check
+(size, mode, owner, nlink, sha256) uses the SAME open descriptors; at the end the name (fstatat, no follow) must still
+point to the same dev:ino with nlink 1.  The source is hashed before and after through one descriptor and its identity
+must be unchanged.  On ANY failure after creation NOTHING is deleted or renamed: the partial stays and the gate prints STOP.
+The Sponsor later downloads /var/lib/pmgm-qa525-g6-copyout/<name> by SFTP as soporte (read-only for him: the dir is root's).
 """
 import hashlib
 import os
@@ -22,11 +21,11 @@ import re
 import shutil
 import stat
 import sys
-import time
 
 STATE_ROOT = "/var/lib/pmgm-qa525-g6-v2"
 EXPORTS = "exports-v2"
 DEST_USER = "soporte"
+DEST_DIR = "/var/lib/pmgm-qa525-g6-copyout"
 NAME = re.compile(r"centenario-qa-g6-v2-CIFRADO-[0-9]{8}T[0-9]{6}Z\.tar\.gz\Z")
 HEX64 = re.compile(r"[a-f0-9]{64}\Z")
 MAX_BYTES = 64 * 1024 * 1024
@@ -79,7 +78,7 @@ def _ident(info):
             info.st_nlink)
 
 
-def run(opts, out, state_root=STATE_ROOT, home=None, dest_user=DEST_USER, euid=None):
+def run(opts, out, state_root=STATE_ROOT, dest_dir=DEST_DIR, dest_user=DEST_USER, euid=None):
     if (os.geteuid() if euid is None else euid) != 0:
         raise Stop("G6CO_NOT_ROOT")
     try:
@@ -88,29 +87,26 @@ def run(opts, out, state_root=STATE_ROOT, home=None, dest_user=DEST_USER, euid=N
         raise Stop("G6CO_NO_USER") from None
     if pw.pw_uid == 0:
         raise Stop("G6CO_NO_USER")
-    home = home or pw.pw_dir
     name, pin, size = opts["archive-name"], opts["archive-sha256"], opts["archive-size"]
     _dir(state_root, 0o700)
     exports = os.path.join(state_root, EXPORTS)
     _dir(exports, 0o700)
-    home_info = _dir(home, None, pw.pw_uid)
-    if stat.S_IMODE(home_info.st_mode) & 0o022 or os.path.realpath(home) != home:
-        raise Stop("G6CO_HOME_INVALID")
-    free = shutil.disk_usage(home).free
+    parent = os.path.dirname(dest_dir)
+    pinfo = _dir(parent, None, 0)
+    if stat.S_IMODE(pinfo.st_mode) & 0o022 or os.path.realpath(parent) != parent:
+        raise Stop("G6CO_PARENT_INVALID")
+    try:
+        os.lstat(dest_dir)
+        raise Stop("G6CO_DEST_DIR_EXISTS")
+    except FileNotFoundError:
+        pass
+    free = shutil.disk_usage(parent).free
     out("G6CO_FREE_BYTES=%d" % free)
     if free < 3 * size:
         raise Stop("G6CO_SPACE")
     out("G6CO_PRECHECK=OK")
 
-    src_path = os.path.join(exports, name)
-    dst_path = os.path.join(home, name)
-    try:
-        os.lstat(dst_path)
-        raise Stop("G6CO_DEST_EXISTS")
-    except FileNotFoundError:
-        pass
-    sfd = os.open(src_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
-    created = False
+    sfd = os.open(os.path.join(exports, name), os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
         before = os.fstat(sfd)
         if (not stat.S_ISREG(before.st_mode) or before.st_uid != 0 or stat.S_IMODE(before.st_mode) != 0o600
@@ -121,59 +117,62 @@ def run(opts, out, state_root=STATE_ROOT, home=None, dest_user=DEST_USER, euid=N
             raise Stop("G6CO_SRC_HASH_BEFORE")
         out("G6CO_SRC_SHA256_BEFORE=OK")
 
-        dfd = os.open(dst_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
-        created = True
+        os.mkdir(dest_dir, 0o755)
+        kfd = os.open(dest_dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
         try:
-            os.fchmod(dfd, 0o600)
-            os.lseek(sfd, 0, os.SEEK_SET)
-            copied = 0
-            while True:
-                block = os.read(sfd, BLOCK)
-                if not block:
-                    break
-                view = memoryview(block)
-                while view:
-                    view = view[os.write(dfd, view):]
-                copied += len(block)
-            os.fsync(dfd)
-            os.fchown(dfd, pw.pw_uid, pw.pw_gid)
+            os.fchown(kfd, 0, 0)
+            os.fchmod(kfd, 0o755)
+            kinfo = os.fstat(kfd)
+            if kinfo.st_uid != 0 or stat.S_IMODE(kinfo.st_mode) != 0o755:
+                raise Stop("G6CO_DEST_DIR_META")
+            out("G6CO_DEST_DIR=%s root:0755 dev:ino=%d:%d" % (dest_dir, kinfo.st_dev, kinfo.st_ino))
+            dfd = os.open(name, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600,
+                          dir_fd=kfd)
+            try:
+                os.fchmod(dfd, 0o600)
+                os.lseek(sfd, 0, os.SEEK_SET)
+                copied = 0
+                while True:
+                    block = os.read(sfd, BLOCK)
+                    if not block:
+                        break
+                    view = memoryview(block)
+                    while view:
+                        view = view[os.write(dfd, view):]
+                    copied += len(block)
+                os.fsync(dfd)
+                os.fchown(dfd, pw.pw_uid, pw.pw_gid)
+                if copied != size:
+                    raise Stop("G6CO_COPY_SIZE")
+                out("G6CO_COPIED_BYTES=%d" % copied)
+                dinfo = os.fstat(dfd)
+                if (not stat.S_ISREG(dinfo.st_mode) or dinfo.st_uid != pw.pw_uid or dinfo.st_nlink != 1
+                        or stat.S_IMODE(dinfo.st_mode) != 0o600 or dinfo.st_size != size):
+                    raise Stop("G6CO_DST_META_MISMATCH")
+                if _hash_fd(dfd) != pin:
+                    raise Stop("G6CO_DST_HASH")
+                named = os.stat(name, dir_fd=kfd, follow_symlinks=False)
+                final = os.fstat(dfd)
+                if ((named.st_dev, named.st_ino) != (final.st_dev, final.st_ino) or named.st_nlink != 1
+                        or final.st_nlink != 1):
+                    raise Stop("G6CO_DST_NAME_CHANGED")
+                out("G6CO_DST_META=%s:0600:nlink1:size%d dev:ino=%d:%d" % (dest_user, size, final.st_dev,
+                                                                           final.st_ino))
+                out("G6CO_DST_SHA256=OK")
+                out("G6CO_DST_NAME_STABLE=OK")
+            finally:
+                os.close(dfd)
+            os.fsync(kfd)
         finally:
-            os.close(dfd)
-        if copied != size:
-            raise Stop("G6CO_COPY_SIZE")
-        out("G6CO_COPIED_BYTES=%d" % copied)
-
-        rfd = os.open(dst_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
-        try:
-            dinfo = os.fstat(rfd)
-            if (not stat.S_ISREG(dinfo.st_mode) or dinfo.st_uid != pw.pw_uid or dinfo.st_nlink != 1
-                    or stat.S_IMODE(dinfo.st_mode) != 0o600 or dinfo.st_size != size):
-                raise Stop("G6CO_DST_META_MISMATCH")
-            if _hash_fd(rfd) != pin:
-                raise Stop("G6CO_DST_HASH")
-        finally:
-            os.close(rfd)
-        out("G6CO_DST_META=%s:0600:nlink1:size%d dev:ino=%d:%d" % (dest_user, size, dinfo.st_dev, dinfo.st_ino))
-        out("G6CO_DST_SHA256=OK")
-
+            os.close(kfd)
         if _hash_fd(sfd) != pin or _ident(os.fstat(sfd)) != _ident(before):
             raise Stop("G6CO_SRC_CHANGED")
         out("G6CO_SRC_SHA256_AFTER=OK")
         out("G6CO_SRC_UNCHANGED=OK")
-        created = False
-    except BaseException:
-        if created:
-            failed = "%s.copy-failed-%d" % (dst_path, time.time_ns())
-            try:
-                os.rename(dst_path, failed)
-                out("G6CO_DEST_RENAMED=%s" % failed)
-            except OSError:
-                out("G6CO_DEST_RENAMED=NO")
-        raise
     finally:
         os.close(sfd)
     out("G6CO_ARCHIVE_SHA256=%s" % pin)
-    out("G6CO_DEST=%s" % dst_path)
+    out("G6CO_DEST=%s/%s" % (dest_dir, name))
     out("G6CO_COPYOUT=PASS")
 
 
