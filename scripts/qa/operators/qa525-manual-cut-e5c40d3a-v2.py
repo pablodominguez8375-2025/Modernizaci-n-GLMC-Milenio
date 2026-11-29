@@ -1151,6 +1151,43 @@ def _a0_run(argv):
     return proc.returncode, proc.stdout[:MAX_OUT + 1]
 
 
+# ---- commit B: collaborators (evidence reader, abort probe, flight wiring) --------------------------------------
+EVIDENCE_MAX_BYTES = 1 << 20
+
+
+def make_evidence_reader(state_dir, names, uid=0, rf=None):
+    """Read ONLY the named evidence files (closed set) from `state_dir`; root 0600, bounded.  Names are the reviewed
+    ports' EVIDENCE keys; any other name => STOP (no path built from caller text)."""
+    rf = rf or _read_root_file
+    closed = frozenset(names)
+
+    def read_evidence(name):
+        if name not in closed or not _NAME.fullmatch(name):
+            raise Stop("CUT_EVIDENCE_NAME_INVALID")
+        return rf(os.path.join(state_dir, name), uid, EVIDENCE_MAX_BYTES)
+    return read_evidence
+
+
+def build_collab(mods, spec, pins, archive_epoch, read_evidence, verifier, flight_io, uat_checks, clock, sleep,
+                 expected_104_sha256, abort_path=A0_ABORT):
+    """Assemble the ten collaborators `build_steps` needs.  Pure wiring: no effect, no I/O at build time.
+    The flight is forward-only (make_flight): no automatic rollback, no retry of the swap."""
+    pt = mods["qa525-vnext-schema-cut-ports.py"]
+    if (type(pins) is not dict or set(pins) != set(pt.EVIDENCE) or not callable(read_evidence)
+            or not callable(verifier) or type(uat_checks) is not tuple or not uat_checks):
+        raise Stop("CUT_COLLAB_INPUT_INVALID")
+    target = spec["revisions"]["web"]
+    return {
+        "clock": clock,
+        "abort": lambda: os.path.lexists(abort_path),
+        "read_evidence": read_evidence, "verifier": verifier,
+        "evidence_pins": dict(pins), "archive_epoch": archive_epoch,
+        "flight": make_flight(flight_io, spec, target, lambda: clock().timestamp(), sleep),
+        "target_web_sha": target, "checks": uat_checks,
+        "expected_104_sha256": expected_104_sha256,
+    }
+
+
 def main(argv=None, deps=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == A0_FLAG:
