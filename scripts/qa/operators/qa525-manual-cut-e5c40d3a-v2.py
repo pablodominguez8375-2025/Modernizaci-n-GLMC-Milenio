@@ -1289,6 +1289,179 @@ def main_cut(argv, deps=None):
     return 0 if result.get("phases", ())[-1:] == ("UAT_PASS",) else 1
 
 
+# ---- commit D1a: host layout (pinned data, never inferred) + real flight IO with closed argv --------------------
+LAYOUT_SCHEMA = "qa525-cut-host-layout-v1"
+LAYOUT_FIELDS = frozenset({"schema", "project", "project_dir", "compose_files", "env_file", "services", "network",
+                           "ports", "public_version_url", "override_dir"})
+_ABS = __import__("re").compile(r"/[A-Za-z0-9._/-]{1,200}\Z")
+_CID = __import__("re").compile(r"[0-9a-f]{64}\Z")
+_URL = __import__("re").compile(r"https://[a-z0-9.-]{1,120}/[A-Za-z0-9._/-]{1,80}\Z")
+
+
+def load_layout(raw, pins_sha256):
+    """The host layout is DATA captured by a separate read-only gate and pinned by hash in the authorization; any
+    missing or malformed field => STOP (paths are never completed by inference)."""
+    import json
+    if type(raw) is not bytes or not 0 < len(raw) <= 16384 or hashlib.sha256(raw).hexdigest() != pins_sha256:
+        raise Stop("CUT_LAYOUT_PIN_MISMATCH")
+    try:
+        lay = json.loads(raw.decode("ascii"))
+    except (UnicodeError, ValueError):
+        raise Stop("CUT_LAYOUT_INVALID") from None
+    ok = (type(lay) is dict and set(lay) == LAYOUT_FIELDS and lay["schema"] == LAYOUT_SCHEMA
+          and raw == json.dumps(lay, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii") + b"\n"
+          and type(lay["project"]) is str and _NAME.fullmatch(lay["project"])
+          and type(lay["project_dir"]) is str and _ABS.fullmatch(lay["project_dir"])
+          and type(lay["override_dir"]) is str and _ABS.fullmatch(lay["override_dir"])
+          and (lay["env_file"] is None or (type(lay["env_file"]) is str and _ABS.fullmatch(lay["env_file"])))
+          and type(lay["compose_files"]) is list and 1 <= len(lay["compose_files"]) <= 8
+          and all(type(f) is dict and set(f) == {"path", "sha256"} and type(f["path"]) is str
+                  and _ABS.fullmatch(f["path"]) and type(f["sha256"]) is str and _HEX64.fullmatch(f["sha256"])
+                  for f in lay["compose_files"])
+          and type(lay["services"]) is dict and set(lay["services"]) == {"api", "web"}
+          and all(type(v) is str and _NAME.fullmatch(v) for v in lay["services"].values())
+          and type(lay["network"]) is str and _NAME.fullmatch(lay["network"])
+          and type(lay["ports"]) is dict and set(lay["ports"]) == {"api", "web"}
+          and all(type(v) is int and not isinstance(v, bool) and 1 <= v <= 65535 for v in lay["ports"].values())
+          and type(lay["public_version_url"]) is str and _URL.fullmatch(lay["public_version_url"]))
+    if not ok or any(".." in x.split("/") or "//" in x for x in
+                     [lay["project_dir"], lay["override_dir"]] + [f["path"] for f in lay["compose_files"]]):
+        raise Stop("CUT_LAYOUT_INVALID")
+    return lay
+
+
+class HostFlightIO:
+    """Real primitives for `make_flight`.  Every docker argv is built from the validated layout plus a 64-hex container
+    id; compose input files are hash-verified immediately before use; HTTP goes direct to the container IP (no proxy,
+    no redirects, bounded) and the public URL is the pinned one.  All effects are injectable for hermetic tests."""
+
+    def __init__(self, layout, spec, runner=None, http=None, read_file=None, write_override=None, fetch_public=None):
+        self.lay, self.spec = layout, spec
+        self.runner = runner or self._run
+        self.http_fn = http or self._http
+        self.read_file = read_file or self._read
+        self.write_override = write_override or self._write_override
+        self.fetch_public = fetch_public or self._fetch_public
+
+    @staticmethod
+    def _run(argv, timeout):
+        proc = subprocess.run(tuple(argv), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=ENV, shell=False,
+                              timeout=timeout, check=False)
+        return proc.returncode, proc.stdout[:MAX_OUT + 1]
+
+    @staticmethod
+    def _read(path):
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode) or st.st_uid != 0 or st.st_mode & 0o022 or st.st_size > (1 << 20):
+                raise Stop("CUT_FLIGHT_COMPOSE_FILE_UNSAFE")
+            return _read_exact(fd, st.st_size)
+        finally:
+            os.close(fd)
+
+    def _argv(self, *rest):
+        argv = (DOCKER,) + tuple(rest)
+        if any(type(a) is not str or "\x00" in a for a in argv):
+            raise Stop("CUT_FLIGHT_ARGV_INVALID")
+        return argv
+
+    def _container(self, service):
+        svc = self.lay["services"][service]
+        rc, out = self.runner(self._argv("ps", "-q", "--filter", "label=com.docker.compose.project=" + self.lay["project"],
+                                         "--filter", "label=com.docker.compose.service=" + svc, "--no-trunc"), 30)
+        ids = out.decode("ascii", "replace").split()
+        if rc != 0 or len(ids) != 1 or not _CID.fullmatch(ids[0]):
+            raise Stop("CUT_FLIGHT_CONTAINER_AMBIGUOUS")
+        return ids[0]
+
+    def inspect(self, service):
+        import json
+        cid = self._container(service)
+        fmt = ("{\"cid\":{{json .Id}},\"image\":{{json .Image}},\"state\":{{json .State.Status}},"
+               "\"restarting\":{{json .State.Restarting}},\"restarts\":{{json .RestartCount}},"
+               "\"ip\":{{json (index .NetworkSettings.Networks \"" + self.lay["network"] + "\").IPAddress}}}")
+        rc, out = self.runner(self._argv("inspect", "--format", fmt, cid), 30)
+        try:
+            st = json.loads(out.decode("ascii"))
+        except (UnicodeError, ValueError):
+            raise Stop("CUT_FLIGHT_INSPECT_INVALID") from None
+        if rc != 0 or type(st) is not dict or st.get("cid") != cid or set(st) != {"cid", "image", "state", "restarting",
+                                                                                 "restarts", "ip"}:
+            raise Stop("CUT_FLIGHT_INSPECT_INVALID")
+        return st
+
+    def _verified_compose_args(self):
+        args = ["compose", "-p", self.lay["project"], "--project-directory", self.lay["project_dir"]]
+        if self.lay["env_file"] is not None:
+            args += ["--env-file", self.lay["env_file"]]
+        for f in self.lay["compose_files"]:
+            data = self.read_file(f["path"])
+            if hashlib.sha256(data).hexdigest() != f["sha256"]:
+                raise Stop("CUT_FLIGHT_COMPOSE_FILE_PIN_MISMATCH")
+            args += ["-f", f["path"]]
+        return args
+
+    def _write_override(self, service, image):
+        path = os.path.join(self.lay["override_dir"], "qa525-cut-override-%s.yml" % service)
+        body = ("services:\n  %s:\n    image: %s\n" % (self.lay["services"][service], image)).encode("ascii")
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        try:
+            os.write(fd, body)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        return path
+
+    def compose_up(self, service):
+        """Image-only override of the TARGET image id, no pull, no build, no dependencies, single service."""
+        image = self.spec["images"][service]
+        if not _HEX64.fullmatch(image[len("sha256:"):]) or not image.startswith("sha256:"):
+            raise Stop("CUT_FLIGHT_IMAGE_INVALID")
+        args = self._verified_compose_args()
+        override = self.write_override(service, image)
+        args += ["-f", override, "up", "-d", "--no-deps", "--no-build", "--pull", "never", "--force-recreate",
+                 self.lay["services"][service]]
+        rc, _ = self.runner(self._argv(*args), 300)
+        return rc == 0
+
+    @staticmethod
+    def _http(ip, port, path):
+        import http.client
+        import ipaddress
+        ipaddress.IPv4Address(ip)
+        conn = http.client.HTTPConnection(ip, port, timeout=5)
+        try:
+            conn.request("GET", path, headers={"Connection": "close"})
+            resp = conn.getresponse()
+            return resp.status, resp.read(1 << 16)
+        finally:
+            conn.close()
+
+    def http(self, ip, port, path):
+        if port not in (self.lay["ports"]["api"], self.lay["ports"]["web"]) or not path.startswith("/"):
+            raise Stop("CUT_FLIGHT_HTTP_NOT_ALLOWED")
+        return self.http_fn(ip, port, path)
+
+    def public_version(self):
+        sha = self.fetch_public(self.lay["public_version_url"])
+        return sha if type(sha) is str else ""
+
+    @staticmethod
+    def _fetch_public(url):
+        import json
+        import urllib.request
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+        with opener.open(self.lay["public_version_url"], timeout=10) as resp:
+            body = json.loads(resp.read(1 << 16).decode("ascii"))
+        return body.get("source_sha") if type(body) is dict else None
+
+
+class _NoRedirect(__import__("urllib.request").request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
 def main(argv=None, deps=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == A0_FLAG:
