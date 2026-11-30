@@ -35,7 +35,17 @@ class CutGates(unittest.TestCase):
         self.files = {"pins": self.pins_raw, "plan": self.raw, "grants": self.grant, "gate": self.gate}
         self.now = int(time.time())
         self.spec, self.params = cut.derive_cut(self.mods, self.raw, self.pins, self.grant, self.gate, self.now)
-        _, self.op = cut.cut_operation(self.spec, self.params, self.pins["plan_sha256"])
+        dgs = lambda c: "sha256:" + c * 64  # noqa: E731
+        self.extra_raw = (__import__("json").dumps({
+            "schema": cut.EXTRA_SCHEMA, "layout_sha256": "1" * 64, "uat_spec_sha256": "2" * 64,
+            "evidence_pins": {n: dgs("3") for n in cut.EVIDENCE_NAMES},
+            "evidence_paths": {n: "/var/lib/g6/%s.json" % n for n in cut.EVIDENCE_NAMES},
+            "g6_expected": {"archive_sha256": dgs("4"), "offhost_sha256": dgs("4"), "restic_repo_id": "5" * 64,
+                            "key_epoch": "6" * 32}, "archive_epoch": 1795000000},
+            sort_keys=True, separators=(",", ":")) + "\n").encode()
+        self.files["extra"] = self.extra_raw
+        self.extra_sha = hashlib.sha256(self.extra_raw).hexdigest()
+        _, self.op = cut.cut_operation(self.spec, self.params, self.pins["plan_sha256"], self.extra_sha)
         self.signer = gs.Signer(cut, namespace=CUT_NS)
         self.addCleanup(self.signer.close)
         self.signer.signers = self.signer.signers.replace(b"qa525-go-g6-v1@pmgm", CUT_NS.encode())
@@ -66,19 +76,25 @@ class CutGates(unittest.TestCase):
 
     def deps(self, **kw):
         d = {"uid": os.geteuid(), "lib_dir": LIBDIR, "driver_sha256": DRIVER, "now": self.now,
-             "read_root_file": lambda p, uid, mx, mode=0o600: self.files[p], "pins_path": "pins", "plan_path": "plan",
-             "grants_path": "grants", "gate_path": "gate", "go_cfg": self.signer.cfg(signers=self.signer.signers),
+             "read_root_file": self.rf, "pins_path": "pins", "plan_path": "plan",
+             "grants_path": "grants", "gate_path": "gate", "extra_path": "extra", "go_cfg": self.signer.cfg(signers=self.signer.signers),
              "go_dir": self.signer.dir, "root": self.root, "lock_paths": self.locks,
              "collab_factory": lambda mods, spec, params: {}}
         d.update(kw)
         return d
+
+    def rf(self, p, uid, mx, mode=0o600):
+        if p not in self.files:
+            raise cut.Stop("CUT_FILE_UNREADABLE")
+        return self.files[p]
 
     def go(self, **k):
         return self.signer.go("cut", k.pop("op", self.op), k.pop("driver", DRIVER), self.now, **k)
 
     def argv(self, go, auth=AUTH, pins=None):
         pins = pins or hashlib.sha256(self.pins_raw).hexdigest()
-        return ["--cut", "--authorization-sha256", auth, "--pins-sha256", pins, "--go", go[0], "--go-sig", go[1]]
+        return ["--cut", "--authorization-sha256", auth, "--pins-sha256", pins, "--extra-sha256", self.extra_sha,
+                "--go", go[0], "--go-sig", go[1]]
 
     def invoke(self, argv, deps):
         out = io.StringIO()
@@ -129,7 +145,18 @@ class CutGates(unittest.TestCase):
         d = self.deps()
         d.pop("collab_factory")
         rc, out = self.invoke(self.argv(self.go()), d)
-        self.assertEqual((rc, out), (1, "QA525_MANUAL_CUT=STOP CUT_HOST_COLLABORATORS_NOT_WIRED\n"))
+        self.assertEqual((rc, out), (1, "QA525_MANUAL_CUT=STOP CUT_FILE_UNREADABLE\n"))  # default wiring: layout absent
+        self.assertEqual((self.runs, self.spent()), ([], []))
+
+    def test_extra_pin_and_shape_are_enforced(self):
+        d = self.deps()
+        argv = self.argv(self.go())
+        argv[6] = "e" * 64
+        rc, out = self.invoke(argv, d)
+        self.assertIn("CUT_EXTRA_PIN_MISMATCH", out)
+        for bad in (self.extra_raw.replace(b"qa525-cut-extra-v1", b"x"), self.extra_raw.rstrip(b"\n")):
+            with self.assertRaises(cut.Stop):
+                cut.load_extra(bad, hashlib.sha256(bad).hexdigest())
         self.assertEqual((self.runs, self.spent()), ([], []))
 
     def test_bad_pins_hash_and_bad_args_stop_first(self):

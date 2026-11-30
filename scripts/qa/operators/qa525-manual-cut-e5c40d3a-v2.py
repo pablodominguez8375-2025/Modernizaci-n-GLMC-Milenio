@@ -1188,8 +1188,87 @@ def build_collab(mods, spec, pins, archive_epoch, read_evidence, verifier, fligh
     }
 
 
+# ---- commit D1c: pinned "extra" file + production collaborator wiring ----------------------------------------------
+CUT_EXTRA_PATH = CUT_PLAN_PATH + ".extra"           # TO_CONFIRM_BY_COTEJO
+CUT_LAYOUT_PATH = "/root/qa525-cut-host-layout.json"  # TO_CONFIRM_BY_COTEJO
+CUT_UAT_SPEC_PATH = "/root/qa525-cut-uat-spec.json"   # TO_CONFIRM_BY_COTEJO
+EXTRA_SCHEMA = "qa525-cut-extra-v1"
+EXTRA_FIELDS = frozenset({"schema", "layout_sha256", "uat_spec_sha256", "evidence_pins", "evidence_paths", "g6_expected",
+                          "archive_epoch"})
+EVIDENCE_NAMES = ("admission", "approval", "review", "receipt", "restore")
+
+
+def load_extra(raw, pin_sha256):
+    """Canonical JSON bound by the authorization (`--extra-sha256`) and by the GO operation hash."""
+    import json
+    if type(raw) is not bytes or not 0 < len(raw) <= 16384 or hashlib.sha256(raw).hexdigest() != pin_sha256:
+        raise Stop("CUT_EXTRA_PIN_MISMATCH")
+    try:
+        ex = json.loads(raw.decode("ascii"))
+    except (UnicodeError, ValueError):
+        raise Stop("CUT_EXTRA_INVALID") from None
+    dg = __import__("re").compile(r"sha256:[0-9a-f]{64}\Z")
+    ok = (type(ex) is dict and set(ex) == EXTRA_FIELDS and ex["schema"] == EXTRA_SCHEMA
+          and raw == json.dumps(ex, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii") + b"\n"
+          and type(ex["layout_sha256"]) is str and _HEX64.fullmatch(ex["layout_sha256"])
+          and type(ex["uat_spec_sha256"]) is str and _HEX64.fullmatch(ex["uat_spec_sha256"])
+          and type(ex["evidence_pins"]) is dict and set(ex["evidence_pins"]) == set(EVIDENCE_NAMES)
+          and all(type(v) is str and dg.fullmatch(v) for v in ex["evidence_pins"].values())
+          and type(ex["evidence_paths"]) is dict and set(ex["evidence_paths"]) == set(EVIDENCE_NAMES)
+          and all(type(v) is str and _ABS.fullmatch(v) and ".." not in v.split("/") and "//" not in v
+                  for v in ex["evidence_paths"].values())
+          and type(ex["g6_expected"]) is dict
+          and set(ex["g6_expected"]) == {"archive_sha256", "offhost_sha256", "restic_repo_id", "key_epoch"}
+          and all(type(ex["g6_expected"][k]) is str and dg.fullmatch(ex["g6_expected"][k])
+                  for k in ("archive_sha256", "offhost_sha256"))
+          and type(ex["g6_expected"]["restic_repo_id"]) is str and _HEX64.fullmatch(ex["g6_expected"]["restic_repo_id"])
+          and type(ex["g6_expected"]["key_epoch"]) is str
+          and __import__("re").fullmatch(r"[a-f0-9]{32}", ex["g6_expected"]["key_epoch"])
+          and type(ex["archive_epoch"]) is int and not isinstance(ex["archive_epoch"], bool) and ex["archive_epoch"] > 0)
+    if not ok:
+        raise Stop("CUT_EXTRA_INVALID")
+    return ex
+
+
+def make_evidence_reader_paths(paths, names, uid=0, rf=None):
+    """Closed name -> pinned absolute path; the reviewed port still hash-checks every file against its pin."""
+    rf = rf or _read_root_file
+    closed = frozenset(names)
+
+    def read_evidence(name):
+        if name not in closed or name not in paths:
+            raise Stop("CUT_EVIDENCE_NAME_INVALID")
+        return rf(paths[name], uid, EVIDENCE_MAX_BYTES)
+    return read_evidence
+
+
+def host_collab(mods, spec, params, d, uid, now, extra):
+    """Production collaborators from pinned data only.  Injectable (`deps`) for hermetic tests; nothing is inferred."""
+    import datetime as _dt
+    import time as _t
+    pt = mods["qa525-vnext-schema-cut-ports.py"]
+    ad = mods["qa525-vnext-schema-adapter.py"]
+    rf = d.get("read_root_file", _read_root_file)
+    lay = load_layout(rf(d.get("layout_path", CUT_LAYOUT_PATH), uid, 16384), extra["layout_sha256"])
+    uat_spec = load_uat_spec(rf(d.get("uat_spec_path", CUT_UAT_SPEC_PATH), uid, 16384), extra["uat_spec_sha256"])
+    token = read_uat_token(rf(d.get("uat_cred_path", A0_UAT), uid, 8192), now)
+    flight_io = d.get("flight_io") or HostFlightIO(lay, spec)
+    uat_io = d.get("uat_io") or HostUatGet(flight_io)
+    evlib = d.get("evidence_lib") or load_libs(d.get("lib_dir", G6_LIB_DIR), {G6_LIB: G6_PIN})[G6_LIB]
+    clock = d.get("clock") or (lambda: _dt.datetime.now(_dt.timezone.utc))
+    sleep = d.get("sleep") or _t.sleep
+    reader = make_evidence_reader_paths(extra["evidence_paths"], pt.EVIDENCE, uid, rf)
+    verifier = make_evidence_verifier(evlib, extra["g6_expected"], clock, spec["expires_at"])
+    after = ad.expected_history_after(params["baseline_history_ids"])
+    expected_104 = "sha256:" + hashlib.sha256("\n".join(after).encode("ascii")).hexdigest()
+    checks = make_uat_checks(uat_spec, uat_io, token, lay["ports"])
+    return build_collab(mods, spec, extra["evidence_pins"], extra["archive_epoch"], reader, verifier, flight_io, checks,
+                        clock, sleep, expected_104, d.get("abort_path", A0_ABORT))
+
+
 # ---- commit C: `--cut` command (signed GO + literal authorization + A0 PASS + locks + marker -> run_cut) -------------
 CUT_FLAG = "--cut"
+CUT_EXTRA_FLAG = "--extra-sha256"
 CUT_GO_NAMESPACE = "qa525-go-cut-v1@pmgm"
 CUT_COMMAND = "cut"
 CUT_OPERATION_SCHEMA = "qa525-cut-operation-v1"
@@ -1200,11 +1279,11 @@ CUT_RESULT_OK = "QA525_MANUAL_CUT=PASS UAT_PASS"
 CUT_TERMINALS = ("PRE_DDL_STOP", "PARTIAL_SCHEMA_STOP", "APP_PARTIAL_STOP", "UAT_STOP")
 
 
-def cut_operation(spec, params, plan_sha256):
+def cut_operation(spec, params, plan_sha256, extra_sha256="0" * 64):
     """Canonical operation bytes + sha256 that the cut GO binds: the exact plan, images, migrator, SQL pins and targets.
     Any change in what will be applied changes this hash, so a signed GO cannot be reused for another plan."""
     import json
-    body = {"schema": CUT_OPERATION_SCHEMA, "source_sha": SOURCE_SHA, "plan_sha256": plan_sha256,
+    body = {"schema": CUT_OPERATION_SCHEMA, "source_sha": SOURCE_SHA, "plan_sha256": plan_sha256, "extra_sha256": extra_sha256,
             "migrator_image_id": spec["migrator_image_id"], "images": spec["images"],
             "api_container_id": spec["api_container_id"], "baseline_sha256": spec["baseline_sha256"],
             "grant_script_sha256": params["grant_script_sha256"], "postgate_sha256": params["postgate_sha256"],
@@ -1226,13 +1305,13 @@ def _cut_go_cfg(d):
 
 
 def _cut_parse(argv):
-    """`--cut --authorization-sha256 H --pins-sha256 H --go PATH --go-sig PATH` in this exact order, nothing else."""
-    if len(argv) != 9 or argv[0] != CUT_FLAG or argv[1] != G6_AUTH_FLAG or argv[3] != A0_PINS_FLAG \
-            or argv[5] != G6_GO_FLAG or argv[7] != G6_GOSIG_FLAG:
+    """`--cut --authorization-sha256 H --pins-sha256 H --extra-sha256 H --go PATH --go-sig PATH`, exact order, nothing else."""
+    if len(argv) != 11 or argv[0] != CUT_FLAG or argv[1] != G6_AUTH_FLAG or argv[3] != A0_PINS_FLAG \
+            or argv[5] != CUT_EXTRA_FLAG or argv[7] != G6_GO_FLAG or argv[9] != G6_GOSIG_FLAG:
         raise Stop("CUT_ARGS_INVALID")
-    if not _HEX64.fullmatch(argv[2]) or not _HEX64.fullmatch(argv[4]):
+    if not all(_HEX64.fullmatch(argv[i]) for i in (2, 4, 6)):
         raise Stop("CUT_ARGS_INVALID")
-    return argv[2], argv[4], argv[6], argv[8]
+    return argv[2], argv[4], argv[6], argv[8], argv[10]
 
 
 def main_cut(argv, deps=None):
@@ -1242,7 +1321,7 @@ def main_cut(argv, deps=None):
     authorization marker spent -> nonce marker spent -> sequencer.  Host collaborators missing => STOP, nothing spent."""
     import json
     d = deps or {}
-    auth_sha, pins_sha, go_path, sig_path = _cut_parse(argv)
+    auth_sha, pins_sha, extra_sha, go_path, sig_path = _cut_parse(argv)
     uid = d.get("uid", os.geteuid())
     mods = load_libs(d.get("lib_dir", G6_LIB_DIR))
     rf = d.get("read_root_file", _read_root_file)
@@ -1259,7 +1338,8 @@ def main_cut(argv, deps=None):
     rep = a0_report(d.get("run") or _a0_run, mods, spec, params, driver_hex, uid=uid, fs=d.get("fs"))
     if rep["overall"] != "A0_PASS_READ_ONLY_EVIDENCE":
         raise Stop("CUT_A0_NOT_PASS")
-    _, op_sha = cut_operation(spec, params, pins["plan_sha256"])
+    extra = load_extra(rf(d.get("extra_path", CUT_EXTRA_PATH), uid, 16384), extra_sha)
+    _, op_sha = cut_operation(spec, params, pins["plan_sha256"], extra_sha)
     cfg = _cut_go_cfg(d)
     go_dir = d.get("go_dir", G6_GO_TEMP_ROOT)
     _g6_check_go_location(go_path, uid, go_dir)
@@ -1267,9 +1347,10 @@ def main_cut(argv, deps=None):
     go = g6_check_go(_g6_read_go_file(go_path, uid, G6_GO_MAX_BYTES), _g6_read_go_file(sig_path, uid, G6_GOSIG_MAX_BYTES),
                      CUT_COMMAND, op_sha, driver_hex, now, cfg)
     factory = d.get("collab_factory")
-    if factory is None:
-        raise Stop("CUT_HOST_COLLABORATORS_NOT_WIRED")  # production IO (flight/evidence/UAT) arrives in a reviewed commit
-    collab = factory(mods, spec, params)
+    if factory is None:  # production wiring: every input is pinned data; any absence/mismatch => STOP before anything is spent
+        collab = host_collab(mods, spec, params, d, uid, now, extra)
+    else:
+        collab = factory(mods, spec, params)
     driver = "sha256:" + driver_hex
     policy = "sha256:" + hashlib.sha256(CUT_POLICY.encode()).hexdigest()
     admission = "sha256:" + hashlib.sha256("|".join([driver, policy, auth_sha, op_sha]).encode()).hexdigest()
