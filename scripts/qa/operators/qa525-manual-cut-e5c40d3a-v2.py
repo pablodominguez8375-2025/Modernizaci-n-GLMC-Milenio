@@ -756,7 +756,7 @@ G6_KEYGEN_PATH = "/usr/bin/ssh-keygen"
 G6_KEYGEN_SHA256 = "sha256:2dd834413c9d3f4c0e3535b9fcf2e96e14c11f3d36fd23b6c5fc24e50411d051"
 G6_GO_TEMP_ROOT = "/var/lib/pmgm-qa525-manual-cut-e5c40d3a"  # root 0700 (HOST-PREP); transient 0700 subdir, removed after use
 _GO_NONCE = __import__("re").compile(r"[a-f0-9]{32,64}\Z")
-_GO_PUB = __import__("re").compile(rb'qa525-ops namespaces="qa525-go-g6-v1@pmgm" ssh-ed25519 ([A-Za-z0-9+/]{68})\n\Z')
+_GO_PUB = __import__("re").compile(rb'qa525-ops namespaces="(qa525-go-(?:g6|cut)-v1@pmgm)" ssh-ed25519 ([A-Za-z0-9+/]{68})\n\Z')
 _GO_PUB_PREFIX = b"\x00\x00\x00\x0bssh-ed25519\x00\x00\x00\x20"
 
 
@@ -778,7 +778,7 @@ def _g6_signers_fingerprint(signers):
     if found is None:
         raise Stop("CUT_G6_GO_SIGNERS_INVALID")
     try:
-        blob = base64.b64decode(found.group(1), validate=True)
+        blob = base64.b64decode(found.group(2), validate=True)
     except ValueError:
         raise Stop("CUT_G6_GO_SIGNERS_INVALID") from None
     if len(blob) != len(_GO_PUB_PREFIX) + 32 or not blob.startswith(_GO_PUB_PREFIX):
@@ -862,7 +862,7 @@ def _g6_verify_signature(go_bytes, sig_bytes, cfg):
                 finally:
                     os.close(pfd)
             argv = ["ssh-keygen", "-Y", "verify", "-f", os.path.join(tmp, "allowed"), "-I", G6_GO_PRINCIPAL,
-                    "-n", G6_GO_NAMESPACE, "-s", os.path.join(tmp, "go.sig")]
+                    "-n", cfg.get("namespace", G6_GO_NAMESPACE), "-s", os.path.join(tmp, "go.sig")]
             with tempfile.TemporaryFile(mode="w+b", dir=tmp) as output:
                 done = subprocess.run(argv, executable="/proc/self/fd/%d" % fd, pass_fds=(fd,), input=go_bytes,
                                       stdout=output, stderr=subprocess.DEVNULL, check=False, timeout=30, cwd=tmp,
@@ -886,7 +886,7 @@ def _g6_verify_signature(go_bytes, sig_bytes, cfg):
     if cleanup_failed:
         raise Stop("CUT_G6_GO_TEMP_CLEANUP_FAILED")
     expected = ('Good "%s" signature for %s with ED25519 key %s\n'
-                % (G6_GO_NAMESPACE, G6_GO_PRINCIPAL, cfg["fingerprint"])).encode()
+                % (cfg.get("namespace", G6_GO_NAMESPACE), G6_GO_PRINCIPAL, cfg["fingerprint"])).encode()
     return done.returncode == 0 and hmac.compare_digest(printed, expected)
 
 
@@ -1188,6 +1188,107 @@ def build_collab(mods, spec, pins, archive_epoch, read_evidence, verifier, fligh
     }
 
 
+# ---- commit C: `--cut` command (signed GO + literal authorization + A0 PASS + locks + marker -> run_cut) -------------
+CUT_FLAG = "--cut"
+CUT_GO_NAMESPACE = "qa525-go-cut-v1@pmgm"
+CUT_COMMAND = "cut"
+CUT_OPERATION_SCHEMA = "qa525-cut-operation-v1"
+CUT_POLICY = "qa525-manual-cut-cut-policy-v1"
+CUT_OPS_ALLOWED_SIGNERS = (b'qa525-ops namespaces="qa525-go-cut-v1@pmgm" '
+                           b'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINmhs+MJy3gtpDc5mZNlPetUbii9II528HjcGemiBGa/\n')
+CUT_RESULT_OK = "QA525_MANUAL_CUT=PASS UAT_PASS"
+CUT_TERMINALS = ("PRE_DDL_STOP", "PARTIAL_SCHEMA_STOP", "APP_PARTIAL_STOP", "UAT_STOP")
+
+
+def cut_operation(spec, params, plan_sha256):
+    """Canonical operation bytes + sha256 that the cut GO binds: the exact plan, images, migrator, SQL pins and targets.
+    Any change in what will be applied changes this hash, so a signed GO cannot be reused for another plan."""
+    import json
+    body = {"schema": CUT_OPERATION_SCHEMA, "source_sha": SOURCE_SHA, "plan_sha256": plan_sha256,
+            "migrator_image_id": spec["migrator_image_id"], "images": spec["images"],
+            "api_container_id": spec["api_container_id"], "baseline_sha256": spec["baseline_sha256"],
+            "grant_script_sha256": params["grant_script_sha256"], "postgate_sha256": params["postgate_sha256"],
+            "pg_container": spec["pg_container"], "network": params["network"]}
+    raw = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+    return raw, hashlib.sha256(raw).hexdigest()
+
+
+def _cut_go_cfg(d):
+    cfg = d.get("go_cfg")
+    if cfg is None:
+        cfg = {"keygen_path": G6_KEYGEN_PATH, "keygen_sha256": G6_KEYGEN_SHA256, "signers": CUT_OPS_ALLOWED_SIGNERS,
+               "fingerprint": G6_OPS_FINGERPRINT, "temp_root": G6_GO_TEMP_ROOT, "required_euid": 0, "binary_uid": 0,
+               "temp_uid": 0}
+    cfg = dict(cfg, namespace=CUT_GO_NAMESPACE)
+    if type(cfg.get("signers")) is not bytes or type(cfg.get("keygen_sha256")) is not str:
+        raise Stop("CUT_GO_VERIFIER_NOT_PINNED")
+    return cfg
+
+
+def _cut_parse(argv):
+    """`--cut --authorization-sha256 H --pins-sha256 H --go PATH --go-sig PATH` in this exact order, nothing else."""
+    if len(argv) != 9 or argv[0] != CUT_FLAG or argv[1] != G6_AUTH_FLAG or argv[3] != A0_PINS_FLAG \
+            or argv[5] != G6_GO_FLAG or argv[7] != G6_GOSIG_FLAG:
+        raise Stop("CUT_ARGS_INVALID")
+    if not _HEX64.fullmatch(argv[2]) or not _HEX64.fullmatch(argv[4]):
+        raise Stop("CUT_ARGS_INVALID")
+    return argv[2], argv[4], argv[6], argv[8]
+
+
+def main_cut(argv, deps=None):
+    """ONE cut attempt per process.  Order (every step BEFORE the first effect):
+    args -> pinned libs -> plan/pins/SQL (root 0600) -> derive -> A0 report must be PASS -> signed GO (namespace cut,
+    command cut, op hash, driver hash, TTL) -> authorization text hash -> host collaborators present -> five locks ->
+    authorization marker spent -> nonce marker spent -> sequencer.  Host collaborators missing => STOP, nothing spent."""
+    import json
+    d = deps or {}
+    auth_sha, pins_sha, go_path, sig_path = _cut_parse(argv)
+    uid = d.get("uid", os.geteuid())
+    mods = load_libs(d.get("lib_dir", G6_LIB_DIR))
+    rf = d.get("read_root_file", _read_root_file)
+    pins_raw = rf(d.get("pins_path", CUT_PLAN_PATH + ".pins"), uid, 4096)
+    if hashlib.sha256(pins_raw).hexdigest() != pins_sha:
+        raise Stop("CUT_PINS_HASH_MISMATCH")
+    pins = json.loads(pins_raw.decode("ascii"))
+    plan_raw = rf(d.get("plan_path", CUT_PLAN_PATH), uid, 65536)
+    grant = rf(d.get("grants_path", CUT_GRANTS_SCRIPT_PATH), uid, MAX_OUT)
+    gate = rf(d.get("gate_path", CUT_GATE_SQL_PATH), uid, MAX_OUT)
+    now = d.get("now", int(__import__("time").time()))
+    spec, params = derive_cut(mods, plan_raw, pins, grant, gate, now, uid)
+    driver_hex = d.get("driver_sha256") or _self_sha256()
+    rep = a0_report(d.get("run") or _a0_run, mods, spec, params, driver_hex, uid=uid, fs=d.get("fs"))
+    if rep["overall"] != "A0_PASS_READ_ONLY_EVIDENCE":
+        raise Stop("CUT_A0_NOT_PASS")
+    _, op_sha = cut_operation(spec, params, pins["plan_sha256"])
+    cfg = _cut_go_cfg(d)
+    go_dir = d.get("go_dir", G6_GO_TEMP_ROOT)
+    _g6_check_go_location(go_path, uid, go_dir)
+    _g6_check_go_location(sig_path, uid, go_dir)
+    go = g6_check_go(_g6_read_go_file(go_path, uid, G6_GO_MAX_BYTES), _g6_read_go_file(sig_path, uid, G6_GOSIG_MAX_BYTES),
+                     CUT_COMMAND, op_sha, driver_hex, now, cfg)
+    factory = d.get("collab_factory")
+    if factory is None:
+        raise Stop("CUT_HOST_COLLABORATORS_NOT_WIRED")  # production IO (flight/evidence/UAT) arrives in a reviewed commit
+    collab = factory(mods, spec, params)
+    driver = "sha256:" + driver_hex
+    policy = "sha256:" + hashlib.sha256(CUT_POLICY.encode()).hexdigest()
+    admission = "sha256:" + hashlib.sha256("|".join([driver, policy, auth_sha, op_sha]).encode()).hexdigest()
+    authorization = {"plan_sha256": pins["plan_sha256"], "driver_sha256": driver, "policy_sha256": policy,
+                     "admission_sha256": admission}
+    root = d.get("root", G6_JOURNAL_ROOT)
+    with Plane(d.get("lock_paths", LOCKS)) as plane:
+        _require_plane(plane)
+        _spend_authorization(root, auth_sha, uid)
+        try:
+            result = run_cut(mods, plane, root, uid, now, go["nonce"], authorization, spec, params, collab)
+        except Exception as exc:  # noqa: BLE001 - fixed class only, never host text
+            code = str(exc) if isinstance(exc, Stop) else "CUT_UNEXPECTED"
+            sys.stdout.write("QA525_MANUAL_CUT=STOP %s\n" % code)
+            return 1
+    sys.stdout.write(CUT_RESULT_OK + "\n" if result.get("phases", ())[-1:] == ("UAT_PASS",) else "QA525_MANUAL_CUT=STOP UAT_NOT_PASS\n")
+    return 0 if result.get("phases", ())[-1:] == ("UAT_PASS",) else 1
+
+
 def main(argv=None, deps=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == A0_FLAG:
@@ -1208,8 +1309,17 @@ def main(argv=None, deps=None):
         except Exception:  # noqa: BLE001
             sys.stdout.write("QA525_MANUAL_CUT_G6=STOP CUT_G6_UNEXPECTED\n")
             return 1
+    if argv and argv[0] == CUT_FLAG:
+        try:
+            return main_cut(argv, deps)
+        except Stop as exc:
+            sys.stdout.write("QA525_MANUAL_CUT=STOP %s\n" % exc)
+            return 1
+        except Exception:  # noqa: BLE001
+            sys.stdout.write("QA525_MANUAL_CUT=STOP CUT_UNEXPECTED\n")
+            return 1
     if argv == [EXECUTE_TOKEN]:
-        sys.stdout.write("QA525_MANUAL_CUT=STOP CUT_EXECUTE_NOT_AUTHORISED_SKELETON\n")  # fail closed until reviewed
+        sys.stdout.write("QA525_MANUAL_CUT=STOP CUT_EXECUTE_NOT_AUTHORISED_SKELETON\n")  # legacy token stays closed
         return 1
     return 2
 
