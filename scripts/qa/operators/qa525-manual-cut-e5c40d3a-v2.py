@@ -1462,6 +1462,128 @@ class _NoRedirect(__import__("urllib.request").request.HTTPRedirectHandler):
         return None
 
 
+# ---- commit D1b: G6 evidence verifier + read-only UAT checks (pinned data, GET only) -------------------------------
+def make_evidence_verifier(evidence_lib, expected, clock, admission_expires_at):
+    """verifier(data) for the reviewed `verify_backup` port.  `evidence_lib` = the G6 v2 evidence module loaded by its
+    pin; `expected` = {archive_sha256 'sha256:..', offhost_sha256 'sha256:..', restic_repo_id, key_epoch} taken from the
+    fresh G6 params file.  The library checks consistency AND its own 48 h checkpoint window; any Stop => False."""
+    need = {"archive_sha256", "offhost_sha256", "restic_repo_id", "key_epoch"}
+    if type(expected) is not dict or set(expected) != need:
+        raise Stop("CUT_EVIDENCE_EXPECTED_INVALID")
+
+    def verifier(data):
+        try:
+            res = evidence_lib.inspect(
+                review_bytes=data["review"], receipt_bytes=data["receipt"], restore_bytes=data["restore"],
+                pins={"review_sha256": "sha256:" + hashlib.sha256(data["review"]).hexdigest(),
+                      "receipt_sha256": "sha256:" + hashlib.sha256(data["receipt"]).hexdigest(),
+                      "restore_sha256": "sha256:" + hashlib.sha256(data["restore"]).hexdigest()},
+                observed_archive_sha256=expected["archive_sha256"],
+                downloaded_offhost_sha256=expected["offhost_sha256"],
+                expected_restic_repo_id=expected["restic_repo_id"], expected_key_epoch=expected["key_epoch"],
+                now=clock(), admission_expires_at=_utc(admission_expires_at))
+        except Exception:  # noqa: BLE001 - library Stop text is not echoed
+            return False
+        return res.get("status") == evidence_lib.STATUS and res.get("may_apply") is False
+    return verifier
+
+
+def _utc(epoch):
+    import datetime as _dt
+    return _dt.datetime.fromtimestamp(epoch, _dt.timezone.utc)
+
+
+UAT_SCHEMA = "qa525-cut-uat-spec-v1"
+_UAT_PATH = __import__("re").compile(r"/[A-Za-z0-9._~/-]{0,160}(\?[A-Za-z0-9._~=&-]{1,120})?\Z")
+
+
+def load_uat_spec(raw, pin_sha256):
+    """Pinned, canonical, GET-only UAT: ordered checks {target api|web, path, status, json_keys[]}.  The data written by
+    UAT is NEVER part of this spec (no POST/PUT/DELETE exist in the checker); mutating UAT needs its own reviewed gate."""
+    import json
+    if type(raw) is not bytes or not 0 < len(raw) <= 16384 or hashlib.sha256(raw).hexdigest() != pin_sha256:
+        raise Stop("CUT_UAT_SPEC_PIN_MISMATCH")
+    try:
+        spec = json.loads(raw.decode("ascii"))
+    except (UnicodeError, ValueError):
+        raise Stop("CUT_UAT_SPEC_INVALID") from None
+    ok = (type(spec) is dict and set(spec) == {"schema", "checks"} and spec["schema"] == UAT_SCHEMA
+          and raw == json.dumps(spec, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii") + b"\n"
+          and type(spec["checks"]) is list and 1 <= len(spec["checks"]) <= 32
+          and all(type(c) is dict and set(c) == {"target", "path", "status", "json_keys", "auth"}
+                  and c["target"] in ("api", "web") and type(c["path"]) is str and _UAT_PATH.fullmatch(c["path"])
+                  and type(c["status"]) is int and not isinstance(c["status"], bool) and 100 <= c["status"] <= 599
+                  and type(c["auth"]) is bool
+                  and type(c["json_keys"]) is list and len(c["json_keys"]) <= 16
+                  and all(type(k) is str and _NAME.fullmatch(k) for k in c["json_keys"])
+                  for c in spec["checks"]))
+    if not ok:
+        raise Stop("CUT_UAT_SPEC_INVALID")
+    return spec
+
+
+def read_uat_token(raw, now, min_ttl_s=1800):
+    """Operator token from the root 0600 credential JSON; must outlive the UAT by `min_ttl_s`.  Never echoed."""
+    import json
+    try:
+        cred = json.loads(raw.decode("ascii"))
+        token, exp = cred["operator_token"], cred["exp"]
+    except (UnicodeError, ValueError, KeyError, TypeError, AttributeError):
+        raise Stop("CUT_UAT_CREDENTIAL_INVALID") from None
+    if (type(token) is not str or not 20 <= len(token) <= 4096 or not token.isprintable() or " " in token
+            or type(exp) is not int or isinstance(exp, bool) or exp < now + min_ttl_s):
+        raise Stop("CUT_UAT_CREDENTIAL_INVALID")
+    return token
+
+
+def make_uat_checks(spec, io, token, ports):
+    """Tuple of callables for the reviewed `make_uat` port.  `io.get(target, path, token_or_None)` -> (status, body).
+    `target` is resolved to the CURRENT instance by the caller; the token is only handed to `io`."""
+    import json
+
+    def one(c):
+        def check():
+            status, body = io.get(c["target"], c["path"], token if c["auth"] else None)
+            if status != c["status"]:
+                return False
+            if c["json_keys"]:
+                try:
+                    doc = json.loads(body.decode("utf-8"))
+                except (UnicodeError, ValueError):
+                    return False
+                return type(doc) is dict and all(k in doc for k in c["json_keys"])
+            return True
+        return check
+    return tuple(one(c) for c in spec["checks"])
+
+
+class HostUatGet:
+    """GET-only probe straight to the current API/WEB container IP (via HostFlightIO.inspect), pinned ports."""
+
+    def __init__(self, flight_io, get=None):
+        self.f, self.get_fn = flight_io, get or self._get
+
+    @staticmethod
+    def _get(ip, port, path, token):
+        import http.client
+        import ipaddress
+        ipaddress.IPv4Address(ip)
+        conn = http.client.HTTPConnection(ip, port, timeout=10)
+        try:
+            headers = {"Connection": "close"}
+            if token is not None:
+                headers["Authorization"] = "Bearer " + token
+            conn.request("GET", path, headers=headers)
+            resp = conn.getresponse()
+            return resp.status, resp.read(1 << 18)
+        finally:
+            conn.close()
+
+    def get(self, target, path, token):
+        st = self.f.inspect(target)
+        return self.get_fn(st["ip"], self.f.lay["ports"][target], path, token)
+
+
 def main(argv=None, deps=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == A0_FLAG:
