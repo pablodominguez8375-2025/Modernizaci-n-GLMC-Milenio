@@ -67,6 +67,7 @@
       "InitialLoadApplyOrchestratorPostgreSqlTests",
       "InitialLoadApplyEndpointPostgreSqlTests",
       "InitialLoadMasterFlowPostgreSqlTests",
+      "InitialLoadSecretsContractPostgreSqlTests",
       "WorkshopRegistryHttpTests"
     ],
     "b": [
