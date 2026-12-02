@@ -114,7 +114,7 @@ class AdapterCycle(g6t.G6RunBase):
         with open(out) as fh:
             self.assertNotIn(self.key.decode(), fh.read())
 
-    def test_params_regen_gate_after_review_never_overwrites_and_matches_driver_record(self):
+    def _regen_fixture(self):
         env = self.env(g6t.RunFakeDocker(minio=["true", "false"]))
         _, init, _, _ = self.step("init", env, **{"restic-sha256": g6t.PIN})
         pins = {"restic-sha256": g6t.PIN, "repo-id": init["RESTIC_REPO_ID"], "key-epoch": init["KEY_EPOCH"]}
@@ -132,51 +132,136 @@ class AdapterCycle(g6t.G6RunBase):
         ropts = {"archive-name": arch, "drive-file-id": g6t.DRIVE, "repo-id": pins["repo-id"], "key-epoch": pins["key-epoch"]}
         code, _, auth, nonce = self.step("review", renv, **ropts)
         self.assertEqual(code, 0, self.lines)
+        return arch, pins, auth, nonce
+
+    def test_params_regen_gate_after_review_never_overwrites_and_matches_driver_record(self):
+        import g6_go_support as gs
+        if not gs.have_keygen():
+            self.skipTest("ssh-keygen required")
+        arch, pins, auth, nonce = self._regen_fixture()
         gate_spec = importlib.util.spec_from_file_location(
             "regen_gate", HERE.parent / "scripts/qa/operators/qa525-g6-params-regen-gate.py")
         gate = importlib.util.module_from_spec(gate_spec)
         gate_spec.loader.exec_module(gate)
+        pdir = os.path.join(self.base, "pinned")
+        os.mkdir(pdir, 0o700)
+        driver = os.path.join(pdir, "driver.py")
+        shutil.copyfile(SRC, driver)
+        os.chmod(driver, 0o644)
         driver_sha = hashlib.sha256(SRC.read_bytes()).hexdigest()
-        auth_sha = "ab" * 32
-        base = ["--driver-sha256", driver_sha, "--operation-sha256", auth["g6_operation_sha256"],
-                "--authorization-sha256", auth_sha, "--nonce", nonce[:32], "--archive-name", arch,
-                "--repo-id", pins["repo-id"], "--key-epoch", pins["key-epoch"]]
-        deps = {"driver_path": str(SRC), "lib_dir": str(HERE.parent / "scripts/qa"), "state_root": self.state,
-                "uid": g6t.UID, "allow_non_root": True}
+        op = auth["g6_operation_sha256"]
+        signer = gs.Signer(cut)
+        self.addCleanup(signer.close)
+        common = ["--driver-sha256", driver_sha, "--operation-sha256", op, "--authorization-sha256", "ab" * 32,
+                  "--nonce", nonce[:32], "--archive-name", arch, "--repo-id", pins["repo-id"],
+                  "--key-epoch", pins["key-epoch"]]
+        deps = {"driver_path": driver, "driver_uid": os.geteuid(), "lib_dir": str(HERE.parent / "scripts/qa"),
+                "state_root": self.state, "uid": g6t.UID, "allow_non_root": True, "go_cfg": signer.cfg(),
+                "go_dir": signer.dir, "journal_root": self.root}
         params_path = os.path.join(self.state, "state-v2", cut.G6_PARAMS_NAME)
 
-        def go(mode, args=base):
+        def go(mode, args=None, extra=None, d=None):
             lines = []
-            code = gate.main(["--mode", mode] + args, deps, lines.append)
+            argv = ["--mode", mode] + (common if args is None else args) + (extra or [])
+            code = gate.main(argv, d or deps, lines.append)
             return code, lines
+
+        def write_args(gate_auth, **go_over):
+            g, sg = signer.go("review", op, driver_sha, int(__import__("time").time()), **go_over)
+            return ["--go", g, "--go-sig", sg, "--gate-authorization-sha256", gate_auth]
 
         code, lines = go("dry")
         self.assertEqual((code, lines[-1]), (0, "G6PR=PASS_DRY"), lines)
         self.assertFalse(os.path.exists(params_path))  # dry writes nothing
+        # write without a GO / with unknown args => usage STOP, nothing written
         code, lines = go("write")
+        self.assertEqual((code, lines[-1]), (1, "G6PR=STOP G6PR_USAGE"), lines)
+        # a GO for ANOTHER operation, or an expired one => STOP before anything is written
+        g, sg = signer.go("review", "0" * 64, driver_sha, int(__import__("time").time()))
+        code, lines = go("write", extra=["--go", g, "--go-sig", sg, "--gate-authorization-sha256", "c2" * 32])
+        self.assertEqual((code, lines[-1]), (1, "G6PR=STOP CUT_G6_GO_MISMATCH"), lines)
+        g, sg = signer.go("review", op, driver_sha, int(__import__("time").time()) - 5000, ttl=600)
+        code, lines = go("write", extra=["--go", g, "--go-sig", sg, "--gate-authorization-sha256", "c3" * 32])
+        self.assertEqual((code, lines[-1]), (1, "G6PR=STOP CUT_G6_GO_EXPIRED"), lines)
+        self.assertFalse(os.path.exists(params_path))
+        # the real write: signed GO + the gate's own one-shot marker
+        code, lines = go("write", extra=write_args("c4" * 32))
         self.assertEqual((code, lines[-1]), (0, "G6PR=PASS_WRITE"), lines)
+        self.assertIn("G6PR_GO_VERIFIED=yes", lines)
         self.assertEqual(oct(os.stat(params_path).st_mode & 0o777), "0o600")
         rec = cut.load_a0_g6_params(params_path, g6t.UID)
         self.assertEqual(rec["command"], "review")
-        self.assertEqual(rec["operation_sha256"], "sha256:" + auth["g6_operation_sha256"])
+        self.assertEqual(rec["operation_sha256"], "sha256:" + op)
         self.assertEqual(rec["nonce_sha256"], "sha256:" + hashlib.sha256(nonce[:32].encode()).hexdigest())
-        code, lines = go("write")  # never overwritten: closed STOP, file untouched
+        # reusing the SAME authorization text is refused (one text = one attempt); a new one still cannot overwrite
+        code, lines = go("write", extra=write_args("c4" * 32))
+        self.assertEqual((code, lines[-1]), (1, "G6PR=STOP CUT_G6_AUTHORIZATION_SPENT"), lines)
+        code, lines = go("write", extra=write_args("c5" * 32))
         self.assertEqual((code, lines[-1]), (1, "G6PR=STOP A0_G6_PARAMS_EXISTS"), lines)
         self.assertEqual(cut.load_a0_g6_params(params_path, g6t.UID), rec)
-        os.unlink(params_path)
-        # wrong driver pin / wrong operation => STOP before anything is written
-        bad = list(base)
+        # wrong driver pin => STOP before anything is executed
+        bad = list(common)
         bad[1] = "0" * 64
-        code, lines = go("write", bad)
+        code, lines = go("dry", bad)
         self.assertEqual((code, lines[-1]), (1, "G6PR=STOP G6PR_DRIVER_SHA_MISMATCH"), lines)
-        bad = list(base)
-        bad[3] = "0" * 64
-        code, lines = go("write", bad)
-        self.assertEqual(code, 1)
-        self.assertTrue(lines[-1].startswith("G6PR=STOP"), lines)
-        self.assertFalse(os.path.exists(params_path))
-        code, lines = gate.main(["--mode", "write"], deps, lines.append), []
-        self.assertEqual(code, 1)
+
+    def test_params_regen_gate_driver_is_never_read_twice_and_metadata_is_strict(self):
+        arch, pins, auth, nonce = self._regen_fixture()
+        gate_spec = importlib.util.spec_from_file_location(
+            "regen_gate2", HERE.parent / "scripts/qa/operators/qa525-g6-params-regen-gate.py")
+        gate = importlib.util.module_from_spec(gate_spec)
+        gate_spec.loader.exec_module(gate)
+        pdir = os.path.join(self.base, "pinned2")
+        os.mkdir(pdir, 0o700)
+        driver = os.path.join(pdir, "driver.py")
+        shutil.copyfile(SRC, driver)
+        os.chmod(driver, 0o644)
+        driver_sha = hashlib.sha256(SRC.read_bytes()).hexdigest()
+        common = ["--mode", "dry", "--driver-sha256", driver_sha, "--operation-sha256", auth["g6_operation_sha256"],
+                  "--authorization-sha256", "ab" * 32, "--nonce", nonce[:32], "--archive-name", arch,
+                  "--repo-id", pins["repo-id"], "--key-epoch", pins["key-epoch"]]
+        sentinel = os.path.join(self.base, "SENTINEL")
+        evil = ("import pathlib\npathlib.Path(%r).write_text('executed')\nraise SystemExit(0)\n" % sentinel).encode()
+
+        def swap(path):  # TOCTOU attempt: replace the file AFTER it was hashed and BEFORE it is used
+            os.unlink(path)
+            with open(path, "wb") as fh:
+                fh.write(evil)
+            os.chmod(path, 0o644)
+
+        deps = {"driver_path": driver, "driver_uid": os.geteuid(), "lib_dir": str(HERE.parent / "scripts/qa"),
+                "state_root": self.state, "uid": g6t.UID, "allow_non_root": True, "after_hash": swap}
+        lines = []
+        code = gate.main(common, deps, lines.append)
+        # the bytes that ran are the hashed ones (not the swapped file): the gate completes and the sentinel is absent
+        self.assertEqual((code, lines[-1]), (0, "G6PR=PASS_DRY"), lines)
+        self.assertFalse(os.path.exists(sentinel))
+        # now the file on disk IS the swapped one: its hash no longer matches the pin => STOP, nothing executed
+        lines = []
+        code = gate.main(common, dict(deps, after_hash=None), lines.append)
+        self.assertEqual((code, lines[-1]), (1, "G6PR=STOP G6PR_DRIVER_SHA_MISMATCH"), lines)
+        self.assertFalse(os.path.exists(sentinel))
+        # strict metadata: group/world-writable driver, hardlinked driver, writable parent, symlink => closed STOP
+        shutil.copyfile(SRC, driver + ".good")
+        for label, prep, want in (
+                ("group-writable file", lambda p: (shutil.copyfile(SRC, p), os.chmod(p, 0o664)), "G6PR_DRIVER_META"),
+                ("hardlink", lambda p: (shutil.copyfile(SRC, p), os.link(p, p + ".l"), os.chmod(p, 0o644)), "G6PR_DRIVER_META"),
+                ("symlink", lambda p: os.symlink(driver + ".good", p), "G6PR_DRIVER_UNREADABLE")):
+            tdir = os.path.join(self.base, "m-" + label.replace(" ", "-"))
+            os.mkdir(tdir, 0o700)
+            p = os.path.join(tdir, "driver.py")
+            prep(p)
+            lines = []
+            code = gate.main(common, dict(deps, driver_path=p, after_hash=None), lines.append)
+            self.assertEqual((code, lines[-1]), (1, "G6PR=STOP " + want), (label, lines))
+        wdir = os.path.join(self.base, "m-writable-parent")
+        os.mkdir(wdir, 0o700)
+        shutil.copyfile(SRC, os.path.join(wdir, "driver.py"))
+        os.chmod(os.path.join(wdir, "driver.py"), 0o644)
+        os.chmod(wdir, 0o777)
+        lines = []
+        code = gate.main(common, dict(deps, driver_path=os.path.join(wdir, "driver.py"), after_hash=None), lines.append)
+        self.assertEqual((code, lines[-1]), (1, "G6PR=STOP G6PR_DRIVER_META"), lines)
 
     def test_secret_key_is_never_in_exceptions_or_markers(self):
         env = self.env(g6t.RunFakeDocker(minio="false"))
