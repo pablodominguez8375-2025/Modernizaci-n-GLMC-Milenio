@@ -114,6 +114,51 @@ class AdapterCycle(g6t.G6RunBase):
         with open(out) as fh:
             self.assertNotIn(self.key.decode(), fh.read())
 
+    def test_secret_key_is_never_in_exceptions_or_markers(self):
+        env = self.env(g6t.RunFakeDocker(minio="false"))
+        self.step("init", env, **{"restic-sha256": g6t.PIN})
+        blob = ""
+        for name in os.listdir(self.root):
+            p = os.path.join(self.root, name)
+            if os.path.isfile(p):
+                with open(p, "rb") as fh:
+                    blob += fh.read().decode("latin1")
+            else:
+                blob += name
+        self.assertNotIn(self.key.decode(), blob)
+        self.assertNotIn(self.key.decode(), "\n".join(self.outputs))
+
+    def test_frontier_negatives_stop_before_dispatch(self):
+        calls = []
+        spy = lambda command, opts, env: calls.append(command)  # noqa: E731
+        _, op = cut.g6_operation(self.prun, "preflight", [])
+        d = lambda b: "sha256:" + hashlib.sha256(b).hexdigest()  # noqa: E731
+        auth = {"driver_sha256": d(b"x"), "policy_sha256": d(b"p"), "admission_sha256": d(b"a"),
+                "g6_operation_sha256": op, "g6_command": "preflight"}
+        go = lambda mods, a=auth, nonce="3" * 64: cut.run_g6(mods, Plane(), self.root, g6t.UID, 1, nonce, a,  # noqa: E731
+                                                              "preflight", [], object(), spy)
+        # incomplete / fake admission objects
+        for bad in ({}, {"g6_operation_sha256": op}, dict(auth, g6_command="init"), dict(auth, g6_operation_sha256="1" * 64)):
+            with self.assertRaises(Exception):
+                go(self.mods, bad)
+        # modules map missing the runner, or with an unpinned stand-in, cannot even build an operation
+        with self.assertRaises(Exception):
+            go({})
+        # pins that are inconsistent between the table and the bytes are refused by the loader
+        wrong = dict(cut.G6_PINS)
+        wrong[cut.G6_RUN] = "0" * 64
+        with self.assertRaises(cut.Stop):
+            cut.load_libs(str(HERE.parent / "scripts/qa"), wrong)
+        # an injected loader/override cannot replace a pinned module: the table is fixed and unknown names are not loadable
+        with self.assertRaises(cut.Stop):
+            cut.load_libs(str(HERE.parent / "scripts/qa"), {"qa525-evil.py": "a" * 64})
+        self.assertEqual(calls, [])
+        self.assertEqual([n for n in os.listdir(self.root) if n.endswith('.spent')], [])
+
+
+class RegenGateCycle(AdapterCycle):
+    """Params-regeneration gate; own class so subclasses of AdapterCycle in other files do not inherit it."""
+
     def _regen_fixture(self):
         env = self.env(g6t.RunFakeDocker(minio=["true", "false"]))
         _, init, _, _ = self.step("init", env, **{"restic-sha256": g6t.PIN})
@@ -262,47 +307,6 @@ class AdapterCycle(g6t.G6RunBase):
         lines = []
         code = gate.main(common, dict(deps, driver_path=os.path.join(wdir, "driver.py"), after_hash=None), lines.append)
         self.assertEqual((code, lines[-1]), (1, "G6PR=STOP G6PR_DRIVER_META"), lines)
-
-    def test_secret_key_is_never_in_exceptions_or_markers(self):
-        env = self.env(g6t.RunFakeDocker(minio="false"))
-        self.step("init", env, **{"restic-sha256": g6t.PIN})
-        blob = ""
-        for name in os.listdir(self.root):
-            p = os.path.join(self.root, name)
-            if os.path.isfile(p):
-                with open(p, "rb") as fh:
-                    blob += fh.read().decode("latin1")
-            else:
-                blob += name
-        self.assertNotIn(self.key.decode(), blob)
-        self.assertNotIn(self.key.decode(), "\n".join(self.outputs))
-
-    def test_frontier_negatives_stop_before_dispatch(self):
-        calls = []
-        spy = lambda command, opts, env: calls.append(command)  # noqa: E731
-        _, op = cut.g6_operation(self.prun, "preflight", [])
-        d = lambda b: "sha256:" + hashlib.sha256(b).hexdigest()  # noqa: E731
-        auth = {"driver_sha256": d(b"x"), "policy_sha256": d(b"p"), "admission_sha256": d(b"a"),
-                "g6_operation_sha256": op, "g6_command": "preflight"}
-        go = lambda mods, a=auth, nonce="3" * 64: cut.run_g6(mods, Plane(), self.root, g6t.UID, 1, nonce, a,  # noqa: E731
-                                                              "preflight", [], object(), spy)
-        # incomplete / fake admission objects
-        for bad in ({}, {"g6_operation_sha256": op}, dict(auth, g6_command="init"), dict(auth, g6_operation_sha256="1" * 64)):
-            with self.assertRaises(Exception):
-                go(self.mods, bad)
-        # modules map missing the runner, or with an unpinned stand-in, cannot even build an operation
-        with self.assertRaises(Exception):
-            go({})
-        # pins that are inconsistent between the table and the bytes are refused by the loader
-        wrong = dict(cut.G6_PINS)
-        wrong[cut.G6_RUN] = "0" * 64
-        with self.assertRaises(cut.Stop):
-            cut.load_libs(str(HERE.parent / "scripts/qa"), wrong)
-        # an injected loader/override cannot replace a pinned module: the table is fixed and unknown names are not loadable
-        with self.assertRaises(cut.Stop):
-            cut.load_libs(str(HERE.parent / "scripts/qa"), {"qa525-evil.py": "a" * 64})
-        self.assertEqual(calls, [])
-        self.assertEqual([n for n in os.listdir(self.root) if n.endswith('.spent')], [])
 
 
 if __name__ == "__main__":
