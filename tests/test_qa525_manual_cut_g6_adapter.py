@@ -114,6 +114,70 @@ class AdapterCycle(g6t.G6RunBase):
         with open(out) as fh:
             self.assertNotIn(self.key.decode(), fh.read())
 
+    def test_params_regen_gate_after_review_never_overwrites_and_matches_driver_record(self):
+        env = self.env(g6t.RunFakeDocker(minio=["true", "false"]))
+        _, init, _, _ = self.step("init", env, **{"restic-sha256": g6t.PIN})
+        pins = {"restic-sha256": g6t.PIN, "repo-id": init["RESTIC_REPO_ID"], "key-epoch": init["KEY_EPOCH"]}
+        _, backup, _, _ = self.step("backup", env, **pins)
+        downloads = os.path.join(self.state, "downloads-v2")
+        os.makedirs(downloads, mode=0o700, exist_ok=True)
+        arch = backup["ARCHIVE_NAME"]
+        shutil.copyfile(os.path.join(self.state, "exports-v2", arch), os.path.join(downloads, arch))
+        os.chmod(os.path.join(downloads, arch), 0o600)
+        self.clock = g6t.NOW + dt.timedelta(hours=2)
+        renv = self.env(g6t.vtest.VerifierFakeDocker())
+        self.step("restore", renv, **pins, **{
+            "image": g6t.vtest.IMAGE, "archive-name": arch, "archive-sha256": backup["ARCHIVE_SHA256"],
+            "snapshot-id": backup["SNAPSHOT_ID"], "manifest-sha256": backup["MANIFEST_SHA256"]})
+        ropts = {"archive-name": arch, "drive-file-id": g6t.DRIVE, "repo-id": pins["repo-id"], "key-epoch": pins["key-epoch"]}
+        code, _, auth, nonce = self.step("review", renv, **ropts)
+        self.assertEqual(code, 0, self.lines)
+        gate_spec = importlib.util.spec_from_file_location(
+            "regen_gate", HERE.parent / "scripts/qa/operators/qa525-g6-params-regen-gate.py")
+        gate = importlib.util.module_from_spec(gate_spec)
+        gate_spec.loader.exec_module(gate)
+        driver_sha = hashlib.sha256(SRC.read_bytes()).hexdigest()
+        auth_sha = "ab" * 32
+        base = ["--driver-sha256", driver_sha, "--operation-sha256", auth["g6_operation_sha256"],
+                "--authorization-sha256", auth_sha, "--nonce", nonce[:32], "--archive-name", arch,
+                "--repo-id", pins["repo-id"], "--key-epoch", pins["key-epoch"]]
+        deps = {"driver_path": str(SRC), "lib_dir": str(HERE.parent / "scripts/qa"), "state_root": self.state,
+                "uid": g6t.UID, "allow_non_root": True}
+        params_path = os.path.join(self.state, "state-v2", cut.G6_PARAMS_NAME)
+
+        def go(mode, args=base):
+            lines = []
+            code = gate.main(["--mode", mode] + args, deps, lines.append)
+            return code, lines
+
+        code, lines = go("dry")
+        self.assertEqual((code, lines[-1]), (0, "G6PR=PASS_DRY"), lines)
+        self.assertFalse(os.path.exists(params_path))  # dry writes nothing
+        code, lines = go("write")
+        self.assertEqual((code, lines[-1]), (0, "G6PR=PASS_WRITE"), lines)
+        self.assertEqual(oct(os.stat(params_path).st_mode & 0o777), "0o600")
+        rec = cut.load_a0_g6_params(params_path, g6t.UID)
+        self.assertEqual(rec["command"], "review")
+        self.assertEqual(rec["operation_sha256"], "sha256:" + auth["g6_operation_sha256"])
+        self.assertEqual(rec["nonce_sha256"], "sha256:" + hashlib.sha256(nonce[:32].encode()).hexdigest())
+        code, lines = go("write")  # never overwritten: closed STOP, file untouched
+        self.assertEqual((code, lines[-1]), (1, "G6PR=STOP A0_G6_PARAMS_EXISTS"), lines)
+        self.assertEqual(cut.load_a0_g6_params(params_path, g6t.UID), rec)
+        os.unlink(params_path)
+        # wrong driver pin / wrong operation => STOP before anything is written
+        bad = list(base)
+        bad[1] = "0" * 64
+        code, lines = go("write", bad)
+        self.assertEqual((code, lines[-1]), (1, "G6PR=STOP G6PR_DRIVER_SHA_MISMATCH"), lines)
+        bad = list(base)
+        bad[3] = "0" * 64
+        code, lines = go("write", bad)
+        self.assertEqual(code, 1)
+        self.assertTrue(lines[-1].startswith("G6PR=STOP"), lines)
+        self.assertFalse(os.path.exists(params_path))
+        code, lines = gate.main(["--mode", "write"], deps, lines.append), []
+        self.assertEqual(code, 1)
+
     def test_secret_key_is_never_in_exceptions_or_markers(self):
         env = self.env(g6t.RunFakeDocker(minio="false"))
         self.step("init", env, **{"restic-sha256": g6t.PIN})
