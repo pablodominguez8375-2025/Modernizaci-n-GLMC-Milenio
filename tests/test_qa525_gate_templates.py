@@ -49,7 +49,11 @@ def fill(tpl_text, mutate=None):
 class GateTemplates(unittest.TestCase):
     def test_accept_approved_texts(self):
         for n in NAMES:
-            out = verify(tpl_path(n), (ROOT / ("docs/qa/QA525-G6-%s-AUTORIZACION.txt" % n)).read_text())
+            text = (ROOT / ("docs/qa/QA525-G6-%s-AUTORIZACION.txt" % n)).read_text()
+            if n in ("PREFLIGHT-IMG", "RESTORE", "REVIEW"):  # templates put GO8 in the GO file names (no collision with old files)
+                go8 = re.search(r"con el GO ([0-9a-f]{8})", text).group(1)
+                text = re.sub(r"\bgo-(pf-img|restore|review)\.json", lambda m: "go-%s-%s.json" % (m.group(1), go8), text)
+            out = verify(tpl_path(n), text)
             self.assertTrue(out.startswith("TEXT_PASS"), (n, out))
 
     def test_accept_fresh_values(self):

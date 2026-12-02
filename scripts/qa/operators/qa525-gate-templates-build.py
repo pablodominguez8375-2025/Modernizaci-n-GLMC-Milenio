@@ -47,6 +47,8 @@ def build(text):
     nonce = next((l for l, n in seen.items() if n == "NONCE"), None)
     if nonce:
         out = out.replace(nonce[:8], "<<GO8:%s>>" % H8)
+    # fixed GO file names collide with the 2026-11-29 files (O_EXCL): the name carries the GO8, like the backup's
+    out = re.sub(r"\bgo-(pf-img|restore|review)\.json", lambda m: "go-%s-<<GO8:%s>>.json" % (m.group(1), H8), out)
     arch = next((l for l, n in seen.items() if n == "ARCHIVE_NAME"), None)
     if arch:
         stamp = re.search(r"[0-9]{8}T[0-9]{6}Z", arch).group(0)
