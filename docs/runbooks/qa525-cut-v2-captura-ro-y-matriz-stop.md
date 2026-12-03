@@ -9,7 +9,7 @@ produccion. Debe detenerse (STOP, sin salida parcial) ante cualquier ausencia, c
 
 | Dato a capturar | Fuente en glmdch (solo lectura) | Destino en el paquete pinado |
 |---|---|---|
-| project, project_dir, compose_files[path+sha256], env_file | `docker inspect` de api/web + labels com.docker.compose.* ; sha256 de cada compose file | layout (qa525-cut-host-layout-v1) |
+| project, project_dir, env_file (iguales en api y web) y config_files_by_service{api,web}[path+sha256] (listas propias de cada servicio, 1-8 archivos cada una) | `docker inspect` de api/web + labels com.docker.compose.* ; sha256 de cada compose file | layout (qa525-cut-host-layout-v2; D3a STOP 2026-12-03 CAPTURE_API_WEB_DISAGREE, opcion C de ChatGPT #1095 7366819318) |
 | services api/web, network, ports, override_dir | labels + inspect de red; puertos de los contenedores actuales | layout |
 | public_version_url (https, sin redirect) | configuracion del gateway/QA ya publicada | layout |
 | plan firmado (schema-cut-plan.json), pins | /root (root 0600) ya existentes; se verifica sha contra el plan_sha256 del paquete | plan + pins |

@@ -17,7 +17,11 @@ IMG = {"api": "sha256:" + "1" * 64, "web": "sha256:" + "2" * 64}
 
 def layout_raw(**over):
     lay = {"schema": cut.LAYOUT_SCHEMA, "project": "centenario-qa-lab2", "project_dir": "/opt/centenario/qa",
-           "compose_files": [{"path": "/opt/centenario/qa/compose.yml", "sha256": hashlib.sha256(b"base").hexdigest()}],
+           "config_files_by_service": {
+               "api": [{"path": "/opt/centenario/qa/compose.yml", "sha256": hashlib.sha256(b"base").hexdigest()},
+                       {"path": "/opt/centenario/qa/api-o.yml", "sha256": hashlib.sha256(b"api-o").hexdigest()}],
+               "web": [{"path": "/opt/centenario/qa/compose.yml", "sha256": hashlib.sha256(b"base").hexdigest()},
+                       {"path": "/opt/centenario/qa/web-o.yml", "sha256": hashlib.sha256(b"web-o").hexdigest()}]},
            "env_file": None, "services": {"api": "api", "web": "web"}, "network": "centenario-qa-lab2_pmgm_srv01_internal",
            "ports": {"api": 8080, "web": 80}, "public_version_url": "https://qa.example.test/qa-version.json",
            "override_dir": "/var/lib/pmgm-qa525-manual-cut-e5c40d3a"}
@@ -34,8 +38,11 @@ class Layout(unittest.TestCase):
             cut.load_layout(raw, "0" * 64)
 
     def test_invalid_layouts_stop(self):
-        bad = [layout_raw(project="a b"), layout_raw(project_dir="rel/path"), layout_raw(compose_files=[]),
-               layout_raw(compose_files=[{"path": "/a/../b", "sha256": "0" * 64}]),
+        bad = [layout_raw(project="a b"), layout_raw(project_dir="rel/path"), layout_raw(config_files_by_service={"api": [], "web": []}),
+               layout_raw(config_files_by_service={"api": [{"path": "/a/../b", "sha256": "0" * 64}], "web": [{"path": "/a/b", "sha256": "0" * 64}]}),
+               layout_raw(config_files_by_service={"api": [{"path": "/a/b", "sha256": "0" * 64}]}),
+               layout_raw(config_files_by_service={"api": [{"path": "/a/b", "sha256": "0" * 64}] * 2, "web": [{"path": "/a/b", "sha256": "0" * 64}]}),
+               layout_raw(config_files_by_service={"api": [{"path": "/a/b", "sha256": "0" * 64}] * 9, "web": [{"path": "/a/b", "sha256": "0" * 64}]}),
                layout_raw(services={"api": "api"}), layout_raw(ports={"api": 0, "web": 80}),
                layout_raw(public_version_url="http://x/y"), layout_raw(env_file="env"), layout_raw(extra=1),
                layout_raw(override_dir="/a//b"), b"{}", layout_raw().rstrip(b"\n"), layout_raw().replace(b":", b": ", 1)]
@@ -50,7 +57,8 @@ class Flight(unittest.TestCase):
         self.lay = cut.load_layout(raw, hashlib.sha256(raw).hexdigest())
         self.spec = {"images": IMG}
         self.calls, self.overrides = [], []
-        self.files = {"/opt/centenario/qa/compose.yml": b"base"}
+        self.files = {"/opt/centenario/qa/compose.yml": b"base", "/opt/centenario/qa/api-o.yml": b"api-o",
+                      "/opt/centenario/qa/web-o.yml": b"web-o"}
         self.ps = {"api": CID + "\n", "web": CID + "\n"}
         self.rc_up = 0
 
@@ -94,6 +102,9 @@ class Flight(unittest.TestCase):
             self.assertIn(flag, argv)
         self.assertEqual(argv[argv.index("--pull") + 1], "never")
         self.assertEqual(argv[-1], "web")
+        files = [argv[i + 1] for i, x in enumerate(argv) if x == "-f"]
+        self.assertEqual(files, ["/opt/centenario/qa/compose.yml", "/opt/centenario/qa/web-o.yml", "/var/o-web.yml"])
+        self.assertNotIn("/opt/centenario/qa/api-o.yml", argv)
         self.assertNotIn("down", argv)
         self.assertNotIn("rm", argv)
 
@@ -103,6 +114,16 @@ class Flight(unittest.TestCase):
             self.io().compose_up("api")
         self.assertEqual([c for c in self.calls if c[1] == "compose"], [])
         self.assertEqual(self.overrides, [])
+
+    def test_each_service_uses_its_own_list_and_only_its_own_pins_matter(self):
+        self.assertTrue(self.io().compose_up("api"))
+        argv = [c for c in self.calls if c[1] == "compose"][-1]
+        self.assertEqual([argv[i + 1] for i, x in enumerate(argv) if x == "-f"],
+                         ["/opt/centenario/qa/compose.yml", "/opt/centenario/qa/api-o.yml", "/var/o-api.yml"])
+        self.files["/opt/centenario/qa/web-o.yml"] = b"tampered"  # web file does not block recreating api
+        self.assertTrue(self.io().compose_up("api"))
+        with self.assertRaises(cut.Stop):
+            self.io().compose_up("web")
 
     def test_failed_compose_returns_false_not_exception(self):
         self.rc_up = 1

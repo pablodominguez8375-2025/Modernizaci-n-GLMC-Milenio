@@ -2,7 +2,7 @@
 """QA525 cut v2 - READ-ONLY host layout capture (gate P3-c).  DRAFT: NOT AUTHORISED, NOT A GO.
 
 Reads docker labels/inspect of the CURRENT api and web containers, hashes the compose files they were started from and
-writes ONE canonical record (schema qa525-cut-host-layout-v1) with O_EXCL, root 0600.  Nothing is inferred: values come from
+writes ONE canonical record (schema qa525-cut-host-layout-v2) with O_EXCL, root 0600.  Nothing is inferred: values come from
 docker's own compose labels plus explicit, regex-checked command-line arguments that the Sponsor's literal text names.
 Closed output: `CAPTURE_PASS sha256:<hex>` or `CAPTURE_STOP <CODE>`.  No network, no compose up/down, no secret read
 (env-file CONTENT is never opened), no writes other than the single output file.
@@ -17,7 +17,7 @@ import sys
 
 DOCKER = "/usr/bin/docker"
 ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"}
-SCHEMA = "qa525-cut-host-layout-v1"
+SCHEMA = "qa525-cut-host-layout-v2"
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}\Z")
 ABS = re.compile(r"/[A-Za-z0-9._/-]{1,200}\Z")
 CID = re.compile(r"[0-9a-f]{64}\Z")
@@ -101,23 +101,36 @@ def _sha_file(path):
 def capture(vals, run=_run, sha_file=_sha_file, exists=os.path.lexists):
     api = _inspect(run, vals["project"], vals["api-service"], vals["network"])
     web = _inspect(run, vals["project"], vals["web-service"], vals["network"])
-    for key in LABELS:  # api and web must come from the SAME compose project, directory, files and env-file
-        if key != "com.docker.compose.service" and api[key] != web[key]:
+    # api and web must come from the SAME compose project, directory and env-file.  Their config_files lists MAY differ
+    # (each service carries its own image overrides; ChatGPT #1095 7366819318, option C): each list is validated and
+    # hashed on its own and recorded per service; the driver uses the list of the service it recreates.
+    for key in (LABELS[0], LABELS[2], LABELS[4]):
+        if api[key] != web[key]:
             raise Stop("CAPTURE_API_WEB_DISAGREE")
-    for key in (LABELS[0], LABELS[2], LABELS[3]):
+    for key in (LABELS[0], LABELS[2]):
         if type(api[key]) is not str or not api[key]:
             raise Stop("CAPTURE_LABEL_VALUE_INVALID")
-    files = api["com.docker.compose.project.config_files"].split(",")
     env_file = api["com.docker.compose.project.environment_file"]
     pdir = api["com.docker.compose.project.working_dir"]
-    if (not ABS.fullmatch(pdir) or not 1 <= len(files) <= 8 or any(not ABS.fullmatch(f) for f in files)
-            or (env_file not in (None, "") and not ABS.fullmatch(env_file))):
+    by_service = {}
+    for name, lab in (("api", api), ("web", web)):
+        raw_files = lab["com.docker.compose.project.config_files"]
+        if type(raw_files) is not str or not raw_files:
+            raise Stop("CAPTURE_LABEL_VALUE_INVALID")
+        files = raw_files.split(",")
+        if not 1 <= len(files) <= 8 or any(not ABS.fullmatch(f) for f in files) or len(set(files)) != len(files):
+            raise Stop("CAPTURE_LABEL_VALUE_INVALID")
+        by_service[name] = files
+    if (not ABS.fullmatch(pdir) or (env_file not in (None, "") and not ABS.fullmatch(env_file))):
         raise Stop("CAPTURE_LABEL_VALUE_INVALID")
     if env_file not in (None, ""):
         if not exists(env_file):  # existence only: the content is a secret and is NEVER read
             raise Stop("CAPTURE_ENV_FILE_MISSING")
+    hashed = {}
+    for name in ("api", "web"):
+        hashed[name] = [{"path": f, "sha256": sha_file(f)} for f in by_service[name]]
     layout = {"schema": SCHEMA, "project": vals["project"], "project_dir": pdir,
-              "compose_files": [{"path": f, "sha256": sha_file(f)} for f in files],
+              "config_files_by_service": hashed,
               "env_file": env_file or None, "services": {"api": vals["api-service"], "web": vals["web-service"]},
               "network": vals["network"], "ports": {"api": int(vals["api-port"]), "web": int(vals["web-port"])},
               "public_version_url": vals["public-version-url"], "override_dir": vals["override-dir"]}

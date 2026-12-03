@@ -1371,8 +1371,8 @@ def main_cut(argv, deps=None):
 
 
 # ---- commit D1a: host layout (pinned data, never inferred) + real flight IO with closed argv --------------------
-LAYOUT_SCHEMA = "qa525-cut-host-layout-v1"
-LAYOUT_FIELDS = frozenset({"schema", "project", "project_dir", "compose_files", "env_file", "services", "network",
+LAYOUT_SCHEMA = "qa525-cut-host-layout-v2"
+LAYOUT_FIELDS = frozenset({"schema", "project", "project_dir", "config_files_by_service", "env_file", "services", "network",
                            "ports", "public_version_url", "override_dir"})
 _ABS = __import__("re").compile(r"/[A-Za-z0-9._/-]{1,200}\Z")
 _CID = __import__("re").compile(r"[0-9a-f]{64}\Z")
@@ -1395,10 +1395,12 @@ def load_layout(raw, pins_sha256):
           and type(lay["project_dir"]) is str and _ABS.fullmatch(lay["project_dir"])
           and type(lay["override_dir"]) is str and _ABS.fullmatch(lay["override_dir"])
           and (lay["env_file"] is None or (type(lay["env_file"]) is str and _ABS.fullmatch(lay["env_file"])))
-          and type(lay["compose_files"]) is list and 1 <= len(lay["compose_files"]) <= 8
-          and all(type(f) is dict and set(f) == {"path", "sha256"} and type(f["path"]) is str
-                  and _ABS.fullmatch(f["path"]) and type(f["sha256"]) is str and _HEX64.fullmatch(f["sha256"])
-                  for f in lay["compose_files"])
+          and type(lay["config_files_by_service"]) is dict and set(lay["config_files_by_service"]) == {"api", "web"}
+          and all(type(lst) is list and 1 <= len(lst) <= 8 and len({f["path"] for f in lst if type(f) is dict}) == len(lst)
+                  and all(type(f) is dict and set(f) == {"path", "sha256"} and type(f["path"]) is str
+                          and _ABS.fullmatch(f["path"]) and type(f["sha256"]) is str and _HEX64.fullmatch(f["sha256"])
+                          for f in lst)
+                  for lst in lay["config_files_by_service"].values())
           and type(lay["services"]) is dict and set(lay["services"]) == {"api", "web"}
           and all(type(v) is str and _NAME.fullmatch(v) for v in lay["services"].values())
           and type(lay["network"]) is str and _NAME.fullmatch(lay["network"])
@@ -1406,7 +1408,7 @@ def load_layout(raw, pins_sha256):
           and all(type(v) is int and not isinstance(v, bool) and 1 <= v <= 65535 for v in lay["ports"].values())
           and type(lay["public_version_url"]) is str and _URL.fullmatch(lay["public_version_url"]))
     if not ok or any(".." in x.split("/") or "//" in x for x in
-                     [lay["project_dir"], lay["override_dir"]] + [f["path"] for f in lay["compose_files"]]):
+                     [lay["project_dir"], lay["override_dir"]] + [f["path"] for lst in lay["config_files_by_service"].values() for f in lst]):
         raise Stop("CUT_LAYOUT_INVALID")
     return lay
 
@@ -1472,11 +1474,11 @@ class HostFlightIO:
             raise Stop("CUT_FLIGHT_INSPECT_INVALID")
         return st
 
-    def _verified_compose_args(self):
+    def _verified_compose_args(self, service):
         args = ["compose", "-p", self.lay["project"], "--project-directory", self.lay["project_dir"]]
         if self.lay["env_file"] is not None:
             args += ["--env-file", self.lay["env_file"]]
-        for f in self.lay["compose_files"]:
+        for f in self.lay["config_files_by_service"][service]:
             data = self.read_file(f["path"])
             if hashlib.sha256(data).hexdigest() != f["sha256"]:
                 raise Stop("CUT_FLIGHT_COMPOSE_FILE_PIN_MISMATCH")
@@ -1499,7 +1501,7 @@ class HostFlightIO:
         image = self.spec["images"][service]
         if not _HEX64.fullmatch(image[len("sha256:"):]) or not image.startswith("sha256:"):
             raise Stop("CUT_FLIGHT_IMAGE_INVALID")
-        args = self._verified_compose_args()
+        args = self._verified_compose_args(service)
         override = self.write_override(service, image)
         args += ["-f", override, "up", "-d", "--no-deps", "--no-build", "--pull", "never", "--force-recreate",
                  self.lay["services"][service]]

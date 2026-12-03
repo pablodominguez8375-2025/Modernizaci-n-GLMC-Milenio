@@ -28,6 +28,7 @@ class Capture(unittest.TestCase):
                        "com.docker.compose.project.working_dir": "/opt/centenario/qa",
                        "com.docker.compose.project.config_files": "/opt/centenario/qa/compose.yml,/opt/centenario/qa/o.yml",
                        "com.docker.compose.project.environment_file": "/opt/centenario/qa/.env"}
+        self.web_files = "/opt/centenario/qa/compose.yml,/opt/centenario/qa/web-o.yml"
         self.nets = {"centenario-qa-lab2_pmgm_srv01_internal": {}}
         self.running = True
         self.calls = []
@@ -47,6 +48,8 @@ class Capture(unittest.TestCase):
             return 0, (CID[svc] + "\n").encode()
         svc = "api" if a[-1] == CID["api"] else "web"
         labels = dict(self.labels, **{"com.docker.compose.service": svc})
+        if svc == "web":
+            labels["com.docker.compose.project.config_files"] = self.web_files
         return 0, ("%s|%s|%s" % (json.dumps(labels), json.dumps(self.running), json.dumps(self.nets))).encode()
 
     def go(self, argv=None, **over):
@@ -66,8 +69,11 @@ class Capture(unittest.TestCase):
         self.assertEqual((rc, out), (0, "CAPTURE_PASS sha256:%s\n" % hashlib.sha256(raw).hexdigest()))
         self.assertEqual(oct(os.stat(self.out).st_mode & 0o777), "0o600")
         lay = drv.load_layout(raw, hashlib.sha256(raw).hexdigest())
-        self.assertEqual([f["path"] for f in lay["compose_files"]],
+        self.assertEqual([f["path"] for f in lay["config_files_by_service"]["api"]],
                          ["/opt/centenario/qa/compose.yml", "/opt/centenario/qa/o.yml"])
+        self.assertEqual([f["path"] for f in lay["config_files_by_service"]["web"]],
+                         ["/opt/centenario/qa/compose.yml", "/opt/centenario/qa/web-o.yml"])  # lists MAY differ per service
+        self.assertEqual(lay["schema"], "qa525-cut-host-layout-v2")
         self.assertTrue(all(c[1] in ("ps", "inspect") for c in self.calls))
 
     def test_every_defect_is_a_fixed_stop_with_no_output_file(self):
@@ -81,6 +87,13 @@ class Capture(unittest.TestCase):
         self.labels["com.docker.compose.project.config_files"] = "rel/path.yml"
         cases["CAPTURE_LABEL_VALUE_INVALID"] = self.go()
         self.labels["com.docker.compose.project.config_files"] = "/opt/centenario/qa/compose.yml"
+        self.web_files = "rel/web.yml"
+        cases["CAPTURE_LABEL_VALUE_INVALID#web"] = self.go()
+        self.web_files = "/a/x.yml,/a/x.yml"
+        cases["CAPTURE_LABEL_VALUE_INVALID#dup"] = self.go()
+        self.web_files = ",".join("/a/f%d.yml" % i for i in range(9))
+        cases["CAPTURE_LABEL_VALUE_INVALID#nine"] = self.go()
+        self.web_files = "/opt/centenario/qa/compose.yml"
         cases["CAPTURE_ENV_FILE_MISSING"] = self.go(exists=lambda p: False)
         for code, (rc, out) in cases.items():
             self.assertEqual(rc, 1, code)
@@ -108,9 +121,16 @@ class Capture(unittest.TestCase):
         def disagree(argv):
             rc, out = orig(argv)
             if argv[1] == "inspect" and argv[-1] == CID["web"]:
-                out = out.replace(b"/opt/centenario/qa/compose.yml", b"/opt/centenario/qa/other.yml")
+                out = out.replace(b"/opt/centenario/qa/.env", b"/opt/centenario/qa/other.env")
             return rc, out
         self.assertEqual(self.go(run=disagree)[1], "CAPTURE_STOP CAPTURE_API_WEB_DISAGREE\n")
+
+        def other_dir(argv):
+            rc, out = orig(argv)
+            if argv[1] == "inspect" and argv[-1] == CID["web"]:
+                out = out.replace(b"/opt/centenario/qa\"", b"/opt/centenario/other\"")
+            return rc, out
+        self.assertEqual(self.go(run=other_dir)[1], "CAPTURE_STOP CAPTURE_API_WEB_DISAGREE\n")
 
     def test_root_is_required_by_default(self):
         self.assertEqual(cap.main(self.argv, {"euid": 12345, "run": self.run_fn}), 1)
