@@ -5,6 +5,7 @@ import os
 import pathlib
 import tempfile
 import unittest
+from unittest.mock import patch
 from contextlib import redirect_stdout
 
 OPS = pathlib.Path(__file__).resolve().parent.parent / "scripts/qa/operators"
@@ -147,6 +148,56 @@ class Case(unittest.TestCase):
         self.assertFalse(f.logged)
         self.assertEqual(pathlib.Path(t.name, "qa525-kc-lifespan-get-1000.json").read_text(), "old")
 
+
+    def test_backup_short_write_is_completed_before_keycloak_update(self):
+        f = Fake(ttl=300)
+        original = os.write
+        calls = []
+
+        def short_write(fd, data):
+            calls.append(len(data))
+            return original(fd, data[:3])
+
+        with patch.object(kcl.os, "write", side_effect=short_write):
+            rc, out = self.run_main(["set", "7200", "300"], f)
+        self.assertEqual(rc, 0, out)
+        self.assertGreater(len(calls), 1)
+        self.assertEqual(f.ttl, 7200)
+        p = pathlib.Path(self.dir) / "qa525-kc-lifespan-set-1000.json"
+        self.assertEqual(json.loads(p.read_text()), {"realm": "pmgm", "id": "abc-123", "accessTokenLifespan": 300, "at": 1000})
+
+    def test_incomplete_backup_stops_before_keycloak_update(self):
+        f = Fake(ttl=300)
+        original = os.write
+        calls = []
+
+        def interrupted(fd, data):
+            calls.append(len(data))
+            if len(calls) == 1:
+                return original(fd, data[:3])
+            return 0
+
+        with patch.object(kcl.os, "write", side_effect=interrupted):
+            rc, out = self.run_main(["set", "7200", "300"], f)
+        self.assertEqual((rc, out), (1, "KCL_STOP KCL_BACKUP_WRITE_INCOMPLETE\n"))
+        self.assertEqual(f.ttl, 300)
+        self.assertFalse(any("update" in c for c in f.calls))
+
+    def test_backup_fsync_failure_stops_before_keycloak_update(self):
+        f = Fake(ttl=300)
+        with patch.object(kcl.os, "fsync", side_effect=OSError("synthetic")):
+            rc, out = self.run_main(["set", "7200", "300"], f)
+        self.assertEqual((rc, out), (1, "KCL_STOP KCL_BACKUP_DURABILITY_FAILED\n"))
+        self.assertEqual(f.ttl, 300)
+        self.assertFalse(any("update" in c for c in f.calls))
+
+    def test_backup_readback_mismatch_stops_before_keycloak_update(self):
+        f = Fake(ttl=300)
+        with patch.object(kcl.os, "pread", return_value=b"altered"):
+            rc, out = self.run_main(["set", "7200", "300"], f)
+        self.assertEqual((rc, out), (1, "KCL_STOP KCL_BACKUP_READBACK_MISMATCH\n"))
+        self.assertEqual(f.ttl, 300)
+        self.assertFalse(any("update" in c for c in f.calls))
 
 if __name__ == "__main__":
     unittest.main()
