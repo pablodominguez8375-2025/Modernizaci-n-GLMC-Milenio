@@ -129,7 +129,7 @@ def write_backup(mode, rid, ttl, deps):
     directory = (deps or {}).get("backup_dir", BACKUP_DIR)
     name = "qa525-kc-lifespan-%s-%d.json" % (mode, now)
     path = os.path.join(directory, name)
-    body = json.dumps({"realm": REALM, "id": rid, "accessTokenLifespan": ttl, "at": now}, sort_keys=True).encode("ascii") + b"\n"
+    body = json.dumps({"realm": REALM, "id": rid, "accessTokenLifespan": ttl}, sort_keys=True).encode("ascii") + b"\n"
     dirfd = fd = None
     try:
         dirfd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
