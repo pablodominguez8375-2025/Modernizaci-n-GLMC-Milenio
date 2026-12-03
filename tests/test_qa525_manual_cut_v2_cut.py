@@ -154,7 +154,7 @@ class CutGates(unittest.TestCase):
         argv[6] = "e" * 64
         rc, out = self.invoke(argv, d)
         self.assertIn("CUT_EXTRA_PIN_MISMATCH", out)
-        for bad in (self.extra_raw.replace(b"qa525-cut-extra-v1", b"x"), self.extra_raw.rstrip(b"\n")):
+        for bad in (self.extra_raw.replace(b"qa525-cut-extra-v2", b"x"), self.extra_raw.rstrip(b"\n")):
             with self.assertRaises(cut.Stop):
                 cut.load_extra(bad, hashlib.sha256(bad).hexdigest())
         self.assertEqual((self.runs, self.spent()), ([], []))

@@ -30,13 +30,13 @@ MIGRATION = re.compile(r"20[0-9]{12}_[A-Za-z0-9_]+\Z")
 REQUIRED = ("20261118150000_AddWorkshopRegistryState", "20261118170000_AddWorkshopRetiredGuard",
             "20261119010000_AddWorkshopStatusTransitions", "20261119010100_AddWorkshopStatusTransitionsAppendOnly")
 HISTORY_SQL = 'SELECT "MigrationId" FROM public."__EFMigrationsHistory" ORDER BY "MigrationId" COLLATE "C"'
-EVIDENCE = ("admission", "approval", "review", "receipt", "restore")
+EVIDENCE = ("capture", "identity", "review", "receipt", "restore")
 FLAGS = ("--mode", "--stage-dir", "--project", "--pg-container", "--source-sha", "--app-archive-sha256", "--api-image-id",
          "--web-image-id", "--migrator-image-id", "--layout-src", "--layout-sha256", "--params-src", "--params-sha256",
          "--grants-src", "--grants-sha256", "--gate-src", "--gate-sha256", "--env-source", "--state-dir", "--archive-epoch", "--archive-sha256", "--evidence")
 MAX = 1 << 20
 UID = 0  # root; tests override
-EXTRA_SCHEMA = "qa525-cut-extra-v1"
+EXTRA_SCHEMA = "qa525-cut-extra-v2"
 UAT_SCHEMA = "qa525-cut-uat-spec-v1"
 UAT_CHECKS = (("api", "/health/live", 200, ["service", "status"], False), ("api", "/health/ready", 200, [], False),
               ("web", "/", 200, [], False), ("api", "/api/system/workshops", 200, [], True))

@@ -34,7 +34,7 @@ class Prepare(unittest.TestCase):
         self.w("env", b"X=1\nPMGM_QA_MIGRATOR_DB_PASSWORD=secretPass-123\n")
         os.mkdir(self.d + "/state")
         self.ev = {}
-        for n, c in (("admission", "9"), ("approval", "8"), ("review", "a"), ("receipt", "b"), ("restore", "c")):
+        for n, c in (("capture", "9"), ("identity", "8"), ("review", "a"), ("receipt", "b"), ("restore", "c")):
             raw = c.encode()
             self.w("state/" + n, raw)
             self.ev[n] = self.d + "/state/" + n
@@ -79,7 +79,7 @@ class Prepare(unittest.TestCase):
         rc, out = self.go(self.args("inventory"))
         self.assertEqual(rc, 0)
         self.assertIn("PREP_INVENTORY_PASS images_by_id=true", out)
-        self.assertIn("STATE_FILE admission 1 600 ", out)
+        self.assertIn("STATE_FILE capture 1 600 ", out)
         self.assertNotIn("secretPass", out)
 
     def test_dry_writes_nothing_and_write_creates_files_accepted_by_the_reviewed_validators(self):

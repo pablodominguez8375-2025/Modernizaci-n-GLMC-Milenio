@@ -1192,10 +1192,14 @@ def build_collab(mods, spec, pins, archive_epoch, read_evidence, verifier, fligh
 CUT_EXTRA_PATH = CUT_PLAN_PATH + ".extra"           # TO_CONFIRM_BY_COTEJO
 CUT_LAYOUT_PATH = "/root/qa525-cut-host-layout.json"  # TO_CONFIRM_BY_COTEJO
 CUT_UAT_SPEC_PATH = "/root/qa525-cut-uat-spec.json"   # TO_CONFIRM_BY_COTEJO
-EXTRA_SCHEMA = "qa525-cut-extra-v1"
+EXTRA_SCHEMA = "qa525-cut-extra-v2"
 EXTRA_FIELDS = frozenset({"schema", "layout_sha256", "uat_spec_sha256", "evidence_pins", "evidence_paths", "g6_expected",
                           "archive_epoch"})
-EVIDENCE_NAMES = ("admission", "approval", "review", "receipt", "restore")
+EVIDENCE_NAMES = ("capture", "identity", "review", "receipt", "restore")
+# The reviewed port (`make_verify_backup`) has two opaque pinned-bytes slots called "admission" and "approval".  The extra file
+# uses the REAL names of the fresh-G6 state files bound there (capture record, repository identity); they carry no admission or
+# approval semantics and are only hash-checked against their pins.  The verifier reads review/receipt/restore only.
+PORT_SLOT = {"admission": "capture", "approval": "identity", "review": "review", "receipt": "receipt", "restore": "restore"}
 
 
 def load_extra(raw, pin_sha256):
@@ -1257,12 +1261,16 @@ def host_collab(mods, spec, params, d, uid, now, extra):
     evlib = d.get("evidence_lib") or load_libs(d.get("lib_dir", G6_LIB_DIR), {G6_LIB: G6_PIN})[G6_LIB]
     clock = d.get("clock") or (lambda: _dt.datetime.now(_dt.timezone.utc))
     sleep = d.get("sleep") or _t.sleep
-    reader = make_evidence_reader_paths(extra["evidence_paths"], pt.EVIDENCE, uid, rf)
+    if set(PORT_SLOT) != set(pt.EVIDENCE):
+        raise Stop("CUT_EVIDENCE_SLOTS_DRIFT")
+    slot_paths = {slot: extra["evidence_paths"][real] for slot, real in PORT_SLOT.items()}
+    slot_pins = {slot: extra["evidence_pins"][real] for slot, real in PORT_SLOT.items()}
+    reader = make_evidence_reader_paths(slot_paths, pt.EVIDENCE, uid, rf)
     verifier = make_evidence_verifier(evlib, extra["g6_expected"], clock, spec["expires_at"])
     after = ad.expected_history_after(params["baseline_history_ids"])
     expected_104 = "sha256:" + hashlib.sha256("\n".join(after).encode("ascii")).hexdigest()
     checks = make_uat_checks(uat_spec, uat_io, token, lay["ports"])
-    return build_collab(mods, spec, extra["evidence_pins"], extra["archive_epoch"], reader, verifier, flight_io, checks,
+    return build_collab(mods, spec, slot_pins, extra["archive_epoch"], reader, verifier, flight_io, checks,
                         clock, sleep, expected_104, d.get("abort_path", A0_ABORT))
 
 

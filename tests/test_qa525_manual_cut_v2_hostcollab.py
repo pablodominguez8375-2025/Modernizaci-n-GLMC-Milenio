@@ -67,6 +67,25 @@ class HostCollab(unittest.TestCase):
         self.assertEqual(len(c["checks"]), 3)
         self.assertEqual(c["target_web_sha"], cut.SOURCE_SHA)
 
+    def test_port_slots_map_real_evidence_names_without_semantic_change(self):
+        c = self.build()
+        # the reviewed port's opaque slots "admission"/"approval" read the REAL files "capture"/"identity" (pinned bytes only)
+        self.assertEqual(cut.PORT_SLOT["admission"], "capture")
+        self.assertEqual(cut.PORT_SLOT["approval"], "identity")
+        self.assertEqual(c["read_evidence"]("admission"), b"evidence-capture")
+        self.assertEqual(c["read_evidence"]("approval"), b"evidence-identity")
+        self.assertEqual(c["evidence_pins"]["admission"], self.extra["evidence_pins"]["capture"])
+        self.assertEqual(c["evidence_pins"]["approval"], self.extra["evidence_pins"]["identity"])
+        for real in ("capture", "identity"):  # real names are not valid slot names: no alias leaks
+            with self.assertRaises(cut.Stop):
+                c["read_evidence"](real)
+        self.assertEqual(set(cut.PORT_SLOT), set(self.mods["qa525-vnext-schema-cut-ports.py"].EVIDENCE))
+        old = dict(self.extra, evidence_pins={("admission" if n == "capture" else "approval" if n == "identity" else n): v
+                                              for n, v in self.extra["evidence_pins"].items()})
+        raw = json.dumps(old, sort_keys=True, separators=(",", ":")).encode("ascii") + b"\n"
+        with self.assertRaises(cut.Stop):  # the old names are rejected by the schema
+            cut.load_extra(raw, hashlib.sha256(raw).hexdigest())
+
     def test_expected_104_matches_adapter_history(self):
         c = self.build()
         after = self.mods["qa525-vnext-schema-adapter.py"].expected_history_after(self.params["baseline_history_ids"])
