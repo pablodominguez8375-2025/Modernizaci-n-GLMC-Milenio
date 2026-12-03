@@ -77,7 +77,7 @@ class Case(unittest.TestCase):
         self.assertEqual(self.files, ["qa525-kc-lifespan-get-1000.json"])
         p = pathlib.Path(self.dir) / self.files[0]
         self.assertEqual(oct(p.stat().st_mode & 0o7777), "0o600")
-        self.assertEqual(json.loads(p.read_text()), {"realm": "pmgm", "id": "abc-123", "accessTokenLifespan": 300, "at": 1000})
+        self.assertEqual(json.loads(p.read_text()), {"realm": "pmgm", "id": "abc-123", "accessTokenLifespan": 300})
         self.assertFalse(f.logged)
         self.assertFalse(any("update" in c for c in f.calls))
 
@@ -164,7 +164,7 @@ class Case(unittest.TestCase):
         self.assertGreater(len(calls), 1)
         self.assertEqual(f.ttl, 7200)
         p = pathlib.Path(self.dir) / "qa525-kc-lifespan-set-1000.json"
-        self.assertEqual(json.loads(p.read_text()), {"realm": "pmgm", "id": "abc-123", "accessTokenLifespan": 300, "at": 1000})
+        self.assertEqual(json.loads(p.read_text()), {"realm": "pmgm", "id": "abc-123", "accessTokenLifespan": 300})
 
     def test_incomplete_backup_stops_before_keycloak_update(self):
         f = Fake(ttl=300)
