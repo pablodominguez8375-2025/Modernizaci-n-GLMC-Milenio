@@ -133,7 +133,7 @@ def write_backup(mode, rid, ttl, deps):
     dirfd = fd = None
     try:
         dirfd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
-        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=dirfd)
+        fd = os.open(name, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=dirfd)
         os.fchmod(fd, 0o600)
         _write_all(fd, body)
         os.fsync(fd)
@@ -145,6 +145,8 @@ def write_backup(mode, rid, ttl, deps):
         os.fsync(dirfd)
     except Stop:
         raise
+    except FileExistsError:
+        raise Stop("KCL_BACKUP_EXISTS_OR_UNWRITABLE") from None
     except OSError:
         raise Stop("KCL_BACKUP_DURABILITY_FAILED") from None
     finally:
