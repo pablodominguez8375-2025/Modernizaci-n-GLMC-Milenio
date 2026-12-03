@@ -94,7 +94,7 @@ class Chain(unittest.TestCase):
         self.assertEqual(out_of(bd.main, ["manifest", self.d + "/stage", self.d + "/stage/manifest.json"])[0], 0)
         msha = hashlib.sha256(pathlib.Path(self.d + "/stage/manifest.json").read_bytes()).hexdigest()
         rc, out = out_of(inst.main, ["--stage", self.d + "/stage", "--manifest-sha256", msha], os.geteuid(), self.dest)
-        self.assertEqual((rc, out), (0, "INSTALL_PASS 10\n"))
+        self.assertEqual((rc, out), (0, "INSTALL_PASS 9\n"))
         installed = pathlib.Path(self.dest["layout.json"]).read_bytes()
         self.assertEqual(hashlib.sha256(installed).hexdigest(), extra["layout_sha256"])
         self.assertEqual(drv.load_layout(installed, extra["layout_sha256"])["ports"], {"api": 8080, "web": 80})
@@ -103,8 +103,11 @@ class Chain(unittest.TestCase):
         pairs = {"plan": drv.CUT_PLAN_PATH, "plan.pins": drv.CUT_PLAN_PATH + ".pins", "plan.extra": drv.CUT_EXTRA_PATH,
                  "grants.sh": drv.CUT_GRANTS_SCRIPT_PATH, "postgate.sql": drv.CUT_GATE_SQL_PATH,
                  "migrator.env": drv.CUT_MIGRATOR_ENV, "grants.env": drv.CUT_GRANTS_ENV, "layout.json": drv.CUT_LAYOUT_PATH,
-                 "uat-spec.json": drv.CUT_UAT_SPEC_PATH, "uat-credential": drv.A0_UAT}
+                 "uat-spec.json": drv.CUT_UAT_SPEC_PATH}
         self.assertEqual(set(pairs), set(inst.DEST))
+        # the credential is minted last by its own script, never staged: its mint target must be the driver's A0_UAT path
+        mint = (pathlib.Path(__file__).resolve().parent.parent / "scripts/qa/qa525-uat-credential-mint.py").read_text()
+        self.assertIn('TARGET = "%s"' % drv.A0_UAT, mint)
         for name, path in pairs.items():
             self.assertEqual(inst.DEST[name], path, name)
 

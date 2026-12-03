@@ -3,7 +3,7 @@
 
   extra    <input.json> <out>   canonical `qa525-cut-extra-v1` bytes (sorted keys, compact, ASCII, trailing LF); re-validated by the
                                  driver's own `load_extra`; prints `BUILD_PASS sha256:<hex>`.
-  manifest <stage-dir> <out>    `qa525-cut-install-files-v1` manifest (name, sha256, size) of the ten staged files, validated by the
+  manifest <stage-dir> <out>    `qa525-cut-install-files-v2` manifest (name, sha256, size) of the nine staged files, validated by the
                                  installer's own `load_manifest`; prints `BUILD_PASS sha256:<hex>`.
 Never touches a host: pure functions over local bytes, `out` is created O_EXCL.  Output: `BUILD_PASS ...` or `BUILD_STOP <CODE>`.
 """

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """QA525 cut v2 - pinned FILE installer (gate P3-d).  DRAFT: NOT AUTHORISED, NOT A GO.
 
-Installs ONLY the fixed set of cut data files (plan, pins, extra, grants script, gate SQL, env files, layout, UAT spec,
-UAT credential) from a staging dir into their fixed absolute destinations: root, 0600, nlink 1, O_EXCL, never overwrite, never delete.
+Installs ONLY the fixed set of nine cut data files (plan, pins, extra, grants script, gate SQL, env files, layout, UAT spec)
+from a staging dir into their fixed absolute destinations: root, 0600, nlink 1, O_EXCL, never overwrite, never delete.  The UAT credential (/root/.qa525-uat-credential) is deliberately NOT here: it must be minted LAST
+(after the Keycloak lifespan raise) by qa525-uat-credential-mint.py, which writes the final path itself.
 Everything is verified BEFORE the first write (manifest hash == --manifest-sha256; each source regular, root, 0600, 1 link, no symlink,
 size+sha256 == manifest; each destination ABSENT and its parent a root-owned real dir).  A mid-way failure renames the files this run
 created to `<dst>.install-failed` (no delete) and stops.  Output: `INSTALL_PASS <n>` or `INSTALL_STOP <CODE>`.  Never opens a socket,
@@ -15,7 +16,7 @@ import re
 import stat
 import sys
 
-SCHEMA = "qa525-cut-install-files-v1"
+SCHEMA = "qa525-cut-install-files-v2"
 DEST = {
     "plan": "/root/qa525-schema-cut-plan.json",
     "plan.pins": "/root/qa525-schema-cut-plan.json.pins",
@@ -26,7 +27,6 @@ DEST = {
     "grants.env": "/root/.qa525-cut-grants.env",
     "layout.json": "/root/qa525-cut-host-layout.json",
     "uat-spec.json": "/root/qa525-cut-uat-spec.json",
-    "uat-credential": "/root/.qa525-uat-credential",
 }
 MAX = 1 << 20
 HEX = re.compile(r"[0-9a-f]{64}\Z")
@@ -80,7 +80,7 @@ def load_manifest(stage, want_sha, uid):
                 or type(f["size"]) is not int or isinstance(f["size"], bool) or not 0 < f["size"] <= MAX):
             raise Stop("INSTALL_MANIFEST_INVALID")
         seen.add(f["name"])
-    if seen != set(DEST):  # all ten, no more, no fewer: partial installs would hide a missing pin
+    if seen != set(DEST):  # all nine, no more, no fewer: partial installs would hide a missing pin
         raise Stop("INSTALL_MANIFEST_INCOMPLETE")
     return m["files"]
 

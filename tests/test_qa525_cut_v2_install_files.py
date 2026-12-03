@@ -50,8 +50,8 @@ class Install(unittest.TestCase):
             rc = inst.main(["--stage", self.stage, "--manifest-sha256", sha or self.msha], self.uid, self.dest)
         return rc, buf.getvalue()
 
-    def test_pass_installs_all_ten_0600_exclusive(self):
-        self.assertEqual(self.run_main(), (0, "INSTALL_PASS 10\n"))
+    def test_pass_installs_all_nine_0600_exclusive(self):
+        self.assertEqual(self.run_main(), (0, "INSTALL_PASS 9\n"))
         for n, p in self.dest.items():
             self.assertEqual(open(p, "rb").read(), ("content-" + n).encode())
             self.assertEqual(os.stat(p).st_mode & 0o7777, 0o600)
@@ -83,10 +83,10 @@ class Install(unittest.TestCase):
         self.assertEqual(os.listdir(self.dst), [])
 
     def test_existing_destination_blocks_everything(self):
-        w(self.dest["uat-credential"], b"old")
+        w(self.dest["plan"], b"old")
         self.assertEqual(self.run_main()[1], "INSTALL_STOP INSTALL_DEST_EXISTS\n")
-        self.assertEqual(os.listdir(self.dst), ["uat-credential"])
-        self.assertEqual(open(self.dest["uat-credential"], "rb").read(), b"old")
+        self.assertEqual(os.listdir(self.dst), ["plan"])
+        self.assertEqual(open(self.dest["plan"], "rb").read(), b"old")
 
     def test_unsafe_parent_and_args(self):
         os.chmod(self.dst, 0o777)
