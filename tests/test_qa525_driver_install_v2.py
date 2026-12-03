@@ -49,13 +49,17 @@ class V2(unittest.TestCase):
             w(self.base + "/lib/" + n, d)
         self.g6 = b"g6-driver-bytes"
         w(self.base + "/" + di.G6_DRIVER_NAME, self.g6)
+        self.old = b"superseded-driver-bytes"
+        w(self.base + "/" + di.SUPERSEDED_NAME, self.old)
         self.ev, self.drv = b"evidence-lib", b"v2-driver"
-        saved = (di.LIBS, di.BLOBS, di.G6_DRIVER, di._hook)
+        saved = (di.LIBS, di.BLOBS, di.G6_DRIVER, di._hook, di.SUPERSEDED)
         di.LIBS = {n: hashlib.sha256(d).hexdigest() for n, d in self.libs.items()}
         di.BLOBS = {di.EVIDENCE_NAME: entry(self.ev), di.V2_NAME: entry(self.drv)}
         di.G6_DRIVER = (hashlib.sha256(self.g6).hexdigest(), len(self.g6))
+        di.SUPERSEDED = (hashlib.sha256(self.old).hexdigest(), len(self.old))
         self.addCleanup(lambda: (setattr(di, "LIBS", saved[0]), setattr(di, "BLOBS", saved[1]),
-                                 setattr(di, "G6_DRIVER", saved[2]), setattr(di, "_hook", saved[3])))
+                                 setattr(di, "G6_DRIVER", saved[2]), setattr(di, "_hook", saved[3]),
+                                 setattr(di, "SUPERSEDED", saved[4])))
         self.uid = os.geteuid()
 
     def run_mode(self, *a):
@@ -80,7 +84,7 @@ class V2(unittest.TestCase):
         self.assertEqual(oct(os.stat(self.base + "/" + di.V2_NAME).st_mode & 0o7777), "0o644")
         self.assertEqual(self.run_mode("apply", b)[1], "V2DI_STOP BASE_LISTING_UNEXPECTED\n")
         self.assertEqual(self.run_mode("rollback", b)[0], 0)
-        self.assertEqual(sorted(os.listdir(self.base)), sorted([di.G6_DRIVER_NAME, "lib", di.V2_NAME + di.SUFFIX_RB]))
+        self.assertEqual(sorted(os.listdir(self.base)), sorted([di.G6_DRIVER_NAME, di.SUPERSEDED_NAME, "lib", di.V2_NAME + di.SUFFIX_RB]))
         self.assertEqual(open(self.base + "/" + di.G6_DRIVER_NAME, "rb").read(), self.g6)
 
     def test_bind_mismatch_and_args(self):
@@ -104,7 +108,23 @@ class V2(unittest.TestCase):
         w(self.base + "/stray", b"x")
         self.assertEqual(self.run_mode("preflight")[1], "V2DI_STOP BASE_LISTING_UNEXPECTED\n")
         os.remove(self.base + "/stray")
-        self.assertEqual(sorted(os.listdir(self.base)), sorted([di.G6_DRIVER_NAME, "lib"]))
+        self.assertEqual(sorted(os.listdir(self.base)), sorted([di.G6_DRIVER_NAME, di.SUPERSEDED_NAME, "lib"]))
+
+    def test_superseded_driver_is_pinned_and_required(self):
+        w(self.base + "/" + di.SUPERSEDED_NAME, b"x" * len(self.old))
+        self.assertEqual(self.run_mode("preflight")[1], "V2DI_STOP SUPERSEDED_HASH_MISMATCH\n")
+        w(self.base + "/" + di.SUPERSEDED_NAME, b"short")
+        self.assertEqual(self.run_mode("preflight")[1], "V2DI_STOP INSTALLED_STATE_UNEXPECTED\n")
+        os.remove(self.base + "/" + di.SUPERSEDED_NAME)
+        self.assertEqual(self.run_mode("preflight")[1], "V2DI_STOP BASE_LISTING_UNEXPECTED\n")
+        w(self.base + "/" + di.SUPERSEDED_NAME, self.old)
+        self.assertEqual(self.run_mode("preflight")[0], 0)
+        self.assertEqual(open(self.base + "/" + di.SUPERSEDED_NAME, "rb").read(), self.old)
+
+    def test_real_installer_pins_the_recorded_upgrade_listing(self):
+        gen = load("divgen2", "qa525-driver-install-v2.py")
+        self.assertEqual(gen.SUPERSEDED_NAME, "qa525-manual-cut-e5c40d3a.py.superseded-c9cd98c7")
+        self.assertEqual(gen.SUPERSEDED, ("c9cd98c7d2d0ab588655550e8a841f01f65f1887673ff585e7f6ad5221e91962", 51347))
 
     def test_fault_after_evidence_renames_never_deletes(self):
         b = self.bind()

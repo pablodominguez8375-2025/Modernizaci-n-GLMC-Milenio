@@ -26,6 +26,10 @@ LIB = "lib"
 G6_DRIVER_NAME = "qa525-manual-cut-e5c40d3a.py"
 G6_DRIVER = ("0ff26bf6c0637e9ea45e05086ba7744395c090aee3030d45018983e03f1fdccb", 52675)  # installed by DRIVER-INSTALL, never touched
 V2_NAME = "qa525-manual-cut-e5c40d3a-v2.py"
+# The G6 DRIVER-INSTALL UPGRADE (#525 7231309375) preserved the previous driver next to the new one; the base therefore holds exactly
+# {lib, G6 driver, this superseded copy}.  It is pinned by name, size and hash and is never touched.
+SUPERSEDED_NAME = G6_DRIVER_NAME + ".superseded-c9cd98c7"
+SUPERSEDED = ("c9cd98c7d2d0ab588655550e8a841f01f65f1887673ff585e7f6ad5221e91962", 51347)
 EVIDENCE_NAME = "qa525-vnext-g6-v2-evidence.py"
 SUFFIX_RB = ".rolledback-20261201"
 SUFFIX_FAIL = ".apply-failed-20261201"
@@ -1859,7 +1863,7 @@ def _state(opt_parent, uid, expect_v2):
         lfd = _open_dir(bfd, LIB, 0o755, uid, "LIB_STATE_UNEXPECTED", exact=False)
         base_names = sorted(os.listdir(bfd))
         lib_names = sorted(os.listdir(lfd))
-        want_base = [LIB, G6_DRIVER_NAME] + ([V2_NAME] if expect_v2 else [])
+        want_base = [LIB, G6_DRIVER_NAME, SUPERSEDED_NAME] + ([V2_NAME] if expect_v2 else [])
         want_lib = sorted(list(LIBS) + ([EVIDENCE_NAME] if expect_v2 else []))
         if base_names != sorted(want_base):
             raise Stop("BASE_LISTING_UNEXPECTED")
@@ -1871,6 +1875,9 @@ def _state(opt_parent, uid, expect_v2):
         g6 = _read_regular(bfd, G6_DRIVER_NAME, uid, G6_DRIVER[1])
         if hashlib.sha256(g6).hexdigest() != G6_DRIVER[0]:
             raise Stop("G6_DRIVER_HASH_MISMATCH")
+        old = _read_regular(bfd, SUPERSEDED_NAME, uid, SUPERSEDED[1])
+        if hashlib.sha256(old).hexdigest() != SUPERSEDED[0]:
+            raise Stop("SUPERSEDED_HASH_MISMATCH")
         if expect_v2:
             for dfd, n in ((lfd, EVIDENCE_NAME), (bfd, V2_NAME)):
                 want = blob(n)
