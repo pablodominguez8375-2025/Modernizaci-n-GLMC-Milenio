@@ -23,6 +23,18 @@ class T(unittest.TestCase):
                    dict(gate="NOPE"), dict(gate="CUT", cut_values=dict(CUT, epoch_to=CUT["epoch_from"]+901)),
                    dict(gate="CUT", cut_values=dict(CUT, plan_sha="f"*64)), dict(gate="CUT", cut_values=dict(CUT, go_name="go-cut-00000000.json"))):
             with self.assertRaises(g.BuildError): g.build(**kw)
+    def test_reloj_cut_matches_its_template_via_the_text_verifier(self):
+        import subprocess, sys
+        d = tempfile.mkdtemp(); o = os.path.join(d, "r.txt")
+        self.assertEqual(g.main(["RELOJ", "--opsha", "e"*64, "--dictamen", "7410627057", "--out", o]), 0)
+        v = pathlib.Path(__file__).resolve().parents[1] / "scripts/qa/operators/qa525-gate-text-verify.py"
+        tpl = pathlib.Path(__file__).resolve().parents[1] / "docs/qa/templates/CUT-RELOJ.tpl"
+        r = subprocess.run([sys.executable, "-I", str(v), str(tpl), o], capture_output=True, text=True)
+        self.assertTrue(r.stdout.startswith("TEXT_PASS"), r.stdout + r.stderr)
+        text = open(o).read()
+        self.assertIn("date -u +%s", text); self.assertNotIn("FIN-CMD", text)
+        self.assertEqual(g.main(["RELOJ", "--opsha", "zz", "--dictamen", "7410627057", "--out", o + "2"]), 1)
+
     def test_cli_exclusive(self):
         d = tempfile.mkdtemp(); o = os.path.join(d, "a.txt")
         self.assertEqual(g.main(["A0-V3", "--out", o]), 0)

@@ -4,7 +4,7 @@ sin backticks ni salto final) de los gates INSTALL-V3, A0-V3, OPSHA, MINT y CORT
 Los hashes y tamanos de los archivos del repo se CALCULAN de la copia local (no se teclean); los pines fijos (driver, pins, GO installer)
 son constantes revisadas.  El texto NO es una autorizacion: la da el Sponsor al pegarlo, tras cotejo (cmp+sha256) y registro.
 Usage: qa525-v3-gate-texts-build.py GATE --commit SHA40 [--dictamen ID] [--operator-user U] [--cut-json FILE] --out FILE
-  GATE in INSTALL-V3 | A0-V3 | OPSHA | MINT | CUT ;  --cut-json = valores del GO (ver CUT_KEYS).
+  GATE in INSTALL-V3 | A0-V3 | OPSHA | MINT | RELOJ | CUTINT | CUT ;  --cut-json = valores del GO (ver CUT_KEYS).
 """
 import argparse
 import hashlib
@@ -145,6 +145,57 @@ def mint(operator_user):
         % (CRED, operator_user, p, n, s, STAT, p, p, n, s, WRAP, p, s, operator_user, WRAP, p, s, operator_user, CRED, STAT, CRED))
 
 
+def reloj(opsha, dictamen):
+    """RELOJ-CUT: the read-only clock gate for the cut GO, built from docs/qa/templates/CUT-RELOJ.tpl (single source; verified by
+    qa525-gate-text-verify.py).  Tokens: OPSHA (64 hex) and DICTAMEN (comment id of the OPSHA-V3 review)."""
+    need(opsha and HEX64.fullmatch(opsha) is not None, "OPSHA_INVALID")
+    need(type(dictamen) is int and 10**8 <= dictamen < 10**12, "DICTAMEN_REQUIRED")
+    tpl = (OPS.parent.parent.parent / "docs/qa/templates/CUT-RELOJ.tpl").read_text()
+    out = re.sub(r"<<OPSHA:[^>]*>>", opsha, tpl, count=1)
+    return re.sub(r"<<DICTAMEN:[^>]*>>", str(dictamen), out, count=1)
+
+
+def cutint():
+    """CUTINT: ONE literal for clock read + GO build/sign (Termux) + exclusive transfer + GO install + the cut.  It contains NO value that
+    exists only at run time (epoch, nonce, GO/signature hashes and sizes): those are named placeholders, computed by the commands
+    themselves, and the glmdch-side commands must show Termux and glmdch values identical before anything mutating runs.  Because the text
+    is fixed, its own sha256 (the --authorization-sha256 argument) is known in advance and ChatGPT can dictaminate it BEFORE the run."""
+    gi, gis = GO_INSTALL
+    op = "e0d4b92928a53e5d17c97ff6658b58704b57c6a8425a2aa83a351fab88d7d657"
+    extra = "89a68ba673e1a59aa51142e298fb8566fc9ee84a8566e05226c8225b26389a4a"
+    plan = "sha256:7789e0317bfee162570d640e6c2a9f89b0ea20b3e3fc6e3c814699ec8e01f040"
+    gb = ("qa525-cut-go-build-b.py", "aee7f39f31f45d8dcad082287b1150f9085598859c0826c85d9abc1a7a221089")
+    return (
+        "Autorizo, en glmdch y en mi Termux, G6 CORTE-V3 INTEGRADO (dictamen de ChatGPT registrado en #1099 ANTES de que yo pegue esta autorizacion; regla fija del Sponsor: sin micro entregas, "
+        "un solo gate para reloj, GO, transferencia, instalacion del GO y corte), UNA ejecucion del corte manual supervisado de e5c40d3a con el driver v3 "
+        "ya instalado (%s, sha256 %s), con plan_sha256 %s, extra_sha256 %s y op_sha256 %s, pins %s y la credencial UAT vigente recien creada por MINT-V3; "
+        "efectos autorizados, y SOLO estos: (a) UNA lectura del reloj de glmdch por ssh (date -u +%%s, sin sudo); (b) en mi Termux, construir con el constructor "
+        "%s (sha256 %s, ya descargado y verificado) y firmar con mi clave OPS (ssh-keygen -Y sign, namespace qa525-go-cut-v1@pmgm) UN unico GO de comando cut "
+        "ligado a op_sha256 %s y al driver %s, con TTL de 900 s y nonce aleatorio de 32 hex generado por el constructor, nombre fijo qa525-go-cut-20261204.json "
+        "y su firma .sig; (c) transferir esos dos archivos a /home/soporte con creacion exclusiva; (d) instalarlos como root 0600 en %s con %s (sha256 %s); "
+        "(e) el corte que describe el driver (esquema EF 100->104 con el migrador pinado, grants del plan, reemplazo de API y WEB por las imagenes del plan y "
+        "verificacion UAT de solo lectura). Valores que SOLO existen al ejecutar y no pueden estar en este texto: EPOCH (reloj de glmdch), NONCE, GO_SIZE, "
+        "GO_SHA, SIG_SIZE, SIG_SHA; los calculan los propios comandos, Claude los copia sin alterarlos desde la salida de Termux a los comandos de glmdch, y el "
+        "primer comando de glmdch debe mostrar stat y sha256 identicos a los de Termux y un date -u +%%s menor que EPOCH + 600; si no, STOP sin ejecutar nada "
+        "mas y el GO se descarta (un GO nuevo exige autorizacion nueva). Orden, de a un bloque y un unico intento por paso mutante: "
+        "(1) En Termux, en un bloque encadenado con &&: leer EPOCH por ssh, construir el GO con --op-sha256 %s --driver-sha256 %s --host-epoch EPOCH --ttl 900 "
+        "--out qa525-go-cut-20261204.json, firmarlo con ssh-keygen -Y sign -f ~/.ssh/qa525-ops -n qa525-go-cut-v1@pmgm, y mostrar sha256sum y wc -c de ambos archivos. "
+        "(2) En Termux, UNA transferencia exclusiva por archivo (falla si existe): ssh -p 22107 soporte@sistema.granlogiamixta.cl 'set -C; cat > /home/soporte/<NOMBRE>' < <NOMBRE>, "
+        "para qa525-go-cut-20261204.json y qa525-go-cut-20261204.json.sig. "
+        "(3) En glmdch, sin sudo: stat -c '%%F %%U %%a %%s %%h %%n', sha256sum de ambos archivos y de %s, y date -u +%%s. "
+        "(4) Tras sudo -v mio, UN unico intento: sudo %s %s %s install /home/soporte/qa525-go-cut-20261204.json GO_SHA /home/soporte/qa525-go-cut-20261204.json.sig SIG_SHA ; "
+        "salida esperada G6GI_INSTALLED=2. "
+        "(5) Con la misma sesion sudo, UN unico intento: sudo %s %s %s --cut --authorization-sha256 <HASH_DE_ESTE_TEXTO> --pins-sha256 %s --extra-sha256 %s "
+        "--go %s/qa525-go-cut-20261204.json --go-sig %s/qa525-go-cut-20261204.json.sig ; salida esperada QA525_MANUAL_CUT=PASS UAT_PASS. "
+        "(6) sudo -k inmediatamente despues. <HASH_DE_ESTE_TEXTO> es el sha256 del archivo de esta autorizacion, que Claude entrega junto con el comando del paso (5). "
+        "Cualquier QA525_MANUAL_CUT=STOP <CODIGO>, G6GI_STOP, AssertionError o divergencia cierra la operacion sin reintento: no se repite el corte, no se reutiliza el "
+        "nonce ni esta autorizacion, no se ejecuta migrator, down, compose ni limpieza a mano, y se actua solo segun el runbook de STOP con autorizacion nueva. "
+        "Este gate no autoriza restaurar el lifespan de Keycloak, borrar la credencial UAT, P6 a P11, APPLY de datos, merge ni despliegue; QA_DEPLOY sigue NO_GO. "
+        "Pego las salidas integras, que no contienen secretos"
+        % (V3, V3_SHA, plan, extra, op, PINS, gb[0], gb[1], op, V3_SHA, GO_DIR, gi, gis,
+           op, V3_SHA, gi, WRAP, gi, gis, WRAP, V3, V3_SHA, PINS, extra, GO_DIR, GO_DIR))
+
+
 def cut(v):
     need(set(v) == set(CUT_KEYS), "CUT_JSON_KEYS")
     for k in ("go_sha", "sig_sha", "op_sha", "extra_sha", "plan_sha"):
@@ -190,11 +241,12 @@ def _mark_command_ends(text):
     (e.g. a trailing ' .' would become an argument).  The marker FIN-CMD is NOT part of the command."""
     out = re.sub(r" ; (?=(?:debe |salida |\d+ bytes|cualquier ))", " FIN-CMD ; ", text)
     out = re.sub(r" \. (?=\(\d\) )", " FIN-CMD. ", out)
-    need(out != text and " FIN-CMD" in out or text.startswith("Autorizo, en glmdch, G6 CORTE-V3"), "FIN_CMD_MARKS_MISSING")
+    need(out != text and " FIN-CMD" in out or text.startswith(("Autorizo, en glmdch, G6 CORTE-V3", "Autorizo, en glmdch y en mi Termux, G6 CORTE-V3 INTEGRADO", "Autorizo, en glmdch, UNA lectura de solo lectura del reloj")),
+         "FIN_CMD_MARKS_MISSING")
     return out.rstrip() + ". La marca FIN-CMD delimita el fin de cada comando y no forma parte de el" if " FIN-CMD" in out else out
 
 
-def build(gate, commit=None, dictamen=None, operator_user=None, cut_values=None):
+def build(gate, commit=None, dictamen=None, operator_user=None, cut_values=None, opsha_hash=None):
     if gate in ("INSTALL-V3", "OPSHA"):
         need(commit and re.fullmatch(r"[0-9a-f]{40}", commit), "COMMIT_INVALID")
     if gate == "INSTALL-V3":
@@ -206,6 +258,10 @@ def build(gate, commit=None, dictamen=None, operator_user=None, cut_values=None)
         text = opsha(commit)
     elif gate == "MINT":
         text = mint(operator_user)
+    elif gate == "RELOJ":
+        text = reloj(opsha_hash, dictamen)
+    elif gate == "CUTINT":
+        text = cutint()
     elif gate == "CUT":
         text = cut(cut_values or {})
     else:
@@ -221,12 +277,13 @@ def main(argv=None):
     ap.add_argument("--commit")
     ap.add_argument("--dictamen", type=int)
     ap.add_argument("--operator-user")
+    ap.add_argument("--opsha")
     ap.add_argument("--cut-json")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     try:
         values = json.load(open(a.cut_json)) if a.cut_json else None
-        text = build(a.gate, a.commit, a.dictamen, a.operator_user, values)
+        text = build(a.gate, a.commit, a.dictamen, a.operator_user, values, a.opsha)
     except BuildError as exc:
         sys.stdout.write("QA525_V3_GATE_TEXT=STOP %s\n" % exc)
         return 1
