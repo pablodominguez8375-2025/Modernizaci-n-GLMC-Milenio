@@ -12,6 +12,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import sys
 
 COMMAND = "cut"
@@ -135,7 +136,7 @@ def main(argv=None):
         sys.stdout.write("QA525_CUT_GO=STOP GO_WRITE_FAILED\n")
         return 1
     sys.stdout.write("QA525_CUT_GO_FILE=%s\nQA525_CUT_GO_EXPIRES_AT=%d\nQA525_CUT_GO_SIGN=ssh-keygen -Y sign -f <OPS_KEY> -n %s %s\n"
-                     % (path, go["expires_at"], NAMESPACE, path))
+                     % (path, go["expires_at"], NAMESPACE, shlex.quote(os.path.abspath(path))))
     return 0
 
 
