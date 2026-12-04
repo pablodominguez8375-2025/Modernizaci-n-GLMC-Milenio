@@ -548,6 +548,53 @@ def _file_mode_ok(path, mode, uid=0):
             and stat.S_IMODE(st.st_mode) == mode)
 
 
+def _a0_locks_free_readonly(lock_paths, uid=0, proc_path="/proc/locks"):
+    """Read a bounded /proc/locks snapshot; inspect lockfile metadata without acquiring any lock."""
+    targets = set()
+    for path in lock_paths:
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+        except OSError:
+            raise Stop("A0_LOCK_FILE_UNREADABLE") from None
+        try:
+            st = os.fstat(fd)
+            if (not stat.S_ISREG(st.st_mode) or st.st_uid != uid or st.st_nlink != 1
+                    or st.st_mode & 0o077):
+                raise Stop("A0_LOCK_FILE_UNSAFE")
+            targets.add("%02x:%02x:%d" % (os.major(st.st_dev), os.minor(st.st_dev), st.st_ino))
+        finally:
+            os.close(fd)
+    try:
+        fd = os.open(proc_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError:
+        raise Stop("A0_PROC_LOCKS_UNREADABLE") from None
+    try:
+        chunks = []
+        total = 0
+        while True:
+            block = os.read(fd, (1 << 20) + 1)
+            if not block:
+                break
+            total += len(block)
+            if total > (1 << 20):
+                raise Stop("A0_PROC_LOCKS_TOO_LARGE")
+            chunks.append(block)
+    finally:
+        os.close(fd)
+    try:
+        lines = b"".join(chunks).decode("ascii").splitlines()
+    except UnicodeDecodeError:
+        raise Stop("A0_PROC_LOCKS_FORMAT") from None
+    key_re = __import__("re").compile(r"[0-9a-fA-F]{2,}:[0-9a-fA-F]{2,}:[0-9]+\\Z")
+    for line in lines:
+        fields = line.split()
+        if len(fields) < 6:
+            raise Stop("A0_PROC_LOCKS_FORMAT")
+        if targets.intersection(x.lower() for x in fields if key_re.fullmatch(x)):
+            raise Stop("A0_LOCK_BUSY")
+    return True
+
+
 def a0_report(run, mods, spec, params, driver_sha256, lock_paths=LOCKS, uid=0, fs=None):
     """`run(argv)->(rc, bytes)` for the FIXED A0_ARGV table only; docker ones go through the closed runner.
     Returns {check: 'PASS'|'STOP:<code>'} plus an `overall`.  Never raises for a failed check; no host text echoed."""
@@ -567,9 +614,7 @@ def a0_report(run, mods, spec, params, driver_sha256, lock_paths=LOCKS, uid=0, f
     check("libs_pinned", lambda: all(m is not None for m in mods.values()) and len(mods) == len(LIB_PINS))
 
     def locks_free():
-        with Plane(lock_paths) as probe:
-            probe.assert_held()
-        return True
+        return _a0_locks_free_readonly(lock_paths, uid)
     check("locks_free", locks_free)
 
     def timer_inactive():
