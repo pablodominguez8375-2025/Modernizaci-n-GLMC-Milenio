@@ -8,8 +8,8 @@ Host-side, root, run with the hash-verified exec wrapper.  Talks to Keycloak ONL
   set NEW EXPECT_PREV            interactive login; reads the realm; STOPs unless the current value == EXPECT_PREV; writes the backup;
                                  updates ONLY accessTokenLifespan=NEW; independent re-read must equal NEW.
 Authentication: the Sponsor types the admin USER NAME and, inside kcadm's own prompt on the terminal, the PASSWORD.  The password never
-touches this process, argv, env, files or stdout.  The kcadm session file is a fixed container path and is always truncated afterwards
-(`config truncate`), then proven logged out.
+touches this process, argv, env, files or stdout.  The kcadm session file is a fixed container path and is always deleted afterwards
+(`rm -f` inside the container), then proven absent and logged out.
 Output: fixed `KCL_*` lines only (no JSON, no kcadm stdout, no token, no password).  Any problem => `KCL_STOP <CODE>`.
 Backup: /root/qa525-kc-lifespan-<mode>-<epoch>.json root 0600 O_EXCL with ONLY {realm, id, accessTokenLifespan, at}.
 Never deletes anything on the host; never touches any other realm field, client, user or credential.
@@ -158,10 +158,12 @@ def write_backup(mode, rid, ttl, deps):
 
 
 def logout(deps):
-    """Always: truncate the kcadm session file, then prove a read now fails (logged out)."""
-    rc, _ = _kcadm(["config", "truncate", "--config", CFG], True, deps)
-    rc2, _ = _kcadm(["get", "realms/" + REALM, "--config", CFG, "--fields", "realm"], True, deps)
-    return rc == 0 and rc2 != 0
+    """Always: delete the kcadm session file inside the container (this Keycloak's kcadm has no `config truncate`),
+    then prove it is gone and that a read now fails (logged out)."""
+    rc, _ = _run([DOCKER, "exec", CONTAINER, "rm", "-f", "--", CFG], True, deps)
+    rc_gone, _ = _run([DOCKER, "exec", CONTAINER, "test", "!", "-e", CFG], True, deps)
+    rc_read, _ = _kcadm(["get", "realms/" + REALM, "--config", CFG, "--fields", "realm"], True, deps)
+    return rc == 0 and rc_gone == 0 and rc_read != 0
 
 
 def session(mode, new, expect, deps):

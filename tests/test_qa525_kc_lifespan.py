@@ -19,6 +19,7 @@ class Fake:
         self.ttl, self.running, self.login_ok, self.update_ok, self.drift = ttl, running, login_ok, update_ok, drift
         self.env = env if env is not None else ["KC_HTTP_RELATIVE_PATH=/identity", "KC_BOOTSTRAP_ADMIN_PASSWORD=TOPSECRET", "KC_HTTP_PORT=8080"]
         self.calls, self.logged = [], False
+        self.removed, self.rm_fails = False, False
 
     def __call__(self, argv, capture):
         self.calls.append(argv)
@@ -30,13 +31,20 @@ class Fake:
             self.logged = self.login_ok
             return (0 if self.login_ok else 1), b""
         a = a[1:]  # drop container
+        if a[0] == "rm":
+            if self.rm_fails:
+                return 1, b""
+            self.logged = False
+            self.removed = True
+            return 0, b""
+        if a[0] == "test" and a[1] == "!":
+            return (0 if self.removed else 1), b""
         if a[0] == "test":
             return 0, b""
         assert a[0] == kcl.KCADM
         k = a[1:]
         if k[:2] == ["config", "truncate"]:
-            self.logged = False
-            return 0, b""
+            raise AssertionError("this kcadm has no config truncate")
         if k[0] == "get":
             if not self.logged:
                 return 1, b""
@@ -80,6 +88,24 @@ class Case(unittest.TestCase):
         self.assertEqual(json.loads(p.read_text()), {"realm": "pmgm", "id": "abc-123", "accessTokenLifespan": 300})
         self.assertFalse(f.logged)
         self.assertFalse(any("update" in c for c in f.calls))
+
+    def test_logout_deletes_session_file_and_never_calls_config_truncate(self):
+        f = Fake()
+        rc, out = self.run_main(["set", "7200", "300"], f)
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(f.removed)
+        rm = [c for c in f.calls if "rm" in c]
+        self.assertEqual(rm[0][1:], ["exec", kcl.CONTAINER, "rm", "-f", "--", kcl.CFG])
+        self.assertFalse(any("truncate" in c for c in f.calls))
+        self.assertTrue(out.rstrip().endswith("logout=proven"))
+
+    def test_failed_session_delete_is_not_proven_and_is_terminal(self):
+        f = Fake()
+        f.rm_fails = True
+        rc, out = self.run_main(["set", "7200", "300"], f)
+        self.assertNotEqual(rc, 0)
+        self.assertIn("KCL_STOP KCL_LOGOUT_NOT_PROVEN", out)
+        self.assertNotIn("KCL_SET_PASS", out)
 
     def test_set_updates_only_the_lifespan_and_readback_matches(self):
         f = Fake(ttl=300)
