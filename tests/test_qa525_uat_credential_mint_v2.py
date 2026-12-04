@@ -104,6 +104,57 @@ class V2(unittest.TestCase):
     def test_target_is_the_path_the_driver_checks(self):
         self.assertEqual(mint.TARGET, drv.A0_UAT)
 
+    def test_zero_progress_write_stops_and_leaves_nothing(self):
+        real = os.write
+
+        def zero(fd, data):
+            return 0
+        mint.os.write = zero
+        try:
+            with self.assertRaises(mint.Stop) as cm:
+                self.go()
+        finally:
+            mint.os.write = real
+        self.assertEqual(str(cm.exception), "UATMINT_WRITE_INCOMPLETE")
+        self.assertEqual(os.listdir(self.tmp.name), [])
+
+    def test_short_writes_are_completed(self):
+        real = os.write
+
+        def short(fd, data):
+            return real(fd, bytes(data)[:7])
+        mint.os.write = short
+        try:
+            self.go()
+        finally:
+            mint.os.write = real
+        self.assertEqual(json.loads(Path(self.target).read_bytes())["operator_token"], self.token)
+
+    def test_directory_fsync_failure_after_placement_is_reported_as_uncertain(self):
+        real = os.fsync
+
+        def fail_on_dir(fd):
+            if stat.S_ISDIR(os.fstat(fd).st_mode):
+                raise OSError("boom")
+            return real(fd)
+        mint.os.fsync = fail_on_dir
+        try:
+            with self.assertRaises(mint.Stop) as cm:
+                self.go()
+        finally:
+            mint.os.fsync = real
+        self.assertEqual(str(cm.exception), "UATMINT_PLACED_DURABILITY_UNCERTAIN")
+        st = os.stat(self.target)
+        self.assertEqual(stat.S_IMODE(st.st_mode), 0o600)
+        self.assertEqual(st.st_nlink, 1)
+        self.assertEqual(os.listdir(self.tmp.name), [".qa525-uat-credential"])
+        self.assertNotIn(self.token, "\n".join(self.out) + str(cm.exception))
+
+    def test_driver_never_loads_root_schema_uat(self):
+        src = (ROOT / "scripts/qa/operators/qa525-manual-cut-e5c40d3a-v2.py").read_text()
+        self.assertNotIn("root-schema-uat", src)
+        self.assertNotIn("schema-uat", "".join(drv.LIB_PINS))
+
     def test_master_user_argument_is_gone(self):
         with self.assertRaises(SystemExit):
             mint.main(["--master-user", "a", "--operator-user", "b"])

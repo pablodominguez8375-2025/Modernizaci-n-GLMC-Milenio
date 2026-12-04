@@ -16,7 +16,10 @@ Security properties:
 - tokens are never printed; output is fixed status lines and minutes of validity;
 - TLS is always verified; HTTP error bodies are discarded;
 - the target is created with O_EXCL|O_NOFOLLOW in a root-only directory and
-  replaced by atomic rename only with --replace;
+  replaced by atomic rename only with --replace; a write that makes no progress
+  stops (UATMINT_WRITE_INCOMPLETE) and a failed directory sync AFTER the target
+  was placed is reported as UATMINT_PLACED_DURABILITY_UNCERTAIN (the file
+  exists: verify its mode/hash, do not assume it is absent);
 - the token is checked for issuer, expiry (> MIN_REMAINING seconds), claims
   and distinctness BEFORE anything is written; on any failure nothing is written.
 
@@ -199,6 +202,7 @@ def write_atomic(data, target, replace, uid=0):
         _require_plain_file(target, uid)
     tmp = os.path.join(directory, ".qa525-uat-credential.tmp-" + str(os.getpid()))
     fd = None
+    placed = False
     try:
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         st = os.fstat(fd)
@@ -206,7 +210,10 @@ def write_atomic(data, target, replace, uid=0):
             raise Stop("UATMINT_FILE_MODE_INVALID")
         view = memoryview(data)
         while view:
-            view = view[os.write(fd, view):]
+            written = os.write(fd, view)
+            if type(written) is not int or written <= 0 or written > len(view):
+                raise Stop("UATMINT_WRITE_INCOMPLETE")
+            view = view[written:]
         os.fsync(fd)
         os.close(fd)
         fd = None
@@ -220,6 +227,7 @@ def write_atomic(data, target, replace, uid=0):
                 os.unlink(target)  # never leave a second name for the credential
                 raise
         tmp = None
+        placed = True
         dfd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
         try:
             os.fsync(dfd)
@@ -230,6 +238,9 @@ def write_atomic(data, target, replace, uid=0):
     except FileExistsError:
         raise Stop("UATMINT_TARGET_EXISTS") from None
     except OSError:
+        if placed:
+            # The target already exists (placed atomically); only the directory sync failed.
+            raise Stop("UATMINT_PLACED_DURABILITY_UNCERTAIN") from None
         raise Stop("UATMINT_WRITE_FAILED") from None
     finally:
         if fd is not None:
