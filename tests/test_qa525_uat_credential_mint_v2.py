@@ -1,0 +1,113 @@
+"""mint v2: one operator token, file {"exp","operator_token"} readable by the cut driver's read_uat_token."""
+import base64
+import datetime as dt
+import importlib.util
+import json
+import os
+from pathlib import Path
+import stat
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load(n, p):
+    s = importlib.util.spec_from_file_location(n, ROOT / p)
+    m = importlib.util.module_from_spec(s)
+    s.loader.exec_module(m)
+    return m
+
+
+mint = load("uatmint_v2_t", "scripts/qa/operators/qa525-uat-credential-mint-v2.py")
+drv = load("drv_v2_t", "scripts/qa/operators/qa525-manual-cut-e5c40d3a-v2.py")
+NOW = dt.datetime(2026, 12, 4, 12, 0, tzinfo=dt.timezone.utc)
+UID = os.geteuid()
+
+
+def b64(o):
+    return base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip("=")
+
+
+def op_jwt(**over):
+    c = {"iss": mint.ISSUER, "exp": int(NOW.timestamp()) + 7000, "pmgm_scope": "order",
+         "aud": ["pmgm-api", "account"], "azp": "pmgm-web", "pmgm_role": ["grand_lodge_admin"],
+         "pmgm_account_kind": "superuser"}
+    c.update(over)
+    return b64({"alg": "RS256"}) + "." + b64(c) + "." + "sig"
+
+
+class V2(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.target = os.path.join(self.tmp.name, ".qa525-uat-credential")
+        self.out = []
+        self.token = op_jwt()
+
+    def go(self, token=None, get_status=200, **kw):
+        tok = token or self.token
+
+        def post(body):
+            return 200, json.dumps({"access_token": tok}).encode()
+        mint.run("pablo", ask=lambda p: "PWD-SENTINEL", post=post, clock=lambda: NOW, target=self.target,
+                 uid=UID, euid=UID, out=self.out.append, get=lambda p, t: get_status, **kw)
+
+    def test_file_shape_mode_and_driver_reader_accepts_it(self):
+        self.go()
+        raw = Path(self.target).read_bytes()
+        data = json.loads(raw)
+        self.assertEqual(set(data), {"exp", "operator_token"})
+        self.assertEqual(data["operator_token"], self.token)
+        self.assertEqual(data["exp"], int(NOW.timestamp()) + 7000)
+        st = os.stat(self.target)
+        self.assertEqual(stat.S_IMODE(st.st_mode), 0o600)
+        self.assertEqual(st.st_nlink, 1)
+        self.assertLess(len(raw), 8192)
+        self.assertEqual(drv.read_uat_token(raw, int(NOW.timestamp())), self.token)
+
+    def test_driver_rejects_the_v1_shape(self):
+        v1 = json.dumps({"master_token": "x" * 30, "operator_token": self.token}).encode()
+        with self.assertRaises(drv.Stop):
+            drv.read_uat_token(v1, int(NOW.timestamp()))
+
+    def test_no_secret_in_output(self):
+        self.go()
+        blob = "\n".join(self.out)
+        self.assertNotIn(self.token, blob)
+        self.assertNotIn("PWD-SENTINEL", blob)
+
+    def test_master_account_rejected(self):
+        with self.assertRaises(mint.Stop):
+            self.go(token=op_jwt(pmgm_role=["platform_superadmin"]))
+        self.assertFalse(os.path.lexists(self.target))
+
+    def test_short_lifespan_rejected(self):
+        with self.assertRaises(mint.Stop):
+            self.go(token=op_jwt(exp=int(NOW.timestamp()) + 1800))
+        self.assertFalse(os.path.lexists(self.target))
+
+    def test_api_rejection_writes_nothing(self):
+        with self.assertRaises(mint.Stop):
+            self.go(get_status=401)
+        self.assertFalse(os.path.lexists(self.target))
+
+    def test_existing_target_refused_without_replace(self):
+        Path(self.target).write_text("x")
+        with self.assertRaises(mint.Stop):
+            self.go()
+
+    def test_check_only_writes_nothing(self):
+        self.go(check_only=True)
+        self.assertFalse(os.path.lexists(self.target))
+
+    def test_target_is_the_path_the_driver_checks(self):
+        self.assertEqual(mint.TARGET, drv.A0_UAT)
+
+    def test_master_user_argument_is_gone(self):
+        with self.assertRaises(SystemExit):
+            mint.main(["--master-user", "a", "--operator-user", "b"])
+
+
+if __name__ == "__main__":
+    unittest.main()
