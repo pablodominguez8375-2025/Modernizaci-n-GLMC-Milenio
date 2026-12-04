@@ -185,6 +185,15 @@ def cut(v):
            WRAP, V3, V3_SHA, PINS, v["extra_sha"], GO_DIR, g, GO_DIR, sg))
 
 
+def _mark_command_ends(text):
+    """Make every command end unambiguous: a shell command copied from the literal must not swallow the prose that follows it
+    (e.g. a trailing ' .' would become an argument).  The marker FIN-CMD is NOT part of the command."""
+    out = re.sub(r" ; (?=(?:debe |salida |\d+ bytes|cualquier ))", " FIN-CMD ; ", text)
+    out = re.sub(r" \. (?=\(\d\) )", " FIN-CMD. ", out)
+    need(out != text and " FIN-CMD" in out or text.startswith("Autorizo, en glmdch, G6 CORTE-V3"), "FIN_CMD_MARKS_MISSING")
+    return out.rstrip() + ". La marca FIN-CMD delimita el fin de cada comando y no forma parte de el" if " FIN-CMD" in out else out
+
+
 def build(gate, commit=None, dictamen=None, operator_user=None, cut_values=None):
     if gate in ("INSTALL-V3", "OPSHA"):
         need(commit and re.fullmatch(r"[0-9a-f]{40}", commit), "COMMIT_INVALID")
@@ -201,6 +210,7 @@ def build(gate, commit=None, dictamen=None, operator_user=None, cut_values=None)
         text = cut(cut_values or {})
     else:
         raise BuildError("GATE_UNKNOWN")
+    text = _mark_command_ends(text)
     need(text.isascii() and "\n" not in text and "`" not in text, "TEXT_INVALID")
     return text
 
