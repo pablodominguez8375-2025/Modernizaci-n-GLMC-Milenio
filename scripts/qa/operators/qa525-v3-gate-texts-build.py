@@ -104,6 +104,8 @@ def install_v4(commit, dictamen):
     i = t.index("(6) Readback")
     tail = t[i:].replace(V3 + " ", V4 + " ").replace(V3, V4).replace("%d 1" % V3_SIZE, "%d 1" % V4_SIZE).replace(V3_SHA, V4_SHA)
     t = t[:i] + tail
+    stop_close = "Ante cualquier STOP, AssertionError, RC distinto de cero o divergencia: ejecutar sudo -k inmediatamente y cerrar; no continuar ni reintentar."
+    t = t.replace("(7) sudo -k inmediatamente despues.", "(7) sudo -k inmediatamente despues. " + stop_close)
     return t
 
 
@@ -115,6 +117,7 @@ def ensayo():
         "revisa la evidencia G6; imprime solo codigos cerrados; en este orden y de a un comando: "
         "(1) Tras sudo -v mio, UN unico intento: sudo %s %s %s --cut-rehearsal --pins-sha256 %s --extra-sha256 %s ; salida esperada: "
         "QA525_REHEARSAL_PREFLIGHT=PASS o STOP <CODIGO> y QA525_REHEARSAL_VERIFY_BACKUP=PASS o STOP <CODIGO>; cualquier resultado se informa tal cual y no se reintenta. "
+        "Ante cualquier STOP o RC distinto de cero, ejecutar sudo -k inmediatamente y cerrar; no continuar ni reintentar. "
         "(2) sudo -k inmediatamente despues. Este gate no autoriza GO, corte, credencial UAT, Keycloak, migrator, APPLY ni despliegues. %s"
         % (V4, V4_SHA, V4_SIZE, WRAP, V4, V4_SHA, PINS, REHEARSAL_EXTRA, common_end()))
 
