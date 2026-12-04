@@ -26,7 +26,9 @@ class T(unittest.TestCase):
         self.assertNotIn("V3DI", t); self.assertNotIn("install-v3", t)
         r = t[t.index("(6) Readback"):]  # readback must target the NEW v4 file, never v3
         self.assertIn("-v4.py", r); self.assertNotIn("-v3.py", r); self.assertNotIn(g.V3_SHA, r)
+        self.assertIn("Ante cualquier STOP, AssertionError, RC distinto de cero o divergencia: ejecutar sudo -k inmediatamente", t)
         e = g.build("ENSAYO")
+        self.assertIn("Ante cualquier STOP o RC distinto de cero, ejecutar sudo -k inmediatamente", e)
         self.assertIn("--cut-rehearsal --pins-sha256 " + g.PINS + " --extra-sha256 " + g.REHEARSAL_EXTRA, e)
         self.assertIn(g.V4_SHA, e)
         for x in (t, e):
