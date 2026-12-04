@@ -53,6 +53,14 @@ def _hook(stage):  # deterministic fault-injection seam; no-op in production
     return None
 
 
+def _os_write(fd, data):  # seam for short / zero-progress write injection
+    return os.write(fd, data)
+
+
+def _os_close(fd):  # seam for close-failure injection
+    os.close(fd)
+
+
 def _renameat2():
     try:
         fn = ctypes.CDLL(None, use_errno=True).renameat2
@@ -181,15 +189,42 @@ def _bind(bind, bst):
         raise Stop("BIND_MISMATCH")
 
 
-def _write_new(dfd, name, data):
+def _write_new(dfd, name, data, created):
+    """Create `name` O_EXCL and write it.  The name is tracked in `created` from the instant it exists, so ANY later failure
+    (fchmod, zero/short write, fsync, close) leaves a name that apply() moves aside instead of an unclassified partial file."""
     fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644, dir_fd=dfd)
+    created.append((dfd, name))
     try:
+        _hook("after-create")
         os.fchmod(fd, 0o644)
-        if os.write(fd, data) != len(data):
-            raise OSError(errno.EIO, "short write")
+        _hook("after-fchmod")
+        view, off = memoryview(data), 0
+        while off < len(data):
+            n = _os_write(fd, view[off:])
+            if type(n) is not int or isinstance(n, bool) or n <= 0 or n > len(data) - off:
+                raise OSError(errno.EIO, "write made no progress")
+            off += n
+        _hook("after-write")
         os.fsync(fd)
-    finally:
-        os.close(fd)
+        _hook("after-fsync")
+    except BaseException:
+        try:
+            _os_close(fd)
+        except OSError:
+            pass
+        raise
+    _os_close(fd)  # a failing close is an error too: apply() classifies and moves the name aside
+
+
+def _move_aside(created):
+    report = []
+    for dfd, n in reversed(created):
+        try:
+            _rename(dfd, n, n + SUFFIX_FAIL)
+            report.append(n)
+        except Stop:
+            report.append(n + ":RENAME_FAILED")
+    return ",".join(report) or "NONE"
 
 
 def preflight(opt_parent, uid):
@@ -212,23 +247,23 @@ def apply(opt_parent, uid, bind):
         _bind(bind, bst)
         _hook("before-write")
         try:
-            _write_new(bfd, V3_NAME, drv)
-            created.append((bfd, V3_NAME))
+            _write_new(bfd, V3_NAME, drv, created)
             _hook("after-driver")
             os.fsync(bfd)
-        except (OSError, Stop) as exc:
-            report = []
-            for dfd, n in reversed(created):
-                try:
-                    _rename(dfd, n, n + SUFFIX_FAIL)
-                    report.append(n)
-                except Stop:
-                    report.append(n + ":RENAME_FAILED")
-            raise Stop("APPLY_FAILED_%s_MOVED_%s" % (exc if isinstance(exc, Stop) else "IO", ",".join(report) or "NONE")) from None
+        except Exception as exc:  # noqa: BLE001 - fixed codes only, never host text
+            raise Stop("APPLY_FAILED_%s_MOVED_%s" % (exc if isinstance(exc, Stop) else "IO", _move_aside(created))) from None
         for fd in (lfd, bfd, pfd):
             os.close(fd)
         lfd = bfd = pfd = None
-        fds = _state(opt_parent, uid, True)
+        try:
+            fds = _state(opt_parent, uid, True)
+        except Stop as exc:
+            nfd = os.open(opt_parent + "/" + BASE, DIR_FLAGS)
+            try:
+                moved = _move_aside([(nfd, V3_NAME)])
+            finally:
+                os.close(nfd)
+            raise Stop("APPLY_VERIFY_FAILED_%s_MOVED_%s" % (exc, moved)) from None
         for fd in fds[:3]:
             os.close(fd)
         return "V3DI_APPLY_OK uid=%d v3=%s v2=%s" % (uid, BLOBS[V3_NAME][0], V2[0])

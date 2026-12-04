@@ -39,6 +39,39 @@ def build(op_sha256, driver_sha256, now, ttl=600, nonce=None):
                       "driver_sha256": driver_sha256})
 
 
+def _os_write(fd, data):  # seam for short / zero-progress write injection
+    return os.write(fd, data)
+
+
+def write_exclusive(path, data):
+    """Create `path` O_EXCL (never overwrites), write ALL bytes (loop; zero progress is an error), fsync file and directory.
+    On any failure after creation the partial file is removed (off-host, nothing signed yet) so a truncated GO is never left to sign."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    try:
+        view, off = memoryview(data), 0
+        while off < len(data):
+            n = _os_write(fd, view[off:])
+            if type(n) is not int or isinstance(n, bool) or n <= 0 or n > len(data) - off:
+                raise OSError("write made no progress")
+            off += n
+        os.fsync(fd)
+    except BaseException:
+        try:
+            os.close(fd)
+        finally:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+        raise
+    os.close(fd)
+    dfd = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(dfd)
+    finally:
+        os.close(dfd)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(allow_abbrev=False)
     ap.add_argument("--op-sha256", required=True)
@@ -55,12 +88,13 @@ def main(argv=None):
         return 1
     go = json.loads(data)
     path = a.out or ("qa525-cut-go-%s.json" % go["nonce"][:8])
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)  # never overwrites
     try:
-        os.write(fd, data)
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+        write_exclusive(path, data)
+    except FileExistsError:
+        raise
+    except OSError:
+        sys.stdout.write("QA525_CUT_GO=STOP GO_WRITE_FAILED\n")
+        return 1
     sys.stdout.write("QA525_CUT_GO_FILE=%s\nQA525_CUT_GO_EXPIRES_AT=%d\nQA525_CUT_GO_SIGN=ssh-keygen -Y sign -f <OPS_KEY> -n %s %s\n"
                      % (path, go["expires_at"], NAMESPACE, path))
     return 0

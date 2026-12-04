@@ -56,6 +56,47 @@ class Builder(unittest.TestCase):
                 gb.main(argv)
 
 
+class BuilderWrites(unittest.TestCase):
+    def setUp(self):
+        self.real = gb._os_write
+        self.addCleanup(setattr, gb, "_os_write", self.real)
+
+    def test_zero_progress_leaves_nothing_and_reports_fixed_stop(self):
+        gb._os_write = lambda fd, data: 0
+        with tempfile.TemporaryDirectory() as t:
+            out = os.path.join(t, "go.json")
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = gb.main(["--op-sha256", OP, "--driver-sha256", DRV, "--host-epoch", "1000", "--out", out])
+            self.assertEqual((rc, buf.getvalue()), (1, "QA525_CUT_GO=STOP GO_WRITE_FAILED\n"))
+            self.assertEqual(os.listdir(t), [])
+
+    def test_short_writes_are_completed_by_the_loop(self):
+        gb._os_write = lambda fd, data: self.real(fd, bytes(data)[:3])
+        with tempfile.TemporaryDirectory() as t:
+            out = os.path.join(t, "go.json")
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(gb.main(["--op-sha256", OP, "--driver-sha256", DRV, "--host-epoch", "1000", "--out", out]), 0)
+            go = cut.g6_go_parse(open(out, "rb").read())
+            self.assertEqual(go["op_sha256"], OP)
+
+    def test_failure_after_write_removes_the_partial_file_but_never_an_existing_one(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = os.path.join(t, "go.json")
+            real_fsync = os.fsync
+            os.fsync = lambda fd: (_ for _ in ()).throw(OSError("fsync"))
+            try:
+                with redirect_stdout(io.StringIO()):
+                    self.assertEqual(gb.main(["--op-sha256", OP, "--driver-sha256", DRV, "--host-epoch", "1000", "--out", out]), 1)
+            finally:
+                os.fsync = real_fsync
+            self.assertEqual(os.listdir(t), [])
+            open(out, "w").write("keep")
+            with self.assertRaises(FileExistsError):
+                gb.main(["--op-sha256", OP, "--driver-sha256", DRV, "--host-epoch", "1000", "--out", out])
+            self.assertEqual(open(out).read(), "keep")
+
+
 class OpSha(ct.CutGates):
     """Reuses the cut fixtures (plan, pins, grants, gate SQL, extra) and the driver's own functions."""
 

@@ -53,7 +53,7 @@ class V3(unittest.TestCase):
         w(self.base + "/" + di.G6_DRIVER_NAME, self.g6)
         w(self.base + "/" + di.SUPERSEDED_NAME, self.old)
         w(self.base + "/" + di.V2_NAME, self.v2)
-        names = ("LIBS", "BLOBS", "G6_DRIVER", "_hook", "SUPERSEDED", "V2", "EVIDENCE")
+        names = ("LIBS", "BLOBS", "G6_DRIVER", "_hook", "SUPERSEDED", "V2", "EVIDENCE", "_os_write", "_os_close")
         saved = {n: getattr(di, n) for n in names}
         di.LIBS = {n: hashlib.sha256(d).hexdigest() for n, d in self.libs.items()}
         di.BLOBS = {di.V3_NAME: entry(self.v3)}
@@ -143,6 +143,73 @@ class V3(unittest.TestCase):
         self.assertIn(di.V3_NAME + di.SUFFIX_FAIL, os.listdir(self.base))
         self.assertNotIn(di.V3_NAME, os.listdir(self.base))
         self.assertEqual(open(self.base + "/" + di.V2_NAME, "rb").read(), self.v2)
+
+    def assert_failed_aside(self, rc, out):
+        self.assertEqual(rc, 1, out)
+        self.assertTrue(out.startswith("V3DI_STOP APPLY_FAILED_"), out)
+        self.assertIn(di.V3_NAME + di.SUFFIX_FAIL, os.listdir(self.base))
+        self.assertNotIn(di.V3_NAME, os.listdir(self.base))
+        moved = self.base + "/" + di.V3_NAME + di.SUFFIX_FAIL
+        st = os.stat(moved)
+        self.assertEqual((st.st_nlink, oct(st.st_mode & 0o7777)), (1, "0o644"))
+        self.assertEqual(open(self.base + "/" + di.V2_NAME, "rb").read(), self.v2)
+
+    def test_every_post_create_failure_moves_the_partial_file_aside(self):
+        for stage in ("after-create", "after-fchmod", "after-write", "after-fsync"):
+            with self.subTest(stage=stage):
+                b = self.bind()
+
+                def boom(s, stage=stage):
+                    if s == stage:
+                        raise OSError("boom")
+                di._hook = boom
+                self.assert_failed_aside(*self.run_mode("apply", b))
+                di._hook = lambda s: None
+                os.rename(self.base + "/" + di.V3_NAME + di.SUFFIX_FAIL, self.base + "/moved-%s" % stage)
+                os.remove(self.base + "/moved-%s" % stage)
+
+    def test_zero_progress_and_short_writes(self):
+        b = self.bind()
+        real = os.write
+        di._os_write = lambda fd, data: 0
+        self.assert_failed_aside(*self.run_mode("apply", b))
+        os.remove(self.base + "/" + di.V3_NAME + di.SUFFIX_FAIL)
+        di._os_write = lambda fd, data: real(fd, bytes(data)[:2])  # short writes still complete through the loop
+        try:
+            rc, out = self.run_mode("apply", b)
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(open(self.base + "/" + di.V3_NAME, "rb").read(), self.v3)
+        finally:
+            di._os_write = real
+
+    def test_close_failure_is_classified(self):
+        b = self.bind()
+        real = os.close
+        calls = {"n": 0}
+
+        def bad_close(fd):
+            calls["n"] += 1
+            real(fd)
+            raise OSError("close failed")
+        di._os_close = bad_close
+        try:
+            self.assert_failed_aside(*self.run_mode("apply", b))
+        finally:
+            di._os_close = real
+        self.assertEqual(calls["n"], 1)
+
+    def test_post_apply_verification_failure_moves_the_file_aside(self):
+        b = self.bind()
+
+        def tamper(s):
+            if s == "after-driver":
+                w(self.base + "/" + di.V3_NAME, b"x" * len(self.v3))
+        di._hook = tamper
+        rc, out = self.run_mode("apply", b)
+        self.assertEqual(rc, 1)
+        self.assertTrue(out.startswith("V3DI_STOP APPLY_VERIFY_FAILED_V3_STATE_HASH_MISMATCH_MOVED_"), out)
+        self.assertIn(di.V3_NAME + di.SUFFIX_FAIL, os.listdir(self.base))
+        self.assertNotIn(di.V3_NAME, os.listdir(self.base))
 
     def test_blob_integrity(self):
         di.BLOBS[di.V3_NAME] = (di.BLOBS[di.V3_NAME][0], 3, di.BLOBS[di.V3_NAME][2])
