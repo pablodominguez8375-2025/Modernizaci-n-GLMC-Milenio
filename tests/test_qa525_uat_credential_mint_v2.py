@@ -161,9 +161,11 @@ class V2(unittest.TestCase):
                 self.go()
         finally:
             mint.os.unlink = real
-        self.assertEqual(str(cm.exception), "UATMINT_PLACED_DURABILITY_UNCERTAIN")
+        self.assertEqual(str(cm.exception), "UATMINT_PLACEMENT_AND_TEMP_CLEANUP_UNCERTAIN")
         self.assertTrue(os.path.lexists(self.target))
         self.assertEqual(stat.S_IMODE(os.stat(self.target).st_mode), 0o600)
+        left = [n for n in os.listdir(self.tmp.name) if n.startswith(".qa525-uat-credential.tmp-")]
+        self.assertEqual(len(left), 1)  # the credential-bearing temp is reported, not hidden
 
     def test_proven_rollback_after_tmp_unlink_failure_leaves_no_target(self):
         real = os.unlink
@@ -182,6 +184,49 @@ class V2(unittest.TestCase):
             mint.os.unlink = real
         self.assertEqual(str(cm.exception), "UATMINT_WRITE_FAILED")
         self.assertFalse(os.path.lexists(self.target))
+
+    def test_temp_cleanup_failure_before_placement_is_reported(self):
+        real_write, real_unlink = os.write, os.unlink
+
+        def zero(fd, data):
+            return 0
+
+        def no_unlink(path, *a, **k):
+            raise OSError("boom")
+        mint.os.write, mint.os.unlink = zero, no_unlink
+        try:
+            with self.assertRaises(mint.Stop) as cm:
+                self.go()
+        finally:
+            mint.os.write, mint.os.unlink = real_write, real_unlink
+        self.assertEqual(str(cm.exception), "UATMINT_TEMP_CLEANUP_UNCERTAIN")
+        self.assertFalse(os.path.lexists(self.target))
+
+    def test_fd_close_failure_after_error_is_reported_and_temp_still_removed(self):
+        real_write, real_close = os.write, os.close
+        state = {"first": True}
+
+        def zero(fd, data):
+            return 0
+
+        def bad_close(fd):
+            if state["first"]:
+                state["first"] = False
+                real_close(fd)
+                raise OSError("boom")
+            return real_close(fd)
+        mint.os.write, mint.os.close = zero, bad_close
+        try:
+            with self.assertRaises(mint.Stop) as cm:
+                self.go()
+        finally:
+            mint.os.write, mint.os.close = real_write, real_close
+        self.assertEqual(str(cm.exception), "UATMINT_FILE_CLOSE_UNCERTAIN")
+        self.assertEqual(os.listdir(self.tmp.name), [])
+
+    def test_clean_success_leaves_only_the_target_and_raises_nothing(self):
+        self.go()
+        self.assertEqual(os.listdir(self.tmp.name), [".qa525-uat-credential"])
 
     def test_driver_never_loads_root_schema_uat(self):
         src = (ROOT / "scripts/qa/operators/qa525-manual-cut-e5c40d3a-v2.py").read_text()
