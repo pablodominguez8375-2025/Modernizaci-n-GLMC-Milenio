@@ -53,7 +53,7 @@ class V3(unittest.TestCase):
         w(self.base + "/" + di.G6_DRIVER_NAME, self.g6)
         w(self.base + "/" + di.SUPERSEDED_NAME, self.old)
         w(self.base + "/" + di.V2_NAME, self.v2)
-        names = ("LIBS", "BLOBS", "G6_DRIVER", "_hook", "SUPERSEDED", "V2", "EVIDENCE", "_os_write", "_os_close")
+        names = ("LIBS", "BLOBS", "G6_DRIVER", "_hook", "SUPERSEDED", "V2", "EVIDENCE", "_os_write", "_os_close", "_os_fsync")
         saved = {n: getattr(di, n) for n in names}
         di.LIBS = {n: hashlib.sha256(d).hexdigest() for n, d in self.libs.items()}
         di.BLOBS = {di.V3_NAME: entry(self.v3)}
@@ -197,6 +197,34 @@ class V3(unittest.TestCase):
         finally:
             di._os_close = real
         self.assertEqual(calls["n"], 1)
+
+    def test_interrupt_after_creation_still_moves_the_file_aside(self):
+        b = self.bind()
+
+        def interrupt(s):
+            if s == "after-write":
+                raise KeyboardInterrupt()
+        di._hook = interrupt
+        rc, out = self.run_mode("apply", b)
+        self.assertEqual(rc, 1)
+        self.assertTrue(out.startswith("V3DI_STOP APPLY_FAILED_INTERRUPTED_MOVED_"), out)
+        self.assertIn(di.V3_NAME + di.SUFFIX_FAIL, os.listdir(self.base))
+        self.assertNotIn(di.V3_NAME, os.listdir(self.base))
+
+    def test_directory_fsync_failure_after_move_is_reported_as_uncertain(self):
+        b = self.bind()
+        real = os.fsync
+        di._hook = lambda s: (_ for _ in ()).throw(OSError("boom")) if s == "after-fsync" else None
+
+        def bad_dir_fsync(fd):
+            raise OSError("dir fsync failed")
+        di._os_fsync = bad_dir_fsync
+        rc, out = self.run_mode("apply", b)
+        self.assertEqual(rc, 1)
+        self.assertTrue(out.startswith("V3DI_STOP APPLY_FAILED_IO_MOVED_"), out)
+        self.assertTrue(out.rstrip().endswith("DIR_FSYNC_UNCERTAIN"), out)
+        self.assertIn(di.V3_NAME + di.SUFFIX_FAIL, os.listdir(self.base))
+        self.assertNotIn(di.V3_NAME, os.listdir(self.base))
 
     def test_post_apply_verification_failure_moves_the_file_aside(self):
         b = self.bind()

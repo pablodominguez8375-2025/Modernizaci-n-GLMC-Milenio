@@ -43,10 +43,20 @@ def _os_write(fd, data):  # seam for short / zero-progress write injection
     return os.write(fd, data)
 
 
+def _os_close(fd):  # seam for close-failure injection
+    os.close(fd)
+
+
+def _os_fsync(fd):  # seam for fsync-failure injection
+    os.fsync(fd)
+
+
 def write_exclusive(path, data):
-    """Create `path` O_EXCL (never overwrites), write ALL bytes (loop; zero progress is an error), fsync file and directory.
-    On any failure after creation the partial file is removed (off-host, nothing signed yet) so a truncated GO is never left to sign."""
+    """Create `path` O_EXCL (never overwrites a pre-existing file), write ALL bytes (loop; zero progress is an error), fsync the
+    file, close it, then fsync the directory.  ANY failure after the creation (write, fsync, close, directory open/fsync) removes the
+    file THIS call created, so a truncated or unconfirmed GO never stays at the final path.  Pre-existing files are never touched."""
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    closed = False
     try:
         view, off = memoryview(data), 0
         while off < len(data):
@@ -54,22 +64,25 @@ def write_exclusive(path, data):
             if type(n) is not int or isinstance(n, bool) or n <= 0 or n > len(data) - off:
                 raise OSError("write made no progress")
             off += n
-        os.fsync(fd)
-    except BaseException:
+        _os_fsync(fd)
+        closed = True  # from here close() is attempted exactly once, even if it fails
+        _os_close(fd)
+        dfd = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY | os.O_DIRECTORY)
         try:
-            os.close(fd)
+            _os_fsync(dfd)
         finally:
+            os.close(dfd)
+    except BaseException:
+        if not closed:
             try:
-                os.unlink(path)
+                os.close(fd)
             except OSError:
                 pass
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
         raise
-    os.close(fd)
-    dfd = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(dfd)
-    finally:
-        os.close(dfd)
 
 
 def main(argv=None):

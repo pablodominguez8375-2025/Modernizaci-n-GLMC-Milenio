@@ -80,6 +80,45 @@ class BuilderWrites(unittest.TestCase):
             go = cut.g6_go_parse(open(out, "rb").read())
             self.assertEqual(go["op_sha256"], OP)
 
+    def test_close_and_directory_failures_leave_no_go_at_the_final_path(self):
+        real_close, real_fsync, real_open = gb._os_close, gb._os_fsync, os.open
+        args = ["--op-sha256", OP, "--driver-sha256", DRV, "--host-epoch", "1000"]
+        self.addCleanup(setattr, gb, "_os_close", real_close)
+        self.addCleanup(setattr, gb, "_os_fsync", real_fsync)
+
+        def bad_close(fd):
+            real_close(fd)
+            raise OSError("close failed")
+        calls = {"n": 0}
+
+        def second_fsync_fails(fd):  # 1st = file, 2nd = directory
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise OSError("dir fsync failed")
+            real_fsync(fd)
+
+        def dir_open_fails(path, flags, *a, **k):
+            if flags & getattr(os, "O_DIRECTORY", 0):
+                raise OSError("dir open failed")
+            return real_open(path, flags, *a, **k)
+        cases = [("close", lambda: setattr(gb, "_os_close", bad_close)),
+                 ("dir-fsync", lambda: setattr(gb, "_os_fsync", second_fsync_fails)),
+                 ("dir-open", lambda: setattr(os, "open", dir_open_fails))]
+        for name, arm in cases:
+            with self.subTest(name), tempfile.TemporaryDirectory() as t:
+                out = os.path.join(t, "go.json")
+                calls["n"] = 0
+                gb._os_close, gb._os_fsync = real_close, real_fsync
+                arm()
+                try:
+                    buf = io.StringIO()
+                    with redirect_stdout(buf):
+                        rc = gb.main(args + ["--out", out])
+                finally:
+                    os.open = real_open
+                self.assertEqual((rc, buf.getvalue()), (1, "QA525_CUT_GO=STOP GO_WRITE_FAILED\n"))
+                self.assertEqual(os.listdir(t), [])
+
     def test_failure_after_write_removes_the_partial_file_but_never_an_existing_one(self):
         with tempfile.TemporaryDirectory() as t:
             out = os.path.join(t, "go.json")

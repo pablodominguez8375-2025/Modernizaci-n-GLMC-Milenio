@@ -61,6 +61,10 @@ def _os_close(fd):  # seam for close-failure injection
     os.close(fd)
 
 
+def _os_fsync(fd):  # seam for directory-fsync failure injection
+    os.fsync(fd)
+
+
 def _renameat2():
     try:
         fn = ctypes.CDLL(None, use_errno=True).renameat2
@@ -217,13 +221,23 @@ def _write_new(dfd, name, data, created):
 
 
 def _move_aside(created):
-    report = []
+    """Rename every created name aside (NOREPLACE, never delete) and fsync each directory; report states explicitly,
+    including `DIR_FSYNC_UNCERTAIN` when the rename durability could not be confirmed."""
+    report, dirs = [], []
     for dfd, n in reversed(created):
         try:
             _rename(dfd, n, n + SUFFIX_FAIL)
             report.append(n)
+            if dfd not in dirs:
+                dirs.append(dfd)
         except Stop:
             report.append(n + ":RENAME_FAILED")
+    for dfd in dirs:
+        try:
+            _os_fsync(dfd)
+        except OSError:
+            report.append("DIR_FSYNC_UNCERTAIN")
+            break
     return ",".join(report) or "NONE"
 
 
@@ -250,8 +264,9 @@ def apply(opt_parent, uid, bind):
             _write_new(bfd, V3_NAME, drv, created)
             _hook("after-driver")
             os.fsync(bfd)
-        except Exception as exc:  # noqa: BLE001 - fixed codes only, never host text
-            raise Stop("APPLY_FAILED_%s_MOVED_%s" % (exc if isinstance(exc, Stop) else "IO", _move_aside(created))) from None
+        except BaseException as exc:  # noqa: BLE001 - includes KeyboardInterrupt: fixed codes only, never host text
+            code = exc if isinstance(exc, Stop) else ("IO" if isinstance(exc, Exception) else "INTERRUPTED")
+            raise Stop("APPLY_FAILED_%s_MOVED_%s" % (code, _move_aside(created))) from None
         for fd in (lfd, bfd, pfd):
             os.close(fd)
         lfd = bfd = pfd = None
