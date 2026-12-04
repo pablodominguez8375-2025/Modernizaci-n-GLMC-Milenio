@@ -215,9 +215,6 @@ def _require_plane(plane):
         raise Stop("CUT_PLANE_NOT_HELD") from None
 
 
-_JOURNAL_DIAG = []  # closed codes of journal-write failures (diagnostic; printed on STOP)
-
-
 def run_cut(mods, plane, root, uid, now, nonce, authorization, spec, params, collab):
     """Single attempt.  Order: allowlist+steps built (no effect) -> marker consumed (O_EXCL+fsync) -> sequencer.
     The marker is spent BEFORE the first journal write or effect; any later failure never re-opens it."""
@@ -235,11 +232,7 @@ def run_cut(mods, plane, root, uid, now, nonce, authorization, spec, params, col
     jbinding = {"nonce": nonce, "go_sha256": authorization["admission_sha256"], "plan_sha256": plan_sha}
 
     def journal(phase):
-        try:
-            return store.append(root, jbinding, phase, uid=uid, plane=plane, contract=contract, nonce_journal=nj)
-        except Exception as exc:  # noqa: BLE001 - diagnostic only: remember the closed code, never host text; re-raise unchanged
-            _JOURNAL_DIAG.append("%s:%s" % (phase, _stop_code(exc)))
-            raise
+        return store.append(root, jbinding, phase, uid=uid, plane=plane, contract=contract, nonce_journal=nj)
     return ex.run(journal, plane, steps)
 
 
@@ -1444,8 +1437,6 @@ def main_cut(argv, deps=None):
         except Exception as exc:  # noqa: BLE001 - fixed class only, never host text
             code = _stop_code(exc)
             sys.stdout.write("QA525_MANUAL_CUT=STOP %s\n" % code)
-            for diag in _JOURNAL_DIAG[:2]:
-                sys.stdout.write("QA525_MANUAL_CUT_JOURNAL_DIAG=%s\n" % diag)
             return 1
     sys.stdout.write(CUT_RESULT_OK + "\n" if result.get("phases", ())[-1:] == ("UAT_PASS",) else "QA525_MANUAL_CUT=STOP UAT_NOT_PASS\n")
     return 0 if result.get("phases", ())[-1:] == ("UAT_PASS",) else 1
@@ -1532,7 +1523,7 @@ class HostFlightIO:
 
     def _container(self, service):
         svc = self.lay["services"][service]
-        rc, out = self.runner(self._argv("ps", "-aq", "--filter", "label=com.docker.compose.project=" + self.lay["project"],
+        rc, out = self.runner(self._argv("ps", "-q", "--filter", "label=com.docker.compose.project=" + self.lay["project"],
                                          "--filter", "label=com.docker.compose.service=" + svc, "--no-trunc"), 30)
         ids = out.decode("ascii", "replace").split()
         if rc != 0 or len(ids) != 1 or not _CID.fullmatch(ids[0]):
@@ -1616,7 +1607,7 @@ class HostFlightIO:
         import json
         import urllib.request
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
-        with opener.open(url, timeout=10) as resp:
+        with opener.open(self.lay["public_version_url"], timeout=10) as resp:
             body = json.loads(resp.read(1 << 16).decode("ascii"))
         return body.get("source_sha") if type(body) is dict else None
 

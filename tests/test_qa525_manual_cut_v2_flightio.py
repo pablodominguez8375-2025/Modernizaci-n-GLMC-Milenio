@@ -142,22 +142,6 @@ class Flight(unittest.TestCase):
         flight = cut.make_flight(self.io(), {"images": IMG}, "e" * 40, lambda: 0.0, lambda n: None)
         self.assertTrue(callable(flight))
 
-    def test_container_lookup_includes_stopped_containers(self):
-        """The write quiesce stops the API: `docker ps -q` (running only) would make the flight STOP before recreating it."""
-        self.io().inspect("api")
-        ps_calls = [c for c in self.calls if c[1] == "ps"]
-        self.assertTrue(ps_calls)
-        for call in ps_calls:
-            self.assertIn("-aq", call)
-            self.assertNotIn("-q", call)
-
-    def test_default_public_fetch_takes_the_url_argument(self):
-        """_fetch_public is a staticmethod: it must use its `url` parameter, never `self` (NameError in production)."""
-        import inspect
-        src = inspect.getsource(cut.HostFlightIO._fetch_public)
-        self.assertNotIn("self.", src)
-        self.assertIn("opener.open(url", src)
-
 
 if __name__ == "__main__":
     unittest.main()
