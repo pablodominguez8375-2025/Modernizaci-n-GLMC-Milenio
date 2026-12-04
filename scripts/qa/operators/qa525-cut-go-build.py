@@ -56,13 +56,16 @@ def _os_unlink(path):  # seam for unlink-failure injection
 
 
 class GoResidue(OSError):
-    """The write failed AND the file this call created could not be proven removed: a partial or non-durable GO MAY remain."""
+    """The write failed AND the file this call created could not be proven removed DURABLY: a partial or non-durable GO MAY remain.
+    `reason` is "unlink" (removal failed or was interrupted) or "removal-not-durable" (unlinked, but the directory fsync after it failed)."""
+    reason = "unlink"
 
 
 def write_exclusive(path, data):
     """Create `path` O_EXCL (never overwrites a pre-existing file), write ALL bytes (loop; zero progress is an error), fsync the
     file, close it, then fsync the directory.  ANY failure after the creation (write, fsync, close, directory open/fsync) removes the
-    file THIS call created.  If that removal itself fails, GoResidue is raised (the original error is its __cause__): the final path
+    file THIS call created and fsyncs the directory again so the removal itself is durable.  If the removal fails or is interrupted
+    (any BaseException), or its directory fsync fails, GoResidue is raised (the original error is its __cause__): the final path
     MAY hold a partial or non-durable GO and must be inspected by metadata only and never signed.  Pre-existing files are never touched."""
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     closed = False
@@ -89,8 +92,18 @@ def write_exclusive(path, data):
                 pass
         try:
             _os_unlink(path)
-        except OSError as unlink_exc:
-            raise GoResidue("cleanup failed: %s may remain" % path) from exc
+        except BaseException as unlink_exc:  # includes an interrupt DURING the cleanup: the path may remain
+            raise GoResidue("cleanup failed: %s may remain" % path) from unlink_exc
+        try:
+            dfd = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                _os_fsync(dfd)
+            finally:
+                os.close(dfd)
+        except BaseException as sync_exc:
+            residue = GoResidue("removal of %s is not proven durable" % path)
+            residue.reason = "removal-not-durable"
+            raise residue from sync_exc
         raise
 
 
@@ -114,8 +127,9 @@ def main(argv=None):
         write_exclusive(path, data)
     except FileExistsError:
         raise
-    except GoResidue:
-        sys.stdout.write("QA525_CUT_GO=STOP GO_WRITE_FAILED_RESIDUE_POSSIBLE path=%s (inspect metadata only; never sign it)\n" % path)
+    except GoResidue as exc:
+        code = "GO_WRITE_FAILED_REMOVAL_NOT_DURABLE" if exc.reason == "removal-not-durable" else "GO_WRITE_FAILED_RESIDUE_POSSIBLE"
+        sys.stdout.write("QA525_CUT_GO=STOP %s path=%s (inspect metadata only; never sign it)\n" % (code, path))
         return 1
     except OSError:
         sys.stdout.write("QA525_CUT_GO=STOP GO_WRITE_FAILED\n")

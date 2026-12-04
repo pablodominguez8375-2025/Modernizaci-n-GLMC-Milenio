@@ -116,7 +116,11 @@ class BuilderWrites(unittest.TestCase):
                         rc = gb.main(args + ["--out", out])
                 finally:
                     os.open = real_open
-                self.assertEqual((rc, buf.getvalue()), (1, "QA525_CUT_GO=STOP GO_WRITE_FAILED\n"))
+                if name == "dir-open":  # the cleanup cannot reopen the directory either: removed, but not proven durable
+                    self.assertEqual(rc, 1)
+                    self.assertTrue(buf.getvalue().startswith("QA525_CUT_GO=STOP GO_WRITE_FAILED_REMOVAL_NOT_DURABLE path="))
+                else:
+                    self.assertEqual((rc, buf.getvalue()), (1, "QA525_CUT_GO=STOP GO_WRITE_FAILED\n"))
                 self.assertEqual(os.listdir(t), [])
 
     def test_unlink_failure_is_reported_as_possible_residue_after_each_stage(self):
@@ -155,6 +159,43 @@ class BuilderWrites(unittest.TestCase):
                 self.assertTrue(buf.getvalue().startswith("QA525_CUT_GO=STOP GO_WRITE_FAILED_RESIDUE_POSSIBLE path=" + out))
                 self.assertNotIn(OP, buf.getvalue())
                 self.assertTrue(os.path.lexists(out))  # state reported honestly; contents never printed
+
+    def test_interrupted_cleanup_and_non_durable_removal_are_reported(self):
+        real = dict(f=gb._os_fsync, u=gb._os_unlink)
+        self.addCleanup(setattr, gb, "_os_fsync", real["f"])
+        self.addCleanup(setattr, gb, "_os_unlink", real["u"])
+        args = ["--op-sha256", OP, "--driver-sha256", DRV, "--host-epoch", "1000"]
+
+        def interrupt(path):
+            raise KeyboardInterrupt()
+        calls = {"n": 0}
+
+        def fsync_fails_from_1(fd):  # file fsync fails (first failure) and so does the directory fsync after the unlink
+            calls["n"] += 1
+            raise OSError("fsync failed")
+
+        def dir_fsync_after_unlink_fails(fd):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise OSError("file fsync failed")
+            raise OSError("dir fsync after unlink failed")
+        cases = [("interrupt-in-unlink", "_os_unlink", interrupt, "GO_WRITE_FAILED_RESIDUE_POSSIBLE", True),
+                 ("unlink-ok-dir-fsync-fails", "_os_fsync", dir_fsync_after_unlink_fails, "GO_WRITE_FAILED_REMOVAL_NOT_DURABLE", False)]
+        for name, attr, fn, code, residue in cases:
+            with self.subTest(name), tempfile.TemporaryDirectory() as t:
+                out = os.path.join(t, "go.json")
+                calls["n"] = 0
+                gb._os_fsync, gb._os_unlink = real["f"], real["u"]
+                if attr == "_os_unlink":
+                    gb._os_fsync = lambda fd: (_ for _ in ()).throw(OSError("fsync failed"))
+                setattr(gb, attr, fn)
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    rc = gb.main(args + ["--out", out])
+                self.assertEqual(rc, 1)
+                self.assertTrue(buf.getvalue().startswith("QA525_CUT_GO=STOP %s path=%s" % (code, out)), buf.getvalue())
+                self.assertNotIn(OP, buf.getvalue())
+                self.assertEqual(os.path.lexists(out), residue)
 
     def test_failure_after_write_removes_the_partial_file_but_never_an_existing_one(self):
         with tempfile.TemporaryDirectory() as t:
