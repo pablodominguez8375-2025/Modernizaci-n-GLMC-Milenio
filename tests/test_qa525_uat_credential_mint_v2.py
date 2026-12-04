@@ -150,6 +150,39 @@ class V2(unittest.TestCase):
         self.assertEqual(os.listdir(self.tmp.name), [".qa525-uat-credential"])
         self.assertNotIn(self.token, "\n".join(self.out) + str(cm.exception))
 
+    def test_failed_rollback_after_link_is_uncertain_and_target_is_reported_present(self):
+        real = os.unlink
+
+        def failing(path, *a, **k):
+            raise OSError("boom")
+        mint.os.unlink = failing
+        try:
+            with self.assertRaises(mint.Stop) as cm:
+                self.go()
+        finally:
+            mint.os.unlink = real
+        self.assertEqual(str(cm.exception), "UATMINT_PLACED_DURABILITY_UNCERTAIN")
+        self.assertTrue(os.path.lexists(self.target))
+        self.assertEqual(stat.S_IMODE(os.stat(self.target).st_mode), 0o600)
+
+    def test_proven_rollback_after_tmp_unlink_failure_leaves_no_target(self):
+        real = os.unlink
+        state = {"n": 0}
+
+        def first_fails(path, *a, **k):
+            state["n"] += 1
+            if state["n"] == 1:
+                raise OSError("boom")
+            return real(path, *a, **k)
+        mint.os.unlink = first_fails
+        try:
+            with self.assertRaises(mint.Stop) as cm:
+                self.go()
+        finally:
+            mint.os.unlink = real
+        self.assertEqual(str(cm.exception), "UATMINT_WRITE_FAILED")
+        self.assertFalse(os.path.lexists(self.target))
+
     def test_driver_never_loads_root_schema_uat(self):
         src = (ROOT / "scripts/qa/operators/qa525-manual-cut-e5c40d3a-v2.py").read_text()
         self.assertNotIn("root-schema-uat", src)

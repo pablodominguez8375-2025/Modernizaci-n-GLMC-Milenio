@@ -21,7 +21,11 @@ Security properties:
   was placed is reported as UATMINT_PLACED_DURABILITY_UNCERTAIN (the file
   exists: verify its mode/hash, do not assume it is absent);
 - the token is checked for issuer, expiry (> MIN_REMAINING seconds), claims
-  and distinctness BEFORE anything is written; on any failure nothing is written.
+  and distinctness BEFORE anything is written; on any failure before the
+  target is placed nothing is written.  After placement two states are NOT
+  "nothing written": UATMINT_PLACED_DURABILITY_UNCERTAIN (directory sync failed,
+  or a failed rollback could not prove the target was removed): the target may
+  exist; check its mode/hash and decide, never assume it is absent.
 
 Modes: default (mint), --check-only (same logins and checks, plus GET
 /api/session/me with each token; writes nothing, needs no root, 60 s minimum
@@ -219,15 +223,17 @@ def write_atomic(data, target, replace, uid=0):
         fd = None
         if replace:
             os.replace(tmp, target)
+            placed = True
         else:
             os.link(tmp, target)  # fails if target appeared meanwhile: no overwrite
+            placed = True  # from here on the target exists until proven removed
             try:
                 os.unlink(tmp)
             except OSError:
                 os.unlink(target)  # never leave a second name for the credential
+                placed = False  # rollback proven: the target is gone
                 raise
         tmp = None
-        placed = True
         dfd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
         try:
             os.fsync(dfd)
@@ -239,7 +245,7 @@ def write_atomic(data, target, replace, uid=0):
         raise Stop("UATMINT_TARGET_EXISTS") from None
     except OSError:
         if placed:
-            # The target already exists (placed atomically); only the directory sync failed.
+            # The target exists, or its removal could not be proven; its state is uncertain, not "nothing written".
             raise Stop("UATMINT_PLACED_DURABILITY_UNCERTAIN") from None
         raise Stop("UATMINT_WRITE_FAILED") from None
     finally:
