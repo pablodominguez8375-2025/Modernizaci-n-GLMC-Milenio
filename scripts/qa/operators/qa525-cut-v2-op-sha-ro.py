@@ -13,7 +13,9 @@ import re
 import sys
 
 HEX64 = re.compile(r"[0-9a-f]{64}\Z")
-DRIVER_PATH = "/opt/centenario/qa525-manual-cut-e5c40d3a/qa525-manual-cut-e5c40d3a-v2.py"
+DRIVER_DIR = "/opt/centenario/qa525-manual-cut-e5c40d3a/"
+DRIVER_PATHS = (DRIVER_DIR + "qa525-manual-cut-e5c40d3a-v2.py", DRIVER_DIR + "qa525-manual-cut-e5c40d3a-v3.py")
+DRIVER_PATH = DRIVER_PATHS[0]  # kept for callers that pin the first installed driver
 MAX_DRIVER = 262144
 
 
@@ -64,7 +66,7 @@ def main(argv=None, deps=None):
     d = deps or {}
     argv = sys.argv[1:] if argv is None else argv
     if len(argv) != 4 or argv[2] != "--pins-sha256" or not HEX64.fullmatch(argv[1]) or not HEX64.fullmatch(argv[3]) \
-            or argv[0] != DRIVER_PATH:
+            or argv[0] not in DRIVER_PATHS:
         sys.stdout.write("QA525_CUT_OPSHA=STOP OPSHA_ARGS_INVALID\n")
         return 1
     try:

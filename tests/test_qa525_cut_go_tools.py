@@ -101,6 +101,15 @@ class OpSha(ct.CutGates):
         self.assertEqual(rc, 1)
         self.assertTrue(out.startswith("QA525_CUT_OPSHA=STOP "), out)
 
+    def test_both_installed_driver_names_are_accepted_and_nothing_else(self):
+        self.assertEqual([os.path.basename(p) for p in oh.DRIVER_PATHS],
+                         ["qa525-manual-cut-e5c40d3a-v2.py", "qa525-manual-cut-e5c40d3a-v3.py"])
+        for p in oh.DRIVER_PATHS:
+            rc, out = self.run_helper(argv=[p, DRV, "--pins-sha256", hashlib.sha256(self.pins_raw).hexdigest()])
+            self.assertEqual(rc, 0, out)
+        rc, out = self.run_helper(argv=[oh.DRIVER_DIR + "other.py", DRV, "--pins-sha256", "a" * 64])
+        self.assertEqual((rc, out), (1, "QA525_CUT_OPSHA=STOP OPSHA_ARGS_INVALID\n"))
+
     def test_driver_hash_mismatch_and_no_write(self):
         with tempfile.TemporaryDirectory() as t:
             p = os.path.join(t, "d.py")
