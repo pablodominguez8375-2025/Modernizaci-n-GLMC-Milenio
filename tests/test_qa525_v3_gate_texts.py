@@ -35,6 +35,26 @@ class T(unittest.TestCase):
         self.assertIn("date -u +%s", text); self.assertNotIn("FIN-CMD", text)
         self.assertEqual(g.main(["RELOJ", "--opsha", "zz", "--dictamen", "7410627057", "--out", o + "2"]), 1)
 
+    def test_cutint_form_pins_order_scope_and_reproducible_hash(self):
+        import hashlib
+        a, b = g.build("CUTINT"), g.build("CUTINT")
+        self.assertEqual(a, b)
+        self.assertTrue(a.isascii()); self.assertNotIn("\n", a); self.assertNotIn("`", a); self.assertFalse(a.endswith(" "))
+        for pin in (g.V3_SHA, g.PINS, g.GO_INSTALL[1], "aee7f39f31f45d8dcad082287b1150f9085598859c0826c85d9abc1a7a221089",
+                    "e0d4b92928a53e5d17c97ff6658b58704b57c6a8425a2aa83a351fab88d7d657",
+                    "89a68ba673e1a59aa51142e298fb8566fc9ee84a8566e05226c8225b26389a4a",
+                    "sha256:7789e0317bfee162570d640e6c2a9f89b0ea20b3e3fc6e3c814699ec8e01f040", "73ec2f16204b22b176f96cb52589d3c873dca10c"):
+            self.assertIn(pin, a)
+        pos = [a.index(m) for m in ("(1) En Termux", "(2) En Termux", "(3) En glmdch", "(4) Tras sudo -v", "(5) Con la misma sesion sudo", "(6) sudo -k")]
+        self.assertEqual(pos, sorted(pos))
+        self.assertIn("EPOCH=$(ssh -p 22107 soporte@sistema.granlogiamixta.cl 'date -u +%s')", a)
+        self.assertIn('--host-epoch "$EPOCH"', a)
+        self.assertIn("[EPOCH, EPOCH+600)", a)
+        for scope in ("restaurar el lifespan de Keycloak", "borrar la credencial UAT", "APPLY de datos", "QA_DEPLOY sigue NO_GO",
+                      "no se repite el corte", "<HASH_DE_ESTE_TEXTO>"):
+            self.assertIn(scope, a)
+        self.assertEqual(hashlib.sha256(a.encode()).hexdigest(), "e31d3994e074505494c54991ae9c60e4163bf8110cc9a52f707f2f34d38ad609")
+
     def test_cli_exclusive(self):
         d = tempfile.mkdtemp(); o = os.path.join(d, "a.txt")
         self.assertEqual(g.main(["A0-V3", "--out", o]), 0)
