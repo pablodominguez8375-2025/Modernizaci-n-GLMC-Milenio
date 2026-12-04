@@ -119,6 +119,43 @@ class BuilderWrites(unittest.TestCase):
                 self.assertEqual((rc, buf.getvalue()), (1, "QA525_CUT_GO=STOP GO_WRITE_FAILED\n"))
                 self.assertEqual(os.listdir(t), [])
 
+    def test_unlink_failure_is_reported_as_possible_residue_after_each_stage(self):
+        real = dict(w=gb._os_write, c=gb._os_close, f=gb._os_fsync, u=gb._os_unlink)
+        for k, n in (("w", "_os_write"), ("c", "_os_close"), ("f", "_os_fsync"), ("u", "_os_unlink")):
+            self.addCleanup(setattr, gb, n, real[k])
+
+        def bad_unlink(path):
+            raise OSError("unlink failed")
+        calls = {"n": 0}
+
+        def fsync_nth(nth):
+            def f(fd):
+                calls["n"] += 1
+                if calls["n"] == nth:
+                    raise OSError("fsync failed")
+                real["f"](fd)
+            return f
+
+        def bad_close(fd):
+            real["c"](fd)
+            raise OSError("close failed")
+        stages = [("write", "_os_write", lambda fd, d: 0), ("file-fsync", "_os_fsync", fsync_nth(1)),
+                  ("close", "_os_close", bad_close), ("dir-fsync", "_os_fsync", fsync_nth(2))]
+        for name, attr, fn in stages:
+            with self.subTest(name), tempfile.TemporaryDirectory() as t:
+                out = os.path.join(t, "go.json")
+                calls["n"] = 0
+                gb._os_write, gb._os_close, gb._os_fsync = real["w"], real["c"], real["f"]
+                setattr(gb, attr, fn)
+                gb._os_unlink = bad_unlink
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    rc = gb.main(["--op-sha256", OP, "--driver-sha256", DRV, "--host-epoch", "1000", "--out", out])
+                self.assertEqual(rc, 1)
+                self.assertTrue(buf.getvalue().startswith("QA525_CUT_GO=STOP GO_WRITE_FAILED_RESIDUE_POSSIBLE path=" + out))
+                self.assertNotIn(OP, buf.getvalue())
+                self.assertTrue(os.path.lexists(out))  # state reported honestly; contents never printed
+
     def test_failure_after_write_removes_the_partial_file_but_never_an_existing_one(self):
         with tempfile.TemporaryDirectory() as t:
             out = os.path.join(t, "go.json")
