@@ -4,6 +4,7 @@ import importlib.util
 import io
 import os
 import pathlib
+import shlex
 import sys
 import tempfile
 import time
@@ -44,6 +45,19 @@ class Builder(unittest.TestCase):
             args.update(kw)
             with self.assertRaises(gb.BuildError):
                 gb.build(**args)
+
+    def test_sign_command_quotes_output_path_as_one_absolute_argument(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = os.path.join(t, "go ;$(touch pwned)'\\n.json")
+            argv = ["--op-sha256", OP, "--driver-sha256", DRV, "--host-epoch", "1000", "--out", out]
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                self.assertEqual(gb.main(argv), 0)
+            line = next(x for x in buf.getvalue().splitlines() if x.startswith("QA525_CUT_GO_SIGN="))
+            command = line.split("=", 1)[1]
+            self.assertEqual(shlex.split(command), ["ssh-keygen", "-Y", "sign", "-f", "<OPS_KEY>",
+                                                   "-n", gb.NAMESPACE, os.path.abspath(out)])
+            self.assertTrue(os.path.exists(out))
 
     def test_never_overwrites(self):
         with tempfile.TemporaryDirectory() as t:
