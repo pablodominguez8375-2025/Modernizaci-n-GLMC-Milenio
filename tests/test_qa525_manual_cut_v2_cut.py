@@ -185,6 +185,21 @@ class CutGates(unittest.TestCase):
         rc, out = self.invoke(self.argv(self.go(), auth="f" * 64), self.deps())
         self.assertEqual(out, "QA525_MANUAL_CUT=STOP CUT_UNEXPECTED\n")
 
+    def test_library_stop_class_is_reported_by_its_fixed_code(self):
+        """Regression (2026-12-04 CUT_UNEXPECTED): the pinned libraries define their OWN `Stop` class, so isinstance(exc,
+        cut.Stop) missed SCHEMA_EXEC_* codes and the real cause was hidden.  A foreign class named Stop with a closed
+        UPPER_SNAKE code is reported; host text, lowercase, long or other class names stay CUT_UNEXPECTED."""
+        Foreign = type("Stop", (Exception,), {})
+        self.assertIsNot(Foreign, cut.Stop)
+        self.result = Foreign("SCHEMA_EXEC_PREFLIGHT_FAILED")
+        rc, out = self.invoke(self.argv(self.go()), self.deps())
+        self.assertEqual((rc, out), (1, "QA525_MANUAL_CUT=STOP SCHEMA_EXEC_PREFLIGHT_FAILED\n"))
+        for i, bad in enumerate((Foreign("secret host text /root/x"), Foreign("lower_case"), Foreign("A" * 90),
+                                 Foreign(""), type("Other", (Exception,), {})("SCHEMA_EXEC_PREFLIGHT_FAILED"))):
+            self.result = bad
+            rc, out = self.invoke(self.argv(self.go(), auth=("%x" % (i + 1)) * 64), self.deps())
+            self.assertEqual(out, "QA525_MANUAL_CUT=STOP CUT_UNEXPECTED\n", repr(bad))
+
     def test_non_pass_phase_is_not_reported_as_pass(self):
         self.result = {"phases": ("RESERVED", "APP_APPLIED")}
         rc, out = self.invoke(self.argv(self.go()), self.deps())

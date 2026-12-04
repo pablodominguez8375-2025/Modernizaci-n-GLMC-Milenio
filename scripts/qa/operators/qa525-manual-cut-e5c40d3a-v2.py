@@ -1370,6 +1370,22 @@ def _cut_parse(argv):
     return argv[2], argv[4], argv[6], argv[8], argv[10]
 
 
+_LIBSTOP_CODE = __import__("re").compile(r"[A-Z][A-Z0-9_]{2,80}\Z")
+
+
+def _stop_code(exc):
+    """Fixed-class code of a STOP.  The pinned libraries define their OWN `Stop` class (same name, different class object), so
+    `isinstance(exc, Stop)` misses them; accept a library Stop only by class name and only when its text is a closed
+    UPPER_SNAKE code (never host text, paths or data).  Anything else stays CUT_UNEXPECTED."""
+    if isinstance(exc, Stop):
+        return str(exc)
+    if type(exc).__name__ == "Stop":
+        text = str(exc)
+        if _LIBSTOP_CODE.fullmatch(text):
+            return text
+    return "CUT_UNEXPECTED"
+
+
 def main_cut(argv, deps=None):
     """ONE cut attempt per process.  Order (every step BEFORE the first effect):
     args -> pinned libs -> plan/pins/SQL (root 0600) -> derive -> A0 report must be PASS -> signed GO (namespace cut,
@@ -1419,7 +1435,7 @@ def main_cut(argv, deps=None):
         try:
             result = run_cut(mods, plane, root, uid, now, go["nonce"], authorization, spec, params, collab)
         except Exception as exc:  # noqa: BLE001 - fixed class only, never host text
-            code = str(exc) if isinstance(exc, Stop) else "CUT_UNEXPECTED"
+            code = _stop_code(exc)
             sys.stdout.write("QA525_MANUAL_CUT=STOP %s\n" % code)
             return 1
     sys.stdout.write(CUT_RESULT_OK + "\n" if result.get("phases", ())[-1:] == ("UAT_PASS",) else "QA525_MANUAL_CUT=STOP UAT_NOT_PASS\n")
@@ -1749,8 +1765,8 @@ def main(argv=None, deps=None):
         except Stop as exc:
             sys.stdout.write("QA525_MANUAL_CUT=STOP %s\n" % exc)
             return 1
-        except Exception:  # noqa: BLE001
-            sys.stdout.write("QA525_MANUAL_CUT=STOP CUT_UNEXPECTED\n")
+        except Exception as exc:  # noqa: BLE001
+            sys.stdout.write("QA525_MANUAL_CUT=STOP %s\n" % _stop_code(exc))
             return 1
     if argv == [EXECUTE_TOKEN]:
         sys.stdout.write("QA525_MANUAL_CUT=STOP CUT_EXECUTE_NOT_AUTHORISED_SKELETON\n")  # legacy token stays closed
