@@ -585,12 +585,15 @@ def _a0_locks_free_readonly(lock_paths, uid=0, proc_path="/proc/locks"):
         lines = b"".join(chunks).decode("ascii").splitlines()
     except UnicodeDecodeError:
         raise Stop("A0_PROC_LOCKS_FORMAT") from None
-    key_re = __import__("re").compile(r"[0-9a-fA-F]{2,}:[0-9a-fA-F]{2,}:[0-9]+\\Z")
+    key_re = __import__("re").compile(r"[0-9a-fA-F]{2,}:[0-9a-fA-F]{2,}:[0-9]+\Z")
     for line in lines:
         fields = line.split()
         if len(fields) < 6:
             raise Stop("A0_PROC_LOCKS_FORMAT")
-        if targets.intersection(x.lower() for x in fields if key_re.fullmatch(x)):
+        keys = [x.lower() for x in fields if key_re.fullmatch(x)]
+        if len(keys) != 1:
+            raise Stop("A0_PROC_LOCKS_FORMAT")
+        if keys[0] in targets:
             raise Stop("A0_LOCK_BUSY")
     return True
 
