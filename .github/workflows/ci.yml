@@ -2,7 +2,7 @@ name: PMGM CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, claude/qa525-cut-go-tools]
   pull_request:
     branches: [main, dev]
 
