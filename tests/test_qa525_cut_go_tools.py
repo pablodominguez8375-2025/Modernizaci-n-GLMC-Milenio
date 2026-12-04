@@ -1,0 +1,117 @@
+"""Cut GO builder (off-host) and read-only op-sha helper: byte-identical to what `--cut` demands; no writes; fixed STOP codes."""
+import hashlib
+import importlib.util
+import io
+import os
+import pathlib
+import sys
+import tempfile
+import time
+import unittest
+from contextlib import redirect_stdout
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import test_qa525_manual_cut_v2_cut as ct  # noqa: E402
+cut = ct.cut
+
+
+def _load(name, rel):
+    sp = importlib.util.spec_from_file_location(name, HERE.parent / rel)
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m
+
+
+gb = _load("cutgb", "scripts/qa/operators/qa525-cut-go-build.py")
+oh = _load("cutoh", "scripts/qa/operators/qa525-cut-v2-op-sha-ro.py")
+OP, DRV = hashlib.sha256(b"o").hexdigest(), hashlib.sha256(b"d").hexdigest()
+
+
+class Builder(unittest.TestCase):
+    def test_bytes_parse_with_the_driver_and_constants_match(self):
+        data = gb.build(OP, DRV, 1000, ttl=900, nonce="a" * 32)
+        go = cut.g6_go_parse(data)
+        self.assertEqual((go["command"], go["expires_at"]), (cut.CUT_COMMAND, 1900))
+        self.assertEqual(cut.g6_go_canonical(go), data)
+        self.assertEqual(gb.NAMESPACE, cut.CUT_GO_NAMESPACE)
+        self.assertEqual(gb.TTL_MAX, cut.G6_GO_TTL_MAX)
+
+    def test_invalid_inputs_refused(self):
+        for kw in ({"op_sha256": "x"}, {"driver_sha256": DRV.upper()}, {"ttl": 901}, {"ttl": 0}, {"ttl": True},
+                   {"nonce": "a" * 31}, {"now": True}):
+            args = dict(op_sha256=OP, driver_sha256=DRV, now=1000, ttl=600)
+            args.update(kw)
+            with self.assertRaises(gb.BuildError):
+                gb.build(**args)
+
+    def test_never_overwrites(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = os.path.join(t, "go.json")
+            argv = ["--op-sha256", OP, "--driver-sha256", DRV, "--host-epoch", "1000", "--out", out]
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(gb.main(argv), 0)
+            self.assertEqual(oct(os.stat(out).st_mode & 0o777), "0o600")
+            with self.assertRaises(FileExistsError):
+                gb.main(argv)
+
+
+class OpSha(ct.CutGates):
+    """Reuses the cut fixtures (plan, pins, grants, gate SQL, extra) and the driver's own functions."""
+
+    def run_helper(self, **kw):
+        ns = dict(vars(cut))
+        paths = {"pins": "pins", "plan": "plan", "grants": "grants", "gate": "gate", "extra": "extra", "lib_dir": ct.LIBDIR}
+        argv = [oh.DRIVER_PATH, DRV, "--pins-sha256", hashlib.sha256(self.pins_raw).hexdigest()]
+        argv = kw.pop("argv", argv)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = oh.main(argv, {"ns": ns, "uid": 0, "now": self.now, "rf": self.rf, "paths": paths, **kw})
+        return rc, out.getvalue()
+
+    def test_op_sha_equals_the_one_the_cut_checks(self):
+        rc, out = self.run_helper()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("OPSHA_OP_SHA256=%s\n" % self.op, out)
+        self.assertIn("OPSHA_EXTRA_SHA256=%s\n" % self.extra_sha, out)
+        self.assertIn("OPSHA_PLAN_SHA256=%s\n" % self.pins["plan_sha256"], out)
+        self.assertTrue(out.endswith("QA525_CUT_OPSHA=PASS\n"))
+
+    def test_output_has_no_file_content(self):
+        rc, out = self.run_helper()
+        for blob in (self.raw, self.grant, self.gate, self.extra_raw):
+            self.assertNotIn(blob[:40].decode("ascii", "replace"), out)
+
+    def test_go_built_from_helper_passes_the_driver_check(self):
+        _, out = self.run_helper()
+        op = [l.split("=", 1)[1] for l in out.splitlines() if l.startswith("OPSHA_OP_SHA256=")][0]
+        go = gb.build(op, DRV, self.now, ttl=600, nonce="b" * 32)
+        self.assertEqual(cut.g6_go_parse(go)["op_sha256"], self.op)
+
+    def test_stops_are_fixed_codes(self):
+        for argv in ([], [oh.DRIVER_PATH, DRV, "--pins-sha256", "x"], ["/tmp/x", DRV, "--pins-sha256", "a" * 64]):
+            rc, out = self.run_helper(argv=argv)
+            self.assertEqual((rc, out), (1, "QA525_CUT_OPSHA=STOP OPSHA_ARGS_INVALID\n"))
+        rc, out = self.run_helper(argv=[oh.DRIVER_PATH, DRV, "--pins-sha256", "a" * 64])
+        self.assertEqual((rc, out), (1, "QA525_CUT_OPSHA=STOP OPSHA_PINS_HASH_MISMATCH\n"))
+        rc, out = self.run_helper(uid=1000)
+        self.assertEqual((rc, out), (1, "QA525_CUT_OPSHA=STOP OPSHA_NOT_ROOT\n"))
+        self.files["extra"] = self.extra_raw + b"x"
+        rc, out = self.run_helper()
+        self.assertEqual(rc, 1)
+        self.assertTrue(out.startswith("QA525_CUT_OPSHA=STOP "), out)
+
+    def test_driver_hash_mismatch_and_no_write(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = os.path.join(t, "d.py")
+            open(p, "w").write("X=1\n")
+            with self.assertRaises(oh.Stop):
+                oh.load_driver(p, DRV)
+            ns = oh.load_driver(p, hashlib.sha256(b"X=1\n").hexdigest())
+            self.assertEqual(ns["X"], 1)
+            self.assertEqual(ns["__name__"], "qa525_cut_driver_lib")
+            self.assertEqual(os.listdir(t), ["d.py"])
+
+
+if __name__ == "__main__":
+    unittest.main()
