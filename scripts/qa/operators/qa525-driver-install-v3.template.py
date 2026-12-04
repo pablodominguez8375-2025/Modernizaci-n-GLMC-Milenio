@@ -193,11 +193,24 @@ def _bind(bind, bst):
         raise Stop("BIND_MISMATCH")
 
 
+def _os_open(name, flags, mode, dfd):  # seam: simulate "created, then interrupted before the descriptor is returned"
+    return os.open(name, flags, mode, dir_fd=dfd)
+
+
 def _write_new(dfd, name, data, created):
     """Create `name` O_EXCL and write it.  The name is tracked in `created` from the instant it exists, so ANY later failure
     (fchmod, zero/short write, fsync, close) leaves a name that apply() moves aside instead of an unclassified partial file."""
-    fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644, dir_fd=dfd)
-    created.append((dfd, name))
+    # The name is registered as "pending" BEFORE the create call, so an interrupt delivered after the kernel created the file but before
+    # this function got the descriptor still leaves a tracked name (never MOVED_NONE with the target present).  A DEFINITIVE open
+    # failure (OSError, e.g. EEXIST) removes the entry: nothing of ours exists then.
+    entry = [dfd, name, "pending"]
+    created.append(entry)
+    try:
+        fd = _os_open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644, dfd)
+    except OSError:
+        created.remove(entry)
+        raise
+    entry[2] = "created"
     try:
         _hook("after-create")
         os.fchmod(fd, 0o644)
@@ -226,10 +239,21 @@ def _move_aside(created):
     name is still in place) or `<n>:RENAME_UNCERTAIN` (interrupted/unknown error: the final name MAY still hold the file, or the
     suffix name may exist; inspect metadata only), and `DIR_FSYNC_UNCERTAIN` when the rename durability could not be confirmed."""
     report, dirs = [], []
-    for dfd, n in reversed(created):
+    for dfd, n, state in reversed(created):
+        if state == "pending":  # create may or may not have happened: if the name exists it is moved aside and flagged
+            try:
+                os.stat(n, dir_fd=dfd, follow_symlinks=False)
+            except FileNotFoundError:
+                report.append(n + ":NOT_CREATED")
+                continue
+            except BaseException:  # noqa: BLE001 - unknown: attempt the move anyway
+                pass
+            n_report = n + ":MOVED_OWNER_UNCERTAIN"
+        else:
+            n_report = n
         try:
             _rename(dfd, n, n + SUFFIX_FAIL)
-            report.append(n)
+            report.append(n_report)
             if dfd not in dirs:
                 dirs.append(dfd)
         except Stop:

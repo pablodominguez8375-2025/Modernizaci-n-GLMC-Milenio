@@ -53,7 +53,7 @@ class V3(unittest.TestCase):
         w(self.base + "/" + di.G6_DRIVER_NAME, self.g6)
         w(self.base + "/" + di.SUPERSEDED_NAME, self.old)
         w(self.base + "/" + di.V2_NAME, self.v2)
-        names = ("LIBS", "BLOBS", "G6_DRIVER", "_hook", "SUPERSEDED", "V2", "EVIDENCE", "_os_write", "_os_close", "_os_fsync")
+        names = ("_os_open", "LIBS", "BLOBS", "G6_DRIVER", "_hook", "SUPERSEDED", "V2", "EVIDENCE", "_os_write", "_os_close", "_os_fsync")
         saved = {n: getattr(di, n) for n in names}
         di.LIBS = {n: hashlib.sha256(d).hexdigest() for n, d in self.libs.items()}
         di.BLOBS = {di.V3_NAME: entry(self.v3)}
@@ -219,6 +219,47 @@ class V3(unittest.TestCase):
         def bad(pfd, src, dst):
             raise exc_factory()
         di._rename = bad
+
+    def test_interrupt_right_after_the_kernel_created_the_file_is_still_tracked(self):
+        b = self.bind()
+        real = di._os_open
+
+        def create_then_interrupt(name, flags, mode, dfd):
+            fd = real(name, flags, mode, dfd)
+            os.close(fd)
+            raise KeyboardInterrupt()
+        di._os_open = create_then_interrupt
+        rc, out = self.run_mode("apply", b)
+        self.assertEqual(rc, 1)
+        self.assertTrue(out.startswith("V3DI_STOP APPLY_FAILED_INTERRUPTED_MOVED_"), out)
+        self.assertIn(di.V3_NAME + ":MOVED_OWNER_UNCERTAIN", out)
+        self.assertNotIn("MOVED_NONE", out)
+        self.assertNotIn(di.V3_NAME, os.listdir(self.base))
+        self.assertIn(di.V3_NAME + di.SUFFIX_FAIL, os.listdir(self.base))
+
+    def test_interrupt_before_the_kernel_created_anything_reports_not_created(self):
+        b = self.bind()
+
+        def interrupt_before(name, flags, mode, dfd):
+            raise KeyboardInterrupt()
+        di._os_open = interrupt_before
+        rc, out = self.run_mode("apply", b)
+        self.assertEqual(rc, 1)
+        self.assertIn(di.V3_NAME + ":NOT_CREATED", out)
+        self.assertNotIn(di.V3_NAME, os.listdir(self.base))
+
+    def test_definitive_open_failure_never_touches_a_preexisting_target(self):
+        b = self.bind()
+
+        def race(stage):  # the file appears after apply() verified the listing, before it creates the target
+            if stage == "before-write":
+                w(self.base + "/" + di.V3_NAME, b"someone elses file")
+        di._hook = race
+        rc, out = self.run_mode("apply", b)
+        self.assertEqual(rc, 1)
+        self.assertTrue(out.startswith("V3DI_STOP APPLY_FAILED_IO_MOVED_NONE"), out)
+        self.assertEqual(open(self.base + "/" + di.V3_NAME, "rb").read(), b"someone elses file")
+        self.assertNotIn(di.V3_NAME + di.SUFFIX_FAIL, os.listdir(self.base))
 
     def test_interrupt_inside_recovery_rename_is_reported_not_raised(self):
         b = self.bind()
