@@ -31,6 +31,12 @@ jobs:
       - name: Migration safety gate
         run: python3 tests/migration_gate.py
 
+      - name: QA525 cut driver contract tests
+        run: |
+          python3 -m unittest discover -s tests -p test_qa525_manual_cut_v2_cut.py -v
+          python3 -m unittest discover -s tests -p test_qa525_manual_cut_v2_a0.py -v
+          python3 -m unittest discover -s tests -p test_qa525_manual_cut_driver.py -v
+
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:
