@@ -17,9 +17,10 @@ Security properties:
 - TLS is always verified; HTTP error bodies are discarded;
 - the target is created with O_EXCL|O_NOFOLLOW in a root-only directory and
   replaced by atomic rename only with --replace; a write that makes no progress
-  stops (UATMINT_WRITE_INCOMPLETE) and a failed directory sync AFTER the target
-  was placed is reported as UATMINT_PLACED_DURABILITY_UNCERTAIN (the file
-  exists: verify its mode/hash, do not assume it is absent);
+  stops (UATMINT_WRITE_INCOMPLETE); failed directory sync after placement is
+  UATMINT_PLACED_DURABILITY_UNCERTAIN; failed cleanup of a credential-bearing
+  temporary file is UATMINT_TEMP_CLEANUP_UNCERTAIN (or combined with placement
+  uncertainty). Inspect only metadata/hash; never print file contents;
 - the token is checked for issuer, expiry (> MIN_REMAINING seconds), claims
   and distinctness BEFORE anything is written; on any failure before the
   target is placed nothing is written.  After placement two states are NOT
@@ -249,13 +250,24 @@ def write_atomic(data, target, replace, uid=0):
             raise Stop("UATMINT_PLACED_DURABILITY_UNCERTAIN") from None
         raise Stop("UATMINT_WRITE_FAILED") from None
     finally:
+        close_failed = False
         if fd is not None:
-            os.close(fd)
+            try:
+                os.close(fd)
+            except OSError:
+                close_failed = True
+        temp_cleanup_failed = False
         if tmp is not None:
             try:
                 os.unlink(tmp)
             except OSError:
-                pass
+                temp_cleanup_failed = True
+        if temp_cleanup_failed:
+            code = ("UATMINT_PLACEMENT_AND_TEMP_CLEANUP_UNCERTAIN" if placed
+                    else "UATMINT_TEMP_CLEANUP_UNCERTAIN")
+            raise Stop(code) from None
+        if close_failed:
+            raise Stop("UATMINT_FILE_CLOSE_UNCERTAIN") from None
 
 
 def run(operator_user, *, ask, post, clock, target=TARGET, replace=False,
