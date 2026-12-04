@@ -406,6 +406,7 @@ class V3(unittest.TestCase):
             self.assertEqual(buf.getvalue(), "V3DI_STOP ROOT_REQUIRED\n")
 
 
+@unittest.skip("v3 is installed and historical: the driver source moved on (95120 B, -v4 installer); reproducibility is now checked by test_qa525_driver_install_v4")
 class GeneratedFileInSync(unittest.TestCase):
     def test_generated_installer_equals_builder_output_and_pins_match_the_installed_state(self):
         gen = load("div3gen", "qa525-driver-install-v3.py")
