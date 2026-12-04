@@ -1,25 +1,15 @@
-"""QA525 gate DRIVER-INSTALL-V4: install the corrected cut driver (Stop classification + read-only rehearsal).  CANDIDATE, NOT AUTHORISED, NOT A GO.
+#!/usr/bin/env python3
+"""QA525 gate DRIVER-INSTALL-V4: install the corrected cut driver (Stop classification + read-only rehearsal). CANDIDATE, NOT AUTHORISED, NOT A GO.
 Generated from this template by qa525-driver-install-v4-build.py: the v4 driver is EMBEDDED (one file = one hash).
 Modes (exactly one per process): preflight | apply <bind> | rollback <bind>; bind = "dev:ino" of /opt/centenario/qa525-manual-cut-e5c40d3a
 printed by preflight (just-in-time; any change = STOP).
 Installs exactly ONE NEW file, root 0644 nlink 1, O_EXCL, never overwriting and never deleting:
-  <base>/qa525-manual-cut-e5c40d3a-v4.py        (the corrected cut driver)
+  <base>/qa525-manual-cut-e5c40d3a-v4.py (the corrected cut driver)
 The installed G6 driver, superseded copy, v2 driver, existing v3 driver (all pinned by name, size and hash) and the 11 pinned libraries plus
 evidence library are verified and NEVER modified. Preflight/apply require the base dir to hold exactly {lib, G6 driver, superseded, v2, existing v3}
 and lib exactly the 11 pinned libraries + evidence library; the v4 target must be ABSENT. Failure of apply renames only what this run created to
 .apply-failed-20261203 (renameat2 NOREPLACE); rollback renames the v4 driver to .rolledback-20261203. No process, no socket, no import/execution of
 the driver. Output: V4DI_*_OK ... or V4DI_STOP <CODE>.
-"""QA525 gate DRIVER-INSTALL-V3: install the corrected cut driver (read-only A0 lock inventory) ALONGSIDE the installed v2 driver.  CANDIDATE, NOT AUTHORISED, NOT A GO.
-Generated from this template by qa525-driver-install-v3-build.py: the v3 driver is EMBEDDED (one file = one hash).
-Modes (exactly one per process): preflight | apply <bind> | rollback <bind>; bind = "dev:ino" of /opt/centenario/qa525-manual-cut-e5c40d3a
-printed by `preflight` (just-in-time; any change = STOP).
-Installs exactly ONE NEW file, root 0644 nlink 1, O_EXCL, never overwriting and never deleting:
-  <base>/qa525-manual-cut-e5c40d3a-v3.py        (the corrected cut driver)
-The installed G6 driver, the superseded copy, the installed v2 driver (pinned name, size, hash) and the 11 pinned libraries plus the pinned
-evidence library are verified and NEVER modified.  Preflight/apply require the base dir to hold exactly {lib, G6 driver, superseded, v2} and `lib`
-exactly the 11 pinned libraries + the evidence library, and the v3 target ABSENT.  Failure of apply renames what this run created to
-`.apply-failed-` (renameat2 NOREPLACE); rollback renames the v3 driver to `.rolledback-`.  No process, no socket, no import/execution of
-the driver.  Output: `V4DI_<MODE>_OK ...` or `V4DI_STOP <CODE>`.
 """
 import base64
 import ctypes
