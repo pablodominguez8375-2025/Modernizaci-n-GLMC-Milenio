@@ -20,6 +20,9 @@ DIR = "/opt/centenario/qa525-manual-cut-e5c40d3a/"
 V3 = DIR + "qa525-manual-cut-e5c40d3a-v3.py"
 V2 = DIR + "qa525-manual-cut-e5c40d3a-v2.py"
 V3_SHA, V3_SIZE = "0bae36fd8d04b26671245544bfa42aa1a3e4dcdf55eedbac61584e30dc4a511a", 90135
+V4 = DIR + "qa525-manual-cut-e5c40d3a-v4.py"
+V4_SHA, V4_SIZE = "3d30be0d520145c4b0dfeb0ca2b6542034ae3ab87d8cdb6b4798a5b084ceb8a4", 95120
+REHEARSAL_EXTRA = "89a68ba673e1a59aa51142e298fb8566fc9ee84a8566e05226c8225b26389a4a"
 V2_SHA = "f1d87d84691946611890f42b6175ecf0beadafb6dfda07613a10efccdd8f95f7"
 PINS = "a336e3a71789e7e87c4ea7e25eb7ccaab1121d65d723a5b1768c20053e851e34"
 PLAN_PREFIX = "7789e031"
@@ -58,9 +61,9 @@ def common_end():
             "cada gate no mencionado aqui exige su propia autorizacion literal. Pego las salidas integras, que no contienen secretos")
 
 
-def install_v3(commit, dictamen):
-    sha, size = fsha("qa525-driver-install-v3.py")
-    n = "qa525-driver-install-v3.py"
+def install_v3(commit, dictamen, _fsha=None, _n=None):
+    sha, size = _fsha or fsha("qa525-driver-install-v3.py")
+    n = _n or "qa525-driver-install-v3.py"
     return (
         "Autorizo, en glmdch, G6 INSTALL-V3 (DRIVER-INSTALL-V3, dictamen de ChatGPT en el comentario %s; instala el driver corregido del corte con el "
         "inventario de locks de solo lectura; efectos: copiar UN script a /home/soporte y, con apply, crear UN archivo NUEVO root 0644 nlink 1 de forma "
@@ -82,6 +85,38 @@ def install_v3(commit, dictamen):
            WRAP, n, sha, V2_SHA, V3_SHA,
            WRAP, n, sha, V3_SHA, V2_SHA,
            STAT, V3, V3, V3_SIZE, V3_SHA, common_end()))
+
+
+def install_v4(commit, dictamen):
+    sha, size = fsha("qa525-driver-install-v4.py")
+    n = "qa525-driver-install-v4.py"
+    t = install_v3(commit, dictamen, _fsha=(sha, size), _n=n)
+    for a, b in (("INSTALL-V3 (DRIVER-INSTALL-V3", "INSTALL-V4 (DRIVER-INSTALL-V4"),
+                 ("V3DI_", "V4DI_"),
+                 ("instala el driver corregido del corte con el inventario de locks de solo lectura",
+                  "instala el driver corregido del corte con clasificacion de Stop y ensayo de solo lectura"),
+                 ("el driver v2 %s" % V2_SHA, "el driver v2 %s, el driver v3 %s (%d bytes, sha256 %s)" % (V2_SHA, V3, V3_SIZE, V3_SHA))):
+        need(a in t, "V4_TEXT_DERIVE")
+        t = t.replace(a, b)
+    # the new installed file is the v4 driver, not v3
+    t = t.replace(V3 + " (%d bytes, sha256 %s)" % (V3_SIZE, V3_SHA), V4 + " (%d bytes, sha256 %s)" % (V4_SIZE, V4_SHA), 1)
+    t = t.replace(" v3=%s" % V3_SHA, " v3=%s" % V4_SHA).replace("V4DI_APPLY_OK uid=0 v3=%s" % V3_SHA, "V4DI_APPLY_OK uid=0 v3=%s" % V4_SHA)
+    i = t.index("(6) Readback")
+    tail = t[i:].replace(V3 + " ", V4 + " ").replace(V3, V4).replace("%d 1" % V3_SIZE, "%d 1" % V4_SIZE).replace(V3_SHA, V4_SHA)
+    t = t[:i] + tail
+    return t
+
+
+def ensayo():
+    return (
+        "Autorizo, en glmdch, G6 ENSAYO-RO, UNA ejecucion de SOLO LECTURA del modo --cut-rehearsal del driver v4 ya instalado y verificado (%s, sha256 %s, %d bytes): "
+        "no usa GO ni clave OPS, no consume nonce, no toma locks, no escribe archivos, marcadores ni diario, no ejecuta migrator, grants, compose ni cambio alguno, "
+        "no usa Keycloak ni la credencial UAT; solo ejecuta, mediante un ejecutor cerrado de solo lectura, docker image inspect y la consulta de historial EF, y "
+        "revisa la evidencia G6; imprime solo codigos cerrados; en este orden y de a un comando: "
+        "(1) Tras sudo -v mio, UN unico intento: sudo %s %s %s --cut-rehearsal --pins-sha256 %s --extra-sha256 %s ; salida esperada: "
+        "QA525_REHEARSAL_PREFLIGHT=PASS o STOP <CODIGO> y QA525_REHEARSAL_VERIFY_BACKUP=PASS o STOP <CODIGO>; cualquier resultado se informa tal cual y no se reintenta. "
+        "(2) sudo -k inmediatamente despues. Este gate no autoriza GO, corte, credencial UAT, Keycloak, migrator, APPLY ni despliegues. %s"
+        % (V4, V4_SHA, V4_SIZE, WRAP, V4, V4_SHA, PINS, REHEARSAL_EXTRA, common_end()))
 
 
 def a0_v3():
@@ -251,11 +286,16 @@ def _mark_command_ends(text):
 
 
 def build(gate, commit=None, dictamen=None, operator_user=None, cut_values=None, opsha_hash=None):
-    if gate in ("INSTALL-V3", "OPSHA"):
+    if gate in ("INSTALL-V3", "INSTALL-V4", "OPSHA"):
         need(commit and re.fullmatch(r"[0-9a-f]{40}", commit), "COMMIT_INVALID")
     if gate == "INSTALL-V3":
         need(type(dictamen) is int and dictamen > 0, "DICTAMEN_REQUIRED")
         text = install_v3(commit, dictamen)
+    elif gate == "INSTALL-V4":
+        need(type(dictamen) is int and dictamen > 0, "DICTAMEN_REQUIRED")
+        text = install_v4(commit, dictamen)
+    elif gate == "ENSAYO":
+        text = ensayo()
     elif gate == "A0-V3":
         text = a0_v3()
     elif gate == "OPSHA":

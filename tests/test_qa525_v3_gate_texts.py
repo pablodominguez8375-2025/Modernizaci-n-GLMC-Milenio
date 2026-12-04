@@ -18,6 +18,20 @@ class T(unittest.TestCase):
         self.assertIn(g.PINS, self.all()[1])
     def test_repo_hashes_are_computed(self):
         h, _ = g.fsha("qa525-driver-install-v3.py"); self.assertIn(h, g.build("INSTALL-V3", commit=C, dictamen=1))
+    def test_install_v4_and_rehearsal_literals(self):
+        t = g.build("INSTALL-V4", commit=C, dictamen=1)
+        h, n = g.fsha("qa525-driver-install-v4.py")
+        self.assertIn(h, t); self.assertIn("%d bytes" % n, t)
+        self.assertIn("qa525-manual-cut-e5c40d3a-v4.py", t); self.assertIn(g.V4_SHA, t)
+        self.assertNotIn("V3DI", t); self.assertNotIn("install-v3", t)
+        r = t[t.index("(6) Readback"):]  # readback must target the NEW v4 file, never v3
+        self.assertIn("-v4.py", r); self.assertNotIn("-v3.py", r); self.assertNotIn(g.V3_SHA, r)
+        e = g.build("ENSAYO")
+        self.assertIn("--cut-rehearsal --pins-sha256 " + g.PINS + " --extra-sha256 " + g.REHEARSAL_EXTRA, e)
+        self.assertIn(g.V4_SHA, e)
+        for x in (t, e):
+            self.assertTrue(x.isascii()); self.assertNotIn("\n", x); self.assertNotIn("`", x)
+        with self.assertRaises(g.BuildError): g.build("INSTALL-V4", commit=C)
     def test_rejects(self):
         for kw in (dict(gate="INSTALL-V3", commit="x", dictamen=1), dict(gate="INSTALL-V3", commit=C), dict(gate="MINT", operator_user="x"),
                    dict(gate="NOPE"), dict(gate="CUT", cut_values=dict(CUT, epoch_to=CUT["epoch_from"]+901)),
