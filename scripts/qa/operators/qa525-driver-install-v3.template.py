@@ -221,8 +221,10 @@ def _write_new(dfd, name, data, created):
 
 
 def _move_aside(created):
-    """Rename every created name aside (NOREPLACE, never delete) and fsync each directory; report states explicitly,
-    including `DIR_FSYNC_UNCERTAIN` when the rename durability could not be confirmed."""
+    """Rename every created name aside (NOREPLACE, never delete) and fsync each directory; report states explicitly.  NEVER raises,
+    not even for KeyboardInterrupt/BaseException inside the recovery itself: per name `<n>` (moved), `<n>:RENAME_FAILED` (refused, the
+    name is still in place) or `<n>:RENAME_UNCERTAIN` (interrupted/unknown error: the final name MAY still hold the file, or the
+    suffix name may exist; inspect metadata only), and `DIR_FSYNC_UNCERTAIN` when the rename durability could not be confirmed."""
     report, dirs = [], []
     for dfd, n in reversed(created):
         try:
@@ -232,10 +234,14 @@ def _move_aside(created):
                 dirs.append(dfd)
         except Stop:
             report.append(n + ":RENAME_FAILED")
+        except BaseException:  # noqa: BLE001 - interrupt or unexpected error DURING recovery: report, never propagate
+            report.append(n + ":RENAME_UNCERTAIN")
+            if dfd not in dirs:
+                dirs.append(dfd)
     for dfd in dirs:
         try:
             _os_fsync(dfd)
-        except OSError:
+        except BaseException:  # noqa: BLE001
             report.append("DIR_FSYNC_UNCERTAIN")
             break
     return ",".join(report) or "NONE"
@@ -290,8 +296,16 @@ def rollback(opt_parent, uid, bind):
     pfd, bfd, lfd, bst = _state(opt_parent, uid, True)
     try:
         _bind(bind, bst)
-        _rename(bfd, V3_NAME, V3_NAME + SUFFIX_RB)
-        os.fsync(bfd)
+        try:
+            _rename(bfd, V3_NAME, V3_NAME + SUFFIX_RB)
+        except Stop:
+            raise  # refused: nothing moved
+        except BaseException:  # noqa: BLE001 - interrupt/unknown error during the rename: state unknown, inspect metadata only
+            raise Stop("ROLLBACK_RENAME_UNCERTAIN_%s_OR_%s" % (V3_NAME, V3_NAME + SUFFIX_RB)) from None
+        try:
+            _os_fsync(bfd)
+        except BaseException:  # noqa: BLE001
+            raise Stop("ROLLBACK_MOVED_%s_DIR_FSYNC_UNCERTAIN" % (V3_NAME + SUFFIX_RB)) from None
         return "V3DI_ROLLBACK_OK uid=%d moved=%s" % (uid, V3_NAME + SUFFIX_RB)
     finally:
         for fd in (lfd, bfd, pfd):
@@ -318,6 +332,9 @@ def main(argv=None, opt_parent=OPT_PARENT, uid=None):
         return 1
     except Exception:  # noqa: BLE001
         sys.stdout.write("V3DI_STOP UNEXPECTED\n")
+        return 1
+    except BaseException:  # noqa: BLE001 - KeyboardInterrupt etc. outside the recovery paths: fixed line, no traceback
+        sys.stdout.write("V3DI_STOP INTERRUPTED\n")
         return 1
 
 

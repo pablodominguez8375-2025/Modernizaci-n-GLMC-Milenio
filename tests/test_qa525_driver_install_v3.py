@@ -63,6 +63,7 @@ class V3(unittest.TestCase):
         di.EVIDENCE = (hashlib.sha256(self.ev).hexdigest(), len(self.ev))
         self.addCleanup(lambda: [setattr(di, n, v) for n, v in saved.items()])
         self.uid = os.geteuid()
+        self._real_rename, self._real_fsync = di._rename, di._os_fsync
 
     def run_mode(self, *a):
         buf = io.StringIO()
@@ -210,6 +211,80 @@ class V3(unittest.TestCase):
         self.assertTrue(out.startswith("V3DI_STOP APPLY_FAILED_INTERRUPTED_MOVED_"), out)
         self.assertIn(di.V3_NAME + di.SUFFIX_FAIL, os.listdir(self.base))
         self.assertNotIn(di.V3_NAME, os.listdir(self.base))
+
+    def _arm_rename(self, exc_factory):
+        real = di._rename
+        self.addCleanup(setattr, di, "_rename", real)
+
+        def bad(pfd, src, dst):
+            raise exc_factory()
+        di._rename = bad
+
+    def test_interrupt_inside_recovery_rename_is_reported_not_raised(self):
+        b = self.bind()
+        di._hook = lambda s: (_ for _ in ()).throw(OSError("boom")) if s == "after-write" else None
+        self._arm_rename(KeyboardInterrupt)
+        rc, out = self.run_mode("apply", b)
+        self.assertEqual(rc, 1)
+        self.assertTrue(out.startswith("V3DI_STOP APPLY_FAILED_IO_MOVED_"), out)
+        self.assertIn(di.V3_NAME + ":RENAME_UNCERTAIN", out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(out.count("\n"), 1)
+
+    def test_interrupt_inside_recovery_fsync_is_reported_as_uncertain(self):
+        b = self.bind()
+        di._hook = lambda s: (_ for _ in ()).throw(OSError("boom")) if s == "after-write" else None
+
+        def interrupt_fsync(fd):
+            raise KeyboardInterrupt()
+        di._os_fsync = interrupt_fsync
+        rc, out = self.run_mode("apply", b)
+        self.assertEqual(rc, 1)
+        self.assertTrue(out.rstrip().endswith("DIR_FSYNC_UNCERTAIN"), out)
+        self.assertIn(di.V3_NAME + di.SUFFIX_FAIL, os.listdir(self.base))
+        self.assertNotIn(di.V3_NAME, os.listdir(self.base))
+
+    def test_unknown_error_inside_recovery_rename_is_uncertain(self):
+        b = self.bind()
+        di._hook = lambda s: (_ for _ in ()).throw(OSError("boom")) if s == "after-write" else None
+        self._arm_rename(lambda: RuntimeError("weird"))
+        rc, out = self.run_mode("apply", b)
+        self.assertEqual(rc, 1)
+        self.assertIn(di.V3_NAME + ":RENAME_UNCERTAIN", out)
+
+    def test_rollback_interrupt_or_failure_in_rename_and_fsync_has_explicit_states(self):
+        b = self.bind()
+        self.assertEqual(self.run_mode("apply", b)[0], 0)
+        self._arm_rename(KeyboardInterrupt)
+        rc, out = self.run_mode("rollback", b)
+        self.assertEqual((rc, out.startswith("V3DI_STOP ROLLBACK_RENAME_UNCERTAIN_")), (1, True), out)
+        self.assertIn(di.V3_NAME, os.listdir(self.base))
+        di._rename = self._real_rename
+        for exc in (KeyboardInterrupt, lambda: OSError("fs")):
+            with self.subTest(exc=exc):
+                def bad_fsync(fd, exc=exc):
+                    raise exc()
+                di._os_fsync = bad_fsync
+                rc, out = self.run_mode("rollback", b)
+                self.assertEqual(rc, 1)
+                self.assertEqual(out.strip(), "V3DI_STOP ROLLBACK_MOVED_%s_DIR_FSYNC_UNCERTAIN" % (di.V3_NAME + di.SUFFIX_RB))
+                self.assertNotIn(di.V3_NAME, os.listdir(self.base))
+                os.rename(self.base + "/" + di.V3_NAME + di.SUFFIX_RB, self.base + "/" + di.V3_NAME)  # restore for next subtest
+                di._os_fsync = self._real_fsync
+
+    def test_interrupt_outside_recovery_gives_fixed_line_without_traceback(self):
+        def interrupt(s):
+            raise KeyboardInterrupt()
+        di._hook = interrupt
+        rc, out = self.run_mode("preflight")
+        self.assertEqual(rc, 0)  # preflight has no hook; guard against a vacuous test
+        b = self.bind()
+        di._hook = lambda s: None
+        real = di.blob
+        self.addCleanup(setattr, di, "blob", real)
+        di.blob = lambda n: (_ for _ in ()).throw(KeyboardInterrupt())
+        rc, out = self.run_mode("apply", b)
+        self.assertEqual((rc, out), (1, "V3DI_STOP INTERRUPTED\n"))
 
     def test_directory_fsync_failure_after_move_is_reported_as_uncertain(self):
         b = self.bind()
