@@ -239,6 +239,43 @@ class V3(unittest.TestCase):
         self.assertIn(di.V3_NAME + di.SUFFIX_FAIL, os.listdir(self.base))
         self.assertNotIn(di.V3_NAME, os.listdir(self.base))
 
+    def test_post_apply_io_error_moves_the_file_aside(self):
+        b = self.bind()
+        real_state = di._state
+
+        def failing_state(parent, uid, expect_v3):
+            if expect_v3:
+                raise OSError("verification I/O failed")
+            return real_state(parent, uid, expect_v3)
+
+        di._state = failing_state
+        try:
+            rc, out = self.run_mode("apply", b)
+        finally:
+            di._state = real_state
+        self.assertEqual(rc, 1)
+        self.assertTrue(out.startswith("V3DI_STOP APPLY_VERIFY_FAILED_IO_MOVED_"), out)
+        self.assertIn(di.V3_NAME + di.SUFFIX_FAIL, os.listdir(self.base))
+        self.assertNotIn(di.V3_NAME, os.listdir(self.base))
+
+    def test_post_apply_recovery_uses_original_directory(self):
+        b = self.bind()
+        original = self.base + ".original"
+
+        def replace_base(s):
+            if s == "after-driver":
+                os.rename(self.base, original)
+                os.mkdir(self.base, 0o755)
+                w(self.base + "/" + di.V3_NAME, b"unrelated")
+
+        di._hook = replace_base
+        rc, out = self.run_mode("apply", b)
+        self.assertEqual(rc, 1)
+        self.assertTrue(out.startswith("V3DI_STOP APPLY_VERIFY_FAILED_"), out)
+        self.assertNotIn(di.V3_NAME, os.listdir(original))
+        self.assertEqual(pathlib.Path(original, di.V3_NAME + di.SUFFIX_FAIL).read_bytes(), self.v3)
+        self.assertEqual(pathlib.Path(self.base, di.V3_NAME).read_bytes(), b"unrelated")
+
     def test_blob_integrity(self):
         di.BLOBS[di.V3_NAME] = (di.BLOBS[di.V3_NAME][0], 3, di.BLOBS[di.V3_NAME][2])
         self.assertEqual(self.run_mode("preflight")[1], "V3DI_STOP BLOB_HASH_MISMATCH\n")

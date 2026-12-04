@@ -1864,20 +1864,18 @@ def apply(opt_parent, uid, bind):
         except BaseException as exc:  # noqa: BLE001 - includes KeyboardInterrupt: fixed codes only, never host text
             code = exc if isinstance(exc, Stop) else ("IO" if isinstance(exc, Exception) else "INTERRUPTED")
             raise Stop("APPLY_FAILED_%s_MOVED_%s" % (code, _move_aside(created))) from None
-        for fd in (lfd, bfd, pfd):
-            os.close(fd)
-        lfd = bfd = pfd = None
+        # Keep the original directory pinned through verification and recovery.
+        # Reopening by path after a failed check could quarantine a different directory's file.
         try:
             fds = _state(opt_parent, uid, True)
-        except Stop as exc:
-            nfd = os.open(opt_parent + "/" + BASE, DIR_FLAGS)
             try:
-                moved = _move_aside([(nfd, V3_NAME)])
+                _bind(bind, fds[3])
             finally:
-                os.close(nfd)
-            raise Stop("APPLY_VERIFY_FAILED_%s_MOVED_%s" % (exc, moved)) from None
-        for fd in fds[:3]:
-            os.close(fd)
+                for fd in fds[:3]:
+                    os.close(fd)
+        except BaseException as exc:  # noqa: BLE001 - include interrupts; never print host error text
+            code = exc if isinstance(exc, Stop) else ("IO" if isinstance(exc, Exception) else "INTERRUPTED")
+            raise Stop("APPLY_VERIFY_FAILED_%s_MOVED_%s" % (code, _move_aside(created))) from None
         return "V3DI_APPLY_OK uid=%d v3=%s v2=%s" % (uid, BLOBS[V3_NAME][0], V2[0])
     finally:
         for fd in (lfd, bfd, pfd):
