@@ -200,6 +200,75 @@ class CutGates(unittest.TestCase):
             rc, out = self.invoke(self.argv(self.go(), auth=("%x" % (i + 1)) * 64), self.deps())
             self.assertEqual(out, "QA525_MANUAL_CUT=STOP CUT_UNEXPECTED\n", repr(bad))
 
+    # ---- --cut-rehearsal: read-only rehearsal of preflight + verify_backup ---------------------------------------------
+    def rehearsal_argv(self):
+        return ["--cut-rehearsal", "--pins-sha256", hashlib.sha256(self.pins_raw).hexdigest(), "--extra-sha256", self.extra_sha]
+
+    def fake_docker(self, history_ok=True, images_ok=True):
+        pt = self.mods["qa525-vnext-schema-cut-ports.py"]
+        self.recorded = []
+        spec, ids = self.spec, self.params["baseline_history_ids"]
+
+        def run(argv, timeout, stdin=None):
+            argv = tuple(argv)
+            self.recorded.append(argv)
+            if argv[1:3] == ("image", "inspect"):
+                image = argv[-1]
+                if not images_ok:
+                    return 1, b""
+                if image == spec["migrator_image_id"]:
+                    return 0, (image + "\n").encode()
+                for svc, iid in spec["images"].items():
+                    if image == iid:
+                        return 0, (spec["revisions"][svc] + "\n").encode()
+                return 1, b""
+            if argv[1] == "exec" and argv[-1] == pt.HISTORY_SQL:
+                return (0, ("\n".join(ids) + "\n").encode()) if history_ok else (1, b"")
+            raise AssertionError("mutating or unexpected docker argv: %r" % (argv,))
+        return run
+
+    def test_rehearsal_reports_closed_codes_and_is_strictly_read_only(self):
+        before = (self.spent(), sorted(os.listdir(self.t.name)))
+        rc, out = self.invoke(self.rehearsal_argv(), self.deps(runner=self.fake_docker(), evidence_lib=object()))
+        self.assertEqual(rc, 1)
+        self.assertEqual(out, "QA525_REHEARSAL_PREFLIGHT=PASS\nQA525_REHEARSAL_VERIFY_BACKUP=STOP CUT_FILE_UNREADABLE\n"
+                              "QA525_CUT_REHEARSAL=DONE_WITH_STOPS\n")
+        pt = self.mods["qa525-vnext-schema-cut-ports.py"]
+        for argv in self.recorded:  # only `docker image inspect` and the history SELECT; never stop/exec of anything else
+            self.assertTrue(argv[1:3] == ("image", "inspect") or (argv[1] == "exec" and argv[-1] == pt.HISTORY_SQL), argv)
+        # no GO/nonce/authorization spent, no journal, no files, no sequencer
+        self.assertEqual((self.runs, self.spent(), sorted(os.listdir(self.t.name))), ([], before[0], before[1]))
+
+    def test_rehearsal_names_the_failing_port_without_host_text(self):
+        rc, out = self.invoke(self.rehearsal_argv(), self.deps(runner=self.fake_docker(images_ok=False), evidence_lib=object()))
+        self.assertEqual(rc, 1)
+        self.assertIn("QA525_REHEARSAL_PREFLIGHT=STOP SCHEMA_PORT_MIGRATOR_IMAGE_MISSING\n", out)
+        rc, out = self.invoke(self.rehearsal_argv(), self.deps(runner=self.fake_docker(history_ok=False), evidence_lib=object()))
+        self.assertIn("QA525_REHEARSAL_PREFLIGHT=STOP SCHEMA_PORT_HISTORY_UNREADABLE\n", out)
+        self.assertEqual(self.runs, [])
+
+    def test_rehearsal_refuses_any_non_read_only_docker_command_and_bad_args(self):
+        def evil(argv, timeout, stdin=None):  # the guard must refuse before this is ever reached for `stop`
+            raise AssertionError("guard let a mutating command through: %r" % (argv,))
+        pt = self.mods["qa525-vnext-schema-cut-ports.py"]
+        orig = pt.make_preflight
+
+        def sneaky(runner, clock, abort, spec, b7_inspect=None):
+            def pre():
+                runner((cut.DOCKER, "stop", "--time", "30", spec["api_container_id"]), 5, None)
+            return pre
+        pt.make_preflight = sneaky
+        self.addCleanup(setattr, pt, "make_preflight", orig)
+        orig_ll = cut.load_libs
+        cut.load_libs = lambda *a, **k: self.mods  # same module objects, so the patched port is the one the driver calls
+        self.addCleanup(setattr, cut, "load_libs", orig_ll)
+        rc, out = self.invoke(self.rehearsal_argv(), self.deps(runner=evil, evidence_lib=object()))
+        self.assertIn("QA525_REHEARSAL_PREFLIGHT=STOP REHEARSAL_COMMAND_NOT_READ_ONLY\n", out)
+        for argv in (["--cut-rehearsal"], ["--cut-rehearsal", "--pins-sha256", "zz", "--extra-sha256", "a" * 64],
+                     self.rehearsal_argv() + ["x"]):
+            rc, out = self.invoke(argv, self.deps(runner=self.fake_docker(), evidence_lib=object()))
+            self.assertEqual((rc, out), (1, "QA525_CUT_REHEARSAL=STOP REHEARSAL_ARGS_INVALID\n"))
+
     def test_non_pass_phase_is_not_reported_as_pass(self):
         self.result = {"phases": ("RESERVED", "APP_APPLIED")}
         rc, out = self.invoke(self.argv(self.go()), self.deps())

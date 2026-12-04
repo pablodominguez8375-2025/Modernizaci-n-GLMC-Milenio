@@ -1739,6 +1739,77 @@ class HostUatGet:
         return self.get_fn(st["ip"], self.f.lay["ports"][target], path, token)
 
 
+# ---- `--cut-rehearsal`: READ-ONLY rehearsal of the first two sequencer steps (preflight, verify_backup) ------------------
+REHEARSAL_FLAG = "--cut-rehearsal"
+
+
+def _rehearsal_parse(argv):
+    """`--cut-rehearsal --pins-sha256 H --extra-sha256 H`, exact order, nothing else."""
+    if len(argv) != 5 or argv[0] != REHEARSAL_FLAG or argv[1] != A0_PINS_FLAG or argv[3] != CUT_EXTRA_FLAG:
+        raise Stop("REHEARSAL_ARGS_INVALID")
+    if not all(_HEX64.fullmatch(argv[i]) for i in (2, 4)):
+        raise Stop("REHEARSAL_ARGS_INVALID")
+    return argv[2], argv[4]
+
+
+def main_rehearsal(argv, deps=None):
+    """Calls the reviewed `preflight` and `verify_backup` PORTS directly and prints only closed codes.  It never calls
+    main_cut/run_cut/executor.run, takes no locks, spends no GO/nonce/authorization, writes no journal or file, builds no
+    host collaborators (no layout, no UAT credential), and its docker runner is the closed read-only subset: `docker image
+    inspect` and the history SELECT through `docker exec ... psql`.  It describes the CURRENT state only; it does not claim to
+    reproduce a historical STOP."""
+    import datetime as _dt
+    d = deps or {}
+    pins_sha, extra_sha = _rehearsal_parse(argv)
+    uid = d.get("uid", os.geteuid())
+    mods = load_libs(d.get("lib_dir", G6_LIB_DIR))
+    rf = d.get("read_root_file", _read_root_file)
+    pins_raw = rf(d.get("pins_path", CUT_PLAN_PATH + ".pins"), uid, 4096)
+    if hashlib.sha256(pins_raw).hexdigest() != pins_sha:
+        raise Stop("CUT_PINS_HASH_MISMATCH")
+    import json
+    pins = json.loads(pins_raw.decode("ascii"))
+    plan_raw = rf(d.get("plan_path", CUT_PLAN_PATH), uid, 65536)
+    grant = rf(d.get("grants_path", CUT_GRANTS_SCRIPT_PATH), uid, MAX_OUT)
+    gate = rf(d.get("gate_path", CUT_GATE_SQL_PATH), uid, MAX_OUT)
+    now = d.get("now", int(__import__("time").time()))
+    spec, params = derive_cut(mods, plan_raw, pins, grant, gate, now, uid)
+    extra = load_extra(rf(d.get("extra_path", CUT_EXTRA_PATH), uid, 16384), extra_sha)
+    pt = mods["qa525-vnext-schema-cut-ports.py"]
+    if set(PORT_SLOT) != set(pt.EVIDENCE):
+        raise Stop("CUT_EVIDENCE_SLOTS_DRIFT")
+    base = d.get("runner") or make_runner(build_allowlist(mods, spec, params))
+    history_sql = pt.HISTORY_SQL
+
+    def ro_runner(argv_, timeout, stdin=None):
+        a = tuple(argv_)
+        if not (len(a) > 3 and a[0] == DOCKER and (a[1:3] == ("image", "inspect")
+                                                  or (a[1] == "exec" and "psql" in a and a[-1] == history_sql))):
+            raise Stop("REHEARSAL_COMMAND_NOT_READ_ONLY")
+        return base(a, timeout, stdin)
+    clock = d.get("clock") or (lambda: _dt.datetime.now(_dt.timezone.utc))
+    abort_path = d.get("abort_path", A0_ABORT)
+    abort = lambda: os.path.lexists(abort_path)  # noqa: E731
+    slot_paths = {slot: extra["evidence_paths"][real] for slot, real in PORT_SLOT.items()}
+    slot_pins = {slot: extra["evidence_pins"][real] for slot, real in PORT_SLOT.items()}
+    reader = make_evidence_reader_paths(slot_paths, pt.EVIDENCE, uid, rf)
+    evlib = d.get("evidence_lib") or load_libs(d.get("lib_dir", G6_LIB_DIR), {G6_LIB: G6_PIN})[G6_LIB]
+    verifier = make_evidence_verifier(evlib, extra["g6_expected"], clock, spec["expires_at"])
+    ok = True
+    for label, make in (("PREFLIGHT", lambda: pt.make_preflight(ro_runner, clock, abort, spec)),
+                        ("VERIFY_BACKUP", lambda: pt.make_verify_backup(reader, verifier, clock, slot_pins,
+                                                                         extra["archive_epoch"]))):
+        try:
+            res = make()()
+            verdict = "PASS" if res in (None, True) else "STOP REHEARSAL_UNEXPECTED_RESULT"
+        except Exception as exc:  # noqa: BLE001 - closed codes only, never host text
+            verdict = "STOP " + _stop_code(exc)
+        ok = ok and verdict == "PASS"
+        sys.stdout.write("QA525_REHEARSAL_%s=%s\n" % (label, verdict))
+    sys.stdout.write("QA525_CUT_REHEARSAL=%s\n" % ("DONE_ALL_PASS" if ok else "DONE_WITH_STOPS"))
+    return 0 if ok else 1
+
+
 def main(argv=None, deps=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == A0_FLAG:
@@ -1758,6 +1829,12 @@ def main(argv=None, deps=None):
             return 1
         except Exception:  # noqa: BLE001
             sys.stdout.write("QA525_MANUAL_CUT_G6=STOP CUT_G6_UNEXPECTED\n")
+            return 1
+    if argv and argv[0] == REHEARSAL_FLAG:
+        try:
+            return main_rehearsal(argv, deps)
+        except Exception as exc:  # noqa: BLE001 - closed codes only
+            sys.stdout.write("QA525_CUT_REHEARSAL=STOP %s\n" % _stop_code(exc))
             return 1
     if argv and argv[0] == CUT_FLAG:
         try:
