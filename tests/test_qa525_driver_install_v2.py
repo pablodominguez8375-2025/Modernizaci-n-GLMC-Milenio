@@ -155,16 +155,16 @@ class V2(unittest.TestCase):
 
 
 class GeneratedFileInSync(unittest.TestCase):
-    def test_generated_installer_equals_builder_output_and_embeds_real_pins(self):
+    def test_generated_installer_embeds_the_historical_installed_driver_and_real_pins(self):
+        """The v2 installer is CONSUMED and pinned to the driver that was installed (f1d87d84); the repo driver has moved on
+        (corrected A0 lock inventory, installed by DRIVER-INSTALL-V3), so it is no longer rebuilt from the current driver file."""
         gen = load("divgen", "qa525-driver-install-v2.py")
-        out = bld.build((OPS / "qa525-driver-install-v2.template.py").read_text(),
-                        OPS / bld.DRIVER_FILE, OPS / bld.EVIDENCE_SRC)
-        self.assertEqual((OPS / "qa525-driver-install-v2.py").read_text(), out)
         self.assertEqual(gen.G6_DRIVER, ("0ff26bf6c0637e9ea45e05086ba7744395c090aee3030d45018983e03f1fdccb", 52675))
         self.assertEqual(len(gen.LIBS), 11)
         gen.blob(gen.V2_NAME)
         gen.blob(gen.EVIDENCE_NAME)
-        self.assertEqual(gen.BLOBS[gen.V2_NAME][0], hashlib.sha256((OPS / bld.DRIVER_FILE).read_bytes()).hexdigest())
+        self.assertEqual(gen.BLOBS[gen.V2_NAME][:2], ("f1d87d84691946611890f42b6175ecf0beadafb6dfda07613a10efccdd8f95f7", 88297))
+        self.assertEqual(gen.BLOBS[gen.EVIDENCE_NAME][:2], ("add8e206d12a5814612db0e77e9438d4a885520c724e1714734b8e5ef4697f32", 8917))
 
 
 if __name__ == "__main__":
