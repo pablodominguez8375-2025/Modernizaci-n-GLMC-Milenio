@@ -231,9 +231,24 @@ def run_cut(mods, plane, root, uid, now, nonce, authorization, spec, params, col
     nj.consume(root, nonce, bound5, uid=uid, now=now, expires_at=now + 3600)  # spent only after locks are held
     jbinding = {"nonce": nonce, "go_sha256": authorization["admission_sha256"], "plan_sha256": plan_sha}
 
+    diag = []
+
     def journal(phase):
-        return store.append(root, jbinding, phase, uid=uid, plane=plane, contract=contract, nonce_journal=nj)
-    return ex.run(journal, plane, steps)
+        try:
+            return store.append(root, jbinding, phase, uid=uid, plane=plane, contract=contract, nonce_journal=nj)
+        except Exception as error:  # noqa: BLE001 - recorded as a CLOSED code, then re-raised unchanged
+            if not diag:
+                diag.append("%s@%s" % (journal_diag(error), phase))
+            raise
+    try:
+        return ex.run(journal, plane, steps)
+    except Exception as stop:  # noqa: BLE001 - the pinned executor masks the cause; attach ours, re-raise unchanged
+        if diag:
+            try:
+                stop.journal_diag = diag[0]
+            except AttributeError:
+                pass
+        raise
 
 
 # ---- G6 mode (route C): reviewed G6 modules loaded by EXACT pinned bytes; never the host tree, never the bootstrap -----
@@ -726,7 +741,7 @@ def make_flight(io, spec, target_sha, clock, sleep):
             return False
         code, _ = io.http(st["ip"], 80, "/health/web")
         code2, body = io.http(st["ip"], 80, "/qa-version.json")
-        return code == 200 and code2 == 200 and target_sha.encode() in body
+        return code == 200 and served_source_sha(code2, body) == target_sha
 
     def flight():
         old_api, old_web = io.inspect("api")["cid"], io.inspect("web")["cid"]
@@ -741,6 +756,19 @@ def make_flight(io, spec, target_sha, clock, sleep):
 
 
 HEX40_RE = __import__("re").compile(r"[0-9a-f]{40}\Z")
+
+
+def served_source_sha(code, body):
+    """Exact `source_sha` of a qa-version.json response, or None (no substring matching)."""
+    import json
+    if code != 200 or type(body) is not bytes or len(body) > (1 << 16):
+        return None
+    try:
+        doc = json.loads(body.decode("utf-8"))
+    except (UnicodeError, ValueError):
+        return None
+    sha = doc.get("source_sha") if type(doc) is dict else None
+    return sha if type(sha) is str and HEX40_RE.fullmatch(sha) else None
 
 
 def unwired(name):
@@ -1386,6 +1414,37 @@ def _stop_code(exc):
     return "CUT_UNEXPECTED"
 
 
+_DIAG_CODE = __import__("re").compile(r"[A-Z][A-Z0-9_]{2,63}\Z")
+
+
+def journal_diag(error):
+    """Closed, non-sensitive diagnostic of a journal-store failure: `<ExceptionType>:<FIXED_CODE|errno N|->`.  Added
+    after the real cut of 2026-12-04 stopped with SCHEMA_EXEC_JOURNAL_AMBIGUOUS and no cause: only a type name, an
+    ALL-CAPS fixed code or an errno number can leave (never paths, messages or values).  The pinned executor is not
+    modified, so the e5c40d3a pins stay valid."""
+    import re as _re
+    kind = type(error).__name__
+    kind = kind if _re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,40}", kind) else "Exception"
+    errno = getattr(error, "errno", None)
+    if type(errno) is int:
+        return "%s:errno %d" % (kind, errno)
+    text = error.args[0] if getattr(error, "args", None) and type(error.args[0]) is str else ""
+    return "%s:%s" % (kind, text if _DIAG_CODE.fullmatch(text) else "-")
+
+
+_JOURNAL_DIAG = __import__("re").compile(r"[A-Za-z][A-Za-z0-9_]{0,40}:(errno [0-9]{1,5}|[A-Z][A-Z0-9_]{2,63}|-)@[A-Z_0-9]{3,32}"
+                                         r"|RECORD_INVALID@[A-Z_0-9]{3,32}")
+
+
+def _stop_text(exc):
+    """`_stop_code` plus, when the journal stopped the cut, its closed diagnostic (lesson of the 2026-12-04 cut)."""
+    code = _stop_code(exc)
+    diag = getattr(exc, "journal_diag", None)
+    if type(diag) is str and _JOURNAL_DIAG.fullmatch(diag):
+        return "%s JOURNAL_DIAG=%s" % (code, diag)
+    return code
+
+
 def main_cut(argv, deps=None):
     """ONE cut attempt per process.  Order (every step BEFORE the first effect):
     args -> pinned libs -> plan/pins/SQL (root 0600) -> derive -> A0 report must be PASS -> signed GO (namespace cut,
@@ -1435,8 +1494,7 @@ def main_cut(argv, deps=None):
         try:
             result = run_cut(mods, plane, root, uid, now, go["nonce"], authorization, spec, params, collab)
         except Exception as exc:  # noqa: BLE001 - fixed class only, never host text
-            code = _stop_code(exc)
-            sys.stdout.write("QA525_MANUAL_CUT=STOP %s\n" % code)
+            sys.stdout.write("QA525_MANUAL_CUT=STOP %s\n" % _stop_text(exc))
             return 1
     sys.stdout.write(CUT_RESULT_OK + "\n" if result.get("phases", ())[-1:] == ("UAT_PASS",) else "QA525_MANUAL_CUT=STOP UAT_NOT_PASS\n")
     return 0 if result.get("phases", ())[-1:] == ("UAT_PASS",) else 1
@@ -1523,7 +1581,9 @@ class HostFlightIO:
 
     def _container(self, service):
         svc = self.lay["services"][service]
-        rc, out = self.runner(self._argv("ps", "-q", "--filter", "label=com.docker.compose.project=" + self.lay["project"],
+        # -a: the quiesce step leaves the API STOPPED; `ps -q` only lists running containers and made the real cut
+        # stop with CUT_FLIGHT_CONTAINER_AMBIGUOUS (2026-12-04).  Exactly one id per project+service label is required.
+        rc, out = self.runner(self._argv("ps", "-aq", "--filter", "label=com.docker.compose.project=" + self.lay["project"],
                                          "--filter", "label=com.docker.compose.service=" + svc, "--no-trunc"), 30)
         ids = out.decode("ascii", "replace").split()
         if rc != 0 or len(ids) != 1 or not _CID.fullmatch(ids[0]):
@@ -1599,17 +1659,15 @@ class HostFlightIO:
         return self.http_fn(ip, port, path)
 
     def public_version(self):
+        """source_sha served by the WEB container itself (glmdch does not resolve its own public domain: DNS timeout on
+        2026-12-04).  The check through the public domain is done from outside the host, not here."""
         sha = self.fetch_public(self.lay["public_version_url"])
-        return sha if type(sha) is str else ""
+        return sha if type(sha) is str and HEX40_RE.fullmatch(sha) else ""
 
-    @staticmethod
-    def _fetch_public(url):
-        import json
-        import urllib.request
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
-        with opener.open(self.lay["public_version_url"], timeout=10) as resp:
-            body = json.loads(resp.read(1 << 16).decode("ascii"))
-        return body.get("source_sha") if type(body) is dict else None
+    def _fetch_public(self, url):  # noqa: ARG002 - url kept for the injectable signature; not fetched on the host
+        st = self.inspect("web")
+        code, body = self.http(st["ip"], self.lay["ports"]["web"], "/qa-version.json")
+        return served_source_sha(code, body)
 
 
 class _NoRedirect(__import__("urllib.request").request.HTTPRedirectHandler):
@@ -1803,7 +1861,7 @@ def main_rehearsal(argv, deps=None):
             res = make()()
             verdict = "PASS" if res in (None, True) else "STOP REHEARSAL_UNEXPECTED_RESULT"
         except Exception as exc:  # noqa: BLE001 - closed codes only, never host text
-            verdict = "STOP " + _stop_code(exc)
+            verdict = "STOP " + _stop_text(exc)
         ok = ok and verdict == "PASS"
         sys.stdout.write("QA525_REHEARSAL_%s=%s\n" % (label, verdict))
     sys.stdout.write("QA525_CUT_REHEARSAL=%s\n" % ("DONE_ALL_PASS" if ok else "DONE_WITH_STOPS"))
@@ -1834,7 +1892,7 @@ def main(argv=None, deps=None):
         try:
             return main_rehearsal(argv, deps)
         except Exception as exc:  # noqa: BLE001 - closed codes only
-            sys.stdout.write("QA525_CUT_REHEARSAL=STOP %s\n" % _stop_code(exc))
+            sys.stdout.write("QA525_CUT_REHEARSAL=STOP %s\n" % _stop_text(exc))
             return 1
     if argv and argv[0] == CUT_FLAG:
         try:
@@ -1843,7 +1901,7 @@ def main(argv=None, deps=None):
             sys.stdout.write("QA525_MANUAL_CUT=STOP %s\n" % exc)
             return 1
         except Exception as exc:  # noqa: BLE001
-            sys.stdout.write("QA525_MANUAL_CUT=STOP %s\n" % _stop_code(exc))
+            sys.stdout.write("QA525_MANUAL_CUT=STOP %s\n" % _stop_text(exc))
             return 1
     if argv == [EXECUTE_TOKEN]:
         sys.stdout.write("QA525_MANUAL_CUT=STOP CUT_EXECUTE_NOT_AUTHORISED_SKELETON\n")  # legacy token stays closed

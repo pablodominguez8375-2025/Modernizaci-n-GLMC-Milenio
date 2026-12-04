@@ -1,6 +1,7 @@
 """Hermetic tests for cut driver v2, commit B: evidence reader, collaborators, flight outcomes (no docker/host)."""
 import datetime as dt
 import importlib.util
+import json
 import os
 import pathlib
 import tempfile
@@ -34,7 +35,9 @@ class FakeIO:
         return True
 
     def http(self, ip, port, path):
-        return (200, self.served.encode()) if path != "/health/ready" else (200, b"")
+        if path == "/qa-version.json":  # real shape: JSON with source_sha (exact match, no substring)
+            return 200, json.dumps({"source_sha": self.served}).encode()
+        return 200, b""
 
     def public_version(self):
         return self.public

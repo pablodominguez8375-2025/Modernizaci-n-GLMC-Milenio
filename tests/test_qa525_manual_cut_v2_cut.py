@@ -185,6 +185,29 @@ class CutGates(unittest.TestCase):
         rc, out = self.invoke(self.argv(self.go(), auth="f" * 64), self.deps())
         self.assertEqual(out, "QA525_MANUAL_CUT=STOP CUT_UNEXPECTED\n")
 
+    def test_regression_20261204_journal_ambiguity_prints_closed_diag(self):
+        """Real cut 2026-12-04: STOP SCHEMA_EXEC_JOURNAL_AMBIGUOUS with no cause.  The journal wrapper now attaches a
+        closed diagnostic (type + fixed code / errno + phase) that is printed; host text never leaks."""
+        Foreign = type("Stop", (Exception,), {})
+        stop = Foreign("SCHEMA_EXEC_JOURNAL_AMBIGUOUS")
+        stop.journal_diag = "PermissionError:errno 13@RESERVED"
+        self.result = stop
+        rc, out = self.invoke(self.argv(self.go()), self.deps())
+        self.assertEqual((rc, out), (1, "QA525_MANUAL_CUT=STOP SCHEMA_EXEC_JOURNAL_AMBIGUOUS "
+                                        "JOURNAL_DIAG=PermissionError:errno 13@RESERVED\n"))
+        for i, bad in enumerate(("PermissionError:/root/secret@RESERVED", "x" * 200, "Stop:lower@RESERVED", 7)):
+            stop = Foreign("SCHEMA_EXEC_JOURNAL_AMBIGUOUS")
+            stop.journal_diag = bad
+            self.result = stop
+            rc, out = self.invoke(self.argv(self.go(), auth=("%x" % (i + 3)) * 64), self.deps())
+            self.assertEqual(out, "QA525_MANUAL_CUT=STOP SCHEMA_EXEC_JOURNAL_AMBIGUOUS\n")
+
+    def test_journal_diag_is_closed(self):
+        self.assertEqual(cut.journal_diag(PermissionError(13, "denied /root/x")), "PermissionError:errno 13")
+        self.assertEqual(cut.journal_diag(cut.Stop("JOURNAL_STORE_PARENT_UNSAFE")), "Stop:JOURNAL_STORE_PARENT_UNSAFE")
+        self.assertEqual(cut.journal_diag(ValueError("secret /root/x")), "ValueError:-")
+        self.assertEqual(cut.journal_diag(type("Bad Name", (Exception,), {})("X")), "Exception:-")
+
     def test_library_stop_class_is_reported_by_its_fixed_code(self):
         """Regression (2026-12-04 CUT_UNEXPECTED): the pinned libraries define their OWN `Stop` class, so isinstance(exc,
         cut.Stop) missed SCHEMA_EXEC_* codes and the real cause was hidden.  A foreign class named Stop with a closed
@@ -297,3 +320,37 @@ class CutGates(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RunCutJournalDiag(unittest.TestCase):
+    """run_cut wraps the journal store: a store failure masked by the pinned executor still yields a closed diag."""
+
+    def test_store_failure_is_attached_as_closed_diag(self):
+        import types
+        Foreign = type("Stop", (Exception,), {})
+
+        def run(journal, plane, steps):
+            try:
+                journal("RESERVED")
+            except Exception:  # the pinned executor masks the cause exactly like this
+                raise Foreign("SCHEMA_EXEC_JOURNAL_AMBIGUOUS") from None
+
+        def append(*a, **k):
+            raise PermissionError(13, "denied /root/secret")
+        mods = {"qa525-vnext-go-nonce-journal.py": types.SimpleNamespace(consume=lambda *a, **k: None),
+                "qa525-vnext-schema-cut-journal-store.py": types.SimpleNamespace(append=append),
+                "qa525-vnext-schema-cut-journal-contract.py": object(),
+                "qa525-vnext-schema-cut-executor.py": types.SimpleNamespace(run=run)}
+        saved = (cut.make_runner, cut.build_allowlist, cut.build_steps, cut._require_plane)
+        cut.make_runner = cut.build_allowlist = cut.build_steps = lambda *a, **k: None
+        cut._require_plane = lambda plane: None
+        try:
+            auth = {"plan_sha256": "a" * 64, "driver_sha256": "b" * 64, "policy_sha256": "c" * 64,
+                    "admission_sha256": "d" * 64}
+            with self.assertRaises(Foreign) as ctx:
+                cut.run_cut(mods, None, "/nonexistent", 0, 0, "n" * 32, auth, {}, {}, {})
+        finally:
+            cut.make_runner, cut.build_allowlist, cut.build_steps, cut._require_plane = saved
+        self.assertEqual(ctx.exception.journal_diag, "PermissionError:errno 13@RESERVED")
+        self.assertEqual(cut._stop_text(ctx.exception),
+                         "SCHEMA_EXEC_JOURNAL_AMBIGUOUS JOURNAL_DIAG=PermissionError:errno 13@RESERVED")

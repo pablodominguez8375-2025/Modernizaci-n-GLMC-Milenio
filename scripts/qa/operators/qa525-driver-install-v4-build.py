@@ -5,7 +5,9 @@ import hashlib
 import importlib.util
 import pathlib
 
-DRIVER_FILE = "qa525-manual-cut-e5c40d3a-v2.py"  # source file in the repo; installed under the v4 name
+# FROZEN bytes of the driver installed on the host as v4 (the cut of 2026-12-04 ran with them).  The live source
+# (qa525-manual-cut-e5c40d3a-v2.py) keeps evolving; a changed driver ships with a NEW installer, never by moving v4.
+DRIVER_FILE = "qa525-manual-cut-e5c40d3a-v4.frozen.py"
 INSTALLED_NAME = "qa525-manual-cut-e5c40d3a-v4.py"
 EVIDENCE_FILE = "qa525-vnext-g6-v2-evidence.py"
 EVIDENCE_SRC = "../qa525-vnext-g6-v2-evidence.py"

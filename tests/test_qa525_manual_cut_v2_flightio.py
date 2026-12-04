@@ -138,6 +138,33 @@ class Flight(unittest.TestCase):
         self.assertEqual(io.public_version(), "f" * 40)
         self.assertEqual(self.io(fetch_public=lambda u: None).public_version(), "")
 
+    def test_regression_20261204_stopped_api_is_found_with_ps_all(self):
+        """Real cut 2026-12-04: quiesce left the API stopped and `ps -q` returned nothing (CONTAINER_AMBIGUOUS)."""
+        self.io().inspect("api")
+        ps = [c for c in self.calls if c[1] == "ps"][0]
+        self.assertEqual(ps[2], "-aq")
+        self.assertNotIn("-q", ps[3:])
+
+    def test_regression_20261204_version_read_from_web_container_not_public_dns(self):
+        """glmdch does not resolve its own domain; the default reads /qa-version.json from the web container IP."""
+        seen = []
+
+        def http(ip, port, path):
+            seen.append((ip, port, path))
+            return 200, json.dumps({"source_sha": "a" * 40, "x": 1}).encode()
+        io = cut.HostFlightIO(self.lay, self.spec, runner=self.runner, read_file=lambda p: self.files[p],
+                              write_override=lambda s, i: "/o", http=http)
+        self.assertEqual(io.public_version(), "a" * 40)
+        self.assertEqual(seen, [("10.1.1.2", self.lay["ports"]["web"], "/qa-version.json")])
+
+    def test_served_source_sha_is_exact_not_substring(self):
+        good = json.dumps({"source_sha": "b" * 40}).encode()
+        self.assertEqual(cut.served_source_sha(200, good), "b" * 40)
+        for code, body in ((500, good), (200, b"garbage " + b"b" * 40), (200, json.dumps({"source_sha": "B" * 40}).encode()),
+                           (200, json.dumps({"source_sha": "b" * 41}).encode()), (200, json.dumps(["b" * 40]).encode()),
+                           (200, b"x" * 70000), (200, None)):
+            self.assertIsNone(cut.served_source_sha(code, body))
+
     def test_make_flight_accepts_the_real_io_shape(self):
         flight = cut.make_flight(self.io(), {"images": IMG}, "e" * 40, lambda: 0.0, lambda n: None)
         self.assertTrue(callable(flight))
