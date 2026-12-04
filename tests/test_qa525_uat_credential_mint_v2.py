@@ -228,6 +228,37 @@ class V2(unittest.TestCase):
         self.go()
         self.assertEqual(os.listdir(self.tmp.name), [".qa525-uat-credential"])
 
+    def test_loopback_connection_goes_to_127_0_0_1_but_verifies_the_public_host(self):
+        import unittest.mock as um
+        calls = {}
+
+        class Ctx:
+            def wrap_socket(self, sock, server_hostname=None):
+                calls["hostname"] = server_hostname
+                return "tls-sock"
+        with um.patch.object(mint.socket, "create_connection", lambda addr, timeout=None: (calls.setdefault("addr", addr), "raw")[1]):
+            conn = mint._LoopbackTLS(18444, timeout=5, context=Ctx())
+            conn.connect()
+        self.assertEqual(calls["addr"], ("127.0.0.1", 18444))
+        self.assertEqual(calls["hostname"], mint.HOST)
+        self.assertEqual(conn.sock, "tls-sock")
+
+    def test_connection_factory_default_and_loopback(self):
+        self.assertIsNone(mint.LOOPBACK_PORT)
+        self.assertIs(type(mint._connection()), mint.http.client.HTTPSConnection)
+        mint.LOOPBACK_PORT = 18444
+        try:
+            self.assertIsInstance(mint._connection(), mint._LoopbackTLS)
+        finally:
+            mint.LOOPBACK_PORT = None
+
+    def test_loopback_port_argument_is_validated(self):
+        for bad in (["--operator-user", "a", "--via-loopback-port", "80"],
+                    ["--operator-user", "a", "--via-loopback-port", "70000"],
+                    ["--remove", "--via-loopback-port", "18444"]):
+            self.assertEqual(mint.main(bad), 2)
+            self.assertIsNone(mint.LOOPBACK_PORT)
+
     def test_driver_never_loads_root_schema_uat(self):
         src = (ROOT / "scripts/qa/operators/qa525-manual-cut-e5c40d3a-v2.py").read_text()
         self.assertNotIn("root-schema-uat", src)

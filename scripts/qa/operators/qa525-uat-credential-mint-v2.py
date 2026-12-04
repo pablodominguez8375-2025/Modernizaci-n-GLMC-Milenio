@@ -14,7 +14,10 @@ Security properties:
   never accepted as arguments, environment or stdin, never written, logged or
   printed;
 - tokens are never printed; output is fixed status lines and minutes of validity;
-- TLS is always verified; HTTP error bodies are discarded;
+- TLS is always verified; HTTP error bodies are discarded; the optional
+  --via-loopback-port N only changes WHERE the TCP connection goes (127.0.0.1:N,
+  e.g. an ssh -R forward when the host has no Internet): the handshake, chain
+  and hostname check are still against sistema.granlogiamixta.cl;
 - the target is created with O_EXCL|O_NOFOLLOW in a root-only directory and
   replaced by atomic rename only with --replace; a write that makes no progress
   stops (UATMINT_WRITE_INCOMPLETE); failed directory sync after placement is
@@ -44,6 +47,7 @@ import http.client
 import json
 import os
 import re
+import socket
 import ssl
 import stat
 import sys
@@ -131,8 +135,30 @@ def request_token(username, password, post):
     return token
 
 
+LOOPBACK_PORT = None  # --via-loopback-port: reach HOST through a local forward (e.g. ssh -R); TLS still verifies HOST
+
+
+class _LoopbackTLS(http.client.HTTPSConnection):
+    """Connect to 127.0.0.1:<port> only; the TLS handshake and certificate check are still against HOST."""
+
+    def __init__(self, port, **kw):
+        super().__init__(HOST, 443, **kw)
+        self._loopback_port = port
+
+    def connect(self):
+        sock = socket.create_connection(("127.0.0.1", self._loopback_port), self.timeout)
+        self.sock = self._context.wrap_socket(sock, server_hostname=HOST)
+
+
+def _connection():
+    ctx = ssl.create_default_context()  # verifies chain and hostname; never relaxed
+    if LOOPBACK_PORT is None:
+        return http.client.HTTPSConnection(HOST, 443, timeout=15, context=ctx)
+    return _LoopbackTLS(LOOPBACK_PORT, timeout=15, context=ctx)
+
+
 def http_post(body):
-    conn = http.client.HTTPSConnection(HOST, 443, timeout=15, context=ssl.create_default_context())
+    conn = _connection()
     try:
         conn.request("POST", TOKEN_PATH, body=body, headers={
             "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json",
@@ -146,7 +172,7 @@ def http_post(body):
 
 
 def http_get(path, token):
-    conn = http.client.HTTPSConnection(HOST, 443, timeout=15, context=ssl.create_default_context())
+    conn = _connection()
     try:
         conn.request("GET", path, headers={"Authorization": "Bearer " + token,
                      "Accept": "application/json", "Cache-Control": "no-store"})
@@ -312,9 +338,15 @@ def main(argv=None):
     parser.add_argument("--replace", action="store_true")
     parser.add_argument("--check-only", action="store_true")
     parser.add_argument("--remove", action="store_true")
+    parser.add_argument("--via-loopback-port", type=int)
     args = parser.parse_args(argv)
+    global LOOPBACK_PORT
     try:
         os.umask(0o077)
+        if args.via_loopback_port is not None:
+            if args.remove or not 1024 <= args.via_loopback_port <= 65535:
+                raise Stop("UATMINT_ARGUMENTS_INVALID")
+            LOOPBACK_PORT = args.via_loopback_port
         if args.remove:
             if args.check_only or args.replace or args.operator_user:
                 raise Stop("UATMINT_ARGUMENTS_INVALID")
