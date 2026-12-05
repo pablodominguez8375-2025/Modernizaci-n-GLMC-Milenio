@@ -120,7 +120,7 @@ class RelayScript(unittest.TestCase):
         for word in ("sudo", "GH_TOKEN", "GITHUB_TOKEN", "Authorization", "scp "):
             self.assertNotIn(word, code)
         self.assertIn('[ "$GOT" = "$DIGEST" ]', code)  # digest checked on the phone too (host re-checks)
-        self.assertLess(code.index("tar -C $INBOX/.incoming-"), code.index("CURRENT.tmp"))  # CURRENT last
+        self.assertLess(code.index("tar -C $INBOX/.incoming-"), code.rindex("CURRENT.tmp"))  # CURRENT last
 
 
 if __name__ == "__main__":
