@@ -1,0 +1,69 @@
+"""Producer gate: nothing is built/signed/published unless the signed policy verifies, the chain resolves and the
+classifier says auto-web on installed..HEAD (fast-forward)."""
+import datetime as dt
+import importlib.util
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("awgate", ROOT / "scripts/qa/qa525-autoweb-gate.py")
+G = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(G)
+D = lambda c: "sha256:" + c * 64  # noqa: E731
+SEED = {"sha": "a" * 40, "web_image_digest": D("1"), "api_image_digest": D("2"), "compose_bytes_sha256": D("3"),
+        "identity_digest": D("4"), "silo_image_digest": D("5")}
+POLICY = {"seed": {"installed": SEED, "sequence": 9}, "first_sequence": 10, "last_sequence": 12, "max_releases": 3,
+          "policy_generation": 1}
+NOW = dt.datetime(2026, 12, 5, tzinfo=dt.timezone.utc)
+
+
+class Gate(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.repo = t.name
+        self.pdir = Path(t.name, "ops", "qa525", "autoweb")
+        self.pdir.mkdir(parents=True)
+
+    def policy_files(self):
+        for name in ("policy.json", "policy.json.sig", "allowed_signers"):
+            (self.pdir / name).write_bytes(b"x")
+
+    def lin(self, merge_base="a" * 40, ahead=2):
+        return lambda repo, a, b: {"merge_base": merge_base, "ahead_by": ahead, "changed_files": [],
+                                   "changed_files_complete": True, "total_changed_files": 0}
+
+    def decide(self, verify=None, lineage=None, result="auto-web", previous=()):
+        return G.decide(self.repo, "b" * 40, list(previous), now=NOW, verify=verify or (lambda *a, **k: POLICY),
+                        lineage=lineage or self.lin(), classify=lambda f, complete, total: {"result": result})
+
+    def test_no_policy_yet_publishes_nothing(self):
+        self.assertEqual(self.decide(), {"publish": False, "reason": "POLICY_ABSENT"})
+
+    def test_auto_web_publishes_with_chain_values(self):
+        self.policy_files()
+        out = self.decide()
+        self.assertEqual((out["publish"], out["sequence"], out["installed"]), (True, 10, SEED))
+        self.assertRegex(out["policy_sha256"], r"^[0-9a-f]{64}$")
+
+    def test_every_doubt_publishes_nothing(self):
+        self.policy_files()
+
+        def bad(*a, **k):
+            raise ValueError("x")
+        self.assertEqual(self.decide(verify=bad)["reason"], "POLICY_INVALID")
+        self.assertEqual(self.decide(result="manual")["reason"], "CLASSIFIER_MANUAL")
+        self.assertEqual(self.decide(lineage=self.lin(merge_base="c" * 40))["reason"], "LINEAGE_NOT_FAST_FORWARD")
+
+        def boom(*a):
+            raise RuntimeError()
+        self.assertEqual(self.decide(lineage=boom)["reason"], "LINEAGE_UNAVAILABLE")
+        bad_prev = [{"policy_sha256": __import__("hashlib").sha256(b"x").hexdigest(),
+                     "envelope": {"sequence": 11, "installed": SEED, "candidate": {}}}]
+        self.assertEqual(self.decide(previous=bad_prev)["reason"], "CHAIN_BROKEN")
+
+
+if __name__ == "__main__":
+    unittest.main()

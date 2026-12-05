@@ -97,13 +97,38 @@ class AutoWebWorkflowStaticTests(unittest.TestCase):
     def setUp(self):
         self.text = WORKFLOW.read_text()
 
-    def test_manual_dispatch_only_no_secrets_no_publish(self):
+    def jobs(self):
+        """Split the workflow text into {job_name: job_text} (top-level keys under `jobs:`)."""
+        body = self.text.split("\njobs:\n", 1)[1]
+        out, name = {}, None
+        for line in body.splitlines():
+            if line.startswith("  ") and not line.startswith("   ") and line.rstrip().endswith(":"):
+                name = line.strip()[:-1]
+                out[name] = ""
+            elif name:
+                out[name] += line + "\n"
+        return out
+
+    def test_triggers_no_secrets_and_privileges_isolated_per_job(self):
+        """#1010 7431944593 / #1103 7434164181: push to dev publishes ONLY through the split jobs."""
         head = self.text.split("permissions:")[0]
         self.assertIn("workflow_dispatch:", head)
-        for word in ("push:", "schedule:", "pull_request", "workflow_run"):
+        self.assertIn("push:\n    branches: [dev]", head)
+        for word in ("schedule:", "pull_request", "workflow_run"):
             self.assertNotIn(word, head)
-        for word in ("secrets.", "gh release", "contents: write", "ssh ", "glmdch"):
+        for word in ("secrets.", "ssh ", "glmdch"):
             self.assertNotIn(word, self.text)
+        jobs = self.jobs()
+        self.assertEqual(set(jobs), {"gate", "e2e", "build", "attest", "publish"})
+        for name, text in jobs.items():
+            self.assertEqual("contents: write" in text, name == "publish", name)
+            self.assertEqual("gh release" in text, name == "publish", name)
+            self.assertEqual("id-token: write" in text, name == "attest", name)
+        for name in ("attest", "publish"):  # privileged jobs never see candidate code
+            for word in ("actions/checkout", "docker build", "npm ", "npx ", "python3 -I scripts/"):
+                self.assertNotIn(word, jobs[name], (name, word))
+        self.assertIn("if: needs.gate.outputs.publish == 'true'", jobs["e2e"])
+        self.assertIn("qa525-autoweb-gate.py", jobs["gate"])
         self.assertIn('test "$GITHUB_REF" = "refs/heads/dev"', self.text)
         self.assertIn("persist-credentials: false", self.text)
 
@@ -136,18 +161,17 @@ class AutoWebWorkflowStaticTests(unittest.TestCase):
         except ImportError:
             return
         doc = yaml.safe_load(self.text)
-        self.assertEqual(set(doc["jobs"]), {"e2e", "envelope"})
+        self.assertEqual(set(doc["jobs"]), {"gate", "e2e", "build", "attest", "publish"})
 
     def test_untrusted_frontend_code_never_runs_in_the_signing_job(self):
-        e2e, envelope = self.text.split("\n  envelope:\n", 1)
-        self.assertIn("needs: e2e", envelope)
-        self.assertNotIn("id-token", e2e.split("\n  e2e:\n", 1)[1])
-        self.assertIn("id-token: write", envelope)
+        jobs = self.jobs()
         for word in ("npm ", "npx ", "node .github", "setup-node", "--emit-f4b-facts"):
-            self.assertNotIn(word, envelope, word)
-        self.assertIn("--ignore-scripts", e2e)
-        self.assertIn("--emit-f4b-facts", e2e)
-        self.assertIn("f4b-shadow.json", envelope)
+            self.assertNotIn(word, jobs["build"] + jobs["attest"] + jobs["publish"], word)
+        self.assertIn("--ignore-scripts", jobs["e2e"])
+        self.assertIn("--emit-f4b-facts", jobs["e2e"])
+        self.assertIn("f4b-shadow.json", jobs["build"])
+        self.assertIn("needs: build", jobs["attest"])
+        self.assertIn("needs: [gate, attest]", jobs["publish"])
 
     def test_e2e_report_and_facts_loading(self):
         holder = tempfile.TemporaryDirectory()
