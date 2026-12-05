@@ -129,6 +129,10 @@ class AutoWebWorkflowStaticTests(unittest.TestCase):
                 self.assertNotIn(word, jobs[name], (name, word))
         self.assertIn("if: needs.gate.outputs.publish == 'true'", jobs["e2e"])
         self.assertIn("qa525-autoweb-gate.py", jobs["gate"])
+        self.assertIn("bodies.jsonl", jobs["gate"])
+        self.assertIn("--jq '.[] | select(.tag_name | startswith(\\\"qa-autoweb-\\\")) | .body'", jobs["gate"])
+        self.assertIn("for line in fh:", jobs["gate"])
+        self.assertIn("body = json.loads(line)", jobs["gate"])
         self.assertIn('test "$GITHUB_REF" = "refs/heads/dev"', self.text)
         self.assertIn("persist-credentials: false", self.text)
 
