@@ -1,0 +1,27 @@
+[Unit]
+Description=QA525 auto-web candidate tick (inactive until explicitly enabled)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/bin/python3 -I /opt/centenario/qa525-autoweb-engine.py --tick
+TimeoutStartSec=15min
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+ReadWritePaths=/var/lib/pmgm-qa525/autoweb /var/cache/pmgm-qa525/autoweb
+InaccessiblePaths=/home /root/.ssh /etc/ssh
+
