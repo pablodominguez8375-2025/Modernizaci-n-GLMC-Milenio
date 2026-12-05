@@ -270,5 +270,62 @@ class RealDriverSurface(unittest.TestCase):
         self.assertIsNotNone(contract.NONCE.fullmatch(up.SimpleJournal("/", contract, H, AUTH, 0).nonce))
 
 
+
+class Review1101(Base):
+    """Findings of the static review of #1101 (7430662012)."""
+
+    def test_driver_hash_is_a_build_constant_not_an_argument(self):
+        src = (QA / "operators" / "qa525-manual-cut-e5c40d3a-v2.py").read_bytes()
+        self.assertEqual(up.DRIVER_SHA256, hashlib.sha256(src).hexdigest())
+        d = self.deps(full_executor)
+        del d["driver"]
+        rc, out = self.invoke(self.argv("--check"), d)  # H != DRIVER_SHA256
+        self.assertEqual((rc, out), (1, "QA525_QA_UPDATE_CHECK=STOP UPDATE_DRIVER_NOT_THE_BUILT_ONE\n"))
+
+    def test_zero_progress_write_stops_instead_of_looping(self):
+        j = up.SimpleJournal(self.root, contract, "sha256:" + H, AUTH, os.geteuid())
+        real = os.write
+        up.os.write = lambda fd, data: 0
+        try:
+            with self.assertRaises(up.Stop) as c:
+                j("RESERVED")
+        finally:
+            up.os.write = real
+            j.close()
+        self.assertEqual(str(c.exception), "UPDATE_JOURNAL_WRITE_NO_PROGRESS")
+
+    def test_readback_detects_foreign_bytes(self):
+        j = up.SimpleJournal(self.root, contract, "sha256:" + H, AUTH, os.geteuid())
+        j("RESERVED")
+        with open(os.path.join(self.root, j.name), "ab") as fh:
+            fh.write(b"x")
+        with self.assertRaises(up.Stop) as c:
+            j("BACKUP_VERIFIED")
+        j.close()
+        self.assertEqual(str(c.exception), "UPDATE_JOURNAL_READBACK_MISMATCH")
+
+    def test_verify_reduces_the_journal_with_the_reviewed_contract(self):
+        R = lambda: up.read_journal(self.root, contract, os.geteuid())  # noqa: E731
+        self.assertEqual(R(), "JOURNAL_NONE")
+        j = up.SimpleJournal(self.root, contract, "sha256:" + H, AUTH, os.geteuid())
+        for phase in PHASES[:5]:
+            j(phase)
+        j.close()
+        path = os.path.join(self.root, j.name)
+        self.assertEqual(R(), "JOURNAL_SCHEMA_104")
+        data = open(path, "rb").read()
+        with open(path, "wb") as fh:  # crash mid-write: partial tail
+            fh.write(data[:-7])
+        self.assertEqual(R(), "JOURNAL_TAIL_PARTIAL")
+        lines = data.splitlines(keepends=True)
+        with open(path, "wb") as fh:  # chain break: a phase removed
+            fh.write(b"".join(lines[:2] + lines[3:]))
+        self.assertEqual(R(), "JOURNAL_INVALID")
+        with open(path, "wb") as fh:
+            fh.write(data)
+        rc, out = self.invoke(self.argv("--verify"), self.deps(full_executor, flight_io=FakeIO()))
+        self.assertEqual((rc, out), (1, "QA525_QA_UPDATE_VERIFY=STOP JOURNAL_SCHEMA_104\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

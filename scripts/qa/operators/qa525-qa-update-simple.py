@@ -18,6 +18,15 @@ Commands (stdout = one closed line; never host text, paths or secrets):
   --run    --driver-sha256 D --pins-sha256 P --extra-sha256 E --authorization-sha256 A   the cut, exactly once
   --verify --driver-sha256 D --pins-sha256 P --extra-sha256 E                    read-only: images, health, version, UAT
 A STOP of --run is never retried: the state is read with --verify (and, if needed, restored from the G6 backup).
+
+TRUST BOUNDARY (explicit, review of #1101): this script is run DIRECTLY by the Sponsor as root on the QA host, after an
+installer whose sha256 is published and checked.  Its root of trust is that installation, not a signature:
+  * the driver is accepted only if its bytes equal DRIVER_SHA256 (a constant fixed at build time and re-checked by a
+    test against the driver source); --driver-sha256 must repeat that constant, it never chooses the code;
+  * pins/plan/extra/SQL are root 0600 files whose hashes the Sponsor pastes from the reviewed gate text;
+  * --authorization-sha256 is the hash of the literal "Autorizo" text of that gate.  The O_EXCL marker proves single
+    use only; it is NOT a cryptographic proof of who authorised.  A separate operator (not the Sponsor at the console)
+    must keep the signed GO of the manual-cut driver instead of this script.
 """
 import hashlib
 import importlib.util
@@ -28,6 +37,7 @@ import stat
 import sys
 
 DRIVER_NAME = "qa525-manual-cut-e5c40d3a-v5.py"
+DRIVER_SHA256 = "4c04f9ebe255f8ba3e5aaabc886b30108f48cf1b33d2f9614858083b780fd6d8"  # = sha256 of qa525-manual-cut-e5c40d3a-v2.py (test-enforced)
 DRIVER_DIR = "/opt/centenario/qa525-manual-cut-e5c40d3a"  # same base as the v4 driver; pinned libs stay in ./lib
 HEX64 = re.compile(r"[0-9a-f]{64}\Z")
 OUT = "QA525_QA_UPDATE"
@@ -101,7 +111,7 @@ class SimpleJournal:
             st = os.fstat(dfd)
             if st.st_uid != self.uid or stat.S_IMODE(st.st_mode) != 0o700:
                 raise Stop("UPDATE_JOURNAL_ROOT_UNSAFE")
-            self.fd = os.open(self.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_APPEND | os.O_NOFOLLOW
+            self.fd = os.open(self.name, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_APPEND | os.O_NOFOLLOW
                               | os.O_CLOEXEC, 0o600, dir_fd=dfd)
             os.fsync(dfd)
         finally:
@@ -115,9 +125,18 @@ class SimpleJournal:
         if self.fd is None:
             self._open()
         view = memoryview(raw)
+        start = sum(len(e) for e in self.events)
         while view:
-            view = view[os.write(self.fd, view):]
+            n = os.write(self.fd, view)
+            if type(n) is not int or n <= 0:
+                raise Stop("UPDATE_JOURNAL_WRITE_NO_PROGRESS")
+            view = view[n:]
         os.fsync(self.fd)
+        st = os.fstat(self.fd)  # readback: the file must be exactly the chain written so far, nothing more or less
+        if (not stat.S_ISREG(st.st_mode) or st.st_uid != self.uid or st.st_nlink != 1
+                or stat.S_IMODE(st.st_mode) != 0o600 or st.st_size != start + len(raw)
+                or os.pread(self.fd, len(raw) + 1, start) != raw):
+            raise Stop("UPDATE_JOURNAL_READBACK_MISMATCH")
         self.events.append(raw)
         return {"phase": phase, "event_sha256": decision["event_sha256"],
                 "failure_class_if_interrupted": decision["failure_class_if_interrupted"], "may_apply": False}
@@ -126,6 +145,48 @@ class SimpleJournal:
         if self.fd is not None:
             os.close(self.fd)
             self.fd = None
+
+
+def read_journal(root, contract, uid):
+    """Read-only reduction of the newest simple journal with the REVIEWED contract.  Returns a closed code:
+    JOURNAL_NONE | JOURNAL_<LAST_PHASE> (complete chain) | JOURNAL_TAIL_PARTIAL | JOURNAL_INVALID | JOURNAL_AMBIGUOUS."""
+    try:
+        dfd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError:
+        return "JOURNAL_ROOT_UNREADABLE"
+    try:
+        names = [n for n in os.listdir(dfd) if re.fullmatch(r"simple-[0-9a-f]{64}\.log", n)]
+        if not names:
+            return "JOURNAL_NONE"
+        newest = sorted(names, key=lambda n: os.stat(n, dir_fd=dfd, follow_symlinks=False).st_mtime_ns)[-1]
+        fd = os.open(newest, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dfd)
+        try:
+            st = os.fstat(fd)
+            if (not stat.S_ISREG(st.st_mode) or st.st_uid != uid or st.st_nlink != 1
+                    or stat.S_IMODE(st.st_mode) != 0o600 or st.st_size > 16 * MAX_EVENT):
+                return "JOURNAL_INVALID"
+            data = os.pread(fd, st.st_size + 1, 0)
+        finally:
+            os.close(fd)
+    finally:
+        os.close(dfd)
+    if not data:
+        return "JOURNAL_EMPTY"
+    lines = data.splitlines(keepends=True)
+    if not lines[-1].endswith(b"\n"):
+        return "JOURNAL_TAIL_PARTIAL"  # a write was interrupted: state after the last COMPLETE phase is unknown
+    import json
+    try:
+        first = json.loads(lines[0].decode("ascii"))
+        binding = {k: first[k] for k in ("nonce", "go_sha256", "plan_sha256")}
+        if "simple-%s.log" % binding["nonce"] != newest:
+            return "JOURNAL_INVALID"
+        contract.next_event(lines[:-1], binding, json.loads(lines[-1].decode("ascii"))["phase"])
+    except contract.Stop:
+        return "JOURNAL_INVALID"
+    except (ValueError, UnicodeError, KeyError, TypeError):
+        return "JOURNAL_INVALID"
+    return "JOURNAL_" + json.loads(lines[-1].decode("ascii"))["phase"]
 
 
 def _prepare(drv, opts, d):
@@ -215,6 +276,10 @@ def verify(drv, opts, d):
             failed.append(service.upper() + "_HEALTH")
     if io.public_version() != drv.SOURCE_SHA:
         failed.append("WEB_VERSION")
+    contract = ctx["mods"]["qa525-vnext-schema-cut-journal-contract.py"]
+    journal = read_journal(d.get("root", drv.G6_JOURNAL_ROOT), contract, ctx["uid"])
+    if journal not in ("JOURNAL_UAT_PASS", "JOURNAL_NONE"):
+        failed.append(journal)
     if not failed:
         uat_spec = drv.load_uat_spec(rf(d.get("uat_spec_path", drv.CUT_UAT_SPEC_PATH), ctx["uid"], 16384),
                                      ctx["extra"]["uat_spec_sha256"])
@@ -241,8 +306,9 @@ def main(argv=None, deps=None):
     drv = None
     try:
         cmd, opts = parse(argv)
-        drv = d.get("driver") or load_driver(d.get("driver_path", os.path.join(DRIVER_DIR, DRIVER_NAME)),
-                                             opts["--driver-sha256"])
+        if "driver" not in d and opts["--driver-sha256"] != DRIVER_SHA256:
+            raise Stop("UPDATE_DRIVER_NOT_THE_BUILT_ONE")  # the argument repeats the constant; it never selects code
+        drv = d.get("driver") or load_driver(d.get("driver_path", os.path.join(DRIVER_DIR, DRIVER_NAME)), DRIVER_SHA256)
         if cmd == "--check":
             check(drv, opts, d)
             sys.stdout.write(OUT + "_CHECK=PASS\n")
