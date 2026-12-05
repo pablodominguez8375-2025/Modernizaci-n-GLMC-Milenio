@@ -39,17 +39,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # --paginate invokes jq once per page; JSON-encode each body as one line, including embedded newlines.
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq '[.[] | select(.tag_name | startswith("qa-autoweb-")) | .body]' > "$RUNNER_TEMP/bodies.json"
-          python3 -I - "$RUNNER_TEMP/bodies.json" "$RUNNER_TEMP/previous.json" <<'PY'
+            --jq '.[] | select(.tag_name | startswith("qa-autoweb-")) | .body | tojson' > "$RUNNER_TEMP/bodies.jsonl"
+          python3 -I - "$RUNNER_TEMP/bodies.jsonl" "$RUNNER_TEMP/previous.json" <<'PY'
           import json, re, sys
           out = []
-          for pages in [json.load(open(sys.argv[1]))]:
-              for body in pages:
+          with open(sys.argv[1], encoding="utf-8") as fh:
+              for line in fh:
+                  body = json.loads(line)
                   m = re.match(r"policy_sha256=([0-9a-f]{64})\n(.*)\Z", body or "", re.S)
                   if m:
                       out.append({"policy_sha256": m.group(1), "envelope": json.loads(m.group(2))})
-          json.dump(out, open(sys.argv[2], "w"))
+          with open(sys.argv[2], "w", encoding="utf-8") as fh:
+              json.dump(out, fh)
           PY
       - name: Decide (signed policy + chain + classifier)
         id: decide
