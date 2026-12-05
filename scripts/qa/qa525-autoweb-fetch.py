@@ -10,6 +10,7 @@ import stat
 import tarfile
 import tempfile
 import urllib.parse
+import urllib.error
 
 REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
 WORKFLOW = ".github/workflows/qa-release-envelope.yml@refs/heads/dev"
@@ -19,31 +20,87 @@ MAX_ASSET = 2 * 1024 * 1024 * 1024
 MAX_ENVELOPE = 2 * 1024 * 1024
 MAX_SBOM = 32 * 1024 * 1024
 MAX_SHADOW = 4 * 1024 * 1024
+REDIRECTS = frozenset({301, 302, 303, 307, 308})
+ALLOWED_HOSTS = frozenset({"api.github.com", "github.com", "objects.githubusercontent.com",
+                           "release-assets.githubusercontent.com"})
 
 
 class Stop(Exception):
     """Closed public rejection code; response bodies and host paths stay private."""
 
 
-def _request(http, url, headers=None):
-    if urllib.parse.urlsplit(url).hostname not in {"api.github.com", "github.com", "objects.githubusercontent.com"}:
-        raise Stop("FETCH_URL_HOST_INVALID")
+def _validate_url(url):
     try:
-        response = http(url, headers or {})
-    except Exception:
-        raise Stop("FETCH_NETWORK_FAILED") from None
-    if type(response) is not dict or type(response.get("status")) is not int:
-        raise Stop("FETCH_HTTP_RESPONSE_INVALID")
-    return response
+        p = urllib.parse.urlsplit(url)
+        port = p.port
+    except (TypeError, ValueError):
+        raise Stop("FETCH_URL_INVALID") from None
+    if (p.scheme != "https" or p.hostname not in ALLOWED_HOSTS or p.username is not None
+            or p.password is not None or port not in (None, 443) or p.fragment):
+        raise Stop("FETCH_URL_INVALID")
+    return url
 
 
-def _json(response, code):
-    if response["status"] != 200 or type(response.get("body")) is not bytes:
+def _close(response):
+    stream = response.get("stream") if type(response) is dict else None
+    close = getattr(stream, "close", None)
+    if callable(close):
+        try:
+            close()
+        except Exception:
+            pass
+
+
+def _request(http, url, headers=None):
+    """HTTP port must not follow redirects; each hop is revalidated here."""
+    headers = dict(headers or {})
+    for _ in range(4):
+        _validate_url(url)
+        try:
+            response = http(url, headers)
+        except Exception:
+            raise Stop("FETCH_NETWORK_FAILED") from None
+        if type(response) is not dict or type(response.get("status")) is not int:
+            raise Stop("FETCH_HTTP_RESPONSE_INVALID")
+        response["headers"] = {str(k).lower(): str(v) for k, v in
+                               (response.get("headers") or {}).items()}
+        if response["status"] not in REDIRECTS:
+            if getattr(response.get("stream"), "read", None) is None:
+                raise Stop("FETCH_HTTP_RESPONSE_INVALID")
+            return response
+        location = response["headers"].get("location")
+        _close(response)
+        if type(location) is not str or not location:
+            raise Stop("FETCH_REDIRECT_INVALID")
+        try:
+            url = urllib.parse.urljoin(url, location)
+        except ValueError:
+            raise Stop("FETCH_REDIRECT_INVALID") from None
+        _validate_url(url)
+    raise Stop("FETCH_REDIRECT_LIMIT")
+
+
+def _read_limited(stream, maximum):
+    data = bytearray()
+    while True:
+        chunk = stream.read(min(65536, maximum + 1 - len(data)))
+        if not chunk:
+            return bytes(data)
+        data.extend(chunk)
+        if len(data) > maximum:
+            raise Stop("FETCH_RESPONSE_TOO_LARGE")
+
+
+def _json(response, code, maximum=2 * 1024 * 1024):
+    if response["status"] != 200:
+        _close(response)
         raise Stop(code)
     try:
-        value = json.loads(response["body"].decode("utf-8"))
+        value = json.loads(_read_limited(response["stream"], maximum).decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
         raise Stop(code) from None
+    finally:
+        _close(response)
     if type(value) is not dict:
         raise Stop(code)
     return value
@@ -58,6 +115,21 @@ def _cache_root(path):
             or st.st_uid != os.geteuid() or stat.S_IMODE(st.st_mode) != 0o700):
         raise Stop("FETCH_CACHE_PERMISSIONS_INVALID")
     return os.path.realpath(path)
+
+
+def _sha_file(path, maximum):
+    digest = hashlib.sha256()
+    size = 0
+    with open(path, "rb") as source:
+        while True:
+            chunk = source.read(1024 * 1024)
+            if not chunk:
+                break
+            size += len(chunk)
+            if size > maximum:
+                raise Stop("FETCH_ASSET_TOO_LARGE")
+            digest.update(chunk)
+    return digest.hexdigest(), size
 
 
 def _read_archive(path, cache_root):
@@ -121,7 +193,7 @@ def fetch(policy, cache_dir, *, http, now):
     """Download candidate for current dev HEAD, validate signature offline, then seal.
 
     The HTTP adapter must implement callable `(url, headers) -> {status, headers,
-    body}`. Workflow identity and source repository ID come only from the
+    stream}` and must not follow redirects. Workflow identity and source repository ID come only from the
     verified Sponsor policy. The Sigstore adapter must verify offline against
     locally pinned trust roots.
     """
@@ -162,18 +234,22 @@ def fetch(policy, cache_dir, *, http, now):
             or type(asset.get("browser_download_url")) is not str):
         raise Stop("FETCH_ASSET_METADATA_INVALID")
     url = asset["browser_download_url"]
-    if urllib.parse.urlsplit(url).hostname not in {"github.com", "objects.githubusercontent.com"}:
-        raise Stop("FETCH_ASSET_URL_INVALID")
+    _validate_url(url)
     digest = asset["digest"].split(":", 1)[1]
     final = os.path.join(root, digest + ".tar")
     if os.path.exists(final):
         try:
             if not stat.S_ISREG(os.lstat(final).st_mode) or os.path.islink(final):
                 raise Stop("FETCH_CACHE_OBJECT_INVALID")
-            with open(final, "rb") as f:
-                data = f.read(MAX_ASSET + 1)
-            if len(data) > MAX_ASSET or hashlib.sha256(data).hexdigest() != digest:
+            observed, size = _sha_file(final, MAX_ASSET)
+            if size != asset["size"] or observed != digest:
                 raise Stop("FETCH_CACHE_OBJECT_INVALID")
+            orphan = os.path.join(root, "." + digest + ".part")
+            if os.path.lexists(orphan):
+                st = os.lstat(orphan)
+                if (not stat.S_ISREG(st.st_mode) or st.st_uid != os.geteuid() or st.st_nlink != 1):
+                    raise Stop("FETCH_RESUME_OBJECT_INVALID")
+                os.unlink(orphan)
         except OSError:
             raise Stop("FETCH_CACHE_OBJECT_INVALID") from None
     else:
@@ -190,48 +266,59 @@ def fetch(policy, cache_dir, *, http, now):
                     raise Stop("FETCH_RESUME_TOO_LARGE")
             except OSError:
                 raise Stop("FETCH_RESUME_OBJECT_INVALID") from None
-        headers = {"Range": f"bytes={offset}-"} if offset else {}
-        response = _request(http, url, headers)
-        body = response.get("body")
-        if type(body) is not bytes or len(body) + offset > MAX_ASSET:
-            raise Stop("FETCH_DOWNLOAD_INVALID")
-        if offset:
-            content_range = (response.get("headers") or {}).get("Content-Range")
-            if (response["status"] != 206 or type(content_range) is not str
-                    or not content_range.startswith(f"bytes {offset}-")):
-                raise Stop("FETCH_RESUME_UNSUPPORTED")
-        elif response["status"] != 200:
-            raise Stop("FETCH_DOWNLOAD_FAILED")
-        try:
-            fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), 0o600)
-            with os.fdopen(fd, "ab") as f:
-                f.write(body)
-                f.flush()
-                os.fsync(f.fileno())
-            with open(part, "rb") as f:
-                part_sha = hashlib.sha256()
-                part_size = 0
-                while True:
-                    chunk = f.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    part_sha.update(chunk); part_size += len(chunk)
-                digest_actual = part_sha.hexdigest()
-            if digest_actual != digest or part_size != asset["size"]:
+        if offset == asset["size"]:
+            observed, size = _sha_file(part, MAX_ASSET)
+            if size != asset["size"] or observed != digest:
                 raise Stop("FETCH_DIGEST_MISMATCH")
-            os.link(part, final, follow_symlinks=False)
-            os.unlink(part)
-            dfd = os.open(root, os.O_DIRECTORY)
             try:
-                os.fsync(dfd)
+                os.link(part, final, follow_symlinks=False)
+                os.unlink(part)
+            except OSError:
+                raise Stop("FETCH_CACHE_WRITE_FAILED") from None
+        else:
+            headers = {"Range": f"bytes={offset}-"} if offset else {}
+            response = _request(http, url, headers)
+            if offset:
+                content_range = response["headers"].get("content-range")
+                if (response["status"] != 206 or type(content_range) is not str
+                        or not content_range.startswith(f"bytes {offset}-")):
+                    _close(response)
+                    raise Stop("FETCH_RESUME_UNSUPPORTED")
+            elif response["status"] != 200:
+                _close(response)
+                raise Stop("FETCH_DOWNLOAD_FAILED")
+            try:
+                fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), 0o600)
+                with os.fdopen(fd, "ab") as f:
+                    written = offset
+                    while True:
+                        chunk = response["stream"].read(1024 * 1024)
+                        if not chunk:
+                            break
+                        written += len(chunk)
+                        if written > MAX_ASSET or written > asset["size"]:
+                            raise Stop("FETCH_DOWNLOAD_INVALID")
+                        f.write(chunk)
+                    f.flush()
+                    os.fsync(f.fileno())
+                digest_actual, part_size = _sha_file(part, MAX_ASSET)
+                if digest_actual != digest or part_size != asset["size"]:
+                    raise Stop("FETCH_DIGEST_MISMATCH")
+                os.link(part, final, follow_symlinks=False)
+                os.unlink(part)
+                dfd = os.open(root, os.O_DIRECTORY)
+                try:
+                    os.fsync(dfd)
+                finally:
+                    os.close(dfd)
+            except Stop:
+                raise
+            except FileExistsError:
+                raise Stop("FETCH_CACHE_COLLISION") from None
+            except OSError:
+                raise Stop("FETCH_CACHE_WRITE_FAILED") from None
             finally:
-                os.close(dfd)
-        except Stop:
-            raise
-        except FileExistsError:
-            raise Stop("FETCH_CACHE_COLLISION") from None
-        except OSError:
-            raise Stop("FETCH_CACHE_WRITE_FAILED") from None
+                _close(response)
     # Attestation is independently fetched as a bundle and verified locally.
     att = _json(_request(http, f"https://api.github.com/repos/{REPO}/attestations/sha256:{digest}"),
                 "FETCH_ATTESTATION_UNAVAILABLE")

@@ -43,8 +43,39 @@ class Qa525AutowebFetchPhaseATests(unittest.TestCase):
         p.unlink()
 
     def test_qa525_autoweb_fetch_phase_a_rejects_non_github_redirect_target(self):
-        with self.assertRaisesRegex(fetcher.Stop, "FETCH_URL_HOST_INVALID"):
+        with self.assertRaisesRegex(fetcher.Stop, "FETCH_URL_INVALID"):
             fetcher._request(lambda *_: {}, "https://attacker.example/file")
+
+    def test_qa525_autoweb_fetch_phase_a_rejects_http_nonstandard_port_and_userinfo(self):
+        for url in ("http://api.github.com/x", "https://api.github.com:8443/x",
+                    "https://user@api.github.com/x"):
+            with self.subTest(url=url), self.assertRaisesRegex(fetcher.Stop, "FETCH_URL_INVALID"):
+                fetcher._validate_url(url)
+
+    def test_qa525_autoweb_fetch_phase_a_revalidates_redirect_destination(self):
+        class ResponseStream(io.BytesIO):
+            pass
+        calls = []
+        def http(url, _headers):
+            calls.append(url)
+            return {"status": 302, "headers": {"Location": "http://attacker.example/x"},
+                    "stream": ResponseStream(b"")}
+        with self.assertRaisesRegex(fetcher.Stop, "FETCH_URL_INVALID"):
+            fetcher._request(http, "https://api.github.com/x")
+        self.assertEqual(len(calls), 1)
+
+    def test_qa525_autoweb_fetch_phase_a_reads_response_bounded(self):
+        class Oversized:
+            def read(self, _n):
+                return b"x" * 100
+        with self.assertRaisesRegex(fetcher.Stop, "FETCH_RESPONSE_TOO_LARGE"):
+            fetcher._read_limited(Oversized(), 16)
+
+    def test_qa525_autoweb_fetch_phase_a_service_points_to_tick_config_gate(self):
+        unit = (pathlib.Path(__file__).resolve().parents[1] /
+                "ops/qa525/autoweb/pmgm-qa525-autoweb.service").read_text()
+        self.assertIn("qa525-autoweb-tick.py --tick --config-sha256", unit)
+        self.assertIn("EnvironmentFile=/etc/pmgm/qa525-autoweb-config.conf", unit)
 
     def test_qa525_autoweb_fetch_phase_a_requires_offline_verifier_before_network(self):
         class NoVerifier:

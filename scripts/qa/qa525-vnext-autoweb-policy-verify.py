@@ -99,6 +99,9 @@ def verify(policy_raw, signature, *, allowed_signers, signer, now, previous_gene
     `allowed_signers` and `signer` are deployment pins, never fields from policy.
     The verifier is injectable for hermetic tests. This function does not persist
     policy_generation; its caller must compare and persist it under the root lock.
+    For repeated ticks, the caller may reverify the identical policy digest by
+    passing generation-1 as previous_generation. Any different/new policy must
+    exceed the persisted generation; equal-generation changed bytes are invalid.
     """
     if type(policy_raw) is not bytes or type(signature) is not bytes:
         raise Stop("POLICY_INPUT_INVALID")
