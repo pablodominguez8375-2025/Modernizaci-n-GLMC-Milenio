@@ -41,7 +41,7 @@ class Signer:
     def go(self, command, op_sha, driver_hex, now, ttl=600, nonce=None, extra=None, raw=None, key=None, namespace=None, **over):
         """Write go.json + go.json.sig (0600) and return their paths.  `raw` = exact bytes to sign (non-canonical cases)."""
         self.n += 1
-        body = {"command": command, "op_sha256": op_sha, "nonce": nonce or secrets.token_hex(16),
+        body = {"command": command, "op_sha256": op_sha, "nonce": nonce or secrets.token_hex(32),
                 "expires_at": now + ttl, "driver_sha256": driver_hex}
         body.update(over)
         body.update(extra or {})

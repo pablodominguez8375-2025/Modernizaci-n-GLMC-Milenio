@@ -19,7 +19,9 @@ COMMAND = "cut"
 NAMESPACE = "qa525-go-cut-v1@pmgm"
 TTL_MAX = 900
 HEX64 = re.compile(r"[a-f0-9]{64}\Z")
-NONCE = re.compile(r"[a-f0-9]{32,64}\Z")
+# EXACTLY 64 hex: the schema-cut journal store/contract only accept 64-hex nonces.  The 2026-12-04 cut GO used the old
+# default token_hex(16) (32 hex) and STOPped at RESERVED with SCHEMA_STORE_NONCE_INVALID, masked as JOURNAL_AMBIGUOUS.
+NONCE = re.compile(r"[a-f0-9]{64}\Z")
 
 
 class BuildError(Exception):
@@ -31,7 +33,7 @@ def canonical(go):
 
 
 def build(op_sha256, driver_sha256, now, ttl=600, nonce=None):
-    nonce = secrets.token_hex(16) if nonce is None else nonce
+    nonce = secrets.token_hex(32) if nonce is None else nonce
     if (HEX64.fullmatch(op_sha256 or "") is None or HEX64.fullmatch(driver_sha256 or "") is None
             or NONCE.fullmatch(nonce) is None or type(ttl) is not int or isinstance(ttl, bool) or not 0 < ttl <= TTL_MAX
             or type(now) is not int or isinstance(now, bool)):

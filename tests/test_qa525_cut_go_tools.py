@@ -31,7 +31,7 @@ OP, DRV = hashlib.sha256(b"o").hexdigest(), hashlib.sha256(b"d").hexdigest()
 
 class Builder(unittest.TestCase):
     def test_bytes_parse_with_the_driver_and_constants_match(self):
-        data = gb.build(OP, DRV, 1000, ttl=900, nonce="a" * 32)
+        data = gb.build(OP, DRV, 1000, ttl=900, nonce="a" * 64)
         go = cut.g6_go_parse(data)
         self.assertEqual((go["command"], go["expires_at"]), (cut.CUT_COMMAND, 1900))
         self.assertEqual(cut.g6_go_canonical(go), data)
@@ -40,11 +40,25 @@ class Builder(unittest.TestCase):
 
     def test_invalid_inputs_refused(self):
         for kw in ({"op_sha256": "x"}, {"driver_sha256": DRV.upper()}, {"ttl": 901}, {"ttl": 0}, {"ttl": True},
-                   {"nonce": "a" * 31}, {"now": True}):
+                   {"nonce": "a" * 31}, {"nonce": "a" * 32}, {"nonce": "a" * 63}, {"now": True}):
             args = dict(op_sha256=OP, driver_sha256=DRV, now=1000, ttl=600)
             args.update(kw)
             with self.assertRaises(gb.BuildError):
                 gb.build(**args)
+
+    def test_regression_20261204_default_nonce_is_accepted_by_the_real_journal_store(self):
+        """Root cause of the 2026-12-04 SCHEMA_EXEC_JOURNAL_AMBIGUOUS: the builder's default nonce was token_hex(16)
+        (32 hex) and the pinned journal store/contract only accept 64 hex (SCHEMA_STORE_NONCE_INVALID at RESERVED)."""
+        import importlib.util as iu
+        lib = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "qa"
+        for name in ("qa525-vnext-schema-cut-journal-store.py", "qa525-vnext-schema-cut-journal-contract.py"):
+            spec = iu.spec_from_file_location("x" + name.replace("-", "_")[:-3], lib / name)
+            mod = iu.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            for _ in range(5):
+                nonce = cut.g6_go_parse(gb.build(OP, DRV, 1000))["nonce"]
+                self.assertIsNotNone(mod.NONCE.fullmatch(nonce), name)
+            self.assertIsNone(mod.NONCE.fullmatch("a" * 32), name)
 
     def test_sign_command_quotes_output_path_as_one_absolute_argument(self):
         with tempfile.TemporaryDirectory() as t:
@@ -257,7 +271,7 @@ class OpSha(ct.CutGates):
     def test_go_built_from_helper_passes_the_driver_check(self):
         _, out = self.run_helper()
         op = [l.split("=", 1)[1] for l in out.splitlines() if l.startswith("OPSHA_OP_SHA256=")][0]
-        go = gb.build(op, DRV, self.now, ttl=600, nonce="b" * 32)
+        go = gb.build(op, DRV, self.now, ttl=600, nonce="b" * 64)
         self.assertEqual(cut.g6_go_parse(go)["op_sha256"], self.op)
 
     def test_stops_are_fixed_codes(self):

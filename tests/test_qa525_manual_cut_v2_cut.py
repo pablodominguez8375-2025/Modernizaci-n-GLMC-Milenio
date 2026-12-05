@@ -110,7 +110,7 @@ class CutGates(unittest.TestCase):
         self.assertEqual((rc, out), (0, cut.CUT_RESULT_OK + "\n"))
         self.assertEqual(len(self.runs), 1)
         nonce, auth = self.runs[0]
-        self.assertRegex(nonce, r"^[a-f0-9]{32,64}$")
+        self.assertRegex(nonce, r"^[a-f0-9]{64}$")
         self.assertEqual(auth["plan_sha256"], self.pins["plan_sha256"])
         self.assertIn("auth-" + AUTH + ".spent", self.spent())
 
@@ -201,6 +201,12 @@ class CutGates(unittest.TestCase):
             self.result = stop
             rc, out = self.invoke(self.argv(self.go(), auth=("%x" % (i + 3)) * 64), self.deps())
             self.assertEqual(out, "QA525_MANUAL_CUT=STOP SCHEMA_EXEC_JOURNAL_AMBIGUOUS\n")
+
+    def test_regression_20261204_32_hex_nonce_stops_before_anything_is_spent(self):
+        """The journal store only accepts 64-hex nonces; a 32-hex cut GO must STOP before the marker or nonce is spent."""
+        rc, out = self.invoke(self.argv(self.go(nonce="c" * 32)), self.deps())
+        self.assertEqual((rc, out), (1, "QA525_MANUAL_CUT=STOP CUT_GO_NONCE_NOT_64_HEX\n"))
+        self.assertEqual((self.runs, self.spent()), ([], []))
 
     def test_journal_diag_is_closed(self):
         self.assertEqual(cut.journal_diag(PermissionError(13, "denied /root/x")), "PermissionError:errno 13")

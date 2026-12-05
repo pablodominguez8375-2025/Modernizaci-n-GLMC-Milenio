@@ -1353,6 +1353,7 @@ def host_collab(mods, spec, params, d, uid, now, extra):
 # ---- commit C: `--cut` command (signed GO + literal authorization + A0 PASS + locks + marker -> run_cut) -------------
 CUT_FLAG = "--cut"
 CUT_EXTRA_FLAG = "--extra-sha256"
+_CUT_NONCE = __import__("re").compile(r"[a-f0-9]{64}\Z")  # = schema-cut journal store/contract NONCE (2026-12-04 root cause)
 CUT_GO_NAMESPACE = "qa525-go-cut-v1@pmgm"
 CUT_COMMAND = "cut"
 CUT_OPERATION_SCHEMA = "qa525-cut-operation-v1"
@@ -1477,6 +1478,8 @@ def main_cut(argv, deps=None):
     _g6_check_go_location(sig_path, uid, go_dir)
     go = g6_check_go(_g6_read_go_file(go_path, uid, G6_GO_MAX_BYTES), _g6_read_go_file(sig_path, uid, G6_GOSIG_MAX_BYTES),
                      CUT_COMMAND, op_sha, driver_hex, now, cfg)
+    if _CUT_NONCE.fullmatch(go["nonce"]) is None:  # the journal store only takes 64 hex: refuse BEFORE anything is spent
+        raise Stop("CUT_GO_NONCE_NOT_64_HEX")
     factory = d.get("collab_factory")
     if factory is None:  # production wiring: every input is pinned data; any absence/mismatch => STOP before anything is spent
         collab = host_collab(mods, spec, params, d, uid, now, extra)
