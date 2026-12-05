@@ -297,19 +297,6 @@ export class LodgeApiClient {
     return this.request<HistoricalMemberIntake>(`/api/secretaria/carga-historica/${encodeURIComponent(intakeId)}/enviar-ri`,{method:'POST'})
   }
 
-  async downloadHistoricalTemplate(organizationId: string): Promise<Blob> {
-    if(this.useMocks) return new Blob(['Plantilla XLSX demostrativa'],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
-    const response=await this.authorizedFetch(`/api/secretaria/talleres/${encodeURIComponent(organizationId)}/cuadro/plantilla.xlsx`,{},'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    return response.blob()
-  }
-
-  async importHistoricalMemberIntakes(organizationId: string,file: File): Promise<{imported:number;status:string}> {
-    if(this.useMocks) return { imported:1,status:'draft' }
-    const body=new FormData(); body.append('file',file)
-    const response=await this.authorizedFetch(`/api/secretaria/talleres/${encodeURIComponent(organizationId)}/cuadro/importar.xlsx`,{method:'POST',body},'application/json')
-    return response.json() as Promise<{imported:number;status:string}>
-  }
-
   async getAdministrativeMeetings(organizationId: string): Promise<LodgeAdministrativeMeetingsResponse> {
     if(this.useMocks){ const items=this.mockAdministrativeMeetings.filter(x=>x.organizationId===organizationId).map(x=>({...x})); return {total:items.length,items} }
     return this.request<LodgeAdministrativeMeetingsResponse>(`/api/secretaria/reuniones/talleres/${encodeURIComponent(organizationId)}`)
@@ -622,15 +609,6 @@ export class LodgeApiClient {
   }
 
   private putJson<T>(path:string,payload:unknown):Promise<T>{ return this.request<T>(path,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}) }
-
-  private async authorizedFetch(path:string,init:RequestInit={},accept='application/json'):Promise<Response>{
-    const headers=new Headers(init.headers); headers.set('Accept',accept)
-    const token=await this.getAccessToken?.(); if(!token) throw new Error('Debe ingresar para operar Gestión Logial.')
-    headers.set('Authorization',`Bearer ${token}`)
-    const response=await fetch(`${this.baseUrl}${path}`,{...init,credentials:'omit',redirect:'error',cache:'no-store',headers})
-    if(!response.ok){ if(response.status===401) await this.onUnauthorized?.(); let message=''; try{ const body=await response.clone().json() as {message?:string}; message=body.message??'' }catch{/* sin JSON */} if(response.status===403) message='Su cuenta no tiene permiso para esta operación de Secretaría.'; throw new LodgeApiHttpError(response.status,message||`La API respondió ${response.status} ${response.statusText}.`) }
-    return response
-  }
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers); headers.set('Accept', 'application/json')

@@ -83,7 +83,7 @@ describe('restricciones comunes por vista', () => {
   })
   it('imprimir y descargar/exportar son permisos distintos', () => {
     const c=catalog(); expect(aggregateViewAccess(c,subject,today).views.lodge).not.toContain('print')
-    expect(dynamicMethodPolicies.lodgeApi.downloadHistoricalTemplate.action).toBe('view')
+    expect((dynamicMethodPolicies.lodgeApi as Record<string, unknown>).importHistoricalMemberIntakes).toBeUndefined()
     expect(dynamicMethodPolicies.documentApi.downloadLibraryDocument.action).toBe('view')
     expect(dynamicMethodPolicies.grandArchiveApi.withdraw.action).toBe('delete')
   })

@@ -82,8 +82,6 @@ export const dynamicMethodPolicies: Record<string, Record<string, DynamicMethodP
     updateAgendaStatus: { view: 'lodge', action: 'edit' },
     createHistoricalMemberIntake: { view: 'lodge', action: 'create', organizationArg: 0 },
     submitHistoricalMemberIntake: { view: 'lodge', action: 'write' },
-    downloadHistoricalTemplate: { view: 'lodge', action: 'view', organizationArg: 0 },
-    importHistoricalMemberIntakes: { view: 'lodge', action: 'write', organizationArg: 0 },
     getAdministrativeMeetings: { view: 'lodge', action: 'view', organizationArg: 0 },
     createAdministrativeMeeting: { view: 'lodge', action: 'create', organizationArg: 0 },
     markAdministrativeMeetingHeld: { view: 'lodge', action: 'write' },

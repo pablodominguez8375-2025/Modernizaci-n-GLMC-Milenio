@@ -44,6 +44,9 @@ public sealed class MemberRegistrationPostgreSqlTests
             grade, membershipType = "regular", startDate = "2020-03-01", evidenceReference = "ACTA-2020-03"
         };
         const string path = "/api/gestion-logial/altas-hermanos";
+        // Decisión del Sponsor: la Secretaría no tiene carga masiva, solo carga manual.
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/secretaria/talleres/{orgId}/cuadro/plantilla.xlsx", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"/api/secretaria/talleres/{orgId}/cuadro/importar.xlsx", new MultipartFormDataContent(), ct)).StatusCode);
 
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(path, Body("12345678-0"), ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(path, Body(rut, "grandmaster"), ct)).StatusCode);
