@@ -4,7 +4,9 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
+import textwrap
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -129,8 +131,24 @@ class AutoWebWorkflowStaticTests(unittest.TestCase):
                 self.assertNotIn(word, jobs[name], (name, word))
         self.assertIn("if: needs.gate.outputs.publish == 'true'", jobs["e2e"])
         self.assertIn("qa525-autoweb-gate.py", jobs["gate"])
+        self.assertIn(".body | tojson", jobs["gate"])
+        self.assertIn("bodies.jsonl", jobs["gate"])
+        self.assertIn("body = json.loads(line)", jobs["gate"])
         self.assertIn('test "$GITHUB_REF" = "refs/heads/dev"', self.text)
         self.assertIn("persist-credentials: false", self.text)
+
+    def test_paginated_release_parser_decodes_multiline_body(self):
+        marker = "python3 -I - \"$RUNNER_TEMP/bodies.jsonl\" \"$RUNNER_TEMP/previous.json\" <<'PY'\n"
+        parser = textwrap.dedent(self.text.split(marker, 1)[1].split("\n          PY", 1)[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            source, target = Path(tmp, "bodies.jsonl"), Path(tmp, "previous.json")
+            policy_sha = "a" * 64
+            body = "policy_sha256=" + policy_sha + "\n" + json.dumps({"sequence": 7, "installed": {"sha": "b" * 40}})
+            source.write_text(json.dumps(body) + "\n", encoding="utf-8")
+            subprocess.run([sys.executable, "-I", "-c", parser, str(source), str(target)],
+                           check=True, capture_output=True, text=True)
+            self.assertEqual(json.loads(target.read_text(encoding="utf-8")),
+                             [{"policy_sha256": policy_sha, "envelope": {"sequence": 7, "installed": {"sha": "b" * 40}}}])
 
     def test_actions_pinned_by_sha_and_no_pull_in_build(self):
         for line in self.text.splitlines():
