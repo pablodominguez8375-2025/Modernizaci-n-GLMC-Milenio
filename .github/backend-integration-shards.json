@@ -133,7 +133,8 @@
       "InitialLoadCsvPreviewHttpTests",
       "WorkshopRegistryPostgreSqlTests",
       "WorkshopRetiredGuardPostgreSqlTests",
-      "MemberRegistrationPostgreSqlTests"
+      "MemberRegistrationPostgreSqlTests",
+      "CalendarSingleEventPostgreSqlTests"
     ]
   }
 }

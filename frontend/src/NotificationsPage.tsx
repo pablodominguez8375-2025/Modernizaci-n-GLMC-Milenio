@@ -1,14 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import InstitutionalIcon, { type InstitutionalIconName } from './InstitutionalIcon'
 import { ConfirmAction, RowMenu } from './actionKit'
+import { type CalendarApiClient } from './api/calendarApi'
 import { type NotificationApiClient, type NotificationInboxItem } from './api/notificationApi'
+
+const NotificationCalendarAction = lazy(() => import('./NotificationCalendarAction'))
 
 interface NotificationsPageProps {
   notificationApi: NotificationApiClient
+  calendarApi?: CalendarApiClient
   onAction?: (actionUrl: string) => void
 }
 
-export default function NotificationsPage({ notificationApi, onAction }: NotificationsPageProps) {
+export default function NotificationsPage({ notificationApi, calendarApi, onAction }: NotificationsPageProps) {
   const [items, setItems] = useState<NotificationInboxItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -98,14 +102,14 @@ export default function NotificationsPage({ notificationApi, onAction }: Notific
     </aside>
     <div className="workspace-main">
     <section className="notification-list" aria-live="polite">
-      {loading ? <div className="panel"><div className="loading-rows"><span /><span /><span /></div></div> : filtered.length === 0 ? <div className="panel empty-state"><strong>No hay avisos para este filtro.</strong><span>La bandeja está al día.</span></div> : filtered.map(item => <NotificationCard key={item.id} item={item} busy={busyId === item.id} onRead={() => { void markRead(item) }} onAction={item.actionUrl && onAction ? () => { void openAction(item) } : undefined} />)}
+      {loading ? <div className="panel"><div className="loading-rows"><span /><span /><span /></div></div> : filtered.length === 0 ? <div className="panel empty-state"><strong>No hay avisos para este filtro.</strong><span>La bandeja está al día.</span></div> : filtered.map(item => <NotificationCard key={item.id} item={item} calendarApi={calendarApi} busy={busyId === item.id} onRead={() => { void markRead(item) }} onAction={item.actionUrl && onAction ? () => { void openAction(item) } : undefined} />)}
     </section>
     </div>
     </div>
   </>
 }
 
-function NotificationCard({ item, busy, onRead, onAction }: { item: NotificationInboxItem; busy: boolean; onRead: () => void; onAction?: () => void }) {
+function NotificationCard({ item, calendarApi, busy, onRead, onAction }: { item: NotificationInboxItem; calendarApi?: CalendarApiClient; busy: boolean; onRead: () => void; onAction?: () => void }) {
   const unread = item.readAtUtc === null
   return <article className={`panel notification-card${unread ? ' unread' : ''}${item.mandatory ? ' mandatory' : ''}`}>
     <div className="notification-icon" aria-hidden="true"><InstitutionalIcon name={notificationIcon(item.typeCode)} size={20} /></div>
@@ -121,6 +125,7 @@ function NotificationCard({ item, busy, onRead, onAction }: { item: Notification
         <time dateTime={item.createdAtUtc}>{formatRelativeDate(item.createdAtUtc)}</time>
       </div>
       <p>{item.body}</p>
+      {calendarApi && item.relatedResourceType === 'calendar_event' && item.relatedResourceId && <div className="notification-calendar-action"><Suspense fallback={null}><NotificationCalendarAction calendarApi={calendarApi} eventId={item.relatedResourceId} /></Suspense></div>}
       <div className="notification-footer">
         <span>{typeLabel(item.typeCode)}</span>
         <div className="notification-actions">

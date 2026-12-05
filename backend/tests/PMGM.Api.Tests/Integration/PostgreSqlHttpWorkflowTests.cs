@@ -27,6 +27,7 @@ using PMGM.Api.Modules.DocumentManagement;
 using PMGM.Api.Modules.DocumentManagement.Entities;
 using PMGM.Api.Modules.SecretariatOperations;
 using PMGM.Api.Modules.SecretariatOperations.Entities;
+using PMGM.Api.Modules.InstitutionalCalendar;
 using Xunit;
 
 namespace PMGM.Api.Tests.Integration;
@@ -586,6 +587,9 @@ internal sealed class PmgmWebApplicationFactory(string connectionString) : WebAp
             services.RemoveAll<DocumentManagementDbContext>();
             services.RemoveAll<DbContextOptions<DocumentManagementDbContext>>();
             services.AddDbContext<DocumentManagementDbContext>(options => options.UseNpgsql(connectionString));
+            services.RemoveAll<CalendarDbContext>();
+            services.RemoveAll<DbContextOptions<CalendarDbContext>>();
+            services.AddDbContext<CalendarDbContext>(options => options.UseNpgsql(connectionString));
 
             services.AddAuthentication(options =>
                 {
