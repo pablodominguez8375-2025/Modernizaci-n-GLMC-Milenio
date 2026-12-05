@@ -26,6 +26,11 @@ def fixture():
         "valid_from": "2026-12-01T00:00:00Z", "expires_at": "2026-12-07T00:00:00Z",
         "max_releases": 5, "first_sequence": 1, "last_sequence": 5,
         "nonce": "A" * 24,
+        "seed": {"installed": {"sha": "0" * 40, "web_image_digest": "sha256:" + "1" * 64,
+                              "api_image_digest": "sha256:" + "2" * 64,
+                              "compose_bytes_sha256": "sha256:" + "3" * 64,
+                              "identity_digest": "sha256:" + "4" * 64,
+                              "silo_image_digest": "sha256:" + "5" * 64}, "sequence": 0},
     }
 
 
@@ -64,6 +69,20 @@ class Qa525AutowebPolicyVerifyPhaseATests(unittest.TestCase):
             policy.validate_policy(bad, now=dt.datetime(2026, 12, 5, tzinfo=dt.timezone.utc), previous_generation=1)
         bad = fixture(); bad["max_releases"] = 6
         with self.assertRaisesRegex(policy.Stop, "POLICY_RELEASE_LIMIT_INVALID"):
+            policy.validate_policy(bad, now=dt.datetime(2026, 12, 5, tzinfo=dt.timezone.utc), previous_generation=1)
+
+    def test_qa525_autoweb_policy_phase_a_validates_signed_seed_and_sequence(self):
+        obj = fixture()
+        self.assertEqual(policy.validate_policy(obj, now=dt.datetime(2026, 12, 5, tzinfo=dt.timezone.utc),
+            previous_generation=1)["seed"]["sequence"], 0)
+        bad = fixture(); bad["seed"]["installed"]["identity_digest"] = "not-a-digest"
+        with self.assertRaisesRegex(policy.Stop, "POLICY_SEED_INVALID"):
+            policy.validate_policy(bad, now=dt.datetime(2026, 12, 5, tzinfo=dt.timezone.utc), previous_generation=1)
+        bad = fixture(); bad["seed"]["sequence"] = True
+        with self.assertRaisesRegex(policy.Stop, "POLICY_SEED_INVALID"):
+            policy.validate_policy(bad, now=dt.datetime(2026, 12, 5, tzinfo=dt.timezone.utc), previous_generation=1)
+        bad = fixture(); bad["seed"]["sequence"] = bad["last_sequence"]
+        with self.assertRaisesRegex(policy.Stop, "POLICY_SEED_SEQUENCE_INVALID"):
             policy.validate_policy(bad, now=dt.datetime(2026, 12, 5, tzinfo=dt.timezone.utc), previous_generation=1)
 
     def test_qa525_autoweb_policy_phase_a_rejects_duplicate_json_keys(self):
