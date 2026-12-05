@@ -8,7 +8,7 @@ import pathlib
 HERE = pathlib.Path(__file__).resolve().parent
 QA = HERE.parent
 REPO = QA.parent.parent
-MODULES = ("qa525-autoweb-engine.py", "qa525-autoweb-host.py", "qa525-autoweb-tick.py", "qa525-autoweb-github.py",
+MODULES = ("qa525-autoweb-engine.py", "qa525-autoweb-host.py", "qa525-autoweb-tick.py", "qa525-autoweb-github.py", "qa525-autoweb-bridge.py",
            "qa525-autoweb-fetch.py", "qa525-vnext-autoweb-policy-verify.py", "qa525-vnext-release-envelope.py",
            "qa525-vnext-release-classifier.py")
 OPS = ("pmgm-qa525-autoweb.service", "pmgm-qa525-autoweb.timer", "sigstore-trusted-root.jsonl")

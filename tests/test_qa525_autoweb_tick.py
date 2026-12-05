@@ -92,6 +92,29 @@ class MainTests(unittest.TestCase):
         rc, out = self.run_main(["--tick", "--config-sha256", hashlib.sha256(bad).hexdigest()], {"config_raw": bad})
         self.assertEqual(out, "QA525_AUTOWEB=STOP AUTOWEB_CONFIG_INVALID\n")
 
+    def test_ingest_mode_uses_real_bridge_and_installs_inbox(self):
+        raw = self.cfg()
+        h = hashlib.sha256(raw).hexdigest()
+        with tempfile.TemporaryDirectory() as t:
+            state = os.path.join(t, "s")
+            os.mkdir(state, 0o700)
+            up = os.path.join(t, "up.tar")
+            import tarfile
+            with tarfile.open(up, "w") as tf:
+                for n in ("head.json", "release.json", "attestations.json", "asset.tar"):
+                    i = tarfile.TarInfo(n)
+                    i.size = 2
+                    tf.addfile(i, io.BytesIO(b"{}"))
+            load = lambda name, sha: TK._load_pinned(name, hashlib.sha256(
+                open(os.path.join(TK.HERE, name), "rb").read()).hexdigest())
+            rc, out = self.run_main(["--ingest", up, "--config-sha256", h],
+                                    {"config_raw": raw, "load_pinned": load, "state_dir": state,
+                                     "uid": os.geteuid()})
+            self.assertEqual((rc, out), (0, "QA525_AUTOWEB=INGESTED inbox\n"))
+            self.assertTrue(os.path.isfile(os.path.join(state, "inbox", "asset.tar")))
+            rc, out = self.run_main(["--ingest", "--config-sha256", h], {"config_raw": raw})
+            self.assertEqual(out, "QA525_AUTOWEB=STOP AUTOWEB_ARGS_INVALID\n")
+
     def test_missing_chatgpt_component_stops(self):
         raw = self.cfg()
 
