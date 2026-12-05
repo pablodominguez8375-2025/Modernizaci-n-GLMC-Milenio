@@ -2,7 +2,7 @@ name: PMGM CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, claude/qa525-cut-go-tools]
   pull_request:
     branches: [main, dev]
 
@@ -30,6 +30,15 @@ jobs:
 
       - name: Migration safety gate
         run: python3 tests/migration_gate.py
+
+      - name: QA525 cut driver contract tests
+        run: |
+          python3 -m unittest discover -s tests -p test_qa525_manual_cut_v2_cut.py -v
+          python3 -m unittest discover -s tests -p test_qa525_manual_cut_v2_a0.py -v
+          python3 -m unittest discover -s tests -p test_qa525_manual_cut_driver.py -v
+          python3 -m unittest discover -s tests -p test_qa525_driver_install_v4.py -v
+          python3 -m unittest discover -s tests -p test_qa525_cut_go_tools.py -v
+          python3 -m unittest discover -s tests -p test_qa525_v3_gate_texts.py -v
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4

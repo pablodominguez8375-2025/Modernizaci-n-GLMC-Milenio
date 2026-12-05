@@ -6,6 +6,7 @@ on:
       - 'scripts/qa/**'
       - 'tests/test_qa_readonly.py'
       - 'tests/test_keycloak_session_qa_readonly.py'
+      - 'tests/test_qa525_*.py'
       - '.github/workflows/check-qa.yml'
       - '.github/workflows/qa-readonly-tests.yml'
 permissions:
@@ -13,7 +14,7 @@ permissions:
 jobs:
   contract:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -23,3 +24,9 @@ jobs:
       - run: python3 -m unittest discover -s tests -p test_qa_readonly.py -v
       - run: python3 -m py_compile scripts/qa/check-keycloak-session-uat.py tests/test_keycloak_session_qa_readonly.py
       - run: python3 -m unittest discover -s tests -p test_keycloak_session_qa_readonly.py -v
+      - run: python3 -I tests/test_qa525_cut_go_tools.py
+      - run: python3 -I tests/test_qa525_driver_install_v3.py
+      - run: python3 -I tests/test_qa525_driver_install_v2.py
+      - run: python3 -I tests/test_qa525_manual_cut_v2_a0.py
+      - run: python3 -I tests/test_qa525_manual_cut_v2_cut.py
+      - run: python3 -I tests/test_qa525_v3_gate_texts.py
