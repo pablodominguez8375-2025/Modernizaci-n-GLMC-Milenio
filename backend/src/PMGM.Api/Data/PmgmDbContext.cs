@@ -26,6 +26,7 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
     public DbSet<Membership> Memberships => Set<Membership>();
     public DbSet<MemberTransfer> MemberTransfers => Set<MemberTransfer>();
     public DbSet<MemberWithdrawalRequest> MemberWithdrawalRequests => Set<MemberWithdrawalRequest>();
+    public DbSet<MemberRegistrationRequest> MemberRegistrationRequests => Set<MemberRegistrationRequest>();
     public DbSet<LodgeSummaryAccessGrant> LodgeSummaryAccessGrants => Set<LodgeSummaryAccessGrant>();
     public DbSet<InstitutionalStatusEvent> InstitutionalStatusEvents => Set<InstitutionalStatusEvent>();
     public DbSet<DegreeEvent> DegreeEvents => Set<DegreeEvent>();
@@ -335,6 +336,26 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
             entity.HasOne(x => x.OriginOrganization).WithMany().HasForeignKey(x => x.OriginOrganizationId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => new { x.MemberId, x.Status });
             entity.HasIndex(x => new { x.OriginOrganizationId, x.CreatedAtUtc });
+        });
+
+        modelBuilder.Entity<MemberRegistrationRequest>(entity =>
+        {
+            entity.ToTable("member_registration_requests");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.FirstNames).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.LastNames).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Rut).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Email).HasMaxLength(320);
+            entity.Property(x => x.Grade).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.MembershipType).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.EvidenceReference).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.Resolution).HasMaxLength(2000);
+            entity.Property(x => x.RequestedBySubject).HasMaxLength(320).IsRequired();
+            entity.Property(x => x.DecidedBySubject).HasMaxLength(320);
+            entity.HasOne(x => x.Organization).WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => new { x.OrganizationId, x.CreatedAtUtc });
+            entity.HasIndex(x => new { x.OrganizationId, x.Rut }).IsUnique().HasFilter("\"Status\" = 'pending'");
         });
 
         modelBuilder.Entity<LodgeSummaryAccessGrant>(entity =>

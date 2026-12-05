@@ -133,6 +133,32 @@ public sealed class MemberWithdrawalRequest
 }
 
 /// <summary>
+/// Solicitud de alta de un hermano vigente, presentada por la Secretaría del Taller y resuelta por Régimen Interior.
+/// Mientras está pendiente no existe Persona, Hermano ni pertenencia: sólo estos datos declarados.
+/// </summary>
+public sealed class MemberRegistrationRequest
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public Guid OrganizationId { get; set; }
+    public Organization Organization { get; set; } = null!;
+    public required string FirstNames { get; set; }
+    public required string LastNames { get; set; }
+    public required string Rut { get; set; }
+    public string? Email { get; set; }
+    public required string Grade { get; set; }
+    public required string MembershipType { get; set; }
+    public DateOnly StartDate { get; set; }
+    public required string EvidenceReference { get; set; }
+    public required string Status { get; set; }
+    public string? Resolution { get; set; }
+    public string RequestedBySubject { get; set; } = string.Empty;
+    public string? DecidedBySubject { get; set; }
+    public Guid? CreatedMemberId { get; set; }
+    public DateTimeOffset CreatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? DecidedAtUtc { get; set; }
+}
+
+/// <summary>
 /// Delegación individual, revocable y de sólo lectura para el Resumen del Taller.
 /// La autorización efectiva vuelve a comprobar pertenencia y grado en cada lectura.
 /// </summary>
