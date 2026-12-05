@@ -268,20 +268,14 @@ export class CalendarApiClient {
 
   /** Publica una actividad confirmada y, si se pide, avisa por la bandeja interna a quienes su grado y Taller permiten. */
   async publishActivity(request: PublishActivityRequest): Promise<PublishActivityResult> {
-    if (this.useMocks) return (await import('./calendarDemoPublish')).demoPublishActivity(request)
-    const body = {
-      title: request.title, eventType: 'activity', startsAtUtc: request.startsAtUtc, endsAtUtc: request.endsAtUtc, timeZoneId: 'America/Santiago',
-      locationDisplay: request.locationDisplay || null, spaceId: null, organizationId: request.organizationId,
-      scopeType: request.organizationId ? 'lodge' : 'order', scopeReference: null, visibility: request.organizationId ? 'lodge' : 'institutional',
-      status: 'confirmed', occupancyOnlyWhenRestricted: false, responsibleSubject: null,
-      grade: request.grade === 'all' ? null : request.grade, notifyMembers: request.notifyMembers,
-    }
-    return this.request<PublishActivityResult>('/api/calendar/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const publish = await import('./calendarPublish')
+    if (this.useMocks) return publish.demoPublishActivity(request)
+    return this.request<PublishActivityResult>('/api/calendar/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(publish.publishBody(request)) })
   }
 
   /** Reenvía el aviso por grado de una actividad ya publicada; no duplica los avisos ya enviados. */
   async announceActivity(eventId: string): Promise<AnnounceActivityResult> {
-    if (this.useMocks) return { eligible: 40, queued: 0, alreadyNotified: 40, notAllowed: 0 }
+    if (this.useMocks) return (await import('./calendarPublish')).demoAnnounceActivity()
     return this.request<AnnounceActivityResult>(`/api/calendar/${encodeURIComponent(eventId)}/announce`, { method: 'POST' })
   }
 
