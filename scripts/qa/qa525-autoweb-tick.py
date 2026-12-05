@@ -26,9 +26,10 @@ CACHE_DIR = "/var/cache/pmgm-qa525/autoweb"
 CONFIG = "/etc/pmgm/qa525-autoweb.json"
 OUT = "QA525_AUTOWEB"
 MODULES = ("qa525-autoweb-engine.py", "qa525-autoweb-host.py", "qa525-vnext-release-envelope.py",
-           "qa525-vnext-release-classifier.py")
+           "qa525-vnext-release-classifier.py", "qa525-autoweb-github.py")
 CHATGPT_MODULES = ("qa525-vnext-autoweb-policy-verify.py", "qa525-autoweb-fetch.py")
-CONFIG_FIELDS = frozenset({"schema", "layout", "lock_paths", "module_sha256", "policy"})
+CONFIG_FIELDS = frozenset({"schema", "layout", "lock_paths", "module_sha256", "policy", "github"})
+GITHUB_CFG = frozenset({"gh_path", "gh_sha256", "trusted_root", "trusted_root_sha256"})
 POLICY_CFG = frozenset({"path", "sig_path", "allowed_signers", "signer"})
 # Fetch codes that only mean "nothing to do yet" (no release for the dev head, network down): next tick, nothing spent.
 FETCH_NOT_YET = frozenset({"FETCH_NETWORK_FAILED", "FETCH_HEAD_UNAVAILABLE", "FETCH_RELEASE_UNAVAILABLE",
@@ -214,7 +215,8 @@ def main(argv=None, deps=None):
             raise Stop("AUTOWEB_CONFIG_HASH_MISMATCH")
         cfg = json.loads(raw.decode("ascii"))
         if (type(cfg) is not dict or set(cfg) != CONFIG_FIELDS or cfg["schema"] != "pmgm-qa525-autoweb-config-v1"
-                or type(cfg["policy"]) is not dict or set(cfg["policy"]) != POLICY_CFG):
+                or type(cfg["policy"]) is not dict or set(cfg["policy"]) != POLICY_CFG
+                or type(cfg["github"]) is not dict or set(cfg["github"]) != GITHUB_CFG):
             raise Stop("AUTOWEB_CONFIG_INVALID")
         load = d.get("load_pinned", _load_pinned)
         mods = {n: load(n, cfg["module_sha256"].get(n, "")) for n in MODULES + CHATGPT_MODULES}
@@ -228,7 +230,9 @@ def main(argv=None, deps=None):
             store=store,
             plane_factory=lambda: Locks(cfg["lock_paths"], host_mod.LockBusy),
             policy_loader=make_policy_loader(cfg, policy_mod, store, now),
-            fetcher=make_fetcher(fetch_mod, d.get("cache_dir", CACHE_DIR), d.get("github_http"), now, host_mod),
+            fetcher=make_fetcher(fetch_mod, d.get("cache_dir", CACHE_DIR),
+                                 d.get("github_http") or mods["qa525-autoweb-github.py"].GitHubPort(**cfg["github"]),
+                                 now, host_mod),
             runner=d.get("runner") or _run, http=d.get("http") or _http, read_file=d.get("read_file") or _read_any,
             write_override=d.get("write_override") or _override_writer(d.get("state_dir", STATE_DIR),
                                                                         cfg["layout"]),

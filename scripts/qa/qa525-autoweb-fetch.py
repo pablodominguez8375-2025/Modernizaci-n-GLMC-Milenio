@@ -322,18 +322,24 @@ def fetch(policy, cache_dir, *, http, now):
     # Attestation is independently fetched as a bundle and verified locally.
     att = _json(_request(http, f"https://api.github.com/repos/{REPO}/attestations/sha256:{digest}"),
                 "FETCH_ATTESTATION_UNAVAILABLE")
-    encoded_bundle = att.get("bundle")
-    if type(encoded_bundle) is not str:
+    # Real GitHub shape: {"attestations": [{"bundle": {<Sigstore bundle JSON object>}, ...}, ...]} (a bundle is an
+    # OBJECT, not base64).  Accept when ANY listed bundle verifies offline against the pinned identity.
+    listed = att.get("attestations")
+    if type(listed) is not list or not 1 <= len(listed) <= 16:
         raise Stop("FETCH_ATTESTATION_INVALID")
-    try:
-        bundle = base64.b64decode(encoded_bundle, validate=True)
-    except (ValueError, base64.binascii.Error):
-        raise Stop("FETCH_ATTESTATION_INVALID") from None
-    try:
-        verified = http.verify_sigstore_offline(bundle=bundle, subject_path=final,
-            identity_workflow=WORKFLOW, source_repository_id=workflow["source_repository_id"])
-    except Exception:
-        raise Stop("FETCH_ATTESTATION_INVALID") from None
+    verified = False
+    for item in listed:
+        candidate = item.get("bundle") if type(item) is dict else None
+        if type(candidate) is not dict:
+            continue
+        bundle = json.dumps(candidate, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        try:
+            verified = http.verify_sigstore_offline(bundle=bundle, subject_path=final,
+                identity_workflow=WORKFLOW, source_repository_id=workflow["source_repository_id"]) is True
+        except Exception:
+            verified = False
+        if verified:
+            break
     if verified is not True:
         raise Stop("FETCH_ATTESTATION_INVALID")
     members = _read_archive(final, root)
