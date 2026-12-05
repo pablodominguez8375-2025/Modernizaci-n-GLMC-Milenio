@@ -72,7 +72,8 @@ class MainTests(unittest.TestCase):
     def cfg(self, **over):
         c = {"schema": "pmgm-qa525-autoweb-config-v1", "layout": {}, "lock_paths": [],
              "module_sha256": {}, "policy": {"path": "/p", "sig_path": "/p.sig", "allowed_signers": "/a",
-                                              "signer": "sponsor"}}
+                                              "signer": "sponsor"},
+             "github": {"gh_path": "/g", "gh_sha256": "0" * 64, "trusted_root": "/r", "trusted_root_sha256": "0" * 64}}
         c.update(over)
         return json.dumps(c).encode()
 
