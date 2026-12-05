@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CalendarEvent } from './api/calendarApi'
-import { buildEventIcs, canAddToCalendar, escapeIcs, foldIcsLine, googleCalendarUrl, icsFileName, isAllDay, outlookCalendarUrl } from './calendarExport'
+import { santiagoLocalToUtcIso, buildEventIcs, canAddToCalendar, escapeIcs, foldIcsLine, googleCalendarUrl, icsFileName, isAllDay, outlookCalendarUrl } from './calendarExport'
 
 const base: CalendarEvent = {
   id: '11111111-2222-3333-4444-555555555555', title: 'Taller DAM, aprendices; sesión', eventType: 'activity',
@@ -60,5 +60,10 @@ describe('exportación de una actividad al calendario personal', () => {
   it('escapa y nombra el archivo', () => {
     expect(escapeIcs('a\\b;c,d\ne')).toBe('a\\\\b\;c\\,d\\ne')
     expect(icsFileName({ title: 'Sesión DAM — Aprendices' })).toBe('sesion-dam-aprendices.ics')
+  })
+
+  it('convierte horario de Santiago a UTC con verano y invierno', () => {
+    expect(santiagoLocalToUtcIso('2026-12-12', '19:00')).toBe('2026-12-12T22:00:00.000Z')
+    expect(santiagoLocalToUtcIso('2026-07-10', '19:00')).toBe('2026-07-10T23:00:00.000Z')
   })
 })

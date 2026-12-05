@@ -6,6 +6,7 @@ import { type OrganizationOption, type PmgmApiClient } from './api/pmgmApi'
 import { organizationDisplayName } from './displayFormat'
 
 const AddToCalendarMenu = lazy(() => import('./AddToCalendarMenu'))
+const PublishActivityPanel = lazy(() => import('./PublishActivityPanel'))
 
 type CalendarMode = 'agenda' | 'month'
 
@@ -23,6 +24,8 @@ export default function CalendarPage({ api, calendarApi, membershipApi, canManag
   const [conflictCount, setConflictCount] = useState<number | null>(null)
   const [identity, setIdentity] = useState<MemberIdentity | null>(null)
   const [demoViewer, setDemoViewer] = useState<CalendarDemoViewer>('master')
+  const [publishing, setPublishing] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
   const window = useMemo(() => calendarWindow(anchor), [anchor])
 
@@ -51,7 +54,7 @@ export default function CalendarPage({ api, calendarApi, membershipApi, canManag
       .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : 'No fue posible cargar el calendario.') })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [calendarApi, demoViewer, organizationId, window.fromUtc, window.toUtc])
+  }, [calendarApi, demoViewer, organizationId, window.fromUtc, window.toUtc, reloadKey])
 
   const filtered = useMemo(() => events.filter(event => {
     const statusMatch = status === '' || (status === 'active' ? event.status !== 'cancelled' : event.status === status)
@@ -117,7 +120,8 @@ export default function CalendarPage({ api, calendarApi, membershipApi, canManag
         <label><span>Estado</span><select value={status} onChange={event => setStatus(event.target.value)}><option value="active">Vigentes</option><option value="">Todos</option><option value="confirmed">Confirmados</option><option value="tentative">Tentativos</option><option value="completed">Realizados</option><option value="cancelled">Cancelados</option></select></label>
         <label><span>Tipo</span><select value={eventType} onChange={event => setEventType(event.target.value)}><option value="">Todos</option>{eventTypes.map(type => <option key={type} value={type}>{eventTypeLabel(type)}</option>)}</select></label>
       </div>
-      {canManage && <div className="calendar-admin-actions"><button type="button" className="secondary-button" onClick={() => void inspectConflicts()}>Revisar conflictos{conflictCount !== null ? ` (${conflictCount})` : ''}</button><button type="button" onClick={() => void reconcile()}>Reconciliar fuentes</button></div>}
+      {canManage && <div className="calendar-admin-actions"><button type="button" className="secondary-button" onClick={() => void inspectConflicts()}>Revisar conflictos{conflictCount !== null ? ` (${conflictCount})` : ''}</button><button type="button" onClick={() => void reconcile()}>Reconciliar fuentes</button><button type="button" onClick={() => setPublishing(value => !value)}>{publishing ? 'Cerrar publicación' : 'Publicar actividad'}</button></div>}
+      {canManage && publishing && <Suspense fallback={null}><PublishActivityPanel calendarApi={calendarApi} organizations={organizations.map(org => ({ id: org.id, label: organizationDisplayName(org.name, org.number) }))} onPublished={() => setReloadKey(value => value + 1)} /></Suspense>}
     </section>
     {calendarApi.useMocks && <section className="panel calendar-demo-viewer" aria-label="Demostración: quién mira la agenda">
       <label><span>Ver la agenda como (solo demostración)</span><select value={demoViewer} onChange={event => setDemoViewer(event.target.value as CalendarDemoViewer)}>

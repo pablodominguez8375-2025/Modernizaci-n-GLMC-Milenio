@@ -103,3 +103,8 @@
 .add-to-calendar a:hover, .add-to-calendar button:hover, .add-to-calendar a:focus-visible, .add-to-calendar button:focus-visible { border-color: var(--accent, #2f5aa8); }
 .add-to-calendar small { color: var(--muted); }
 .notification-calendar-action { margin-top: 10px; }
+
+.publish-activity { margin-top: 12px; }
+.publish-activity-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.publish-activity-grid label, .publish-activity-notify { display: grid; gap: 4px; }
+.publish-activity-notify { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
