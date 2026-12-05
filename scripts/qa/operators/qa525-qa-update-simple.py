@@ -28,7 +28,7 @@ import stat
 import sys
 
 DRIVER_NAME = "qa525-manual-cut-e5c40d3a-v5.py"
-DRIVER_DIR = "/usr/local/lib/pmgm-qa525"
+DRIVER_DIR = "/opt/centenario/qa525-manual-cut-e5c40d3a"  # same base as the v4 driver; pinned libs stay in ./lib
 HEX64 = re.compile(r"[0-9a-f]{64}\Z")
 OUT = "QA525_QA_UPDATE"
 COMMANDS = ("--check", "--run", "--verify")
