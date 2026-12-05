@@ -151,16 +151,16 @@ class AutoWebWorkflowStaticTests(unittest.TestCase):
                              [{"policy_sha256": policy_sha, "envelope": {"sequence": 7, "installed": {"sha": "b" * 40}}}])
 
     def test_gate_notice_is_not_written_to_github_output_file(self):
-        marker = 'python3 -I - "$RUNNER_TEMP/gate.json" "$GITHUB_OUTPUT" <<\\'PY\\'\\n'
+        marker = "python3 -I - \"$RUNNER_TEMP/gate.json\" \"$GITHUB_OUTPUT\" <<'PY'\n"
         self.assertIn(marker, self.text)
-        self.assertNotIn('>> "$GITHUB_OUTPUT" <<\\'PY\\'', self.text)
-        parser = textwrap.dedent(self.text.split(marker, 1)[1].split("\\n          PY", 1)[0])
+        self.assertNotIn(">> \"$GITHUB_OUTPUT\" <<'PY'", self.text)
+        parser = textwrap.dedent(self.text.split(marker, 1)[1].split("\n          PY", 1)[0])
         with tempfile.TemporaryDirectory() as tmp:
             gate, output = Path(tmp, "gate.json"), Path(tmp, "github-output")
             gate.write_text(json.dumps({"publish": False, "reason": "POLICY_ABSENT"}), encoding="utf-8")
             result = subprocess.run([sys.executable, "-I", "-c", parser, str(gate), str(output)],
                                    check=True, capture_output=True, text=True)
-            self.assertEqual(output.read_text(encoding="utf-8"), "publish=false\\n")
+            self.assertEqual(output.read_text(encoding="utf-8"), "publish=false\n")
             self.assertEqual(result.stdout.strip(), "::notice::auto-web: nothing to publish (POLICY_ABSENT)")
 
     def test_actions_pinned_by_sha_and_no_pull_in_build(self):
