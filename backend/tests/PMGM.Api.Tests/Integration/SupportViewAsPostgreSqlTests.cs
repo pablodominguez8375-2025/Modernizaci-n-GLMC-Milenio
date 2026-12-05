@@ -395,13 +395,15 @@ public sealed class SupportViewAsPostgreSqlTests
                     $"INSERT INTO public.\"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ({id}, {"10.0.11"})", ct);
                 applied.Add(id);
             }
-            Assert.Equal(PMGM.Qa.Workshops104MigrationRunner.Required,
-                (await db.Database.GetPendingMigrationsAsync(ct)).ToArray());
-            await PMGM.Qa.Workshops104MigrationRunner.MigrateExactlyAsync(db, applied.ToArray(), ct);
+            // Migrations created after the 104 cut may be pending after the four reviewed ones; they are never applied here.
+            var pendingBefore = (await db.Database.GetPendingMigrationsAsync(ct)).ToArray();
+            Assert.Equal(PMGM.Qa.Workshops104MigrationRunner.Required, pendingBefore.Take(PMGM.Qa.Workshops104MigrationRunner.Required.Length).ToArray());
+            var laterPending = pendingBefore.Skip(PMGM.Qa.Workshops104MigrationRunner.Required.Length).ToArray();
+            await PMGM.Qa.Workshops104MigrationRunner.MigrateExactlyAsync(db, applied.ToArray(), ct, tolerateLater: true);
             var after = (await db.Database.GetAppliedMigrationsAsync(ct)).ToArray();
             Assert.Equal(104, after.Length);
             Assert.All(PMGM.Qa.Workshops104MigrationRunner.Required, id => Assert.Contains(id, after));
-            Assert.Empty(await db.Database.GetPendingMigrationsAsync(ct));
+            Assert.Equal(laterPending, (await db.Database.GetPendingMigrationsAsync(ct)).ToArray());
 
             await using var verify = new Npgsql.NpgsqlConnection(testBuilder.ConnectionString);
             await verify.OpenAsync(ct);
@@ -417,7 +419,7 @@ public sealed class SupportViewAsPostgreSqlTests
 
             // Replay must fail closed and change nothing.
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                PMGM.Qa.Workshops104MigrationRunner.MigrateExactlyAsync(db, applied.ToArray(), ct));
+                PMGM.Qa.Workshops104MigrationRunner.MigrateExactlyAsync(db, applied.ToArray(), ct, tolerateLater: true));
             Assert.Equal(104, (await db.Database.GetAppliedMigrationsAsync(ct)).Count());
         }
         finally

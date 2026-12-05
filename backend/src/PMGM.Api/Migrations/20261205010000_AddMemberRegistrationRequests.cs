@@ -58,6 +58,8 @@ public partial class AddMemberRegistrationRequests : Migration
             columns: new[] { "OrganizationId", "Rut" },
             unique: true,
             filter: "\"Status\" = 'pending'");
+        // Todo Taller retirado es de solo lectura: la tabla nueva debe quedar cubierta por la guardia (#1035).
+        migrationBuilder.Sql("SELECT core.install_workshop_retired_guard();");
     }
 
     protected override void Down(MigrationBuilder migrationBuilder)

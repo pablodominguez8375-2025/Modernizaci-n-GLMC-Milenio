@@ -21,13 +21,13 @@ public sealed class MemberRegistrationPostgreSqlTests
         using var factory = new PmgmWebApplicationFactory(connection);
         using var client = factory.CreateClient();
         Guid orgId, otherOrgId, seededId;
-        var rut = NewRut();
+        var rut = NewRut(); var existingRut = NewRut();
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>(); await db.Database.MigrateAsync(ct);
             var org = new Organization { Name = "Alta ficticia", Number = $"ALTA-{Guid.NewGuid():N}", Type = "workshop" };
             var other = new Organization { Name = "Otro ficticio", Number = $"ALTB-{Guid.NewGuid():N}", Type = "workshop" };
-            var existing = new Member { Person = new Person { FirstNames = "Existente", LastNames = "Ficticio", Rut = "11111111-1" } };
+            var existing = new Member { Person = new Person { FirstNames = "Existente", LastNames = "Ficticio", Rut = existingRut } };
             var seeded = new MemberRegistrationRequest
             {
                 Organization = org, FirstNames = "Sembrado", LastNames = "Ficticio", Rut = rut, Grade = "master", MembershipType = "regular",
@@ -51,7 +51,7 @@ public sealed class MemberRegistrationPostgreSqlTests
         // Pending request for the same RUT in the same Taller (seeded) blocks a second one.
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(path, Body(rut), ct)).StatusCode);
         // RUT already active in another Taller → transfer, not registration.
-        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(path, Body("11111111-1"), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(path, Body(existingRut), ct)).StatusCode);
 
         var okRut = NewRut();
         var created = await client.PostAsJsonAsync(path, Body(okRut), ct);
