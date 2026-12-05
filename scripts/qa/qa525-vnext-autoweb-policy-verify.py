@@ -13,7 +13,7 @@ FIELDS = frozenset({
     "allowed_mode", "classifier_sha256", "allowed_workflow_ref",
     "allowed_base_image_digests", "build_args_sha256", "oci_shape_sha256",
     "base_diff_ids_sha256", "content_layer_count", "valid_from", "expires_at",
-    "max_releases", "first_sequence", "last_sequence", "nonce",
+    "max_releases", "first_sequence", "last_sequence", "nonce", "seed",
 })
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
 NONCE = re.compile(r"[A-Za-z0-9_-]{24,96}\Z")
@@ -69,6 +69,22 @@ def validate_policy(policy, *, now, previous_generation):
         raise Stop("POLICY_SEQUENCE_RANGE_INVALID")
     if policy["content_layer_count"] != 2:
         raise Stop("POLICY_CONTENT_LAYERS_INVALID")
+    seed = policy["seed"]
+    seed_fields = {"installed", "sequence"}
+    installed_fields = {"sha", "web_image_digest", "api_image_digest", "compose_bytes_sha256",
+                        "identity_digest", "silo_image_digest"}
+    if type(seed) is not dict or set(seed) != seed_fields or type(seed.get("sequence")) is not int:
+        raise Stop("POLICY_SEED_INVALID")
+    installed = seed["installed"]
+    if type(installed) is not dict or set(installed) != installed_fields:
+        raise Stop("POLICY_SEED_INVALID")
+    sha = installed["sha"]
+    if (type(sha) is not str or len(sha) != 40 or any(c not in "0123456789abcdef" for c in sha)
+            or any(type(installed[k]) is not str or DIGEST.fullmatch(installed[k]) is None
+                   for k in installed_fields - {"sha"})):
+        raise Stop("POLICY_SEED_INVALID")
+    if not policy["first_sequence"] - 1 <= seed["sequence"] < policy["last_sequence"]:
+        raise Stop("POLICY_SEED_SEQUENCE_INVALID")
     for k in ("classifier_sha256", "build_args_sha256", "oci_shape_sha256", "base_diff_ids_sha256"):
         if type(policy[k]) is not str or DIGEST.fullmatch(policy[k]) is None:
             raise Stop("POLICY_DIGEST_INVALID")
