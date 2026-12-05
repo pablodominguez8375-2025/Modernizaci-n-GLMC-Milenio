@@ -27,8 +27,8 @@ CONFIG = "/etc/pmgm/qa525-autoweb.json"
 OUT = "QA525_AUTOWEB"
 MODULES = ("qa525-autoweb-engine.py", "qa525-autoweb-host.py", "qa525-vnext-release-envelope.py",
            "qa525-vnext-release-classifier.py")
-CHATGPT_MODULES = ("qa525-vnext-autoweb-policy-verify.py", "qa525-autoweb-fetch.py", "qa525-autoweb-identity.py")
-CONFIG_FIELDS = frozenset({"schema", "layout", "policy_fields", "lock_paths", "module_sha256", "policy"})
+CHATGPT_MODULES = ("qa525-vnext-autoweb-policy-verify.py", "qa525-autoweb-fetch.py")
+CONFIG_FIELDS = frozenset({"schema", "layout", "lock_paths", "module_sha256", "policy"})
 POLICY_CFG = frozenset({"path", "sig_path", "allowed_signers", "signer"})
 # Fetch codes that only mean "nothing to do yet" (no release for the dev head, network down): next tick, nothing spent.
 FETCH_NOT_YET = frozenset({"FETCH_NETWORK_FAILED", "FETCH_HEAD_UNAVAILABLE", "FETCH_RELEASE_UNAVAILABLE",
@@ -207,7 +207,7 @@ def main(argv=None, deps=None):
     d = deps or {}
     a = sys.argv[1:] if argv is None else argv
     try:
-        if len(a) != 3 or a[0] != "--tick" or a[1] != "--config-sha256" or not HEX64.fullmatch(a[2]):
+        if len(a) != 3 or a[0] not in ("--tick", "--measure") or a[1] != "--config-sha256" or not HEX64.fullmatch(a[2]):
             raise Stop("AUTOWEB_ARGS_INVALID")
         raw = d.get("config_raw") or _read_root(d.get("config_path", CONFIG), 65536)
         if hashlib.sha256(raw).hexdigest() != a[2]:
@@ -219,21 +219,24 @@ def main(argv=None, deps=None):
         load = d.get("load_pinned", _load_pinned)
         mods = {n: load(n, cfg["module_sha256"].get(n, "")) for n in MODULES + CHATGPT_MODULES}
         host_mod, engine = mods["qa525-autoweb-host.py"], mods["qa525-autoweb-engine.py"]
-        policy_mod, fetch_mod, ident = (mods[n] for n in CHATGPT_MODULES)
+        policy_mod, fetch_mod = (mods[n] for n in CHATGPT_MODULES)
         import datetime as dt
         now = d.get("now") or dt.datetime.now(dt.timezone.utc)
         store = d.get("store") or Store(d.get("state_dir", STATE_DIR))
         host = host_mod.Host(
-            layout=cfg["layout"], pins={"policy_fields": tuple(cfg["policy_fields"])},
+            layout=cfg["layout"],
             store=store,
             plane_factory=lambda: Locks(cfg["lock_paths"], host_mod.LockBusy),
             policy_loader=make_policy_loader(cfg, policy_mod, store, now),
             fetcher=make_fetcher(fetch_mod, d.get("cache_dir", CACHE_DIR), d.get("github_http"), now, host_mod),
-            measure_identity=ident.measure,
             runner=d.get("runner") or _run, http=d.get("http") or _http, read_file=d.get("read_file") or _read_any,
             write_override=d.get("write_override") or _override_writer(d.get("state_dir", STATE_DIR),
                                                                         cfg["layout"]),
             clock=time.monotonic, sleep=time.sleep)
+        if a[0] == "--measure":  # read-only seed for the Sponsor policy: no lock, no store write, no effect
+            _, installed = host.measure()
+            sys.stdout.write("%s_MEASURE=%s\n" % (OUT, json.dumps(installed, sort_keys=True, separators=(",", ":"))))
+            return 0
         out = engine.tick(host, now,
                           envelope_module=mods["qa525-vnext-release-envelope.py"],
                           classifier_module=mods["qa525-vnext-release-classifier.py"])

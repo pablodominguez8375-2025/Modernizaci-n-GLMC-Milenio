@@ -21,6 +21,23 @@ HEX40 = re.compile(r"[0-9a-f]{40}\Z")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
 CID = re.compile(r"[0-9a-f]{64}\Z")
 DEADLINE_S, POLL_S = 180, 2
+REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+WORKFLOW_PATH, WORKFLOW_REF = ".github/workflows/qa-release-envelope.yml", "refs/heads/dev"
+
+
+def expect_from_policy(policy):
+    """Contract v1.3 §3: the host-owned `expect`, derived ONLY from the verified Sponsor policy (#1010 7431944593)."""
+    wf = policy["allowed_workflow_ref"]
+    if wf["workflow"] != WORKFLOW_PATH + "@" + WORKFLOW_REF:
+        raise Stop("AUTOWEB_POLICY_WORKFLOW_UNEXPECTED")
+    return {"repository": REPO, "source_repository_id": wf["source_repository_id"],
+            "classifier_sha256": policy["classifier_sha256"], "workflow": WORKFLOW_PATH, "workflow_ref": WORKFLOW_REF,
+            "subject": "repo:%s:ref:%s" % (REPO, WORKFLOW_REF),
+            "allowed_base_image_digests": dict(policy["allowed_base_image_digests"]),
+            "build_args_sha256": policy["build_args_sha256"], "oci_shape_sha256": policy["oci_shape_sha256"],
+            "base_diff_ids_sha256": policy["base_diff_ids_sha256"],
+            "content_layer_count": policy["content_layer_count"], "first_sequence": policy["first_sequence"],
+            "last_sequence": policy["last_sequence"]}
 
 
 class Stop(Exception):
@@ -88,6 +105,18 @@ class Docker:
                                                                                  "restarts", "ip"}:
             raise Stop("AUTOWEB_INSPECT_INVALID")
         return st
+
+    def image_of(self, service):
+        """Image id only (services that may not be on the QA network, e.g. Keycloak/Silo)."""
+        cid = self.container(service)
+        rc, out = self.run(self._argv("inspect", "--format", "{{json .Image}}", cid), 30)
+        try:
+            image = json.loads(out.decode("ascii"))
+        except (UnicodeError, ValueError):
+            raise Stop("AUTOWEB_INSPECT_INVALID") from None
+        if rc != 0 or type(image) is not str or not DIGEST.fullmatch(image):
+            raise Stop("AUTOWEB_INSPECT_INVALID")
+        return image
 
     def http(self, ip, service, path):
         return self.http_fn(ip, self.lay["ports"][service], path)
@@ -163,11 +192,12 @@ class Host:
 
     LockBusy, NetworkDown, Reject = LockBusy, NetworkDown, Reject
 
-    def __init__(self, *, layout, pins, store, plane_factory, policy_loader, fetcher, measure_identity, runner, http,
-                 read_file, write_override, clock, sleep):
+    def __init__(self, *, layout, store, plane_factory, policy_loader, fetcher, runner, http, read_file, write_override,
+                 clock, sleep, measure_identity=None):
         self.d = Docker(layout, runner, http, read_file, write_override)
-        self.pins, self.store, self.plane_factory = pins, store, plane_factory
-        self.policy_loader, self.fetcher, self.measure_identity = policy_loader, fetcher, measure_identity
+        self.store, self.plane_factory = store, plane_factory
+        self.policy_loader, self.fetcher = policy_loader, fetcher
+        self.measure_identity = measure_identity or self._identity
         self.clock, self.sleep = clock, sleep
         self.web, self._api0, self._expect = None, None, None
 
@@ -186,14 +216,12 @@ class Host:
 
     def expect(self, policy):
         if self._expect is None:
-            api, web = self.d.inspect("api"), self.d.inspect("web")
-            identity = self.measure_identity()  # {"identity_digest", "silo_image_digest"} - ChatGPT (#1010)
-            installed = {"sha": self._served(web), "web_image_digest": web["image"], "api_image_digest": api["image"],
-                         "compose_bytes_sha256": self.d.compose_bytes_sha256(),
-                         "identity_digest": identity["identity_digest"],
-                         "silo_image_digest": identity["silo_image_digest"]}
-            exp = {k: policy[k] for k in self.pins["policy_fields"]}
-            exp.update(installed=installed, last_applied_sequence=self.store.last_applied_sequence())
+            api, installed = self.measure()
+            last = self.store.last_applied_sequence()
+            if last is None:  # first release under this policy: the Sponsor-signed seed (#1010 7431944593)
+                last = policy["seed"]["sequence"]
+            exp = expect_from_policy(policy)
+            exp.update(installed=installed, last_applied_sequence=last)
             self._api0, self._expect = api, exp
         return json.loads(json.dumps(self._expect))
 
@@ -250,6 +278,23 @@ class Host:
 
     def finish(self, state, receipt):
         self.store.finish(state, receipt)
+
+    def measure(self):
+        """Read-only: the `installed` record (also printed by `--measure` to build the policy seed)."""
+        api, web = self.d.inspect("api"), self.d.inspect("web")
+        identity = self.measure_identity()
+        return api, {"sha": self._served(web), "web_image_digest": web["image"], "api_image_digest": api["image"],
+                     "compose_bytes_sha256": self.d.compose_bytes_sha256(),
+                     "identity_digest": identity["identity_digest"],
+                     "silo_image_digest": identity["silo_image_digest"]}
+
+    def _identity(self):
+        """identity = image of the Keycloak service container, silo = image of the Silo service container, both found
+        by the PINNED layout's compose labels (never compose base/overlay files).  Auto-web never changes them."""
+        out = {}
+        for key, service in (("identity_digest", "identity"), ("silo_image_digest", "silo")):
+            out[key] = self.d.image_of(service)
+        return out
 
     # ---- helpers ----------------------------------------------------------------------------------------------
     def _served(self, web):

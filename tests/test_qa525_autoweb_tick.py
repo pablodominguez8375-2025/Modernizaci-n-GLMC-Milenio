@@ -70,7 +70,7 @@ class LocksTests(unittest.TestCase):
 
 class MainTests(unittest.TestCase):
     def cfg(self, **over):
-        c = {"schema": "pmgm-qa525-autoweb-config-v1", "layout": {}, "policy_fields": [], "lock_paths": [],
+        c = {"schema": "pmgm-qa525-autoweb-config-v1", "layout": {}, "lock_paths": [],
              "module_sha256": {}, "policy": {"path": "/p", "sig_path": "/p.sig", "allowed_signers": "/a",
                                               "signer": "sponsor"}}
         c.update(over)

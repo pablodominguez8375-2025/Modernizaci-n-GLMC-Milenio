@@ -22,7 +22,7 @@ ENGINE = _load("awh_engine", ROOT / "scripts/qa/qa525-autoweb-engine.py")
 H = _load("awh_host", ROOT / "scripts/qa/qa525-autoweb-host.py")
 D = T.D
 LAYOUT = {"project": "centenario-qa-lab2", "project_dir": "/opt/centenario/qa", "env_file": "/etc/pmgm/srv01.env",
-          "network": "net", "services": {"api": "api", "web": "web"}, "ports": {"api": 8080, "web": 80},
+          "network": "net", "services": {"api": "api", "web": "web", "identity": "keycloak", "silo": "silo"}, "ports": {"api": 8080, "web": 80},
           "config_files_by_service": {"web": [{"path": "/opt/centenario/qa/docker-compose.yml",
                                                "sha256": __import__("hashlib").sha256(b"compose").hexdigest()}]}}
 COMPOSE_SHA = "sha256:" + __import__("hashlib").sha256(b"compose").hexdigest()
@@ -38,8 +38,10 @@ class World:
 
     def __init__(self, web_ok=True, rollback_ok=True):
         self.c = {"api": {"cid": "1" * 64, "image": T.INSTALLED["api_image_digest"], "sha": None},
+                  "keycloak": {"cid": "5" * 64, "image": T.INSTALLED["identity_digest"], "sha": None},
+                  "silo": {"cid": "6" * 64, "image": T.INSTALLED["silo_image_digest"], "sha": None},
                   "web": {"cid": "2" * 64, "image": T.INSTALLED["web_image_digest"], "sha": T.INST}}
-        self.web_ok, self.rollback_ok, self.argv, self.n = web_ok, rollback_ok, [], 3
+        self.web_ok, self.rollback_ok, self.argv, self.n = web_ok, rollback_ok, [], 9  # new cids a..f
         self.images = {}
         self.override = None
 
@@ -51,6 +53,8 @@ class World:
             svc = next(x for x in a if x.startswith("label=com.docker.compose.service=")).split("=", 2)[2]
             assert "-aq" in a
             return 0, (self.c[svc]["cid"] + "\n").encode()
+        if a[1] == "inspect" and a[3] == "{{json .Image}}":
+            return 0, json.dumps(next(c["image"] for c in self.c.values() if c["cid"] == a[-1])).encode()
         if a[1] == "inspect":
             cid = a[-1]
             svc = next(s for s, c in self.c.items() if c["cid"] == cid)
@@ -93,14 +97,14 @@ class World:
 
 
 class Store:
-    def __init__(self, state="IDLE"):
-        self.s, self.intents, self.marks, self.receipts = state, [], [], []
+    def __init__(self, state="IDLE", last=11):
+        self.s, self.intents, self.marks, self.receipts, self.last = state, [], [], [], last
 
     def state(self):
         return self.s
 
     def last_applied_sequence(self):
-        return 11
+        return self.last
 
     def write_intent(self, release_id, seq):
         self.intents.append((release_id, seq))
@@ -121,9 +125,17 @@ class Plane:
         return False
 
 
-def policy():
-    p = {k: T.EXPECT[k] for k in T.EXPECT if k not in ("installed", "last_applied_sequence")}
-    return p
+def policy(seed_sequence=11):
+    """A verified policy as #1103 returns it (contract v1.3 + seed, #1010 7431944593)."""
+    e = T.EXPECT
+    return {"classifier_sha256": e["classifier_sha256"],
+            "allowed_workflow_ref": {"workflow": e["workflow"] + "@" + e["workflow_ref"],
+                                     "source_repository_id": e["source_repository_id"]},
+            "allowed_base_image_digests": dict(e["allowed_base_image_digests"]),
+            "build_args_sha256": e["build_args_sha256"], "oci_shape_sha256": e["oci_shape_sha256"],
+            "base_diff_ids_sha256": e["base_diff_ids_sha256"], "content_layer_count": e["content_layer_count"],
+            "first_sequence": e["first_sequence"], "last_sequence": e["last_sequence"],
+            "seed": {"installed": dict(INSTALLED), "sequence": seed_sequence}}
 
 
 class Clock:
@@ -139,12 +151,10 @@ class Clock:
 
 def build(world, store, raw=None):
     clock = Clock()
-    return H.Host(layout=LAYOUT, pins={"policy_fields": tuple(policy())}, store=store, plane_factory=Plane,
+    return H.Host(layout=LAYOUT, store=store, plane_factory=Plane,
                   policy_loader=policy,
                   fetcher=lambda p: {"envelope_raw": raw or make(), "image_tar": "/cache/web.tar",
                                      "attestation_ok": True},
-                  measure_identity=lambda: {"identity_digest": T.INSTALLED["identity_digest"],
-                                            "silo_image_digest": T.INSTALLED["silo_image_digest"]},
                   runner=world.run, http=world.http, read_file=lambda p: b"compose",
                   write_override=world.write_override, clock=clock, sleep=clock.sleep)
 
@@ -229,6 +239,31 @@ class EndToEnd(unittest.TestCase):
         with self.assertRaises(H.Stop):
             d.up_web(D("8"))
         self.assertFalse([a for a in w.argv if a[1] == "compose"])
+
+
+
+class SeedAndMeasure(unittest.TestCase):
+    def test_first_release_under_a_policy_chains_from_the_signed_seed(self):
+        w = World()
+        out = ENGINE.tick(build(w, Store(last=None)), T.NOW, envelope_module=T.E, classifier_module=T.C)
+        self.assertEqual((out["outcome"], out["code"]), ("auto-web", "ACTIVE"))
+
+    def test_expect_comes_only_from_the_policy_and_the_measurement(self):
+        host = build(World(), Store())
+        exp = host.expect(policy())
+        self.assertEqual({k: exp[k] for k in T.EXPECT if k != "installed"},
+                         {k: T.EXPECT[k] for k in T.EXPECT if k != "installed"})
+        self.assertEqual(exp["installed"], INSTALLED)  # measured, incl. identity/silo images by layout labels
+        bad = policy()
+        bad["allowed_workflow_ref"]["workflow"] = ".github/workflows/x.yml@refs/heads/dev"
+        with self.assertRaises(H.Stop):
+            H.expect_from_policy(bad)
+
+    def test_measure_is_read_only(self):
+        w = World()
+        _, installed = build(w, Store()).measure()
+        self.assertEqual(installed, INSTALLED)
+        self.assertEqual({a[1] for a in w.argv}, {"ps", "inspect"})
 
 
 if __name__ == "__main__":
