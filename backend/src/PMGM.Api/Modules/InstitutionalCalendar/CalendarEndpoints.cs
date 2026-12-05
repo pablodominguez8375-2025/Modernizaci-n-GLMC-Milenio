@@ -5,6 +5,7 @@ using PMGM.Api.Data;
 using PMGM.Api.Modules.Audit;
 using PMGM.Api.Modules.Authorization;
 using PMGM.Api.Modules.InstitutionalCalendar.Entities;
+using PMGM.Api.Modules.Notifications;
 
 namespace PMGM.Api.Modules.InstitutionalCalendar;
 
@@ -22,6 +23,7 @@ public static class CalendarEndpoints
         group.MapPost("/manual", CreateManualAsync);
         group.MapPut("/source", UpsertSourceAsync);
         group.MapPost("/{eventId:guid}/cancel", CancelManualAsync);
+        group.MapPost("/{eventId:guid}/announce", AnnounceAsync);
 
         return endpoints;
     }
@@ -156,6 +158,7 @@ public static class CalendarEndpoints
         CalendarDbContext db,
         PmgmDbContext auditDb,
         IInstitutionalCalendarProjectionService projection,
+        ICalendarActivityAnnouncer announcer,
         IAuditService audit,
         CancellationToken cancellationToken)
     {
@@ -165,6 +168,13 @@ public static class CalendarEndpoints
         }
 
         var status = request.Status ?? CalendarCodes.Status.Draft;
+        if (request.NotifyMembers && (status != CalendarCodes.Status.Confirmed ||
+            request.Visibility is CalendarCodes.Visibility.Restricted or CalendarCodes.Visibility.Public ||
+            (request.OrganizationId is null && request.Visibility != CalendarCodes.Visibility.Institutional)))
+        {
+            return Results.BadRequest(new { message = "Para avisar a los hermanos la actividad debe estar confirmada y ser visible para el Taller o la Obediencia (no pública ni restringida)." });
+        }
+
         var validationError = ValidateCommon(
             request.Title,
             request.EventType,
@@ -213,7 +223,54 @@ public static class CalendarEndpoints
             new { calendarEvent.EventType, calendarEvent.ScopeType, calendarEvent.Visibility, calendarEvent.Status, calendarEvent.SpaceId });
         await auditDb.SaveChangesAsync(cancellationToken);
 
-        return Results.Created($"/api/calendar/{calendarEvent.Id}", projection.Project(calendarEvent, httpContext.User));
+        CalendarAnnouncementResult? announcement = null;
+        if (request.NotifyMembers)
+        {
+            announcement = await announcer.AnnounceAsync(calendarEvent, cancellationToken);
+            audit.Add(httpContext, "calendar.activity.announced", nameof(InstitutionalCalendarEvent), calendarEvent.Id.ToString(),
+                calendarEvent.OrganizationId, AuditResults.Success,
+                new { announcement.Eligible, announcement.Queued, announcement.AlreadyNotified, calendarEvent.Grade });
+            await auditDb.SaveChangesAsync(cancellationToken);
+        }
+
+        return Results.Created($"/api/calendar/{calendarEvent.Id}",
+            new { @event = projection.Project(calendarEvent, httpContext.User), announcement });
+    }
+
+    /// <summary>Avisa (o reenvía sin duplicar) a los hermanos que pueden ver una actividad ya confirmada.</summary>
+    private static async Task<IResult> AnnounceAsync(
+        Guid eventId,
+        HttpContext httpContext,
+        CalendarDbContext db,
+        PmgmDbContext auditDb,
+        IInstitutionalCalendarProjectionService projection,
+        ICalendarActivityAnnouncer announcer,
+        IAuditService audit,
+        CancellationToken cancellationToken)
+    {
+        var calendarEvent = await db.CalendarEvents.AsNoTracking().FirstOrDefaultAsync(x => x.Id == eventId, cancellationToken);
+        if (calendarEvent is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (!projection.CanManage(calendarEvent, httpContext.User))
+        {
+            return Results.Forbid();
+        }
+
+        if (calendarEvent.Status != CalendarCodes.Status.Confirmed ||
+            calendarEvent.Visibility is CalendarCodes.Visibility.Restricted or CalendarCodes.Visibility.Public)
+        {
+            return Results.Conflict(new { message = "Solo se avisa una actividad confirmada y visible para el Taller o la Obediencia." });
+        }
+
+        var announcement = await announcer.AnnounceAsync(calendarEvent, cancellationToken);
+        audit.Add(httpContext, "calendar.activity.announced", nameof(InstitutionalCalendarEvent), calendarEvent.Id.ToString(),
+            calendarEvent.OrganizationId, AuditResults.Success,
+            new { announcement.Eligible, announcement.Queued, announcement.AlreadyNotified, calendarEvent.Grade });
+        await auditDb.SaveChangesAsync(cancellationToken);
+        return Results.Ok(announcement);
     }
 
     private static async Task<IResult> UpsertSourceAsync(
@@ -544,7 +601,8 @@ public sealed record CreateManualCalendarEventRequest(
     string? Status,
     bool OccupancyOnlyWhenRestricted,
     string? ResponsibleSubject,
-    string? Grade = null);
+    string? Grade = null,
+    bool NotifyMembers = false);
 
 public sealed record UpsertSourceCalendarEventRequest(
     string Title,

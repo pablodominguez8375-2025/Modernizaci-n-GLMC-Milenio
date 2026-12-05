@@ -40,11 +40,21 @@ public static class CalendarNotificationRecipientGuard
         InstitutionalCalendarEvent? calendarEvent, IReadOnlyCollection<string> channels)
     {
         // Restricted ceremonies may expose private details despite a matching grade.
-        if (calendarEvent is null || calendarEvent.ScopeType != CalendarCodes.ScopeType.Lodge ||
-            calendarEvent.Visibility != CalendarCodes.Visibility.Lodge ||
-            calendarEvent.OrganizationId is not Guid organizationId ||
-            !CalendarCodes.Grade.IsValid(calendarEvent.Grade) ||
-            !reader.ActiveLodges.Contains(organizationId))
+        if (calendarEvent is null || !CalendarCodes.Grade.IsValid(calendarEvent.Grade))
+            return false;
+
+        var lodgeNotice = calendarEvent.ScopeType == CalendarCodes.ScopeType.Lodge &&
+            calendarEvent.Visibility == CalendarCodes.Visibility.Lodge &&
+            calendarEvent.OrganizationId is Guid organizationId &&
+            reader.ActiveLodges.Contains(organizationId);
+        // Actividad de toda la Obediencia (Comunicaciones): sin Taller propio; exige ser hermano activo de algún
+        // Taller y que el grado lo permita (CanSee). Solo visibilidad institucional; nunca restringida ni pública.
+        var orderNotice = calendarEvent.ScopeType is CalendarCodes.ScopeType.Order or CalendarCodes.ScopeType.GrandLodge &&
+            calendarEvent.Visibility == CalendarCodes.Visibility.Institutional &&
+            calendarEvent.OrganizationId is null &&
+            reader.ActiveLodges.Count > 0 &&
+            calendarEvent.EventType != "lodge_instruction_day";
+        if (!lodgeNotice && !orderNotice)
             return false;
 
         return channels.Count > 0 && channels.All(x =>

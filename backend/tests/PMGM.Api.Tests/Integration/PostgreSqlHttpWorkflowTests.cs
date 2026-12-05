@@ -590,6 +590,9 @@ internal sealed class PmgmWebApplicationFactory(string connectionString) : WebAp
             services.RemoveAll<CalendarDbContext>();
             services.RemoveAll<DbContextOptions<CalendarDbContext>>();
             services.AddDbContext<CalendarDbContext>(options => options.UseNpgsql(connectionString));
+            services.RemoveAll<NotificationDbContext>();
+            services.RemoveAll<DbContextOptions<NotificationDbContext>>();
+            services.AddDbContext<NotificationDbContext>(options => options.UseNpgsql(connectionString));
 
             services.AddAuthentication(options =>
                 {
