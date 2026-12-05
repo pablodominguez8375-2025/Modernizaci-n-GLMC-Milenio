@@ -18,6 +18,7 @@ import json
 import os
 import re
 import subprocess
+import stat
 import sys
 import time
 
@@ -114,20 +115,45 @@ def read_realm(deps):
     return obj["id"], ttl
 
 
+def _write_all(fd, body):
+    view = memoryview(body)
+    while view:
+        written = os.write(fd, view)
+        if type(written) is not int or written <= 0 or written > len(view):
+            raise Stop("KCL_BACKUP_WRITE_INCOMPLETE")
+        view = view[written:]
+
+
 def write_backup(mode, rid, ttl, deps):
     now = int((deps or {}).get("now", time.time()))
-    path = "%s/qa525-kc-lifespan-%s-%d.json" % ((deps or {}).get("backup_dir", BACKUP_DIR), mode, now)
-    body = json.dumps({"realm": REALM, "id": rid, "accessTokenLifespan": ttl, "at": now}, sort_keys=True).encode("ascii") + b"\n"
+    directory = (deps or {}).get("backup_dir", BACKUP_DIR)
+    name = "qa525-kc-lifespan-%s-%d.json" % (mode, now)
+    path = os.path.join(directory, name)
+    body = json.dumps({"realm": REALM, "id": rid, "accessTokenLifespan": ttl}, sort_keys=True).encode("ascii") + b"\n"
+    dirfd = fd = None
     try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
-    except OSError:
-        raise Stop("KCL_BACKUP_EXISTS_OR_UNWRITABLE") from None
-    try:
+        dirfd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        fd = os.open(name, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=dirfd)
         os.fchmod(fd, 0o600)
-        os.write(fd, body)
+        _write_all(fd, body)
         os.fsync(fd)
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1:
+            raise Stop("KCL_BACKUP_METADATA_INVALID")
+        if os.pread(fd, len(body) + 1, 0) != body:
+            raise Stop("KCL_BACKUP_READBACK_MISMATCH")
+        os.fsync(dirfd)
+    except Stop:
+        raise
+    except FileExistsError:
+        raise Stop("KCL_BACKUP_EXISTS_OR_UNWRITABLE") from None
+    except OSError:
+        raise Stop("KCL_BACKUP_DURABILITY_FAILED") from None
     finally:
-        os.close(fd)
+        if fd is not None:
+            os.close(fd)
+        if dirfd is not None:
+            os.close(dirfd)
     return path
 
 
