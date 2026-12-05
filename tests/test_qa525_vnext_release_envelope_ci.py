@@ -135,6 +135,7 @@ class AutoWebWorkflowStaticTests(unittest.TestCase):
         self.assertIn("bodies.jsonl", jobs["gate"])
         self.assertIn("body = json.loads(line)", jobs["gate"])
         self.assertIn('test "$GITHUB_REF" = "refs/heads/dev"', self.text)
+        self.assertIn("persist-credentials: false", self.text)
 
     def test_paginated_release_parser_decodes_multiline_body(self):
         marker = "python3 -I - \"$RUNNER_TEMP/bodies.jsonl\" \"$RUNNER_TEMP/previous.json\" <<'PY'\n"
@@ -148,7 +149,6 @@ class AutoWebWorkflowStaticTests(unittest.TestCase):
                            check=True, capture_output=True, text=True)
             self.assertEqual(json.loads(target.read_text(encoding="utf-8")),
                              [{"policy_sha256": policy_sha, "envelope": {"sequence": 7, "installed": {"sha": "b" * 40}}}])
-        self.assertIn("persist-credentials: false", self.text)
 
     def test_actions_pinned_by_sha_and_no_pull_in_build(self):
         for line in self.text.splitlines():
