@@ -117,10 +117,95 @@ class RelayScript(unittest.TestCase):
         text = path.read_text()
         code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
         self.assertEqual(code.count("ssh -p"), 1)
-        for word in ("sudo", "GH_TOKEN", "GITHUB_TOKEN", "Authorization", "scp "):
+        for word in ("sudo", "GH_TOKEN", "GITHUB_TOKEN", "Authorization", "scp ", "rm -rf $INBOX", 'rm -rf "$OUT"'):
             self.assertNotIn(word, code)
         self.assertIn('[ "$GOT" = "$DIGEST" ]', code)  # digest checked on the phone too (host re-checks)
-        self.assertLess(code.index("tar -C $INBOX/.incoming-"), code.rindex("CURRENT.tmp"))  # CURRENT last
+        self.assertIn("StrictHostKeyChecking=yes", code)
+        self.assertLess(code.index("mv -T"), code.rindex("/CURRENT\""))  # CURRENT last
+
+
+
+class RelayRun(unittest.TestCase):
+    """Runs the REAL relay with fake curl/ssh (the ssh fake executes the remote script locally, stdin included)."""
+
+    def setUp(self):
+        import shutil
+        import subprocess
+        self.sp = subprocess
+        if shutil.which("bash") is None or shutil.which("sha256sum") is None:
+            self.skipTest("bash/sha256sum missing")
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.t = pathlib.Path(t.name)
+        self.home, self.bin, self.inbox, self.fx = (self.t / n for n in ("home", "bin", "inbox", "fx"))
+        for d in (self.home / ".ssh", self.bin, self.inbox, self.fx, self.home / "storage" / "downloads"):
+            d.mkdir(parents=True)
+        self.asset = S.asset_bytes()
+        self.digest = hashlib.sha256(self.asset).hexdigest()
+        url = "https://github.com/%s/releases/download/qa-autoweb-%s/qa-autoweb-%s.tar" % (I.REPO, SHA, SHA)
+        (self.fx / "commits").write_text(json.dumps({"sha": SHA}))
+        (self.fx / "release").write_text(json.dumps({"assets": [{"browser_download_url": url,
+                                                                  "digest": "sha256:" + self.digest}]}))
+        (self.fx / "att").write_text(json.dumps({"attestations": []}))
+        (self.fx / "asset").write_bytes(self.asset)
+        (self.bin / "curl").write_text("""#!/bin/bash
+out=""; url=""
+while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2;; -H|--max-time) shift 2;; -*) shift;; *) url="$1"; shift;; esac; done
+case "$url" in
+  */commits/dev) cp "$FX/commits" "$out";;
+  */releases/tags/*) cp "$FX/release" "$out";;
+  */attestations/*) cp "$FX/att" "$out";;
+  https://github.com/*) cp "$FX/asset" "$out";;
+  *) exit 22;;
+esac
+""")
+        (self.bin / "ssh").write_text('#!/bin/bash\nfor last; do :; done\necho "$@" > "$FX/ssh-args"\nexec bash -c "$last"\n')
+        for f in ("curl", "ssh"):
+            os.chmod(self.bin / f, 0o755)
+        (self.home / ".ssh" / "pmgm-glmdch-known_hosts").write_text("[x]:22107 ssh-ed25519 AAAA\n")
+
+    def relay(self, *args):
+        env = {"PATH": "%s:/usr/bin:/bin" % self.bin, "HOME": str(self.home), "FX": str(self.fx),
+               "PMGM_RELAY_TEST_INBOX": str(self.inbox)}
+        res = self.sp.run(["bash", str(ROOT / "ops/qa525/autoweb/qa525-autoweb-relay.sh")] + list(args),
+                          env=env, stdout=self.sp.PIPE, stderr=self.sp.STDOUT, text=True)
+        return res.returncode, res.stdout.strip().splitlines()[-1]
+
+    def test_upload_then_idempotent_retry_never_deletes(self):
+        rc, out = self.relay("soporte@h", "22107")
+        self.assertEqual(rc, 0, out)
+        self.assertTrue(out.startswith("QA525_RELAY=UPLOADED"))
+        self.assertEqual((self.inbox / "CURRENT").read_text(), SHA + "\n")
+        self.assertEqual((self.inbox / SHA / "asset.tar").read_bytes(), self.asset)
+        self.assertIn("StrictHostKeyChecking=yes", (self.fx / "ssh-args").read_text())
+        ino = os.stat(self.inbox / SHA / "asset.tar").st_ino
+        rc, out = self.relay("soporte@h", "22107")  # retry: existing payload kept, not replaced
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(os.stat(self.inbox / SHA / "asset.tar").st_ino, ino)
+        self.assertEqual(sorted(p.name for p in self.inbox.iterdir()), ["CURRENT", SHA])  # no temp leftovers
+
+    def test_existing_tampered_payload_stops_and_keeps_current(self):
+        (self.inbox / SHA).mkdir()
+        (self.inbox / SHA / "asset.tar").write_bytes(b"tampered")
+        (self.inbox / "CURRENT").write_text("a" * 40 + "\n")
+        rc, out = self.relay("soporte@h", "22107")
+        self.assertEqual((rc, out), (1, "QA525_RELAY=STOP UPLOAD"))
+        self.assertEqual((self.inbox / "CURRENT").read_text(), "a" * 40 + "\n")
+        self.assertEqual((self.inbox / SHA / "asset.tar").read_bytes(), b"tampered")  # never deleted
+
+    def test_unpinned_host_key_refuses(self):
+        os.unlink(self.home / ".ssh" / "pmgm-glmdch-known_hosts")
+        rc, out = self.relay("soporte@h", "22107")
+        self.assertEqual(rc, 1)
+        self.assertTrue(out.startswith("QA525_RELAY=STOP HOSTKEY_NOT_PINNED"), out)
+        self.assertFalse((self.fx / "ssh-args").exists())
+
+    def test_local_mode_is_no_clobber(self):
+        rc, out = self.relay("--local")
+        self.assertEqual(rc, 0, out)
+        rc, out = self.relay("--local")
+        self.assertEqual(rc, 1)
+        self.assertTrue(out.startswith("QA525_RELAY=STOP LOCAL_EXISTS"), out)
 
 
 if __name__ == "__main__":
