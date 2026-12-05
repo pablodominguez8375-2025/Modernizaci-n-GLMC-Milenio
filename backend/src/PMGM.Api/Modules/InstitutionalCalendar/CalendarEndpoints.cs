@@ -18,6 +18,7 @@ public static class CalendarEndpoints
 
         group.MapGet("", GetCalendarAsync);
         group.MapGet("/ics", ExportIcsAsync);
+        group.MapGet("/{eventId:guid}", GetEventAsync);
         group.MapPost("/manual", CreateManualAsync);
         group.MapPut("/source", UpsertSourceAsync);
         group.MapPost("/{eventId:guid}/cancel", CancelManualAsync);
@@ -64,6 +65,46 @@ public static class CalendarEndpoints
             institutionalTimeZone = "America/Santiago",
             events = visible
         });
+    }
+
+    /// <summary>
+    /// Una actividad para "Agregar a mi calendario" desde un aviso. Misma regla que la lista: si la persona no
+    /// puede ver el grado/ámbito, o la actividad no existe, la respuesta es 404 idéntica (no revela existencia).
+    /// </summary>
+    private static async Task<IResult> GetEventAsync(
+        Guid eventId,
+        HttpContext httpContext,
+        CalendarDbContext db,
+        IInstitutionalCalendarProjectionService projection,
+        ICalendarGradeVisibilityService gradeVisibility,
+        IInstitutionalAccessService access,
+        CancellationToken cancellationToken)
+    {
+        var row = await db.CalendarEvents.AsNoTracking().FirstOrDefaultAsync(x => x.Id == eventId, cancellationToken);
+        if (row is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (row.OrganizationId is not null && !access.CanReadOrganization(httpContext.User, row.OrganizationId.Value))
+        {
+            return Results.NotFound();
+        }
+
+        var gradeReader = await gradeVisibility.ForUserAsync(httpContext.User, cancellationToken);
+        if (!gradeReader.CanSee(row))
+        {
+            return Results.NotFound();
+        }
+
+        var projected = projection.Project(row, httpContext.User);
+        if (projected is null)
+        {
+            return Results.NotFound();
+        }
+
+        httpContext.Response.Headers.CacheControl = "private, no-store";
+        return Results.Ok(projected);
     }
 
     private static async Task<IResult> ExportIcsAsync(

@@ -249,6 +249,17 @@ export class CalendarApiClient {
     return this.request<CalendarResponse>(`/api/calendar?${query}`)
   }
 
+  /** Una actividad ya visible para la persona (grado/ámbito los decide el servidor; 404 si no puede verla). */
+  async getEvent(eventId: string): Promise<CalendarEvent> {
+    if (this.useMocks) {
+      // Demo: el aviso sólo llega a quien corresponde por grado, así que aquí no se vuelve a filtrar por el visor de la agenda.
+      const found = [...demoEvents, ...rollingDemoEvents()].find(event => event.id === eventId)
+      if (!found) throw new CalendarApiHttpError(404, 'No encontramos esa actividad o no está disponible para su perfil.')
+      return { ...found }
+    }
+    return this.request<CalendarEvent>(`/api/calendar/${encodeURIComponent(eventId)}`)
+  }
+
   async getSpaceConflicts(filters: { fromUtc: string; toUtc: string }): Promise<CalendarSpaceConflictResponse> {
     if (this.useMocks) return { fromUtc: filters.fromUtc, toUtc: filters.toUtc, total: 0, conflicts: [] }
     const query = new URLSearchParams({ fromUtc: filters.fromUtc, toUtc: filters.toUtc })

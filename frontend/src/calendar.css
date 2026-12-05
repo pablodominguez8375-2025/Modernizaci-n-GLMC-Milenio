@@ -94,3 +94,12 @@
 .event-grade.grade-3 { background: #ece9ff; color: #2d1b8a; border-color: #c9c1f2; }
 .calendar-demo-viewer label { display: grid; gap: 6px; font-weight: 700; }
 .calendar-demo-viewer select { min-height: 48px; }
+
+.add-to-calendar { margin-top: 10px; font-size: 0.875rem; }
+.add-to-calendar summary { cursor: pointer; display: inline-block; padding: 6px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--text, inherit); font-weight: 600; }
+.add-to-calendar[open] summary { border-color: var(--accent, #2f5aa8); }
+.add-to-calendar > div { display: grid; gap: 6px; margin-top: 8px; max-width: 320px; }
+.add-to-calendar a, .add-to-calendar button { display: block; text-align: left; padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: inherit; text-decoration: none; font: inherit; cursor: pointer; }
+.add-to-calendar a:hover, .add-to-calendar button:hover, .add-to-calendar a:focus-visible, .add-to-calendar button:focus-visible { border-color: var(--accent, #2f5aa8); }
+.add-to-calendar small { color: var(--muted); }
+.notification-calendar-action { margin-top: 10px; }
