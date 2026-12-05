@@ -2,13 +2,15 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { type OrganizationOption, type PmgmApiClient, type RegimenInteriorSummary } from './api/pmgmApi'
 import type { OrderRejectionAlert, RePresentationReviewRow, RePresentationReviewDecision } from './api/pmgmApi'
 import './regimen.css'
+import { type LodgeApiClient } from './api/lodgeApi'
+import MemberRegistrationPanel from './MemberRegistrationPanel'
 import { organizationDisplayName } from './displayFormat'
 import AssemblyPadronPanel from './AssemblyPadronPanel'
 import InstitutionalIcon from './InstitutionalIcon'
 
-type RegimenSection = 'home' | 'informe' | 'padron'
+type RegimenSection = 'home' | 'informe' | 'padron' | 'altas'
 
-export default function RegimenInteriorPage({ api, initialSection = 'home' }: { api: PmgmApiClient; initialSection?: RegimenSection }) {
+export default function RegimenInteriorPage({ api, lodgeApi, initialSection = 'home' }: { api: PmgmApiClient; lodgeApi?: LodgeApiClient; initialSection?: RegimenSection }) {
   const [section, setSection] = useState<RegimenSection>(initialSection)
   const today = chileDate(new Date())
   const [organizationId, setOrganizationId] = useState('')
@@ -64,12 +66,14 @@ export default function RegimenInteriorPage({ api, initialSection = 'home' }: { 
       <div className="section-hub-grid">
         <button type="button" className="section-hub-card" onClick={() => { setSection('informe'); window.scrollTo({ top: 0 }) }}><span className="section-hub-icon" aria-hidden="true"><InstitutionalIcon name="report" size={26} /></span><strong>Informe y revisiones</strong><small>Membresía, alertas de rechazo y reinsinuaciones</small></button>
         <button type="button" className="section-hub-card" onClick={() => { setSection('padron'); window.scrollTo({ top: 0 }) }}><span className="section-hub-icon" aria-hidden="true"><InstitutionalIcon name="members" size={26} /></span><strong>Padrón de la Gran Asamblea</strong><small>Asambleístas, sufragantes habilitados y saldos de los Talleres</small></button>
+        {lodgeApi && <button type="button" className="section-hub-card" onClick={() => { setSection('altas'); window.scrollTo({ top: 0 }) }}><span className="section-hub-icon" aria-hidden="true"><InstitutionalIcon name="members" size={26} /></span><strong>Altas de hermanos</strong><span>Aprobar o rechazar las altas solicitadas por las Secretarías de los Talleres.</span></button>}
       </div>
     </nav> : <nav className="workspace-tabs is-open-section" aria-label="Sección de Régimen Interior">
       <button type="button" className="secondary section-hub-back" onClick={() => { setSection('home'); window.scrollTo({ top: 0 }) }}>← Volver a Régimen Interior</button>
-      <strong className="section-hub-current">{section === 'padron' ? 'Padrón de la Gran Asamblea' : 'Informe y revisiones'}</strong>
+      <strong className="section-hub-current">{section === 'padron' ? 'Padrón de la Gran Asamblea' : section === 'altas' ? 'Altas de hermanos' : 'Informe y revisiones'}</strong>
     </nav>}
     {section === 'padron' && <AssemblyPadronPanel api={api} />}
+    {section === 'altas' && lodgeApi && <MemberRegistrationPanel lodgeApi={lodgeApi} mode="regimen" organizationName={id => { const found = organizations.find(o => o.id === id); return found ? organizationLabel(found) : 'Taller' }} />}
     {section === 'informe' && <>
     <section className="panel report-filter"><form onSubmit={submit} className="report-filter-form">
       <Field label="Ámbito"><select value={organizationId} onChange={e => setOrganizationId(e.target.value)}><option value="">Toda la Orden</option>{organizations.map(o => <option key={o.id} value={o.id}>{organizationLabel(o)}</option>)}</select></Field>

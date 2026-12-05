@@ -132,7 +132,8 @@
       "QaSyntheticPlanHttpTests",
       "InitialLoadCsvPreviewHttpTests",
       "WorkshopRegistryPostgreSqlTests",
-      "WorkshopRetiredGuardPostgreSqlTests"
+      "WorkshopRetiredGuardPostgreSqlTests",
+      "MemberRegistrationPostgreSqlTests"
     ]
   }
 }

@@ -55,7 +55,6 @@ export default function LodgeSecretariatPanel({ organizationId, lodgeApi, docume
   const [evidenceReference, setEvidenceReference] = useState('Cuadro del Taller vigente')
   const [officeType, setOfficeType] = useState('')
   const [officePeriod, setOfficePeriod] = useState('2026')
-  const [bulkFile, setBulkFile] = useState<File | null>(null)
 
   const [meetingDate, setMeetingDate] = useState(today())
   const [meetingTitle, setMeetingTitle] = useState('')
@@ -137,23 +136,6 @@ export default function LodgeSecretariatPanel({ organizationId, lodgeApi, docume
 
   const submitHistorical = async (id: string) => {
     await execute(async () => { await lodgeApi.submitHistoricalMemberIntake(id); await refreshHistorical() }, 'Antecedente enviado a Régimen Interior.')
-  }
-
-  const downloadTemplate = async () => {
-    await execute(async () => {
-      const blob = await lodgeApi.downloadHistoricalTemplate(organizationId)
-      downloadBlob(blob, 'Cuadro-del-Taller-carga-inicial.xlsx')
-    }, 'Plantilla de carga masiva preparada.')
-  }
-
-  const importTemplate = async () => {
-    if (!bulkFile) return
-    await execute(async () => {
-      const result = await lodgeApi.importHistoricalMemberIntakes(organizationId, bulkFile)
-      await refreshHistorical()
-      setBulkFile(null)
-      setMessage(`${result.imported} registros importados como borrador para revisión de Secretaría.`)
-    }, null)
   }
 
   const createAdministrativeMeeting = async (event: FormEvent) => {
@@ -309,12 +291,6 @@ export default function LodgeSecretariatPanel({ organizationId, lodgeApi, docume
           <button className="regularity-primary" type="submit" disabled={working}>Guardar borrador</button>
         </form></ActionDrawer>}
 
-        {canManage && <ActionDrawer label="Importar planilla Excel" tone="secondary" description="Descargue la plantilla, complétela y luego impórtela para cargar varios hermanos a la vez."><div className="lodge-secretariat-import">
-          <button type="button" className="regularity-secondary" disabled={working} onClick={()=>void downloadTemplate()}>Descargar plantilla Excel</button>
-          <input aria-label="Plantilla Excel del Cuadro" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={e=>setBulkFile(e.target.files?.[0]??null)} />
-          <button type="button" className="regularity-secondary" disabled={working||!bulkFile} onClick={()=>void importTemplate()}>Importar Excel</button>
-        </div></ActionDrawer>}
-
         <div className="lodge-secretariat-list">
           {intakes.slice(0,12).map(item=><div key={item.id}><div><strong>{item.firstNames} {item.lastNames}</strong><span>{degreeLabel(item.currentDegree)} · {intakeStatusLabel(item.status)}</span><small>{item.evidenceReference}</small></div>{canManage&&(item.status==='draft'||item.status==='observed')&&<button type="button" className="regularity-secondary" disabled={working} onClick={()=>void submitHistorical(item.id)}>Enviar a RI</button>}</div>)}
           {!intakes.length && <p className="muted">No hay cargas históricas ingresadas todavía.</p>}
@@ -386,7 +362,6 @@ function intakeStatusLabel(value:string){return value==='draft'?'Borrador':value
 function meetingTypeLabel(value:string){return value==='regular'?'Tenida Regular':value==='solemn'?'Tenida Solemne':value==='instruction'?'Tenida de Instrucción':value==='anniversary'?'Tenida de Aniversario':value==='funeral'?'Tenida Fúnebre':'Tenida Especial'}
 function ceremonyTypeLabel(value:string){return value==='initiation'?'Iniciación':value==='wage_increase'?'Aumento de Salario':value==='exaltation'?'Exaltación':value}
 function toMessage(reason:unknown){return reason instanceof Error?reason.message:'No fue posible completar la operación.'}
-function downloadBlob(blob:Blob,fileName:string){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=fileName;a.click();URL.revokeObjectURL(url)}
 function isPdfOrWord(file:File){return file.type==='application/pdf'||file.type==='application/vnd.openxmlformats-officedocument.wordprocessingml.document'}
 function normalizeInstitutionalFile(file:File){
   if(file.type) return file

@@ -511,7 +511,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
         {view === 'notifications' && canNotifications && <NotificationsPage key={demoProfileKey} notificationApi={notificationApi} onAction={openNotificationAction} />}
         {view === 'calendar' && canCalendar && <CalendarPage api={api} calendarApi={calendarApi} membershipApi={membershipApi} canManage={canSecretariat} />}
         {view === 'ceremonies' && canCeremonies && <CeremoniesPage api={api} />}
-        {view === 'regimen' && canRegimen && <RegimenInteriorPage api={api} />}
+        {view === 'regimen' && canRegimen && <RegimenInteriorPage api={api} lodgeApi={lodgeApi} />}
         {view === 'treasury' && canOpenGrandTreasury && <GrandTreasuryPage api={api} />}
         {view === 'lodgeTreasury' && canOpenLodgeTreasury && <LodgeTreasuryPage api={api} canManage={canLodgeTreasury} canApproveExpenses={canApproveLodgeExpenses} />}
         {view === 'hospitalaria' && canHospitalariaWorkspace && <HospitalariaPage api={api} canReadLocal={canOpenLodgeHospitalaria} canManageLocal={canManageLodgeHospitalaria} canApproveExpenses={canApproveLodgeExpenses} canManageGrand={canOpenGrandHospitalaria} regularitySlot={canOpenGrandHospitalaria ? <RegularityPage api={api} kind="hospitalaria" /> : undefined} />}
