@@ -108,5 +108,20 @@ class Inbox(unittest.TestCase):
         self.assertEqual(port(I.API + "/commits/dev", {})["status"], 404)
 
 
+
+class RelayScript(unittest.TestCase):
+    def test_relay_is_valid_bash_one_ssh_session_no_sudo_no_token(self):
+        import subprocess
+        path = ROOT / "ops/qa525/autoweb/qa525-autoweb-relay.sh"
+        subprocess.run(["bash", "-n", str(path)], check=True)
+        text = path.read_text()
+        code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
+        self.assertEqual(code.count("ssh -p"), 1)
+        for word in ("sudo", "GH_TOKEN", "GITHUB_TOKEN", "Authorization", "scp "):
+            self.assertNotIn(word, code)
+        self.assertIn('[ "$GOT" = "$DIGEST" ]', code)  # digest checked on the phone too (host re-checks)
+        self.assertLess(code.index("tar -C $INBOX/.incoming-"), code.index("CURRENT.tmp"))  # CURRENT last
+
+
 if __name__ == "__main__":
     unittest.main()

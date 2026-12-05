@@ -4,7 +4,7 @@
 # attestation (offline, pinned gh + trusted root) and the envelope before applying anything.
 #
 #   one-time:  pkg install -y curl python openssh
-#   usage:     bash qa525-autoweb-relay.sh soporte@<glmdch>      (uploads with scp/ssh)
+#   usage:     bash qa525-autoweb-relay.sh soporte@sistema.granlogiamixta.cl 22107   (ONE ssh session, 1 password)
 #              bash qa525-autoweb-relay.sh --local               (only prepares ~/storage/downloads/qa525-autoweb-<sha>)
 # Output: one line QA525_RELAY=<UPLOADED|PREPARED|NOTHING|STOP> ...  No token, no secret: public GitHub API only.
 set -euo pipefail
@@ -12,6 +12,8 @@ REPO="pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
 API="https://api.github.com/repos/$REPO"
 INBOX="/srv/pmgm-qa525-autoweb-inbox"
 TARGET="${1:-}"
+PORT="${2:-22}"
+[[ "$PORT" =~ ^[0-9]{1,5}$ ]] || { echo "QA525_RELAY=STOP PORT"; exit 2; }
 [ -n "$TARGET" ] || { echo "QA525_RELAY=STOP ARGS (soporte@host | --local)"; exit 2; }
 W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
 get() { curl -fsS --max-time 60 -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' "$1" -o "$2"; }
@@ -37,8 +39,11 @@ if [ "$TARGET" = "--local" ]; then
   echo "QA525_RELAY=PREPARED dev=${SHA:0:12} dir=$OUT  (subir la carpeta a $INBOX/$SHA y luego: printf '%s\n' $SHA > $INBOX/CURRENT.tmp && mv -f $INBOX/CURRENT.tmp $INBOX/CURRENT)"
   exit 0
 fi
-# Upload the files first, switch CURRENT last (atomic rename): the host never sees a half-copied candidate.
-scp -q -r "$W/$SHA" "$TARGET:$INBOX/" || { echo "QA525_RELAY=STOP UPLOAD"; exit 1; }
-ssh "$TARGET" "printf '%s\n' $SHA > $INBOX/CURRENT.tmp && mv -f $INBOX/CURRENT.tmp $INBOX/CURRENT" \
-  || { echo "QA525_RELAY=STOP SWITCH"; exit 1; }
+# ONE ssh session (one password): unpack the files first, switch CURRENT last (atomic rename), so the host never sees
+# a half-copied candidate.  No sudo: the inbox belongs to soporte; root only reads and re-verifies it.
+tar -C "$W" -cf - "$SHA" | ssh -p "$PORT" "$TARGET" \
+  "set -e; rm -rf $INBOX/.incoming-$SHA; mkdir $INBOX/.incoming-$SHA; tar -C $INBOX/.incoming-$SHA -xf -; \
+   rm -rf $INBOX/$SHA; mv $INBOX/.incoming-$SHA/$SHA $INBOX/$SHA; rmdir $INBOX/.incoming-$SHA; \
+   printf '%s\n' $SHA > $INBOX/CURRENT.tmp; mv -f $INBOX/CURRENT.tmp $INBOX/CURRENT" \
+  || { echo "QA525_RELAY=STOP UPLOAD"; exit 1; }
 echo "QA525_RELAY=UPLOADED dev=${SHA:0:12} asset=${DIGEST:7:12}"
