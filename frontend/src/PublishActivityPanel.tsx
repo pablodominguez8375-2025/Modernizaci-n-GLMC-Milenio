@@ -24,6 +24,7 @@ export default function PublishActivityPanel({ calendarApi, organizations, onPub
   const [notify, setNotify] = useState(true)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  const [retryEventId, setRetryEventId] = useState<string | null>(null)
 
   const valid = title.trim().length >= 3 && date !== '' && end > start
 
@@ -37,8 +38,14 @@ export default function PublishActivityPanel({ calendarApi, organizations, onPub
         title, startsAtUtc: santiagoLocalToUtcIso(date, start), endsAtUtc: santiagoLocalToUtcIso(date, end), locationDisplay: place,
         organizationId: scope || null, grade, notifyMembers: notify,
       })
-      const sent = result.announcement
-      setMessage({ kind: 'ok', text: sent ? `Actividad publicada. Se avisó a ${sent.queued} hermano(s) que pueden verla según su grado${sent.alreadyNotified ? ` (${sent.alreadyNotified} ya tenían el aviso)` : ''}.` : 'Actividad publicada sin aviso.' })
+      const sent = result.announcement?.status === 'completed' ? result.announcement : null
+      setRetryEventId(result.announcement?.status === 'failed' ? result.event.id : null)
+      if (result.announcement?.status === 'failed') {
+        setMessage({ kind: 'error', text: result.announcement.message ?? 'La actividad se publicó, pero el aviso no se completó.' })
+        onPublished(result)
+        return
+      }
+      setMessage({ kind: 'ok', text: sent ? `Actividad publicada. Se avisó a ${sent.queued ?? 0} hermano(s) que pueden verla según su grado${sent.alreadyNotified ? ` (${sent.alreadyNotified} ya tenían el aviso)` : ''}.` : 'Actividad publicada sin aviso.' })
       setTitle('')
       onPublished(result)
     } catch (reason) {
@@ -63,5 +70,12 @@ export default function PublishActivityPanel({ calendarApi, organizations, onPub
     <p className="muted">El aviso llega sólo a la bandeja de la plataforma, a quienes tienen cuenta activa. Si más tarde cambia algo, puede avisar de nuevo sin duplicar.</p>
     <button type="submit" disabled={!valid || busy}>{busy ? 'Publicando…' : 'Publicar actividad'}</button>
     {message && <p role={message.kind === 'error' ? 'alert' : 'status'}>{message.text}</p>}
+    {retryEventId && <button type="button" disabled={busy} onClick={() => {
+      setBusy(true)
+      calendarApi.announceActivity(retryEventId)
+        .then(sent => { setRetryEventId(null); setMessage({ kind: 'ok', text: `Aviso completado: ${sent.queued} nuevo(s)${sent.alreadyNotified ? `, ${sent.alreadyNotified} ya lo tenían` : ''}.` }) })
+        .catch(reason => setMessage({ kind: 'error', text: reason instanceof Error ? reason.message : 'No fue posible avisar de nuevo.' }))
+        .finally(() => setBusy(false))
+    }}>Avisar de nuevo</button>}
   </form>
 }

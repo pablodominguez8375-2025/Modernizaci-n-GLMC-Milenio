@@ -11,5 +11,5 @@ export function demoPublishActivity(request: PublishActivityRequest): PublishAct
   }
   demoPublished.push(event)
   const reached = request.grade === 'master' ? 12 : request.grade === 'fellow_craft' ? 28 : 40
-  return { event, announcement: request.notifyMembers ? { eligible: reached, queued: reached, alreadyNotified: 0, notAllowed: 0 } : null }
+  return { event, announcement: request.notifyMembers ? { status: 'completed', eligible: reached, queued: reached, alreadyNotified: 0, notAllowed: 0 } : null }
 }

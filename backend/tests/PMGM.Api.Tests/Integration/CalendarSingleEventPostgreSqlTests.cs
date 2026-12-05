@@ -1,11 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PMGM.Api.Data;
 using PMGM.Api.Modules.InstitutionalCalendar;
 using PMGM.Api.Modules.InstitutionalCalendar.Entities;
+using PMGM.Api.Modules.Notifications;
 using Xunit;
 
 namespace PMGM.Api.Tests.Integration;
@@ -49,5 +51,54 @@ public sealed class CalendarSingleEventPostgreSqlTests
         Assert.Equal("Docencia de Aprendices (QA)", json.RootElement.GetProperty("title").GetString());
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/calendar/{Guid.NewGuid()}", ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Publishing_survives_a_failed_announcement_and_announce_recovers_without_duplicates()
+    {
+        var connection = Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");
+        if (string.IsNullOrWhiteSpace(connection)) return;
+        var ct = TestContext.Current.CancellationToken;
+        using var baseFactory = new PmgmWebApplicationFactory(connection);
+        using (var warm = baseFactory.CreateClient()) { }
+        await using (var scope = baseFactory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<PmgmDbContext>().Database.MigrateAsync(ct);
+            await scope.ServiceProvider.GetRequiredService<CalendarDbContext>().Database.MigrateAsync(ct);
+            await scope.ServiceProvider.GetRequiredService<NotificationDbContext>().Database.MigrateAsync(ct);
+        }
+
+        var body = new
+        {
+            title = $"Actividad con aviso fallido {Guid.NewGuid():N}", eventType = "activity",
+            startsAtUtc = DateTimeOffset.UtcNow.AddDays(4), endsAtUtc = DateTimeOffset.UtcNow.AddDays(4).AddHours(2),
+            timeZoneId = "America/Santiago", locationDisplay = "Sala", spaceId = (Guid?)null, organizationId = (Guid?)null,
+            scopeType = "order", scopeReference = (string?)null, visibility = "institutional", status = "confirmed",
+            occupancyOnlyWhenRestricted = false, responsibleSubject = (string?)null, grade = "apprentice", notifyMembers = true
+        };
+
+        using var failing = baseFactory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddScoped<ICalendarActivityAnnouncer, ThrowingAnnouncer>()));
+        using var failingClient = failing.CreateClient();
+        var created = await failingClient.PostAsJsonAsync("/api/calendar/manual", body, ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        using var json = JsonDocument.Parse(await created.Content.ReadAsStringAsync(ct));
+        var eventId = json.RootElement.GetProperty("event").GetProperty("id").GetGuid();
+        Assert.Equal("failed", json.RootElement.GetProperty("announcement").GetProperty("status").GetString());
+
+        // Con el servicio real, /announce recupera; repetirlo no duplica.
+        using var client = baseFactory.CreateClient();
+        var first = await client.PostAsync($"/api/calendar/{eventId}/announce", null, ct);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        var second = await client.PostAsync($"/api/calendar/{eventId}/announce", null, ct);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        using var secondJson = JsonDocument.Parse(await second.Content.ReadAsStringAsync(ct));
+        Assert.Equal(0, secondJson.RootElement.GetProperty("queued").GetInt32());
+    }
+
+    private sealed class ThrowingAnnouncer : ICalendarActivityAnnouncer
+    {
+        public Task<CalendarAnnouncementResult> AnnounceAsync(InstitutionalCalendarEvent calendarEvent, CancellationToken cancellationToken)
+            => throw new InvalidOperationException("fallo simulado a mitad del aviso");
     }
 }

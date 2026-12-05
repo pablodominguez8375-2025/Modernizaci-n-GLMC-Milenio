@@ -223,14 +223,30 @@ public static class CalendarEndpoints
             new { calendarEvent.EventType, calendarEvent.ScopeType, calendarEvent.Visibility, calendarEvent.Status, calendarEvent.SpaceId });
         await auditDb.SaveChangesAsync(cancellationToken);
 
-        CalendarAnnouncementResult? announcement = null;
+        // La actividad ya existe: un fallo del aviso NUNCA convierte la respuesta en error (el cliente reintentaría y
+        // duplicaría la actividad). Se responde 201 con el ID y un estado explícito; /announce recupera sin duplicar.
+        object? announcement = null;
         if (request.NotifyMembers)
         {
-            announcement = await announcer.AnnounceAsync(calendarEvent, cancellationToken);
-            audit.Add(httpContext, "calendar.activity.announced", nameof(InstitutionalCalendarEvent), calendarEvent.Id.ToString(),
-                calendarEvent.OrganizationId, AuditResults.Success,
-                new { announcement.Eligible, announcement.Queued, announcement.AlreadyNotified, calendarEvent.Grade });
-            await auditDb.SaveChangesAsync(cancellationToken);
+            try
+            {
+                var announced = await announcer.AnnounceAsync(calendarEvent, cancellationToken);
+                audit.Add(httpContext, "calendar.activity.announced", nameof(InstitutionalCalendarEvent), calendarEvent.Id.ToString(),
+                    calendarEvent.OrganizationId, AuditResults.Success,
+                    new { announced.Eligible, announced.Queued, announced.AlreadyNotified, calendarEvent.Grade });
+                await auditDb.SaveChangesAsync(cancellationToken);
+                announcement = new { status = "completed", announced.Eligible, announced.Queued, announced.AlreadyNotified, announced.NotAllowed };
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                httpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("PMGM.Calendar")
+                    .LogError(exception, "El aviso de la actividad {EventId} quedó incompleto.", calendarEvent.Id);
+                announcement = new
+                {
+                    status = "failed",
+                    message = "La actividad se publicó, pero el aviso no se completó. Use «Avisar de nuevo»: no duplica los avisos ya enviados."
+                };
+            }
         }
 
         return Results.Created($"/api/calendar/{calendarEvent.Id}",

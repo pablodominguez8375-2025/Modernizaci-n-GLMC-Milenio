@@ -36,8 +36,9 @@ export interface PublishActivityRequest {
 }
 export interface PublishActivityResult {
   event: CalendarEvent
-  announcement: { eligible: number; queued: number; alreadyNotified: number; notAllowed: number } | null
+  announcement: { status: 'completed' | 'failed'; eligible?: number; queued?: number; alreadyNotified?: number; notAllowed?: number; message?: string } | null
 }
+export interface AnnounceActivityResult { eligible: number; queued: number; alreadyNotified: number; notAllowed: number }
 
 /** Quién mira la agenda en la demostración (en el sistema real lo decide el servidor). */
 export type CalendarDemoViewer = 'apprentice' | 'fellow_craft' | 'master' | 'office'
@@ -276,6 +277,12 @@ export class CalendarApiClient {
       grade: request.grade === 'all' ? null : request.grade, notifyMembers: request.notifyMembers,
     }
     return this.request<PublishActivityResult>('/api/calendar/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  }
+
+  /** Reenvía el aviso por grado de una actividad ya publicada; no duplica los avisos ya enviados. */
+  async announceActivity(eventId: string): Promise<AnnounceActivityResult> {
+    if (this.useMocks) return { eligible: 40, queued: 0, alreadyNotified: 40, notAllowed: 0 }
+    return this.request<AnnounceActivityResult>(`/api/calendar/${encodeURIComponent(eventId)}/announce`, { method: 'POST' })
   }
 
   /** Una actividad ya visible para la persona (grado/ámbito los decide el servidor; 404 si no puede verla). */
