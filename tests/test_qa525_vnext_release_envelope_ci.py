@@ -137,13 +137,13 @@ class AutoWebWorkflowStaticTests(unittest.TestCase):
         self.assertIn('test "$GITHUB_REF" = "refs/heads/dev"', self.text)
 
     def test_paginated_release_parser_decodes_multiline_body(self):
-        marker = "python3 -I - \"$RUNNER_TEMP/bodies.jsonl\" \"$RUNNER_TEMP/previous.json\" <<\'PY\'\\n"
-        parser = textwrap.dedent(self.text.split(marker, 1)[1].split("\\n          PY", 1)[0])
+        marker = "python3 -I - \"$RUNNER_TEMP/bodies.jsonl\" \"$RUNNER_TEMP/previous.json\" <<'PY'\n"
+        parser = textwrap.dedent(self.text.split(marker, 1)[1].split("\n          PY", 1)[0])
         with tempfile.TemporaryDirectory() as tmp:
             source, target = Path(tmp, "bodies.jsonl"), Path(tmp, "previous.json")
             policy_sha = "a" * 64
-            body = "policy_sha256=" + policy_sha + "\\n" + json.dumps({"sequence": 7, "installed": {"sha": "b" * 40}})
-            source.write_text(json.dumps(body) + "\\n", encoding="utf-8")
+            body = "policy_sha256=" + policy_sha + "\n" + json.dumps({"sequence": 7, "installed": {"sha": "b" * 40}})
+            source.write_text(json.dumps(body) + "\n", encoding="utf-8")
             subprocess.run([sys.executable, "-I", "-c", parser, str(source), str(target)],
                            check=True, capture_output=True, text=True)
             self.assertEqual(json.loads(target.read_text(encoding="utf-8")),
