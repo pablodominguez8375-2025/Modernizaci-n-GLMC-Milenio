@@ -13,9 +13,10 @@ apply writes ONLY new paths (O_EXCL; it refuses if any exists):
       the official gh release tarball whose sha256 is pinned below; the tarball is downloaded by the Sponsor)
   /etc/pmgm/qa525-autoweb.json (0600 config), qa525-autoweb-config.conf (0644, its sha256 for the unit),
       qa525-autoweb-allowed_signers (0644, from the Sponsor PUBLIC key file)
-  /var/lib/pmgm-qa525/autoweb, /var/cache/pmgm-qa525/autoweb (0700)
+  /var/lib/pmgm-qa525/autoweb, /var/cache/pmgm-qa525/autoweb (0700); /srv/pmgm-qa525-autoweb-inbox (0700, owner
+      soporte: the phone relay writes there, root only reads and verifies)
   /etc/systemd/system/pmgm-qa525-autoweb.{service,timer} (0644) + `systemctl daemon-reload` (NO enable, NO start)
-Nothing is downloaded, no container is touched, no Docker command except read-only `ps`/`inspect` in preflight.
+Nothing is downloaded (glmdch has no egress), no container is touched, no Docker command except read-only `ps`/`inspect` in preflight.
 The Sponsor policy (/etc/pmgm/qa525-autoweb-policy.json + .sig) is placed later; until then every tick is a reject.
 Output: one closed line AWI_*_OK ... or AWI_STOP <CODE>.
 """
@@ -40,6 +41,8 @@ CONFIG_CONF = ETC + "/qa525-autoweb-config.conf"
 SIGNERS = ETC + "/qa525-autoweb-allowed_signers"
 POLICY = ETC + "/qa525-autoweb-policy.json"
 STATE_DIRS = ("/var/lib/pmgm-qa525/autoweb", "/var/cache/pmgm-qa525/autoweb")
+INBOX = "/srv/pmgm-qa525-autoweb-inbox"  # glmdch has no egress: the Sponsor's phone relays releases here as `soporte`
+INBOX_USER = "soporte"
 UNIT_DIR = "/etc/systemd/system"
 CUT_LAYOUT = "/root/qa525-cut-host-layout.json"
 LOCKS = ("/opt/centenario/qa-api-refresh/operation.lock", "/opt/centenario/qa-auto-lite/web-update.lock",
@@ -111,7 +114,7 @@ def _preflight_state(run):
         raise Stop("NOT_ROOT")
     if sys.version_info < (3, 9):
         raise Stop("PYTHON_TOO_OLD")
-    for path in [BASE, CONFIG, CONFIG_CONF, SIGNERS, UNIT_DIR + "/pmgm-qa525-autoweb.service",
+    for path in [BASE, CONFIG, CONFIG_CONF, SIGNERS, INBOX, UNIT_DIR + "/pmgm-qa525-autoweb.service",
                  UNIT_DIR + "/pmgm-qa525-autoweb.timer"] + list(STATE_DIRS):
         if os.path.lexists(p(path)):
             raise Stop("TARGET_EXISTS")
@@ -200,9 +203,16 @@ def apply(bind, gh_tgz, pubkey_file, run=subprocess.run, now=time.time):
             os.makedirs(p(os.path.dirname(d)), 0o755, exist_ok=True)
             _mkdir_new(d, 0o700, created)
         _write_new(SIGNERS, signers, 0o644, created)
+        os.makedirs(p(os.path.dirname(INBOX)), 0o755, exist_ok=True)
+        _mkdir_new(INBOX, 0o700, created)
+        if not ROOTFS:
+            import pwd
+            user = pwd.getpwnam(INBOX_USER)
+            os.chown(p(INBOX), user.pw_uid, user.pw_gid)  # the relay writes as soporte; root only READS it
         cfg = {"schema": "pmgm-qa525-autoweb-config-v1", "layout": lay, "lock_paths": list(LOCKS),
                "module_sha256": {n: hashlib.sha256(data[n]).hexdigest() for n in modules()},
                "policy": {"path": POLICY, "sig_path": POLICY + ".sig", "allowed_signers": SIGNERS, "signer": SIGNER},
+               "transport": {"kind": "inbox", "dir": INBOX},
                "github": {"gh_path": BASE + "/bin/gh", "gh_sha256": hashlib.sha256(gh).hexdigest(),
                           "trusted_root": root, "trusted_root_sha256": hashlib.sha256(
                               data["sigstore-trusted-root.jsonl"]).hexdigest()}}
@@ -241,7 +251,7 @@ def rollback(bind, run=subprocess.run, now=time.time):
                           check=False, timeout=30).returncode == 0:
         raise Stop("TIMER_ENABLED_DISABLE_FIRST")
     paths = [UNIT_DIR + "/pmgm-qa525-autoweb.timer", UNIT_DIR + "/pmgm-qa525-autoweb.service", CONFIG_CONF, CONFIG,
-             SIGNERS, BASE]
+             SIGNERS, INBOX, BASE]
     present = [x for x in paths if os.path.lexists(p(x))]
     moved = _move_aside(list(reversed(present)), "rolledback", now)
     if not ROOTFS:
