@@ -338,6 +338,8 @@ public sealed class DynamicViewAccessFilter(string handler) : IEndpointFilter
             return From(await db.CeremonyRequests.Where(x => x.Id == request).Select(x => (Guid?)x.OrganizationId).SingleOrDefaultAsync(ct));
         if (Id("requestId") is Guid withdrawal && route.StartsWith("/api/gestion-logial/retiros"))
             return From(await db.MemberWithdrawalRequests.Where(x => x.Id == withdrawal).Select(x => (Guid?)x.OriginOrganizationId).SingleOrDefaultAsync(ct));
+        if (Id("requestId") is Guid registration && route.StartsWith("/api/gestion-logial/altas-hermanos"))
+            return From(await db.MemberRegistrationRequests.Where(x => x.Id == registration).Select(x => (Guid?)x.OrganizationId).SingleOrDefaultAsync(ct));
         var documents = http.RequestServices.GetRequiredService<DocumentManagementDbContext>();
         // Nullable organization is legitimate for an Order document, so preserve existence separately.
         if (Id("versionId") is Guid version && (route.StartsWith("/api/documentos") || route.StartsWith("/api/biblioteca")))

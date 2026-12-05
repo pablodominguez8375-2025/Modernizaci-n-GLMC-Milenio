@@ -256,6 +256,7 @@ api.MapMemberSelfEndpoints();
 api.MapMemberPhotoEndpoints();
 api.MapTransferEndpoints();
 api.MapWithdrawalEndpoints();
+api.MapMemberRegistrationEndpoints();
 api.MapRegimenInteriorEndpoints();
 api.MapRegimenInteriorMemberControlEndpoints();
 api.MapRegimenInteriorDataQualityEndpoints();

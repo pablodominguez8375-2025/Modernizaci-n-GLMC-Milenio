@@ -87,6 +87,12 @@ export interface LodgeWithdrawal { id: string; memberId: string; originOrganizat
 export interface LodgeWithdrawalsResponse { total: number; items: LodgeWithdrawal[] }
 export interface CreateLodgeWithdrawalRequest { memberId: string; organizationId: string; withdrawalType: LodgeWithdrawalType; requestedEffectiveDate: string; reason: string; evidenceReference: string }
 
+export type MemberRegistrationStatus = 'pending' | 'approved' | 'rejected'
+export type MemberRegistrationGrade = 'apprentice' | 'fellowcraft' | 'master'
+export interface MemberRegistration { id: string; organizationId: string; firstNames: string; lastNames: string; rut: string; email: string | null; grade: MemberRegistrationGrade; membershipType: string; startDate: string; evidenceReference: string; status: MemberRegistrationStatus; resolution: string | null; createdMemberId: string | null; createdAtUtc: string; decidedAtUtc: string | null }
+export interface MemberRegistrationsResponse { total: number; items: MemberRegistration[] }
+export interface CreateMemberRegistrationRequest { organizationId: string; firstNames: string; lastNames: string; rut: string; email?: string | null; grade: MemberRegistrationGrade; membershipType: string; startDate: string; evidenceReference: string }
+
 export type HistoricalIntakeStatus = 'draft' | 'submitted' | 'observed' | 'approved' | 'rejected'
 export interface HistoricalOfficeInput { officeType: string; period: string; startDate?: string | null; endDate?: string | null; isCurrent: boolean }
 export interface HistoricalMemberIntake {
@@ -228,6 +234,7 @@ export class LodgeApiClient {
     [demoLodgeSeed.instructions[3].id, [{ memberId: demoMembers[2].id, status: 'present' }]],
   ])
   private readonly mockWithdrawals: LodgeWithdrawal[] = []
+  private readonly mockRegistrations: MemberRegistration[] = []
   private readonly mockHistoricalIntakes: HistoricalMemberIntake[] = []
   private readonly mockAdministrativeMeetings: LodgeAdministrativeMeeting[] = []
   private readonly mockSecretariatRecords: LodgeSecretariatRecord[] = []
@@ -348,6 +355,15 @@ export class LodgeApiClient {
     }
     return this.request<LodgeWithdrawalsResponse>(`/api/gestion-logial/retiros?organizationId=${encodeURIComponent(organizationId)}`)
   }
+
+  private registrations() {
+    return import('./memberRegistrationApi').then(m => m.registrationOps({ mock: this.useMocks, store: this.mockRegistrations, get: <T,>(path: string) => this.request<T>(path), post: <T,>(path: string, body: unknown) => this.postJson<T>(path, body) }))
+  }
+  async getMemberRegistrations(organizationId?: string, status?: MemberRegistrationStatus): Promise<MemberRegistrationsResponse> { return (await this.registrations()).list(organizationId, status) }
+  /** Bandeja de Régimen Interior: solicitudes de todos los Talleres. */
+  getMemberRegistrationInbox(status?: MemberRegistrationStatus) { return this.getMemberRegistrations(undefined, status) }
+  async createMemberRegistration(payload: CreateMemberRegistrationRequest): Promise<MemberRegistration> { return (await this.registrations()).create(payload) }
+  async decideMemberRegistration(requestId: string, decision: 'approved' | 'rejected', resolution: string): Promise<MemberRegistration> { return (await this.registrations()).decide(requestId, decision, resolution) }
 
   async createWithdrawal(payload: CreateLodgeWithdrawalRequest): Promise<LodgeWithdrawal> {
     if (this.useMocks) {

@@ -174,3 +174,21 @@ it('registers a single pending lodge withdrawal and preserves the institutional 
   expect((await client.getWithdrawals('23232323-2323-2323-2323-232323232323')).total).toBe(1)
   await expect(client.createWithdrawal({ memberId: member.id, organizationId: '23232323-2323-2323-2323-232323232323', withdrawalType: 'forced', requestedEffectiveDate: '2026-10-01', reason: 'Segunda solicitud demostrativa.', evidenceReference: 'CARTA-QA-002' })).rejects.toThrow('pendiente')
 })
+
+it('member registration: secretary requests, duplicates and invalid RUT are refused, Régimen Interior decides', async () => {
+  const client = new LodgeApiClient({ useMocks: true })
+  const org = '23232323-2323-2323-2323-232323232323'
+  const base = { organizationId: org, firstNames: 'Juan', lastNames: 'Pérez', rut: '12.345.678-5', grade: 'master' as const, membershipType: 'regular', startDate: '2020-03-01', evidenceReference: 'ACTA-2020-03' }
+  await expect(client.createMemberRegistration({ ...base, rut: '12.345.678-0' })).rejects.toThrow('RUT')
+  const created = await client.createMemberRegistration(base)
+  expect(created.status).toBe('pending')
+  expect(created.rut).toBe('12345678-5')
+  await expect(client.createMemberRegistration(base)).rejects.toThrow('pendiente')
+  expect((await client.getMemberRegistrationInbox('pending')).total).toBe(1)
+  expect((await client.getMemberRegistrations('otro-taller')).total).toBe(0)
+  await expect(client.decideMemberRegistration(created.id, 'approved', 'corta')).rejects.toThrow('resolución')
+  const approved = await client.decideMemberRegistration(created.id, 'approved', 'Aprobada con acta de iniciación')
+  expect(approved.status).toBe('approved')
+  expect(approved.createdMemberId).toBeTruthy()
+  await expect(client.decideMemberRegistration(created.id, 'rejected', 'Intento posterior de rechazo')).rejects.toThrow('ya fue resuelta')
+})

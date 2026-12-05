@@ -21,6 +21,7 @@ import './lodgeManagementAreas.css'
 import LodgeBallotPanel from './LodgeBallotPanel'
 import MinuteExtractEditor from './MinuteExtractEditor'
 import LodgeWithdrawalsPanel from './LodgeWithdrawalsPanel'
+import MemberRegistrationPanel from './MemberRegistrationPanel'
 import LodgeCouncilPanel from './LodgeCouncilPanel'
 import LodgeSecretariatPanel, { type LodgeSecretariatSection } from './LodgeSecretariatPanel'
 import { ceremonyTypeLabel } from './ceremonyTypes'
@@ -75,7 +76,7 @@ export const instructionResponsibilityByGrade = {
 } as const
 
 /* PMGM-UX-004 · Gestión Logial y Secretaría del Taller en pestañas: cada pestaña muestra su lista y abre sus formularios bajo demanda. */
-type LodgeTab = 'resumen' | 'tenidas' | 'correspondencia' | 'cuadro' | 'archivo' | 'consejo' | 'docencia' | 'retiros' | 'ficha'
+type LodgeTab = 'resumen' | 'tenidas' | 'correspondencia' | 'cuadro' | 'archivo' | 'consejo' | 'docencia' | 'retiros' | 'altas' | 'ficha'
 
 export default function LodgeManagementPage({ api, lodgeApi, documentApi, canReadSecretariat = false, canManageSecretariat = false, instructionGrades = [], focusInstructions = false, profileSlot, initialTab, pageTitle = 'Gestión Logial' }: { api: PmgmApiClient; lodgeApi: LodgeApiClient; documentApi: DocumentApiClient; canReadSecretariat?: boolean; canManageSecretariat?: boolean; instructionGrades?: Exclude<LodgeGrade, 'all'>[]; focusInstructions?: boolean; profileSlot?: ReactNode; initialTab?: LodgeTab; pageTitle?: string }) {
   const [organizations, setOrganizations] = useState<OrganizationOption[]>([])
@@ -103,6 +104,7 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
     { id: 'consejo', label: 'Consejo', icon: 'shield' },
     { id: 'docencia', label: 'Docencia', icon: 'library', badge: pendingInstructions || undefined },
     { id: 'retiros', label: 'Cartas de retiro', icon: 'memberControl' },
+    ...(canManageSecretariat ? [{ id: 'altas' as const, label: 'Alta de hermanos', icon: 'members' as const }] : []),
     ...(profileSlot ? [{ id: 'ficha' as const, label: 'Ficha del Taller', icon: 'lodge' as const }] : []),
   ]
   const secretariatSection: LodgeSecretariatSection | null = tab === 'correspondencia' ? 'daily' : tab === 'cuadro' ? 'roster' : tab === 'archivo' ? 'documents' : null
@@ -399,6 +401,7 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
     </section>
 
     <div className="workspace-panel" hidden={tab !== 'retiros'}><LodgeWithdrawalsPanel lodgeApi={lodgeApi} organizationId={organizationId} members={members} /></div>
+    {canManageSecretariat && <div className="workspace-panel" hidden={tab !== 'altas'}><MemberRegistrationPanel lodgeApi={lodgeApi} organizationId={organizationId} mode="secretaria" /></div>}
 
     <section hidden={tab !== 'resumen'} id="lodge-insights" className="lodge-insight-grid">
       <article className="lodge-product-card lodge-next-meeting-card"><div className="lodge-card-heading"><div><p className="lodge-kicker">Próxima tenida</p><h2>{nextMeeting ? nextMeeting.title || meetingTypeLabel(nextMeeting.meetingType) : api.useMocks ? 'Tenida Ordinaria · demo' : 'Sin tenida programada'}</h2></div></div><strong className="lodge-next-date">{nextMeeting ? formatDateOnly(nextMeeting.meetingDate) : api.useMocks ? '26 de septiembre de 2026' : '—'}</strong><p>{nextMeeting ? `${meetingTypeLabel(nextMeeting.meetingType)} · ${gradeLabel(nextMeeting.grade)}` : api.useMocks ? '19:00 hrs. · Todos los grados' : 'Registre una tenida para comenzar.'}</p><button type="button" className="lodge-blue-button" onClick={() => openTenidas()}>Preparar tenida</button></article>
