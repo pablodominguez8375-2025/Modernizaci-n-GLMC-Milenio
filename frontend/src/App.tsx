@@ -508,7 +508,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
         {view === 'memberControl' && canMemberControl && <InternalAffairsMemberControlPage api={api} internalAffairsApi={internalAffairsApi} />}
         {view === 'dataQuality' && canDataQuality && <InternalAffairsDataQualityPage api={api} internalAffairsApi={internalAffairsApi} caseApi={dataQualityCaseApi} onOpenCases={() => setView('caseQueue')} />}
         {view === 'caseQueue' && canCaseQueue && <DataQualityCaseQueuePage api={api} caseApi={dataQualityCaseApi} />}
-        {view === 'notifications' && canNotifications && <NotificationsPage key={demoProfileKey} notificationApi={notificationApi} onAction={openNotificationAction} />}
+        {view === 'notifications' && canNotifications && <NotificationsPage key={demoProfileKey} notificationApi={notificationApi} calendarApi={calendarApi} onAction={openNotificationAction} />}
         {view === 'calendar' && canCalendar && <CalendarPage api={api} calendarApi={calendarApi} membershipApi={membershipApi} canManage={canSecretariat} />}
         {view === 'ceremonies' && canCeremonies && <CeremoniesPage api={api} />}
         {view === 'regimen' && canRegimen && <RegimenInteriorPage api={api} lodgeApi={lodgeApi} />}

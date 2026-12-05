@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { type CalendarApiClient, type CalendarDemoViewer, type CalendarEvent } from './api/calendarApi'
 import type { MembershipApiClient } from './api/membershipApi'
 import { loadMemberIdentity, type MemberIdentity } from './memberIdentity'
 import { type OrganizationOption, type PmgmApiClient } from './api/pmgmApi'
 import { organizationDisplayName } from './displayFormat'
+
+const AddToCalendarMenu = lazy(() => import('./AddToCalendarMenu'))
 
 type CalendarMode = 'agenda' | 'month'
 
@@ -169,6 +171,7 @@ function EventCard({ event, organization }: { event: CalendarEvent; organization
     <div className="event-time"><strong>{allDay ? 'Todo el día' : timeRange(event)}</strong><small>{event.locationDisplay ?? (event.spaceId ? 'Espacio institucional' : 'Sin espacio asignado')}</small></div>
     <div className="event-main"><div className="event-title-row"><div><span className={`event-kind kind-${eventKind(event.eventType)}`}>{eventTypeLabel(event.eventType)}</span><h3>{event.title}</h3></div><span className={`status-pill calendar-status ${statusClass(event.status)}`}>{statusLabel(event.status)}</span></div>
       {!event.isMasked && <div className="event-meta"><span className={`event-grade ${gradeClass(event.grade)}`}>{gradeLabel(event.grade)}</span><span>{organization ? `${organizationDisplayName(organization.name, organization.number)}` : 'Ámbito institucional'}</span>{event.sourceModule && <span>Fuente: {sourceLabel(event.sourceModule)}</span>}</div>}
+      {!event.isMasked && event.status !== 'cancelled' && event.status !== 'draft' && <Suspense fallback={null}><AddToCalendarMenu event={event} /></Suspense>}
       {event.isMasked && <p className="privacy-note">Detalle protegido. Sólo se expone la ocupación necesaria para coordinar agenda y espacios.</p>}
     </div>
   </article>
