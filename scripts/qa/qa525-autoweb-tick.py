@@ -21,13 +21,51 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HEX64 = re.compile(r"[0-9a-f]{64}\Z")
-STATE_DIR = "/var/lib/pmgm-qa525-autoweb"
+STATE_DIR = "/var/lib/pmgm-qa525/autoweb"  # = ReadWritePaths of ops/qa525/autoweb/pmgm-qa525-autoweb.service (#1103)
+CACHE_DIR = "/var/cache/pmgm-qa525/autoweb"
 CONFIG = "/etc/pmgm/qa525-autoweb.json"
 OUT = "QA525_AUTOWEB"
 MODULES = ("qa525-autoweb-engine.py", "qa525-autoweb-host.py", "qa525-vnext-release-envelope.py",
            "qa525-vnext-release-classifier.py")
 CHATGPT_MODULES = ("qa525-vnext-autoweb-policy-verify.py", "qa525-autoweb-fetch.py", "qa525-autoweb-identity.py")
-CONFIG_FIELDS = frozenset({"schema", "layout", "policy_fields", "lock_paths", "module_sha256"})
+CONFIG_FIELDS = frozenset({"schema", "layout", "policy_fields", "lock_paths", "module_sha256", "policy"})
+POLICY_CFG = frozenset({"path", "sig_path", "allowed_signers", "signer"})
+# Fetch codes that only mean "nothing to do yet" (no release for the dev head, network down): next tick, nothing spent.
+FETCH_NOT_YET = frozenset({"FETCH_NETWORK_FAILED", "FETCH_HEAD_UNAVAILABLE", "FETCH_RELEASE_UNAVAILABLE",
+                           "FETCH_DOWNLOAD_FAILED", "FETCH_RESUME_UNSUPPORTED"})
+
+
+def make_policy_loader(cfg, policy_mod, store, now, read=None):
+    """Glue to #1103 `verify(policy_raw, signature, ...)`.  The SAME signed policy is re-verified every tick: its
+    generation is accepted again only if its bytes are the ones already accepted; a new policy must be strictly newer.
+    The accepted (sha, generation) is persisted by the store under the tick lock."""
+    read = read or (lambda path: _read_root(path, 65536))
+
+    def load():
+        pc = cfg["policy"]
+        raw, sig = read(pc["path"]), read(pc["sig_path"])
+        sha = hashlib.sha256(raw).hexdigest()
+        gen, acc_sha = store.policy_accepted()
+        previous = gen - 1 if acc_sha == sha else gen
+        policy = policy_mod.verify(raw, sig, allowed_signers=pc["allowed_signers"], signer=pc["signer"], now=now,
+                                   previous_generation=previous)
+        store.accept_policy(sha, policy["policy_generation"])
+        return policy
+    return load
+
+
+def make_fetcher(fetch_mod, cache_dir, http, now, host_mod):
+    """Glue to #1103 `fetch(policy, cache_dir, *, http, now)`: its closed Stop codes become the engine's no-op
+    (FETCH_NOT_YET) or reject(code); nothing else is translated."""
+    def fetch(policy):
+        try:
+            return fetch_mod.fetch(policy, cache_dir, http=http, now=now)
+        except fetch_mod.Stop as exc:
+            code = str(exc)
+            if code in FETCH_NOT_YET:
+                raise host_mod.NetworkDown() from None
+            raise host_mod.Reject(code if re.fullmatch(r"[A-Z][A-Z0-9_]{2,63}", code) else "FETCH_INVALID") from None
+    return fetch
 
 
 class Stop(Exception):
@@ -110,6 +148,15 @@ class Store:
     def last_applied_sequence(self):
         return self._doc()["last_applied_sequence"]
 
+    def policy_accepted(self):
+        doc = self._doc()
+        gen = doc.get("policy_generation")
+        return (gen if type(gen) is int and gen >= 0 else 0), doc.get("policy_sha256")
+
+    def accept_policy(self, sha256, generation):
+        doc = dict(self._doc(), policy_sha256=sha256, policy_generation=generation)
+        self._write("state.json", json.dumps(doc, sort_keys=True).encode("ascii"))
+
     def write_intent(self, release_id, sequence):
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", release_id or ""):
             raise Stop("AUTOWEB_INTENT_INVALID")
@@ -166,23 +213,28 @@ def main(argv=None, deps=None):
         if hashlib.sha256(raw).hexdigest() != a[2]:
             raise Stop("AUTOWEB_CONFIG_HASH_MISMATCH")
         cfg = json.loads(raw.decode("ascii"))
-        if type(cfg) is not dict or set(cfg) != CONFIG_FIELDS or cfg["schema"] != "pmgm-qa525-autoweb-config-v1":
+        if (type(cfg) is not dict or set(cfg) != CONFIG_FIELDS or cfg["schema"] != "pmgm-qa525-autoweb-config-v1"
+                or type(cfg["policy"]) is not dict or set(cfg["policy"]) != POLICY_CFG):
             raise Stop("AUTOWEB_CONFIG_INVALID")
         load = d.get("load_pinned", _load_pinned)
         mods = {n: load(n, cfg["module_sha256"].get(n, "")) for n in MODULES + CHATGPT_MODULES}
         host_mod, engine = mods["qa525-autoweb-host.py"], mods["qa525-autoweb-engine.py"]
         policy_mod, fetch_mod, ident = (mods[n] for n in CHATGPT_MODULES)
+        import datetime as dt
+        now = d.get("now") or dt.datetime.now(dt.timezone.utc)
+        store = d.get("store") or Store(d.get("state_dir", STATE_DIR))
         host = host_mod.Host(
             layout=cfg["layout"], pins={"policy_fields": tuple(cfg["policy_fields"])},
-            store=d.get("store") or Store(d.get("state_dir", STATE_DIR)),
+            store=store,
             plane_factory=lambda: Locks(cfg["lock_paths"], host_mod.LockBusy),
-            policy_loader=policy_mod.load_verified, fetcher=fetch_mod.fetch, measure_identity=ident.measure,
+            policy_loader=make_policy_loader(cfg, policy_mod, store, now),
+            fetcher=make_fetcher(fetch_mod, d.get("cache_dir", CACHE_DIR), d.get("github_http"), now, host_mod),
+            measure_identity=ident.measure,
             runner=d.get("runner") or _run, http=d.get("http") or _http, read_file=d.get("read_file") or _read_any,
             write_override=d.get("write_override") or _override_writer(d.get("state_dir", STATE_DIR),
                                                                         cfg["layout"]),
             clock=time.monotonic, sleep=time.sleep)
-        import datetime as dt
-        out = engine.tick(host, dt.datetime.now(dt.timezone.utc),
+        out = engine.tick(host, now,
                           envelope_module=mods["qa525-vnext-release-envelope.py"],
                           classifier_module=mods["qa525-vnext-release-classifier.py"])
         sys.stdout.write("%s=%s %s\n" % (OUT, out["outcome"], out["code"]))

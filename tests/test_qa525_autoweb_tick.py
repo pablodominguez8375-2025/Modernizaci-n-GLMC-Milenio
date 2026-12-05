@@ -71,7 +71,8 @@ class LocksTests(unittest.TestCase):
 class MainTests(unittest.TestCase):
     def cfg(self, **over):
         c = {"schema": "pmgm-qa525-autoweb-config-v1", "layout": {}, "policy_fields": [], "lock_paths": [],
-             "module_sha256": {}}
+             "module_sha256": {}, "policy": {"path": "/p", "sig_path": "/p.sig", "allowed_signers": "/a",
+                                              "signer": "sponsor"}}
         c.update(over)
         return json.dumps(c).encode()
 
@@ -107,6 +108,70 @@ class MainTests(unittest.TestCase):
         self.assertEqual(str(c.exception), "AUTOWEB_COMPONENT_HASH_MISMATCH")
         with self.assertRaises(TK.Stop):
             TK._load_pinned("qa525-autoweb-fetch-does-not-exist.py", "0" * 64)
+
+
+
+class GlueTests(unittest.TestCase):
+    """Glue to ChatGPT's #1103 interfaces (policy verify / fetch)."""
+
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        d = os.path.join(t.name, "s")
+        os.mkdir(d, 0o700)
+        self.store = TK.Store(d, uid=os.geteuid())
+        self.files = {"/p": b'{"g":1}', "/p.sig": b"sig"}
+        self.calls = []
+        test = self
+
+        class Policy:
+            Stop = Exception
+
+            @staticmethod
+            def verify(raw, sig, *, allowed_signers, signer, now, previous_generation):
+                test.calls.append(previous_generation)
+                gen = json.loads(raw)["g"]
+                if gen <= previous_generation:
+                    raise Exception("POLICY_GENERATION_NOT_MONOTONIC")
+                return {"policy_generation": gen}
+        self.cfg = json.loads(MainTests().cfg())
+        self.load = TK.make_policy_loader(self.cfg, Policy, self.store, None, read=lambda p: self.files[p])
+
+    def test_same_policy_re_verifies_every_tick_new_one_must_be_newer(self):
+        self.assertEqual(self.load()["policy_generation"], 1)
+        self.assertEqual(self.load()["policy_generation"], 1)  # same bytes accepted again
+        self.assertEqual(self.calls, [0, 0])
+        self.files["/p"] = b'{"g":1, "x":2}'  # different policy with the same generation -> refused
+        with self.assertRaises(Exception):
+            self.load()
+        self.files["/p"] = b'{"g":2}'
+        self.assertEqual(self.load()["policy_generation"], 2)
+        self.files["/p"] = b'{"g":1}'  # rollback to an older policy -> refused
+        with self.assertRaises(Exception):
+            self.load()
+
+    def test_fetch_codes_map_to_no_op_or_reject(self):
+        host = types.SimpleNamespace(NetworkDown=type("NetworkDown", (Exception,), {}),
+                                     Reject=type("Reject", (Exception,), {"__init__": lambda s, c: setattr(s, "code", c)}))
+
+        class F:
+            class Stop(Exception):
+                pass
+            code = "FETCH_RELEASE_UNAVAILABLE"
+
+            @classmethod
+            def fetch(cls, policy, cache, *, http, now):
+                raise cls.Stop(cls.code)
+        fetch = TK.make_fetcher(F, "/c", None, None, host)
+        with self.assertRaises(host.NetworkDown):
+            fetch({})
+        for code, want in (("FETCH_ATTESTATION_INVALID", "FETCH_ATTESTATION_INVALID"),
+                           ("FETCH_OFFLINE_VERIFIER_UNAVAILABLE", "FETCH_OFFLINE_VERIFIER_UNAVAILABLE"),
+                           ("secret /root/x", "FETCH_INVALID")):
+            F.code = code
+            with self.assertRaises(host.Reject) as c:
+                fetch({})
+            self.assertEqual(c.exception.code, want)
 
 
 if __name__ == "__main__":
