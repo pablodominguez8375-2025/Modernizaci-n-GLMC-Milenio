@@ -22,7 +22,8 @@ export default function MemberRegistrationPanel({ lodgeApi, organizationId, mode
   const [resolutions, setResolutions] = useState<Record<string, string>>({})
 
   const load = useCallback(async () => {
-    const result = mode === 'regimen' ? await lodgeApi.getMemberRegistrationInbox() : organizationId ? await lodgeApi.getMemberRegistrations(organizationId) : { items: [] as MemberRegistration[] }
+    const ops = await lodgeApi.memberRegistrations()
+    const result = mode === 'regimen' ? await ops.list() : organizationId ? await ops.list(organizationId) : { items: [] as MemberRegistration[] }
     setItems(result.items)
   }, [lodgeApi, mode, organizationId])
   useEffect(() => { void load().catch(cause => setError(toMessage(cause))) }, [load])
@@ -30,14 +31,14 @@ export default function MemberRegistrationPanel({ lodgeApi, organizationId, mode
   const submit = (event: FormEvent) => {
     event.preventDefault(); if (!organizationId) return
     setBusy(true); setError(null); setMessage(null)
-    void lodgeApi.createMemberRegistration({ organizationId, ...form, email: form.email || null, membershipType: 'regular' })
+    void lodgeApi.memberRegistrations().then(ops => ops.create({ organizationId, ...form, email: form.email || null, membershipType: 'regular' }))
       .then(async () => { await load(); setForm({ ...form, firstNames: '', lastNames: '', rut: '', email: '', evidenceReference: '' }); setMessage('Solicitud enviada a Régimen Interior. El hermano quedará registrado cuando sea aprobada.') })
       .catch(cause => setError(toMessage(cause)))
       .finally(() => setBusy(false))
   }
   const decide = (item: MemberRegistration, decision: 'approved' | 'rejected') => {
     setBusy(true); setError(null); setMessage(null)
-    void lodgeApi.decideMemberRegistration(item.id, decision, resolutions[item.id] ?? '')
+    void lodgeApi.memberRegistrations().then(ops => ops.decide(item.id, decision, resolutions[item.id] ?? ''))
       .then(async () => { await load(); setMessage(decision === 'approved' ? 'Alta aprobada: el hermano quedó registrado con pertenencia activa en su Taller.' : 'Alta rechazada con su resolución registrada.') })
       .catch(cause => setError(toMessage(cause)))
       .finally(() => setBusy(false))

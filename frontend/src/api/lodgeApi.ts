@@ -356,14 +356,10 @@ export class LodgeApiClient {
     return this.request<LodgeWithdrawalsResponse>(`/api/gestion-logial/retiros?organizationId=${encodeURIComponent(organizationId)}`)
   }
 
-  private registrations() {
+  /** Alta de hermanos (solicitud de la Secretaría, resolución de Régimen Interior); el servidor autoriza cada operación. */
+  memberRegistrations() {
     return import('./memberRegistrationApi').then(m => m.registrationOps({ mock: this.useMocks, store: this.mockRegistrations, get: <T,>(path: string) => this.request<T>(path), post: <T,>(path: string, body: unknown) => this.postJson<T>(path, body) }))
   }
-  async getMemberRegistrations(organizationId?: string, status?: MemberRegistrationStatus): Promise<MemberRegistrationsResponse> { return (await this.registrations()).list(organizationId, status) }
-  /** Bandeja de Régimen Interior: solicitudes de todos los Talleres. */
-  getMemberRegistrationInbox(status?: MemberRegistrationStatus) { return this.getMemberRegistrations(undefined, status) }
-  async createMemberRegistration(payload: CreateMemberRegistrationRequest): Promise<MemberRegistration> { return (await this.registrations()).create(payload) }
-  async decideMemberRegistration(requestId: string, decision: 'approved' | 'rejected', resolution: string): Promise<MemberRegistration> { return (await this.registrations()).decide(requestId, decision, resolution) }
 
   async createWithdrawal(payload: CreateLodgeWithdrawalRequest): Promise<LodgeWithdrawal> {
     if (this.useMocks) {
