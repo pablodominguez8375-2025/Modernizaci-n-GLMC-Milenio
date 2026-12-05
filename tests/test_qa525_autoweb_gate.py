@@ -28,16 +28,21 @@ class Gate(unittest.TestCase):
         self.pdir.mkdir(parents=True)
 
     def policy_files(self):
-        for name in ("policy.json", "policy.json.sig", "allowed_signers"):
+        for name in ("policy.json", "policy.json.sig"):
             (self.pdir / name).write_bytes(b"x")
 
     def lin(self, merge_base="a" * 40, ahead=2):
         return lambda repo, a, b: {"merge_base": merge_base, "ahead_by": ahead, "changed_files": [],
                                    "changed_files_complete": True, "total_changed_files": 0}
 
-    def decide(self, verify=None, lineage=None, result="auto-web", previous=()):
+    KEY = "ssh-ed25519 " + "A" * 68 + " sponsor"
+
+    def decide(self, verify=None, lineage=None, result="auto-web", previous=(), key=KEY):
+        anchor = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, anchor)
         return G.decide(self.repo, "b" * 40, list(previous), now=NOW, verify=verify or (lambda *a, **k: POLICY),
-                        lineage=lineage or self.lin(), classify=lambda f, complete, total: {"result": result})
+                        lineage=lineage or self.lin(), classify=lambda f, complete, total: {"result": result},
+                        signer_pubkey=key, workdir=anchor)
 
     def test_no_policy_yet_publishes_nothing(self):
         self.assertEqual(self.decide(), {"publish": False, "reason": "POLICY_ABSENT"})
@@ -63,6 +68,32 @@ class Gate(unittest.TestCase):
         bad_prev = [{"policy_sha256": __import__("hashlib").sha256(b"x").hexdigest(),
                      "envelope": {"sequence": 11, "installed": SEED, "candidate": {}}}]
         self.assertEqual(self.decide(previous=bad_prev)["reason"], "CHAIN_BROKEN")
+
+
+    def test_trust_anchor_comes_only_from_the_repo_variable(self):
+        """#1105 7438710838: a push replacing policy + signature + an allowed_signers file must not open the gate."""
+        self.policy_files()
+        (self.pdir / "allowed_signers").write_text('sponsor@pmgm-qa525-autoweb ssh-ed25519 ATTACKER\n')
+        seen = {}
+
+        def verify(raw, sig, *, allowed_signers, **k):
+            seen["path"] = allowed_signers
+            seen["text"] = Path(allowed_signers).read_text()
+            return POLICY
+        self.assertEqual(self.decide(key="")["reason"], "POLICY_SIGNER_UNSET")
+        self.assertEqual(self.decide(key="ssh-rsa AAAA x")["reason"], "POLICY_SIGNER_UNSET")
+        self.assertTrue(self.decide(verify=verify)["publish"])
+        self.assertFalse(seen["path"].startswith(self.repo))
+        self.assertNotIn("ATTACKER", seen["text"])
+        self.assertIn("A" * 68, seen["text"])
+
+    def test_main_refuses_a_workdir_inside_the_checkout(self):
+        prev = Path(self.repo, "prev.json")
+        prev.write_text("[]")
+        out = __import__("io").StringIO()
+        with __import__("contextlib").redirect_stdout(out):
+            G.main([self.repo, "b" * 40, str(prev), str(self.pdir)])
+        self.assertIn("GATE_INPUT_INVALID", out.getvalue())
 
 
 if __name__ == "__main__":

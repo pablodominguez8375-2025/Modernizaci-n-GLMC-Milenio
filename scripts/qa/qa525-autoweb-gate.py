@@ -2,8 +2,12 @@
 """QA525 auto-web PRODUCER GATE (runs in GitHub Actions, unprivileged job: contents:read, no id-token).
 
 Decides, BEFORE anything is built, signed or published, whether the dev push is an auto-web release:
-  1. the Sponsor policy published in the repo (`ops/qa525/autoweb/policy.json` + `.sig`) verifies against the
-     allowed signer published by the Sponsor (`ops/qa525/autoweb/allowed_signers`) with #1103's verifier;
+  1. the Sponsor policy published in the repo (`ops/qa525/autoweb/policy.json` + `.sig`) verifies with #1103's verifier
+     against the Sponsor's public key taken from OUTSIDE the evaluated tree: the repository variable
+     `QA525_AUTOWEB_SIGNER_PUBKEY` (settable only by a repo admin).  A push can replace policy and signature but never
+     the trust anchor; any `allowed_signers` file in the checkout is ignored (#1105 review 7438710838).
+     The host additionally verifies the policy against its own root-installed signer: the producer is never the
+     only anchor;
   2. `installed`/`sequence` come from the policy seed + the chain of this policy's releases (qa525-autoweb-chain);
   3. the reviewed classifier on installed.sha..HEAD says `auto-web`.
 Output (stdout, one JSON line) is consumed by the workflow:
@@ -16,6 +20,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -30,15 +35,20 @@ def _load(name):
     return mod
 
 
-def decide(repo, candidate_sha, previous, *, now, verify=None, lineage=None, classify=None):
+def decide(repo, candidate_sha, previous, *, now, signer_pubkey, workdir, verify=None, lineage=None, classify=None):
     pdir = Path(repo) / "ops" / "qa525" / "autoweb"
-    paths = [pdir / "policy.json", pdir / "policy.json.sig", pdir / "allowed_signers"]
+    paths = [pdir / "policy.json", pdir / "policy.json.sig"]
     if not all(p.is_file() for p in paths):
         return {"publish": False, "reason": "POLICY_ABSENT"}
+    key = (signer_pubkey or "").strip()
+    if not re.fullmatch(r"ssh-ed25519 [A-Za-z0-9+/]{68}(?: [!-~]{0,64})?", key):
+        return {"publish": False, "reason": "POLICY_SIGNER_UNSET"}
+    anchor = Path(workdir) / "allowed_signers"  # outside the checkout; built from the repo variable only
+    anchor.write_text('%s namespaces="qa525-autoweb-policy-v1@pmgm" %s\n' % (SIGNER, " ".join(key.split()[:2])))
     raw, sig = paths[0].read_bytes(), paths[1].read_bytes()
     pv = _load("qa525-vnext-autoweb-policy-verify")
     try:
-        policy = (verify or pv.verify)(raw, sig, allowed_signers=str(paths[2]), signer=SIGNER, now=now,
+        policy = (verify or pv.verify)(raw, sig, allowed_signers=str(anchor), signer=SIGNER, now=now,
                                        previous_generation=0)
     except Exception as exc:  # noqa: BLE001 - closed code only
         return {"publish": False, "reason": str(exc) if isinstance(exc, pv.Stop) else "POLICY_INVALID"}
@@ -67,12 +77,15 @@ def decide(repo, candidate_sha, previous, *, now, verify=None, lineage=None, cla
 
 
 def main(argv):
-    """gate.py REPO CANDIDATE_SHA PREVIOUS_JSON  (PREVIOUS_JSON = [{"policy_sha256","envelope"}] from releases)"""
+    """gate.py REPO CANDIDATE_SHA PREVIOUS_JSON WORKDIR; env QA525_AUTOWEB_SIGNER_PUBKEY = repo variable."""
     try:
-        repo, cand, prev_path = argv
+        repo, cand, prev_path, workdir = argv
         with open(prev_path, "rb") as fh:
             previous = json.loads(fh.read())
-        out = decide(repo, cand, previous, now=dt.datetime.now(dt.timezone.utc))
+        if os.path.realpath(workdir).startswith(os.path.realpath(repo) + os.sep):
+            raise ValueError("workdir inside the evaluated tree")
+        out = decide(repo, cand, previous, now=dt.datetime.now(dt.timezone.utc),
+                     signer_pubkey=os.environ.get("QA525_AUTOWEB_SIGNER_PUBKEY"), workdir=workdir)
     except Exception:  # noqa: BLE001
         out = {"publish": False, "reason": "GATE_INPUT_INVALID"}
     sys.stdout.write(json.dumps(out, sort_keys=True, separators=(",", ":")) + "\n")

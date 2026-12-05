@@ -53,9 +53,13 @@ jobs:
           PY
       - name: Decide (signed policy + chain + classifier)
         id: decide
+        env:
+          # Trust anchor OUTSIDE the evaluated tree: repository variable set by a repo admin (#1105 7438710838).
+          QA525_AUTOWEB_SIGNER_PUBKEY: ${{ vars.QA525_AUTOWEB_SIGNER_PUBKEY }}
         run: |
           set -euo pipefail
-          python3 -I scripts/qa/qa525-autoweb-gate.py . "$GITHUB_SHA" "$RUNNER_TEMP/previous.json" > "$RUNNER_TEMP/gate.json"
+          mkdir -p "$RUNNER_TEMP/anchor"
+          python3 -I scripts/qa/qa525-autoweb-gate.py . "$GITHUB_SHA" "$RUNNER_TEMP/previous.json" "$RUNNER_TEMP/anchor" > "$RUNNER_TEMP/gate.json"
           python3 -I - "$RUNNER_TEMP/gate.json" >> "$GITHUB_OUTPUT" <<'PY'
           import json, sys
           g = json.load(open(sys.argv[1]))
