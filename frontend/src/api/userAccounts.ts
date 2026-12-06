@@ -10,7 +10,7 @@ export interface AccountLifecyclePolicy { operationsAvailable:boolean;actionName
 export interface AccountLifecycleRequest { reason:string;confirmation?:string }
 export interface AccountLifecycleResult { subject:string;action:string;completed:boolean }
 export interface CreateUserAccount { memberId?:string|null;organizationId?:string|null;superuser?:boolean;platformName?:string|null;platformEmail?:string|null }
-export interface UserAccountCreated { subject:string;email:string;memberId:string|null;organizationId:string|null;superuser:boolean;requiresPasswordChange:true;initialPasswordEmailSent:boolean }
+export interface UserAccountCreated { subject:string;email:string;loginIdentifier?:string;memberId:string|null;organizationId:string|null;superuser:boolean;requiresPasswordChange:true;initialPasswordEmailSent:boolean }
 
 export type SupportCorrectionFieldKey='email'|'phone'|'address'
 export interface SupportCorrectionField { field:SupportCorrectionFieldKey;label:string }
