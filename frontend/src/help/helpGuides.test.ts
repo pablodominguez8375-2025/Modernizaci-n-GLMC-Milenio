@@ -3,7 +3,7 @@ import { helpGuides, helpTopics, searchGuides, visibleGuides, type HelpAccess } 
 
 const nobody: HelpAccess = {
   everyone: true, member: false, calendar: false, notifications: false, lodgeSecretariat: false, grandSecretariat: false,
-  systemAdmin: false, supportView: false, library: false, regimen: false,
+  systemAdmin: false, supportView: false, library: false, regimen: false, calendarPublish: false,
 }
 
 describe('Centro de ayuda · guías', () => {
@@ -42,6 +42,20 @@ describe('Centro de ayuda · guías', () => {
     expect(text).not.toContain('7 días')
     expect(text).not.toContain('equipo')
     expect(guide.summary).toContain('No se necesita la firma del Venerable Maestro')
+  })
+
+  it('las fichas de las funciones nuevas llegan solo a quien puede usarlas', () => {
+    const ids = (access: Partial<HelpAccess>) => visibleGuides({ ...nobody, ...access }).map(guide => guide.id)
+    expect(ids({})).toContain('ingreso-rut-correo')
+    expect(ids({})).not.toContain('agregar-actividad-calendario')
+    expect(ids({ calendar: true })).toContain('agregar-actividad-calendario')
+    expect(ids({ calendar: true })).not.toContain('publicar-actividad')
+    expect(ids({ calendar: true, calendarPublish: true })).toContain('publicar-actividad')
+    expect(ids({})).not.toContain('alta-hermano-secretaria')
+    expect(ids({ lodgeSecretariat: true })).toContain('alta-hermano-secretaria')
+    expect(ids({ lodgeSecretariat: true })).not.toContain('alta-hermano-regimen')
+    expect(ids({ regimen: true })).toContain('alta-hermano-regimen')
+    expect(searchGuides(visibleGuides({ ...nobody, calendar: true }), 'google outlook').map(guide => guide.id)).toContain('agregar-actividad-calendario')
   })
 
   it('el buscador ignora tildes y mayúsculas y exige todas las palabras', () => {

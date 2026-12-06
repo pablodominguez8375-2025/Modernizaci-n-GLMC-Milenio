@@ -314,6 +314,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
     everyone: true, member: canMemberPortal, calendar: canCalendar, notifications: canNotifications,
     lodgeSecretariat: isLodgeSecretaryWorkspace && canLodge, grandSecretariat: canSecretariat, systemAdmin: canConfigureSystem,
     supportView: supportViewEnabled, library: canLibrary, regimen: canRegimen,
+    calendarPublish: canCalendar && (canSecretariat || (capabilities?.canManageCommunications ?? false) || canManageLodgeSecretariat),
   }
   const helpCanOpen = (target: HelpTarget): boolean => {
     switch (target) {

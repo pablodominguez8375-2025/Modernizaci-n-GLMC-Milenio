@@ -5,7 +5,7 @@ import type { HelpAccess } from './help/helpGuides'
 
 const base: HelpAccess = {
   everyone: true, member: true, calendar: true, notifications: true, lodgeSecretariat: false, grandSecretariat: false,
-  systemAdmin: false, supportView: false, library: false, regimen: false,
+  systemAdmin: false, supportView: false, library: false, regimen: false, calendarPublish: false,
 }
 
 describe('Centro de ayuda', () => {
