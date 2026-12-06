@@ -169,7 +169,7 @@ jobs:
           # Deterministic base set: COPY keeps the checkout mtime, so nginx.conf (a layer BELOW the 2 content layers)
           # changed diff_id on every run and base_diff_ids_sha256 could never match the policy pin.
           find frontend -path frontend/node_modules -prune -o -exec touch -h -d '2000-01-01T00:00:00Z' {} +
-          docker build --pull=false "${args[@]}" -t "pmgm-web:autoweb-$GITHUB_SHA" frontend
+          docker build --pull=false "${args[@]}" -f ops/qa525/autoweb/web.Dockerfile -t "pmgm-web:autoweb-$GITHUB_SHA" frontend
           docker image inspect "pmgm-web:autoweb-$GITHUB_SHA" > "$RUNNER_TEMP/image-inspect.json"
           docker save "pmgm-web:autoweb-$GITHUB_SHA" -o "$RUNNER_TEMP/web-image.tar"
       - name: Produce envelope
