@@ -14,6 +14,15 @@ on:
       - ops/qa525/autoweb/calibrate-request.txt
       - frontend/Dockerfile
       - ops/qa525/autoweb/web.Dockerfile
+  pull_request:
+    branches: [dev]
+    paths:
+      - .github/workflows/qa-autoweb-policy-calibrate.yml
+      - scripts/qa/qa525-vnext-release-classifier.py
+      - ops/qa525/autoweb/web-build-args.json
+      - ops/qa525/autoweb/calibrate-request.txt
+      - frontend/Dockerfile
+      - ops/qa525/autoweb/web.Dockerfile
   workflow_dispatch: {}
 
 permissions:
@@ -29,7 +38,7 @@ jobs:
       CONTENT_LAYER_COUNT: "2"
     steps:
       - name: Only dev
-        run: test "$GITHUB_REF" = "refs/heads/dev"
+        run: test "$GITHUB_REF" = "refs/heads/dev" || test "$GITHUB_EVENT_NAME" = "pull_request"  # read-only: PRs prove determinism before merge
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
