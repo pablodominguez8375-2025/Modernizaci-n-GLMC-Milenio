@@ -1,0 +1,71 @@
+name: QA525 auto-web policy calibration
+
+# Read-only helper for the Sponsor policy (#1010): builds the WEB image EXACTLY like the build job of
+# qa-release-envelope.yml and prints the build pins the policy must carry (classifier, build args, base
+# image digests, OCI shape, base diff_ids, repo id). Publishes nothing, no id-token, no secrets.
+on:
+  # workflow_dispatch needs the file on the default branch; the push trigger runs it once when it lands in dev.
+  push:
+    branches: [dev]
+    paths: [.github/workflows/qa-autoweb-policy-calibrate.yml]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  calibrate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      CONTENT_LAYER_COUNT: "2"
+    steps:
+      - name: Only dev
+        run: test "$GITHUB_REF" = "refs/heads/dev"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Resolve base images by digest (same as producer)
+        run: |
+          set -euo pipefail
+          for ref in node:24-alpine nginx:stable-alpine; do docker pull --quiet "$ref" >/dev/null; done
+          node=$(docker image inspect --format '{{index .RepoDigests 0}}' node:24-alpine | cut -d@ -f2)
+          nginx=$(docker image inspect --format '{{index .RepoDigests 0}}' nginx:stable-alpine | cut -d@ -f2)
+          printf '{"build":"%s","final":"%s"}' "$node" "$nginx" > "$RUNNER_TEMP/base-digests.json"
+      - name: Build WEB image (same as producer)
+        run: |
+          set -euo pipefail
+          args=()
+          while IFS=$'\t' read -r k v; do args+=(--build-arg "$k=$v"); done < <(
+            python3 -c 'import json,sys; [print(k+"\t"+v) for k,v in sorted(json.load(open(sys.argv[1])).items())]' ops/qa525/autoweb/web-build-args.json)
+          docker build --pull=false "${args[@]}" -t "pmgm-web:calibrate-$GITHUB_SHA" frontend
+          docker image inspect "pmgm-web:calibrate-$GITHUB_SHA" > "$RUNNER_TEMP/image-inspect.json"
+      - name: Print policy pins
+        env:
+          REPO_ID: ${{ github.repository_id }}
+        run: |
+          set -euo pipefail
+          python3 -I - "$RUNNER_TEMP/image-inspect.json" "$RUNNER_TEMP/base-digests.json" > "$RUNNER_TEMP/pins.json" <<'PY'
+          import hashlib, importlib.util, json, os, sys
+          spec = importlib.util.spec_from_file_location("env", "scripts/qa/qa525-vnext-release-envelope.py")
+          env = importlib.util.module_from_spec(spec); spec.loader.exec_module(env)
+          inspect = json.load(open(sys.argv[1]))
+          inspect = inspect[0] if type(inspect) is list else inspect
+          binding = env.image_binding(inspect, int(os.environ["CONTENT_LAYER_COUNT"]))
+          pins = {
+              "allowed_base_image_digests": json.load(open(sys.argv[2])),
+              "allowed_workflow_ref": {"workflow": ".github/workflows/qa-release-envelope.yml@refs/heads/dev",
+                                       "source_repository_id": int(os.environ["REPO_ID"])},
+              "base_diff_ids_sha256": binding["base_diff_ids_sha256"],
+              "build_args_sha256": env.build_args_sha256(json.load(open("ops/qa525/autoweb/web-build-args.json"))),
+              "classifier_sha256": "sha256:" + hashlib.sha256(
+                  open("scripts/qa/qa525-vnext-release-classifier.py", "rb").read()).hexdigest(),
+              "content_layer_count": int(os.environ["CONTENT_LAYER_COUNT"]),
+              "oci_shape_sha256": binding["oci_shape_sha256"],
+          }
+          print(json.dumps(pins, sort_keys=True, separators=(",", ":")))
+          PY
+          echo "QA525_AUTOWEB_PINS=$(cat "$RUNNER_TEMP/pins.json")"
+          { echo '```'; echo "QA525_AUTOWEB_PINS=$(cat "$RUNNER_TEMP/pins.json")"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
