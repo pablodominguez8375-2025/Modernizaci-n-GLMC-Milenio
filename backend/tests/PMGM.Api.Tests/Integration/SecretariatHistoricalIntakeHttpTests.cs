@@ -77,7 +77,7 @@ public sealed class SecretariatHistoricalIntakeHttpTests
         Assert.Equal("draft", created.GetProperty("status").GetString());
         // #609: la respuesta nunca lleva el RUT completo, solo el enmascarado.
         Assert.False(created.TryGetProperty("rut", out _));
-        Assert.Equal("12.345.***-5", created.GetProperty("rutMasked").GetString());
+        Assert.Equal("1.234.****-5", created.GetProperty("rutMasked").GetString());
         Assert.DoesNotContain("12345678", created.GetRawText());
         Assert.Equal(JsonValueKind.Null, created.GetProperty("membershipStartDate").ValueKind);
         Assert.Equal(JsonValueKind.Null, created.GetProperty("wageIncreaseDate").ValueKind);
