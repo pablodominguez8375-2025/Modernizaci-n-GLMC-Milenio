@@ -4,6 +4,10 @@ name: QA525 auto-web policy calibration
 # qa-release-envelope.yml and prints the build pins the policy must carry (classifier, build args, base
 # image digests, OCI shape, base diff_ids, repo id). Publishes nothing, no id-token, no secrets.
 on:
+  # workflow_dispatch needs the file on the default branch; the push trigger runs it once when it lands in dev.
+  push:
+    branches: [dev]
+    paths: [.github/workflows/qa-autoweb-policy-calibrate.yml]
   workflow_dispatch: {}
 
 permissions:
