@@ -1,5 +1,6 @@
 """AUTOWEB-INSTALL-V1 in a throw-away rootfs: preflight read-only, apply writes only new paths and never enables the
 timer, config pins every installed module + gh + trusted root, failure moves aside, rollback, generated == builder."""
+import base64
 import hashlib
 import importlib.util
 import io
@@ -108,6 +109,29 @@ class Install(unittest.TestCase):
         rc, out = self.main("rollback", bind)
         self.assertEqual(rc, 0, out)
         self.assertFalse(os.path.exists(self.root + self.ui.BASE))
+
+    def test_upgrade_replaces_changed_modules_and_keeps_state(self):
+        bind = self.bind()
+        self.assertEqual(self.main("apply", bind, self.tgz, self.key)[0], 0)
+        self.assertEqual(self.main("upgrade", bind)[1].split()[0], "AWI_UPGRADE_OK")  # idempotent: nothing changed
+        self.assertIn("changed=0", self.main("upgrade", bind)[1])
+        name = "qa525-vnext-release-classifier.py"
+        new = self.ui.blob(name) + b"# v-next\n"
+        self.ui.BLOBS[name] = (hashlib.sha256(new).hexdigest(), len(new), (base64.b64encode(new).decode(),))
+        rc, out = self.main("upgrade", bind)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("changed=3", out)  # module + config + config.conf
+        cfg_raw = open(self.root + self.ui.CONFIG, "rb").read()
+        self.assertEqual(json.loads(cfg_raw)["module_sha256"][name], hashlib.sha256(new).hexdigest())
+        self.assertIn(hashlib.sha256(cfg_raw).hexdigest(), open(self.root + self.ui.CONFIG_CONF).read())
+        self.assertEqual(open(self.root + self.ui.BASE + "/" + name, "rb").read(), new)
+        kept = [f for f in os.listdir(self.root + self.ui.BASE) if f.startswith(name + ".superseded-")]
+        self.assertEqual(len(kept), 1)
+        for d in self.ui.STATE_DIRS + (self.ui.INBOX, self.ui.SIGNERS):
+            self.assertTrue(os.path.lexists(self.root + d), d)
+
+    def test_upgrade_requires_install(self):
+        self.assertEqual(self.main("upgrade", self.bind())[1], "AWI_STOP NOT_INSTALLED\n")
 
     def test_bad_inputs_write_nothing(self):
         bind = self.bind()

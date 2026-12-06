@@ -134,7 +134,7 @@ class F1Conformance(unittest.TestCase):
     def test_every_f1_row_matches_the_simulator(self):
         M, F = T.make, T.F
         cases = [
-            {}, {"raw": M([F("backend/src/Migrations/20261114_X.cs")])}, {"raw": M([F("frontend/src/main.tsx")])},
+            {}, {"raw": M([F("backend/src/Migrations/20261114_X.cs")])}, {"raw": M([F("frontend/Dockerfile")])},
             {"raw": M([F("frontend/public/x.wasm", "added")])}, {"raw": M(merge_base="c" * 40)}, {"raw": M(ahead=0)},
             {"raw": M(complete=False)}, {"raw": M(total=9)}, {"raw": M(seq=11)}, {"raw": M(seq=13)},
             {"raw": M(seq=15), "expect": {"last_applied_sequence": 14}},
@@ -159,7 +159,7 @@ class F1Conformance(unittest.TestCase):
         self.assertEqual(host.log, ["lock", "policy", "fetch", "load", "spend", "apply", "VERIFYING",
                                     "health:b", "unlock"])
         self.assertEqual(host.finished, ("IDLE", real))
-        for case in ({"raw": T.make([T.F("frontend/src/main.tsx")])}, {"loaded_digest_ok": False},
+        for case in ({"raw": T.make([T.F("frontend/Dockerfile")])}, {"loaded_digest_ok": False},
                      {"invariants_pre_ok": False}, {"policy_ok": False}, {"network_drop": True}):
             real, host = self.both(**case)
             self.assertNotIn("spend", host.log, case)

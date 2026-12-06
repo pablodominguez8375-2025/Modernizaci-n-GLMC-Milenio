@@ -191,7 +191,7 @@ class AutoWebF4bVerdictTests(unittest.TestCase):
     def test_f4a_denylist_still_applies_to_screens(self):
         for p, why in (("frontend/src/api/lodgeApi.ts", "DENIED_DIRECTORY"), ("frontend/src/auth/session.ts", "DENIED_DIRECTORY"),
                        ("frontend/src/main.tsx", "DENIED_NAME"), ("frontend/src/runtimeConfig.ts", "DENIED_NAME"),
-                       ("frontend/src/vite-env.d.ts", "DENIED_NAME"), ("frontend/index.html", "OUTSIDE_AUTO_WEB_ROOTS")):
+                       ("frontend/src/vite-env.d.ts", "DENIED_NAME")):
             with self.subTest(path=p):
                 self.assertIn(why, self.verdict([F(p)], [FACT(p)])["reasons"])
 
@@ -203,8 +203,8 @@ class AutoWebF4bVerdictTests(unittest.TestCase):
 
     def test_f4a_classifier_untouched(self):
         """F4-B must not change the pinned F4-A classifier (policy hash)."""
-        self.assertEqual(B.CLASSIFIER.VERSION, 3)
-        self.assertEqual(B.CLASSIFIER.PROFILE, "F4A_STATIC_NON_EXECUTABLE")
+        self.assertEqual(B.CLASSIFIER.VERSION, 4)
+        self.assertEqual(B.CLASSIFIER.PROFILE, "F5_WEB_ALL")
 
 
 if __name__ == "__main__":

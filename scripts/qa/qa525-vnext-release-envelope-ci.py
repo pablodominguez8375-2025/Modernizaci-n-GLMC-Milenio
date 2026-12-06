@@ -20,6 +20,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tarfile
 
 HERE = Path(__file__).resolve().parent
 SHA = re.compile(r"[0-9a-f]{40}\Z")
@@ -46,6 +47,25 @@ class Fail(Exception):
 def _git(repo, *args, binary=False):
     out = subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
     return out.stdout if binary else out.stdout.decode()
+
+
+def archive_image_id(archive, config_digest):
+    """The image id a host with the containerd image store (glmdch, Docker 29) reports after `docker load`: the OCI
+    manifest digest of the `docker save` archive (index.json), bound to the built image by its config digest."""
+    try:
+        with tarfile.open(archive, "r:*") as tf:
+            manifest = json.loads(tf.extractfile("manifest.json").read(1 << 20))
+            index = json.loads(tf.extractfile("index.json").read(1 << 20))
+    except Exception:  # noqa: BLE001 - any archive defect is the same closed failure
+        raise Fail("IMAGE_ARCHIVE_INVALID") from None
+    mans = index.get("manifests") if type(index) is dict else None
+    if (type(manifest) is not list or len(manifest) != 1 or type(manifest[0]) is not dict
+            or type(config_digest) is not str or not config_digest.startswith("sha256:")
+            or manifest[0].get("Config") != "blobs/sha256/" + config_digest[7:]
+            or type(mans) is not list or len(mans) != 1 or type(mans[0]) is not dict
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", str(mans[0].get("digest")))):
+        raise Fail("IMAGE_ARCHIVE_INVALID")
+    return mans[0]["digest"]
 
 
 def _file_sha(path):
@@ -169,7 +189,7 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     sbom_bytes = sbom(Path(a.repo) / "frontend/package-lock.json")
     (out / "sbom.json").write_bytes(sbom_bytes)
-    candidate = {"sha": a.candidate_sha, "web_image_digest": image["Id"],
+    candidate = {"sha": a.candidate_sha, "web_image_digest": archive_image_id(a.image_archive, image.get("Id")),
                  "web_image_archive_sha256": _file_sha(a.image_archive),
                  "web_sbom_sha256": "sha256:" + hashlib.sha256(sbom_bytes).hexdigest(),
                  "base_image_digests": json.loads(Path(a.base_digests_json).read_text(encoding="utf-8")),

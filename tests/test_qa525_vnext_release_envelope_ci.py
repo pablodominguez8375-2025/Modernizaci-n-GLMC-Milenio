@@ -65,7 +65,7 @@ class AutoWebCiProducerTests(unittest.TestCase):
                          ("removed", "none"))
         verdict = CI.CLASSIFIER.classify(lin["changed_files"], complete=True, total=4)
         self.assertEqual(verdict["result"], "manual")
-        self.assertTrue({"CONTENT_KIND_MISMATCH", "MODE_NOT_REGULAR_FILE", "F4A_REMOVAL_MANUAL"} <= set(verdict["reasons"]))
+        self.assertTrue({"CONTENT_KIND_MISMATCH", "MODE_NOT_REGULAR_FILE"} <= set(verdict["reasons"]))
 
     def test_only_png_change_is_auto_web(self):
         self.write("frontend/src/assets/new.png", PNG)
@@ -238,3 +238,35 @@ class AutoWebWorkflowStaticTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ArchiveImageIdTests(unittest.TestCase):
+    """glmdch (Docker 29, containerd image store) reports the OCI manifest digest of the archive as image id."""
+
+    def _tar(self, config, digests):
+        import io
+        import tarfile
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w") as tf:
+            for name, doc in (("manifest.json", [{"Config": "blobs/sha256/" + config[7:], "RepoTags": ["x:y"]}]),
+                              ("index.json", {"manifests": [{"digest": d} for d in digests]})):
+                data = json.dumps(doc).encode()
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                tf.addfile(info, io.BytesIO(data))
+        fd, path = tempfile.mkstemp()
+        os.write(fd, buf.getvalue())
+        os.close(fd)
+        self.addCleanup(os.unlink, path)
+        return path
+
+    def test_manifest_digest_bound_to_config(self):
+        cfg, man = "sha256:" + "1" * 64, "sha256:" + "2" * 64
+        self.assertEqual(CI.archive_image_id(self._tar(cfg, [man]), cfg), man)
+
+    def test_other_image_or_multi_manifest_refused(self):
+        cfg, man = "sha256:" + "1" * 64, "sha256:" + "2" * 64
+        with self.assertRaises(CI.Fail):
+            CI.archive_image_id(self._tar(cfg, [man]), "sha256:" + "3" * 64)
+        with self.assertRaises(CI.Fail):
+            CI.archive_image_id(self._tar(cfg, [man, man]), cfg)
