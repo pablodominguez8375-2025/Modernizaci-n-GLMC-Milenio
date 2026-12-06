@@ -42,8 +42,9 @@ public sealed class KeycloakAccountIdentityProvider(HttpClient http, IOptions<Ac
     {
         // Fail-closed: el rol global de Máster jamás se concede por esta vía (regla del PO 22-10).
         if(account.PlatformAdministrator) throw new AccountConflictException();
+        var loginIdentifier=account.LoginIdentifier;
         string? subject=null; var created=false;
-        using(var lookup=await Send(HttpMethod.Get,$"users?username={Uri.EscapeDataString(account.Email.ToLowerInvariant())}&exact=true",null,ct))
+        using(var lookup=await Send(HttpMethod.Get,$"users?username={Uri.EscapeDataString(loginIdentifier)}&exact=true",null,ct))
         {
             Success(lookup);using var json=JsonDocument.Parse(await lookup.Content.ReadAsStringAsync(ct));
             if(json.RootElement.GetArrayLength()>0)
@@ -58,7 +59,7 @@ public sealed class KeycloakAccountIdentityProvider(HttpClient http, IOptions<Ac
         }
         var parts=account.Name.Trim().Split(' ',StringSplitOptions.RemoveEmptyEntries);
         var names=parts.Length>1?string.Join(' ',parts[..^1]):account.Name;
-        var userRepresentation=new { username=account.Email.ToLowerInvariant(),email=account.Email,
+        var userRepresentation=new { username=loginIdentifier,email=account.Email,
                 firstName=names,lastName=parts.Length>1?parts[^1]:"Plataforma",enabled=false,emailVerified=false,
                 requiredActions=new[]{"UPDATE_PASSWORD"}, attributes=new Dictionary<string,string[]> {
                     ["pmgm_managed"]=["active-member-accounts"],["pmgm_account_kind"]=[account.Superuser?"superuser":"member"],
