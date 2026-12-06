@@ -29,10 +29,12 @@ public sealed class AccountIdentityProviderTests
         var handler=new Handler();var provider=new KeycloakAccountIdentityProvider(new HttpClient(handler),Options.Create(new AccountIdentityOptions{
             ServerUrl="https://identity.example.invalid",Issuer="https://identity.example.invalid/realms/pmgm",ClientSecret="synthetic-test-only"}));
         var member=Guid.NewGuid();var org=Guid.NewGuid();var password=AccountPassword.Generate();
-        var prepared=await provider.PrepareDisabledAsync(new("Hermano Ficticio","miembro@example.invalid",member,org,false),password,TestContext.Current.CancellationToken);
+        var prepared=await provider.PrepareDisabledAsync(new("Hermano Ficticio","miembro@example.invalid",member,org,false,false,"12345678-5"),password,TestContext.Current.CancellationToken);
         Assert.True(prepared.Created);Assert.Equal(handler.Subject,prepared.Subject);
         using var user=JsonDocument.Parse(handler.Bodies.Single(x=>x.Path.EndsWith("/users")).Body);
         Assert.False(user.RootElement.GetProperty("enabled").GetBoolean());
+        Assert.Equal("12345678-5",user.RootElement.GetProperty("username").GetString());
+        Assert.Equal("miembro@example.invalid",user.RootElement.GetProperty("email").GetString());
         Assert.Equal("UPDATE_PASSWORD",user.RootElement.GetProperty("requiredActions")[0].GetString());
         Assert.Equal(member.ToString(),user.RootElement.GetProperty("attributes").GetProperty("pmgm_member_id")[0].GetString());
         using var credential=JsonDocument.Parse(handler.Bodies.Single(x=>x.Path.EndsWith("/reset-password")).Body);
