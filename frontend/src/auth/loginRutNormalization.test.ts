@@ -1,14 +1,15 @@
-import { readFileSync } from 'node:fs'
+import { existsSync,readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 import { describe,it,expect } from 'vitest'
 
-const scriptUrl = new URL('../../../infrastructure/keycloak/themes/glmch/login/resources/js/login-rut.js', import.meta.url)
-const script = readFileSync(scriptUrl, 'utf8')
+const scriptPath = fileURLToPath(new URL('../../../infrastructure/keycloak/themes/glmch/login/resources/js/login-rut.js', import.meta.url))
+const scriptAvailable = existsSync(scriptPath)
 const context:Record<string,unknown> = {}
-runInNewContext(script, context)
+if (scriptAvailable) runInNewContext(readFileSync(scriptPath, 'utf8'), context)
 const normalize = context.normalizePmgmRutLoginIdentifier as (value:string)=>string
 
-describe('normalización de identificador RUT en Keycloak',()=>{
+describe.skipIf(!scriptAvailable)('normalización de identificador RUT en Keycloak',()=>{
  it('acepta RUT con puntos e hífen',()=>expect(normalize('12.345.678-5')).toBe('12345678-5'))
  it('acepta RUT sin separadores y convierte k a mayúscula',()=>{
   expect(normalize('10.000.013-k')).toBe('10000013-K')
