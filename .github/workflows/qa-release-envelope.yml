@@ -62,7 +62,8 @@ jobs:
           out = []
           with open(sys.argv[1], encoding="utf-8") as fh:
               for line in fh:
-                  rec = json.loads(json.loads(line))
+                  rec = json.loads(line)  # gh --jq prints a string result raw: one JSON object per line
+                  rec = json.loads(rec) if isinstance(rec, str) else rec
                   m = re.search(r"^qa525_rebase=(\{.*\})$", rec.get("body") or "", re.M)
                   if m:
                       out.append({"at": rec["at"], "rebase": json.loads(m.group(1))})
