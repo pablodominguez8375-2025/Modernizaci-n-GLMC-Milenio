@@ -55,6 +55,10 @@ BUILD_ARG_KEYS = frozenset({"VITE_API_BASE_URL", "VITE_USE_MOCKS", "VITE_OIDC_AU
 # Labels, Shell and OnBuild are included too; the workflow adds no labels of its own).
 SHAPE_KEYS = ("Cmd", "Entrypoint", "Env", "ExposedPorts", "Healthcheck", "Labels", "OnBuild",
               "Shell", "StopSignal", "User", "Volumes", "WorkingDir")
+# Empty values are spelled differently by the producer's classic `docker image inspect` ("User": ""), the raw OCI
+# config (key absent) and glmdch's containerd image store.  They are canonicalised to the producer spelling, so the
+# signed policy pin (computed in CI) keeps its value and every spelling of "empty" binds to it (#1010, 06-12-2026).
+SHAPE_EMPTY = {"User": ""}
 MAX_ISSUE_AGE_S = 7 * 24 * 3600
 
 # Decisions (not authorizations). Stop codes are `reject`.
@@ -132,7 +136,8 @@ def image_binding(image_config, content_layer_count):
     if (type(diff_ids) is not list or len(diff_ids) <= content_layer_count
             or any(type(d) is not str or DIGEST.fullmatch(d) is None for d in diff_ids)):
         raise Stop("IMAGE_CONFIG_INVALID")
-    shape = {"architecture": arch, "os": osname, "config": {k: cfg.get(k) for k in SHAPE_KEYS}}
+    shape = {"architecture": arch, "os": osname,
+             "config": {k: (SHAPE_EMPTY.get(k) if cfg.get(k) in (None, "", [], {}) else cfg.get(k)) for k in SHAPE_KEYS}}
     try:
         shape_sha = _sha_of(shape)
     except (TypeError, ValueError):

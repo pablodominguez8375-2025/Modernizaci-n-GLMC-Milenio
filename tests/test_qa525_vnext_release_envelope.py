@@ -230,6 +230,11 @@ class AutoWebEnvelopeTests(unittest.TestCase):
     def test_base_images_shape_and_layers(self):
         out = check(make(cand={"base_image_digests": {"build": D("6"), "final": D("c")}}))
         self.assertEqual((out["decision"], out["reasons"]), (E.MANUAL, ["BASE_IMAGE_DRIFT"]))
+        empty_spellings = [image_config(User=None), image_config(), image_config(Volumes={}),
+                           image_config(OnBuild=[], Shell=None)]
+        empty_spellings[1]["Config"].pop("User")
+        for cfg in empty_spellings:  # classic inspect, raw OCI and containerd spell "empty" differently
+            self.assertEqual(E.image_binding(cfg, 2)["oci_shape_sha256"], BINDING["oci_shape_sha256"])
         shaped = E.image_binding(image_config(User="root"), 2)
         out = check(make(cand=shaped))
         self.assertEqual((out["decision"], out["reasons"]), (E.MANUAL, ["OCI_SHAPE_CHANGED"]))
