@@ -155,14 +155,14 @@ export default function UserAccountsPanel({api}:{api:PmgmApiClient}){
   setBlockedAttempt(false);setBusy(true);setError('');setNotice('');try{
   const result=await api.createUserAccount(platform?{superuser:true,platformName:name,platformEmail:email}:{memberId:chosen?.memberId,organizationId:chosen?.organizationId})
   setSelection('');setName('');setEmail('')
-  setNotice(api.useMocks?'Cuenta de demostración creada. El correo y el cambio de clave se simulan.':`Cuenta creada. La clave inicial temporal fue enviada al correo registrado ${result.email}; debe cambiarla al ingresar.`)
+  setNotice(api.useMocks?'Cuenta de demostración creada. El correo y el cambio de clave se simulan.':`Cuenta creada. Su identificador de ingreso es ${result.loginIdentifier??result.email}; la clave inicial temporal fue enviada al correo registrado ${result.email}. Debe cambiarla al ingresar.`)
   try{setUsers((await api.getUserAccounts()).items)}catch{setError('La cuenta fue creada, pero no se pudo actualizar el listado. Recargue para consultarlo.')}
  }catch(e){setError(e instanceof Error?e.message:'No se completó el alta de usuario.')}finally{setBusy(false)}}
- return <section><p>Las cuentas institucionales se vinculan a un Hermano activo de un Taller. El correo se toma de su ficha y la clave inicial es aleatoria, con cambio obligatorio al primer ingreso.</p>
+ return <section><p>Las cuentas institucionales se vinculan a un Hermano activo de un Taller. Puede ingresar con su RUT o correo registrado; la clave inicial es aleatoria y debe cambiarla al primer ingreso.</p>
   {api.useMocks&&<p>Demostración con datos ficticios; no se envían correos ni se crean credenciales reales.</p>}
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {data&&!data.deliveryConfigured&&<p role="status">El envío de accesos no está configurado. Solicite su habilitación a la administración de plataforma.</p>}
-  <div className="system-console-grid system-users-layout"><div className="action-bar system-users-bar"><ActionDrawer label="Crear usuario" title="Crear cuenta de acceso" description="Hermano activo, correo registrado y clave temporal." keepOpen>
+  <div className="system-console-grid system-users-layout"><div className="action-bar system-users-bar"><ActionDrawer label="Crear usuario" title="Crear cuenta de acceso" description="Hermano activo, RUT o correo registrado y clave temporal." keepOpen>
    <form onSubmit={e=>{e.preventDefault();void create()}}>
     {creationBlockReason&&<p role="alert" id="user-account-create-blocked"><strong>No se puede crear la cuenta todavía.</strong> {creationBlockReason}</p>}
     {blockedAttempt&&creationBlockReason&&<p role="status">No se envió ninguna solicitud ni se creó una cuenta. Cuando el servidor esté configurado, vuelva a abrir el formulario.</p>}

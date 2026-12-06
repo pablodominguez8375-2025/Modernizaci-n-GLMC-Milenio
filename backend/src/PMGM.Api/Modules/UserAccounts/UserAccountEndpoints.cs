@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PMGM.Api.Data;
 using PMGM.Api.Modules.Audit;
 using PMGM.Api.Modules.Authorization;
+using PMGM.Api.Modules.Core;
 using PMGM.Api.Modules.Membership;
 using MemberMembership = PMGM.Api.Modules.Membership.Entities.Membership;
 
@@ -52,8 +53,10 @@ public static class UserAccountEndpoints
         ctx.Response.Headers.CacheControl="private, no-store";
         if(!access.CanConfigureSystem(ctx.User)) return Results.Forbid();
         var rows=await Eligible(db,DynamicAccessEndpoints.Today()).Select(m=>new AccountCandidate(m.MemberId,m.OrganizationId,
-            m.Member.Person.FirstNames+" "+m.Member.Person.LastNames,m.Member.Person.Email??"",m.Organization.Name)).Distinct().ToListAsync(ct);
-        return Results.Ok(new { items=rows.Where(x=>AccountPassword.ValidEmail(x.Email)).ToArray(),
+            m.Member.Person.FirstNames+" "+m.Member.Person.LastNames,m.Member.Person.Email??"",m.Member.Person.Rut??"",m.Organization.Name)).Distinct().ToListAsync(ct);
+        var items=rows.Where(x=>AccountPassword.ValidEmail(x.Email)&&ChileanRut.IsValid(x.Rut))
+            .Select(x=>new {x.MemberId,x.OrganizationId,x.Name,x.Email,x.Workshop}).ToArray();
+        return Results.Ok(new { items,
             canCreatePlatformAdministrator=false,canCreateUser=access.IsPlatformOperator(ctx.User),canCreateSuperuser=access.IsPlatformSuperAdmin(ctx.User),
             identityConfigured=identity.Configured,mailConfigured=mail.Configured,
             deliveryConfigured=identity.Configured&&mail.Configured });
@@ -479,16 +482,21 @@ public static class UserAccountEndpoints
             else
             {
                 var candidate=await Eligible(db,DynamicAccessEndpoints.Today()).Where(m=>m.MemberId==request.MemberId && m.OrganizationId==request.OrganizationId)
-                    .Select(m=>new AccountCandidate(m.MemberId,m.OrganizationId,m.Member.Person.FirstNames+" "+m.Member.Person.LastNames,m.Member.Person.Email??"",m.Organization.Name))
+                    .Select(m=>new AccountCandidate(m.MemberId,m.OrganizationId,m.Member.Person.FirstNames+" "+m.Member.Person.LastNames,
+                        m.Member.Person.Email??"",m.Member.Person.Rut??"",m.Organization.Name))
                     .FirstOrDefaultAsync(ct);
                 if(candidate is null || !AccountPassword.ValidEmail(candidate.Email))
                     return Results.BadRequest(new { message="El Hermano debe estar activo en ese Taller y tener un correo válido en su ficha." });
-                account=new(candidate.Name,candidate.Email,candidate.MemberId,candidate.OrganizationId,false,false);
+                if(!ChileanRut.TryNormalize(candidate.Rut,out var loginIdentifier,out _))
+                    return Results.BadRequest(new { message="El Hermano debe tener un RUT válido en su ficha para crear la cuenta." });
+                account=new(candidate.Name,candidate.Email,candidate.MemberId,candidate.OrganizationId,false,false,loginIdentifier);
                 links=await db.Database.SqlQuery<string>($"SELECT CASE WHEN \"Issuer\"={identity.Issuer} THEN \"Subject\" ELSE 'other-issuer' END AS \"Value\" FROM core.member_identity_links WHERE \"MemberId\"={candidate.MemberId} AND \"RevokedAtUtc\" IS NULL").ToListAsync(ct);
             }
             // Email from the record is the only delivery destination; lock it across different members too.
             var emailLock="account-email:"+account.Email.ToLowerInvariant();
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({emailLock},0))",ct);
+            var usernameLock="account-login-identifier:"+account.LoginIdentifier;
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({usernameLock},0))",ct);
             var password=AccountPassword.Generate();
             prepared=await identity.PrepareDisabledAsync(account,password,ct);
             if(links.Count>1 || links.Count==1 && links[0]!=prepared.Subject) throw new AccountConflictException();
@@ -509,7 +517,7 @@ public static class UserAccountEndpoints
                 new { account.MemberId,account.Superuser,requiresPasswordChange=true });
             await db.SaveChangesAsync(ct);
             return Results.Created($"/api/system/user-accounts/{prepared.Subject}",new {
-                subject=prepared.Subject,email=account.Email,account.MemberId,account.OrganizationId,
+                subject=prepared.Subject,email=account.Email,loginIdentifier=account.LoginIdentifier,account.MemberId,account.OrganizationId,
                 platformAdministrator=false,superuser=account.Superuser,requiresPasswordChange=true,initialPasswordEmailSent=true });
         }
         catch(Exception e) when(e is AccountConflictException or AccountDeliveryException or HttpRequestException or TaskCanceledException or DbUpdateException or System.Data.Common.DbException)

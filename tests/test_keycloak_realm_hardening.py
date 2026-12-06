@@ -74,5 +74,18 @@ class KeycloakRealmHardeningTests(unittest.TestCase):
         self.assertTrue(users[0]["credentials"][0]["temporary"])
 
 
+class RutLoginThemeTests(unittest.TestCase):
+    def test_rut_alias_is_loaded_and_labeled_for_chilean_users(self):
+        theme = ROOT / "infrastructure/keycloak/themes/glmch/login"
+        properties = (theme / "theme.properties").read_text(encoding="utf-8")
+        messages = (theme / "messages/messages_es.properties").read_text(encoding="utf-8")
+        script = theme / "resources/js/login-rut.js"
+        self.assertIn("scripts=js/login-rut.js", properties)
+        self.assertIn("RUT o correo electrónico", messages)
+        self.assertTrue(script.is_file())
+        text = script.read_text(encoding="utf-8")
+        self.assertIn("normalizePmgmRutLoginIdentifier", text)
+        self.assertIn("field.value = normalizePmgmRutLoginIdentifier(field.value)", text)
+
 if __name__ == "__main__":
     unittest.main()

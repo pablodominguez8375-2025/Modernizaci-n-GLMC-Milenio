@@ -6,13 +6,18 @@ namespace PMGM.Api.Modules.UserAccounts;
 public sealed record CreateUserAccountRequest(Guid? MemberId, Guid? OrganizationId,
     bool PlatformAdministrator = false, string? PlatformName = null, string? PlatformEmail = null,
     bool Superuser = false);
-public sealed record AccountCandidate(Guid MemberId, Guid OrganizationId, string Name, string Email, string Workshop);
+public sealed record AccountCandidate(Guid MemberId, Guid OrganizationId, string Name, string Email, string Rut, string Workshop);
 /// <summary>
 /// <c>PlatformAdministrator</c> (rol global Máster) NUNCA se concede desde el alta
 /// común: existe una sola cuenta Máster, provista fuera de esta API. El superusuario
 /// es otra cosa: cuenta de soporte sin rol global, con perfiles limitados.
 /// </summary>
-public sealed record AccountIdentity(string Name, string Email, Guid? MemberId, Guid? OrganizationId, bool PlatformAdministrator, bool Superuser = false);
+public sealed record AccountIdentity(string Name, string Email, Guid? MemberId, Guid? OrganizationId, bool PlatformAdministrator,
+    bool Superuser = false, string? LoginIdentifierOverride = null)
+{
+    // RUT is a login identifier only; database and OIDC subjects remain opaque technical IDs.
+    public string LoginIdentifier => LoginIdentifierOverride ?? Email.ToLowerInvariant();
+}
 public sealed record PreparedIdentity(string Subject, bool Created);
 /// <summary>Identidad efectiva de una cuenta gestionada, tal como la verá el token: roles, alcance y Talleres.</summary>
 public sealed record AccountClaims(string Subject, string Name, string Kind, bool Enabled, string[] Roles, string? Scope, string[] Organizations);

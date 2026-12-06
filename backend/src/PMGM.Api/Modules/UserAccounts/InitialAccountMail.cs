@@ -33,8 +33,8 @@ public sealed class InitialAccountMail(
     {
         if (!Configured) throw new AccountDeliveryException();
         var body =
-            $"Su cuenta de Proyecto Centenario está preparada.\n\nUsuario: {account.Email}\n" +
-            $"Clave inicial temporal: {temporaryPassword}\nIngreso: {settings.LoginUrl}\n\n" +
+            $"Su cuenta de Proyecto Centenario está preparada.\n\nUsuario para ingresar: {account.LoginIdentifier}\n" +
+            $"Correo asociado: {account.Email}\nClave inicial temporal: {temporaryPassword}\nIngreso: {settings.LoginUrl}\n\n" +
             "Al ingresar debe cambiar esta clave por una personal. Si olvida su clave, utilice la recuperación en la pantalla de acceso.\n";
 
         try
