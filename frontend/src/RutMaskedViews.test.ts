@@ -4,8 +4,8 @@ import { maskRut } from './MaskedRut'
 
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8')
 
-it('masks a RUT keeping the first digits and the verifier', () => {
-  expect(maskRut('12345678-5')).toBe('12.345.***-5')
+it('masks a RUT keeping the first four body digits and the verifier', () => {
+  expect(maskRut('12345678-5')).toBe('1.234.****-5')
   expect(maskRut('7.654.321-K')).toBe('7.654.***-K')
 })
 
