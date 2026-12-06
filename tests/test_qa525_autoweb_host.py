@@ -2,8 +2,11 @@
 image-only override, a failed health rolls back once to the measured baseline, the API is never recreated, argv are
 closed, and lessons of 2026-12-04 hold (ps -aq, version from the container IP, never DNS)."""
 import copy
+import hashlib
 import importlib.util
 import json
+import tarfile
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -29,6 +32,35 @@ COMPOSE_SHA = "sha256:" + __import__("hashlib").sha256(b"compose").hexdigest()
 INSTALLED = dict(T.INSTALLED, compose_bytes_sha256=COMPOSE_SHA)  # what the simulated host really measures
 
 
+def image_archive(tag=None):
+    tag = tag or ("pmgm-web:autoweb-" + T.CAND)
+    config_digest = T.D("8")
+    oci_manifest = {"schemaVersion": 2, "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                    "config": {"mediaType": "application/vnd.oci.image.config.v1+json",
+                               "digest": config_digest, "size": 0}, "layers": []}
+    manifest_bytes = json.dumps(oci_manifest, sort_keys=True, separators=(",", ":")).encode()
+    manifest_digest = "sha256:" + hashlib.sha256(manifest_bytes).hexdigest()
+    docker_manifest = [{"Config": "blobs/sha256/" + config_digest[7:],
+                        "RepoTags": [tag], "Layers": []}]
+    index = {"schemaVersion": 2, "manifests": [{"mediaType": oci_manifest["mediaType"],
+             "digest": manifest_digest, "size": len(manifest_bytes),
+             "platform": {"architecture": "amd64", "os": "linux"}}]}
+    tmp = tempfile.NamedTemporaryFile(prefix="qa525-autoweb-", suffix=".tar", delete=False)
+    tmp.close()
+    entries = {
+        "manifest.json": json.dumps(docker_manifest).encode(),
+        "index.json": json.dumps(index).encode(),
+        "blobs/sha256/" + manifest_digest[7:]: manifest_bytes,
+        "blobs/sha256/" + config_digest[7:]: b"fixture-config",
+    }
+    with tarfile.open(tmp.name, "w") as tf:
+        for name, data in entries.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tf.addfile(info, __import__("io").BytesIO(data))
+    return tmp.name, manifest_digest
+
+
 def make(files=None):
     return T.make(files or T.UI, installed=INSTALLED)
 
@@ -43,6 +75,9 @@ class World:
                   "web": {"cid": "2" * 64, "image": T.INSTALLED["web_image_digest"], "sha": T.INST}}
         self.web_ok, self.rollback_ok, self.argv, self.n = web_ok, rollback_ok, [], 9  # new cids a..f
         self.images = {}
+        self.image_tar, self.manifest_id = image_archive()
+        self.image_tag = "pmgm-web:autoweb-" + T.CAND
+        self.classic_store = False
         self.override = None
 
     def run(self, argv, timeout):
@@ -63,7 +98,8 @@ class World:
                   "ip": "10.0.0.%d" % (2 if svc == "api" else 3)}
             return 0, json.dumps(st).encode()
         if a[1] == "load":
-            self.images[T.D("8")] = T.image_config()
+            image_id = T.D("8") if self.classic_store else self.manifest_id
+            self.images[self.image_tag] = dict(T.image_config(), Id=image_id, RepoTags=[self.image_tag])
             return 0, b""
         if a[1:3] == ["image", "inspect"]:
             return (0, json.dumps(self.images[a[-1]]).encode()) if a[-1] in self.images else (1, b"")
@@ -153,7 +189,7 @@ def build(world, store, raw=None):
     clock = Clock()
     return H.Host(layout=LAYOUT, store=store, plane_factory=Plane,
                   policy_loader=policy,
-                  fetcher=lambda p: {"envelope_raw": raw or make(), "image_tar": "/cache/web.tar",
+                  fetcher=lambda p: {"envelope_raw": raw or make(), "image_tar": world.image_tar,
                                      "attestation_ok": True},
                   runner=world.run, http=world.http, read_file=lambda p: b"compose",
                   write_override=world.write_override, clock=clock, sleep=clock.sleep)
@@ -175,6 +211,20 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(len(composes), 1)
         self.assertEqual(store.intents, [(json.loads(make())["release_id"], 12)])
         self.assertEqual(store.receipts[-1]["code"], "ACTIVE")
+
+    def test_auto_web_accepts_classic_store_config_id(self):
+        w = World()
+        w.classic_store = True
+        out, _ = self.tick(w)
+        self.assertEqual((out["outcome"], out["code"]), ("auto-web", "ACTIVE"), out)
+
+    def test_auto_web_rejects_archive_with_wrong_tag_before_docker_load(self):
+        w = World()
+        w.image_tar, _ = image_archive("pmgm-web:autoweb-" + "c" * 40)
+        out, _ = self.tick(w)
+        self.assertEqual((out["outcome"], out["code"]), ("reject", "LOADED_DIGEST_MISMATCH"), out)
+        self.assertFalse([a for a in w.argv if a[1] == "load"])
+        self.assertFalse([a for a in w.argv if a[1] == "compose"])
 
     def test_unhealthy_web_rolls_back_once_to_measured_baseline(self):
         w = World(web_ok=False)
