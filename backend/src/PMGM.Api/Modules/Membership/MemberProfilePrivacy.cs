@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 using PMGM.Api.Modules.Authorization;
 using PMGM.Api.Modules.Core;
 
@@ -13,12 +14,14 @@ public static class MemberProfilePrivacy
     /// </summary>
     public static string? MaskRutForThirdParty(string? raw)
     {
-        if (!ChileanRut.TryNormalize(raw, out _, out var formatted)) return null;
-        var separator = formatted.LastIndexOf('-');
+        if (!ChileanRut.TryNormalize(raw, out var normalized, out _)) return null;
+        var separator = normalized.LastIndexOf('-');
         if (separator < 0) return null;
-        var body = formatted[..separator];
-        var visiblePrefix = body[..Math.Max(0, body.Length - 3)];
-        return visiblePrefix + "***" + formatted[separator..];
+        var body = normalized[..separator];
+        var visibleDigits = body[..Math.Min(4, body.Length)];
+        var visiblePrefix = Regex.Replace(visibleDigits, @"\B(?=([0-9]{3})+(?![0-9]))", ".");
+        var hiddenCount = body.Length - visibleDigits.Length;
+        return visiblePrefix + "." + new string('*', hiddenCount) + normalized[separator..];
     }
 
     public static bool CanReadContact(
