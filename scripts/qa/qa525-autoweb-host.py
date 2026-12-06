@@ -15,6 +15,7 @@ Injected (hermetic tests): `runner(argv, timeout) -> (rc, stdout)`, `http(ip, po
 import hashlib
 import json
 import re
+import tarfile
 
 DOCKER = "/usr/bin/docker"
 HEX40 = re.compile(r"[0-9a-f]{40}\Z")
@@ -56,6 +57,54 @@ class Reject(Exception):
     def __init__(self, code):
         super().__init__(code)
         self.code = code
+
+
+def image_refs(tar_path, config_digest, tag):
+    """Tie Docker's loaded ID to the config and OCI manifest in this verified docker-save archive."""
+    try:
+        with tarfile.open(tar_path, "r:*") as tf:
+            members = {}
+            for member in tf.getmembers():
+                if member.name in {"manifest.json", "index.json"} or member.name.startswith("blobs/sha256/"):
+                    if member.name in members or not member.isfile():
+                        raise ValueError("duplicate or non-file archive member")
+                    members[member.name] = member
+
+            def read(name, limit):
+                member = members.get(name)
+                if member is None or member.size > limit:
+                    raise ValueError("missing or oversized archive member")
+                stream = tf.extractfile(member)
+                if stream is None:
+                    raise ValueError("unreadable archive member")
+                data = stream.read(limit + 1)
+                if len(data) != member.size or len(data) > limit:
+                    raise ValueError("invalid archive member size")
+                return data
+
+            manifest = json.loads(read("manifest.json", 1 << 20).decode("utf-8"))
+            index = json.loads(read("index.json", 1 << 20).decode("utf-8"))
+            descriptors = index.get("manifests") if type(index) is dict else None
+            if (type(manifest) is not list or len(manifest) != 1 or type(manifest[0]) is not dict
+                    or manifest[0].get("Config") != "blobs/sha256/" + config_digest[7:]
+                    or manifest[0].get("RepoTags") != [tag]
+                    or type(descriptors) is not list or len(descriptors) != 1
+                    or type(descriptors[0]) is not dict):
+                raise ValueError("archive metadata mismatch")
+            manifest_digest = descriptors[0].get("digest")
+            if type(manifest_digest) is not str or not DIGEST.fullmatch(manifest_digest):
+                raise ValueError("invalid OCI manifest digest")
+            manifest_path = "blobs/sha256/" + manifest_digest[7:]
+            manifest_bytes = read(manifest_path, 4 << 20)
+            if hashlib.sha256(manifest_bytes).hexdigest() != manifest_digest[7:]:
+                raise ValueError("OCI manifest digest mismatch")
+            oci_manifest = json.loads(manifest_bytes.decode("utf-8"))
+            config = oci_manifest.get("config") if type(oci_manifest) is dict else None
+            if type(config) is not dict or config.get("digest") != config_digest:
+                raise ValueError("OCI config digest mismatch")
+            return {config_digest, manifest_digest}
+    except Exception:  # noqa: BLE001 - archive defects use one closed rejection code
+        raise Reject("LOADED_DIGEST_MISMATCH") from None
 
 
 def served_sha(code, body):
@@ -144,16 +193,20 @@ class Docker:
         rc, _ = self.run(self._argv(*args), 300)
         return rc == 0
 
-    def load(self, tar_path, expected_digest):
+    def load(self, tar_path, expected_digest, expected_tag):
+        allowed_ids = image_refs(tar_path, expected_digest, expected_tag)
         rc, _ = self.run(self._argv("load", "--quiet", "--input", tar_path), 600)
         if rc != 0:
             raise Reject("LOADED_DIGEST_MISMATCH")
-        rc, out = self.run(self._argv("image", "inspect", "--format", "{{json .}}", expected_digest), 30)
+        # Inspect by the archive-pinned tag; Docker 29/containerd may expose the OCI manifest digest as Id.
+        rc, out = self.run(self._argv("image", "inspect", "--format", "{{json .}}", expected_tag), 30)
         try:
             doc = json.loads(out.decode("utf-8"))
         except (UnicodeError, ValueError):
             raise Reject("LOADED_DIGEST_MISMATCH") from None
-        if rc != 0 or type(doc) is not dict or doc.get("Id") != expected_digest:
+        tags = doc.get("RepoTags") if type(doc) is dict else None
+        if (rc != 0 or type(doc) is not dict or doc.get("Id") not in allowed_ids
+                or type(tags) is not list or expected_tag not in tags):
             raise Reject("LOADED_DIGEST_MISMATCH")
         return doc
 
@@ -239,7 +292,8 @@ class Host:
         return ok
 
     def load_image(self, image_tar, decision):
-        cfg = self.d.load(image_tar, decision["web_image_digest"])
+        tag = "pmgm-web:autoweb-" + decision["candidate_sha"]
+        cfg = self.d.load(image_tar, decision["web_image_digest"], tag)
         self.web = WebOnly(self.d, decision["web_image_digest"], decision["rollback_web_image_digest"])
         return cfg
 
