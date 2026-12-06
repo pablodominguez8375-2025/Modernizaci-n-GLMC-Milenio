@@ -40,6 +40,8 @@ public sealed class UserAccountWorkflowTests
         Assert.Equal(mailReady,candidates.RootElement.GetProperty("mailConfigured").GetBoolean());
         Assert.Equal(identityReady&&mailReady,candidates.RootElement.GetProperty("deliveryConfigured").GetBoolean());
         Assert.DoesNotContain("ClientSecret",candidates.RootElement.ToString(),StringComparison.OrdinalIgnoreCase);
+        var eligible=Assert.Single(candidates.RootElement.GetProperty("items").EnumerateArray());
+        Assert.False(eligible.TryGetProperty("rut",out _));
         if(!identityReady||!mailReady)
         {
             var response=await client.PostAsJsonAsync("/api/system/user-accounts",
@@ -65,6 +67,7 @@ public sealed class UserAccountWorkflowTests
         var response=await client.PostAsJsonAsync("/api/system/user-accounts",new {memberId=ids.Member,organizationId=ids.Organization},TestContext.Current.CancellationToken);
         Assert.Equal(mailFails||enableFails?HttpStatusCode.ServiceUnavailable:HttpStatusCode.Created,response.StatusCode);
         Assert.Equal(ids.Email,mail.LastAccount!.Email);Assert.Equal(ids.Member,mail.LastAccount.MemberId);
+        Assert.Equal("12345678-5",mail.LastAccount.LoginIdentifier);
         Assert.Equal(24,mail.Password!.Length);
         var text=await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);Assert.DoesNotContain(mail.Password,text);
         await using var scope=factory.Services.CreateAsyncScope();var db=scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
@@ -73,7 +76,9 @@ public sealed class UserAccountWorkflowTests
         else
         {
             Assert.Equal(ids.Member,Assert.Single(links));Assert.True(identity.Enabled);
-            using var json=JsonDocument.Parse(text);Assert.True(json.RootElement.GetProperty("requiresPasswordChange").GetBoolean());
+            using var json=JsonDocument.Parse(text);
+            Assert.Equal("12345678-5",json.RootElement.GetProperty("loginIdentifier").GetString());
+            Assert.True(json.RootElement.GetProperty("requiresPasswordChange").GetBoolean());
             Assert.True(json.RootElement.GetProperty("initialPasswordEmailSent").GetBoolean());
             var duplicate=await client.PostAsJsonAsync("/api/system/user-accounts",new {memberId=ids.Member,organizationId=ids.Organization},TestContext.Current.CancellationToken);Assert.Equal(HttpStatusCode.Conflict,duplicate.StatusCode);
         }
@@ -889,7 +894,7 @@ public sealed class UserAccountWorkflowTests
     {
         await using var scope=factory.Services.CreateAsyncScope();var db=scope.ServiceProvider.GetRequiredService<PmgmDbContext>();await db.Database.MigrateAsync(TestContext.Current.CancellationToken);
         var org=new Organization{Name=$"Taller cuentas CI {Guid.NewGuid():N}",Type="workshop",Number="CI",City="Santiago",Country="Chile",OrienteCode="santiago"};
-        var person=new Person{FirstNames="Hermano",LastNames="Ficticio",Email=$"cuenta-{Guid.NewGuid():N}@example.invalid"};
+        var person=new Person{FirstNames="Hermano",LastNames="Ficticio",Rut="12.345.678-5",Email=$"cuenta-{Guid.NewGuid():N}@example.invalid"};
         var member=new Member{Person=person,PersonId=person.Id};
         db.AddRange(org,person,member,new Membership{Member=member,MemberId=member.Id,Organization=org,OrganizationId=org.Id,MembershipType="regular",Status="active",StartDate=DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1)},
             new InstitutionalStatusEvent{Member=member,MemberId=member.Id,EventType=status,EffectiveDate=DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1)});
