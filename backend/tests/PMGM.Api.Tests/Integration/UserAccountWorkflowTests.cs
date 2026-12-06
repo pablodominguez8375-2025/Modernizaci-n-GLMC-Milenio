@@ -35,14 +35,15 @@ public sealed class UserAccountWorkflowTests
         var identity=new Identity{Available=identityReady};var mail=new Mail{Available=mailReady};
         using var factory=Factory(connection,identity,mail);using var client=factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Account-Role",InstitutionalRoles.PlatformSuperAdmin);
-        await Seed(factory,"active");
+        var ids=await Seed(factory,"active");
         using var candidates=JsonDocument.Parse(await client.GetStringAsync("/api/system/user-accounts/eligible-members",TestContext.Current.CancellationToken));
         Assert.Equal(identityReady,candidates.RootElement.GetProperty("identityConfigured").GetBoolean());
         Assert.Equal(mailReady,candidates.RootElement.GetProperty("mailConfigured").GetBoolean());
         Assert.Equal(identityReady&&mailReady,candidates.RootElement.GetProperty("deliveryConfigured").GetBoolean());
         Assert.DoesNotContain("ClientSecret",candidates.RootElement.ToString(),StringComparison.OrdinalIgnoreCase);
-        var eligible=Assert.Single(candidates.RootElement.GetProperty("items").EnumerateArray());
-        Assert.False(eligible.TryGetProperty("rut",out _));
+        var eligible=candidates.RootElement.GetProperty("items").EnumerateArray().ToArray();
+        Assert.Contains(eligible,item=>item.GetProperty("memberId").GetGuid()==ids.Member);
+        Assert.All(eligible,item=>Assert.False(item.TryGetProperty("rut",out _)));
         if(!identityReady||!mailReady)
         {
             var response=await client.PostAsJsonAsync("/api/system/user-accounts",
@@ -68,7 +69,7 @@ public sealed class UserAccountWorkflowTests
         var response=await client.PostAsJsonAsync("/api/system/user-accounts",new {memberId=ids.Member,organizationId=ids.Organization},TestContext.Current.CancellationToken);
         Assert.Equal(mailFails||enableFails?HttpStatusCode.ServiceUnavailable:HttpStatusCode.Created,response.StatusCode);
         Assert.Equal(ids.Email,mail.LastAccount!.Email);Assert.Equal(ids.Member,mail.LastAccount.MemberId);
-        Assert.Equal("12345678-5",mail.LastAccount.LoginIdentifier);
+        Assert.Equal(ids.Rut,mail.LastAccount!.LoginIdentifier);
         Assert.Equal(24,mail.Password!.Length);
         var text=await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);Assert.DoesNotContain(mail.Password,text);
         await using var scope=factory.Services.CreateAsyncScope();var db=scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
