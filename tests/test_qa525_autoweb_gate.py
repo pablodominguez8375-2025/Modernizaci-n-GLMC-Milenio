@@ -15,7 +15,7 @@ D = lambda c: "sha256:" + c * 64  # noqa: E731
 SEED = {"sha": "a" * 40, "web_image_digest": D("1"), "api_image_digest": D("2"), "compose_bytes_sha256": D("3"),
         "identity_digest": D("4"), "silo_image_digest": D("5")}
 POLICY = {"seed": {"installed": SEED, "sequence": 9}, "first_sequence": 10, "last_sequence": 12, "max_releases": 3,
-          "policy_generation": 1}
+          "policy_generation": 1, "valid_from": "2026-12-04T00:00:00Z"}
 NOW = dt.datetime(2026, 12, 5, tzinfo=dt.timezone.utc)
 
 
@@ -37,12 +37,13 @@ class Gate(unittest.TestCase):
 
     KEY = "ssh-ed25519 " + "A" * 68 + " sponsor"
 
-    def decide(self, verify=None, lineage=None, result="auto-web", previous=(), key=KEY):
+    def decide(self, verify=None, lineage=None, result="auto-web", previous=(), key=KEY, rebases=(), tree=None):
         anchor = tempfile.mkdtemp()
         self.addCleanup(__import__("shutil").rmtree, anchor)
         return G.decide(self.repo, "b" * 40, list(previous), now=NOW, verify=verify or (lambda *a, **k: POLICY),
                         lineage=lineage or self.lin(), classify=lambda f, complete, total: {"result": result},
-                        signer_pubkey=key, workdir=anchor)
+                        signer_pubkey=key, workdir=anchor, rebases=list(rebases),
+                        web_tree=tree or (lambda repo, sha: "tree-" + sha))
 
     def test_no_policy_yet_publishes_nothing(self):
         self.assertEqual(self.decide(), {"publish": False, "reason": "POLICY_ABSENT"})
@@ -67,7 +68,21 @@ class Gate(unittest.TestCase):
         self.assertEqual(self.decide(lineage=boom)["reason"], "LINEAGE_UNAVAILABLE")
         bad_prev = [{"policy_sha256": __import__("hashlib").sha256(b"x").hexdigest(),
                      "envelope": {"sequence": 11, "installed": SEED, "candidate": {}}}]
-        self.assertEqual(self.decide(previous=bad_prev)["reason"], "CHAIN_BROKEN")
+        self.assertEqual(self.decide(previous=bad_prev)["reason"], "CHAIN_PREVIOUS_INVALID")
+        self.assertEqual(self.decide(tree=lambda repo, sha: "same")["reason"], "NO_WEB_CHANGE")
+
+    def test_manual_update_moves_the_anchor(self):
+        self.policy_files()
+        reb = {"at": "2026-12-05T00:00:00Z", "rebase": {"sha": "c" * 40, "api_image_digest": D("8"),
+                                                        "web_image_digest": D("9")}}
+        seen = {}
+
+        def lin(repo, a, b):
+            seen["base"] = a
+            return {"merge_base": a, "ahead_by": 1, "changed_files": [], "changed_files_complete": True,
+                    "total_changed_files": 0}
+        out = self.decide(lineage=lin, rebases=[reb])
+        self.assertEqual((out["publish"], out["installed"]["sha"], seen["base"]), (True, "c" * 40, "c" * 40))
 
 
     def test_trust_anchor_comes_only_from_the_repo_variable(self):

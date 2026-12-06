@@ -217,6 +217,7 @@ class Host:
     def expect(self, policy):
         if self._expect is None:
             api, installed = self.measure()
+            installed = self._anchor_of(installed)
             last = self.store.last_applied_sequence()
             if last is None:  # first release under this policy: the Sponsor-signed seed (#1010 7431944593)
                 last = policy["seed"]["sequence"]
@@ -245,6 +246,25 @@ class Host:
 
     def spend(self, decision):
         self.store.write_intent(decision["release_id"], decision["sequence"])
+        note = getattr(self.store, "note_applied", None)
+        if note is not None:  # v1.4: remember which anchor this candidate was cumulative from
+            note({"anchor": dict(self._expect["installed"]), "candidate_sha": decision["candidate_sha"],
+                  "web_image_digest": decision["web_image_digest"]})
+
+    def _anchor_of(self, measured):
+        """Contract v1.4: releases are cumulative from an anchor.  If the host runs the candidate of a release IT
+        applied (root-only store record) and nothing else changed, the next envelope is checked against that release's
+        anchor; anything else is checked against the live measurement."""
+        read = getattr(self.store, "applied_note", None)
+        note = read() if read is not None else None
+        if (type(note) is dict and type(note.get("anchor")) is dict
+                and note.get("candidate_sha") == measured["sha"]
+                and note.get("web_image_digest") == measured["web_image_digest"]
+                and all(note["anchor"].get(k) == measured[k] for k in
+                        ("api_image_digest", "compose_bytes_sha256", "identity_digest", "silo_image_digest"))
+                and set(note["anchor"]) == set(measured)):
+            return dict(note["anchor"])
+        return measured
 
     def mark(self, phase):
         self.store.mark(phase)

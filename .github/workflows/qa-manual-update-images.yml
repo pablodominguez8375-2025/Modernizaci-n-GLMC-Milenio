@@ -50,18 +50,29 @@ jobs:
           for svc in api web; do
             docker save "pmgm-$svc:manual-$GITHUB_SHA" | gzip -n -6 > "$out/$svc-image.tar.gz"
           done
+          # Keycloak login theme (bind-mounted read-only into Keycloak on glmdch): deterministic tar of the repo tree.
+          tar --sort=name --mtime='2000-01-01 00:00Z' --owner=0 --group=0 --numeric-owner --mode='u=rwX,go=rX' \
+            -C infrastructure/keycloak/themes -cf - glmch | gzip -n -6 > "$out/keycloak-theme.tar.gz"
           python3 -I - "$out" "$GITHUB_SHA" <<'PY'
-          import hashlib, json, subprocess, sys
+          import hashlib, json, subprocess, sys, tarfile
           out, sha = sys.argv[1], sys.argv[2]
-          m = {"schema": "pmgm-qa525-manual-update-v1", "sha": sha}
+          m = {"schema": "pmgm-qa525-manual-update-v2", "sha": sha}
+          rebase = {"sha": sha}
           for svc in ("api", "web"):
               f = "%s-image.tar.gz" % svc
               h = hashlib.sha256(open("%s/%s" % (out, f), "rb").read()).hexdigest()
               iid = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}",
                                              "pmgm-%s:manual-%s" % (svc, sha)]).decode().strip()
               m[svc] = {"file": f, "sha256": h, "image_id": iid}
+              with tarfile.open("%s/%s" % (out, f), "r:gz") as tf:  # the id glmdch (containerd store) will report
+                  mans = json.loads(tf.extractfile("index.json").read())["manifests"]
+              assert len(mans) == 1
+              rebase[svc + "_image_digest"] = mans[0]["digest"]
+          m["theme"] = {"file": "keycloak-theme.tar.gz",
+                        "sha256": hashlib.sha256(open(out + "/keycloak-theme.tar.gz", "rb").read()).hexdigest()}
           raw = json.dumps(m, sort_keys=True, separators=(",", ":")) + "\n"
           open(out + "/manifest.json", "w").write(raw)
+          open(out + "/rebase.json", "w").write(json.dumps(rebase, sort_keys=True, separators=(",", ":")))
           print("QA525_MANUAL_MANIFEST_SHA256=" + hashlib.sha256(raw.encode()).hexdigest())
           PY
           { echo '```'; echo "sha=$GITHUB_SHA"; echo "manifest_sha256=$(sha256sum "$out/manifest.json" | cut -c1-64)"; cat "$out/manifest.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -90,6 +101,8 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/out"
           ms=$(sha256sum manifest.json | cut -c1-64)
+          # qa525_rebase: the auto-web anchor once this update is installed (contract v1.4, host-form image ids).
+          printf 'manifest_sha256=%s\nqa525_rebase=%s\n' "$ms" "$(cat rebase.json)" > notes.txt
           gh release create "qa-manual-$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "QA525 manual update ${GITHUB_SHA:0:12}" --notes "manifest_sha256=$ms" \
-            manifest.json api-image.tar.gz web-image.tar.gz
+            --title "QA525 manual update ${GITHUB_SHA:0:12}" --notes-file notes.txt \
+            manifest.json api-image.tar.gz web-image.tar.gz keycloak-theme.tar.gz

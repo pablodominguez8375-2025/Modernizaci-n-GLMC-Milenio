@@ -295,11 +295,13 @@ class AutoWebEnvelopeTests(unittest.TestCase):
             check(make(times=("2026-11-14T11:00:00Z", "2026-11-14T11:30:00Z", "2026-11-15T11:30:00Z")),
                   now=dt.datetime(2026, 11, 15, 11, 0, 0, tzinfo=dt.timezone.utc) + dt.timedelta(days=7))
 
-    def test_sequence_must_be_exactly_next(self):
+    def test_sequence_may_skip_but_never_replay(self):
+        """v1.4: cumulative releases; a release never relayed leaves a gap (no ENVELOPE_SEQUENCE_GAP)."""
         for seq in (13, 14):
             with self.subTest(seq=seq):
-                with self.assertRaisesRegex(E.Stop, "ENVELOPE_SEQUENCE_GAP"):
-                    check(make(seq=seq))
+                self.assertEqual(check(make(seq=seq))["sequence"], seq)
+        with self.assertRaisesRegex(E.Stop, "ENVELOPE_SEQUENCE_REPLAY"):
+            check(make(seq=11))
 
     def test_bool_is_not_int(self):
         with self.assertRaisesRegex(E.Stop, "ENVELOPE_SEQUENCE_INVALID"):
@@ -349,7 +351,7 @@ class AutoWebSimulatorF1Tests(unittest.TestCase):
 
     def test_06_sequence_replay_gap_or_outside_policy_reject(self):
         self.assertOutcome(self.run_case(make(seq=11)), "reject", "SEQUENCE_REPLAY")
-        self.assertOutcome(self.run_case(make(seq=13)), "reject", "SEQUENCE_GAP")
+        self.assertOutcome(self.run_case(make(seq=13)), "auto-web", "ACTIVE", spent=True, state="IDLE")
         self.assertOutcome(self.run_case(make(seq=15), expect={"last_applied_sequence": 14}), "reject",
                            "OUTSIDE_POLICY")
 
@@ -417,7 +419,7 @@ class AutoWebSimulatorF1Tests(unittest.TestCase):
         quiet = [self.run_case(make([F("backend/src/Program.cs")])), self.run_case(make(seq=11)),
                  self.run_case(lock_busy=True), self.run_case(state="BLOCKED"),
                  self.run_case(network_drop=True), self.run_case(invariants_pre_ok=False),
-                 self.run_case(loaded_digest_ok=False), self.run_case(make(seq=13)),
+                 self.run_case(loaded_digest_ok=False), self.run_case(make(seq=15), expect={"last_applied_sequence": 14}),
                  self.run_case(image_config=image_config(Cmd=["sh"]))]
         self.assertFalse(any(o["spent"] for o in quiet))
 

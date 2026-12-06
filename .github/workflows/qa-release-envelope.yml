@@ -54,6 +54,21 @@ jobs:
           with open(sys.argv[2], "w", encoding="utf-8") as fh:
               json.dump(out, fh)
           PY
+          # Contract v1.4 anchors: manual updates (qa-manual-<sha>) carry `qa525_rebase={...}` in their body.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.tag_name | startswith("qa-manual-")) | {at: .created_at, body: .body} | tojson' > "$RUNNER_TEMP/manual.jsonl"
+          python3 -I - "$RUNNER_TEMP/manual.jsonl" "$RUNNER_TEMP/rebases.json" <<'PY'
+          import json, re, sys
+          out = []
+          with open(sys.argv[1], encoding="utf-8") as fh:
+              for line in fh:
+                  rec = json.loads(json.loads(line))
+                  m = re.search(r"^qa525_rebase=(\{.*\})$", rec.get("body") or "", re.M)
+                  if m:
+                      out.append({"at": rec["at"], "rebase": json.loads(m.group(1))})
+          with open(sys.argv[2], "w", encoding="utf-8") as fh:
+              json.dump(out, fh)
+          PY
       - name: Decide (signed policy + chain + classifier)
         id: decide
         env:
@@ -62,7 +77,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/anchor"
-          python3 -I scripts/qa/qa525-autoweb-gate.py . "$GITHUB_SHA" "$RUNNER_TEMP/previous.json" "$RUNNER_TEMP/anchor" > "$RUNNER_TEMP/gate.json"
+          python3 -I scripts/qa/qa525-autoweb-gate.py . "$GITHUB_SHA" "$RUNNER_TEMP/previous.json" "$RUNNER_TEMP/anchor" "$RUNNER_TEMP/rebases.json" > "$RUNNER_TEMP/gate.json"
           python3 -I - "$RUNNER_TEMP/gate.json" "$GITHUB_OUTPUT" <<'PY'
           import json, sys
           g = json.load(open(sys.argv[1]))

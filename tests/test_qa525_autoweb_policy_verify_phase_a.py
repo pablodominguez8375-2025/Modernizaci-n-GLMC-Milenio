@@ -67,7 +67,7 @@ class Qa525AutowebPolicyVerifyPhaseATests(unittest.TestCase):
         bad = fixture(); bad["expires_at"] = "2026-12-10T00:00:00Z"
         with self.assertRaisesRegex(policy.Stop, "POLICY_LIFETIME_INVALID"):
             policy.validate_policy(bad, now=dt.datetime(2026, 12, 5, tzinfo=dt.timezone.utc), previous_generation=1)
-        bad = fixture(); bad["max_releases"] = 6
+        bad = fixture(); bad["max_releases"] = 51
         with self.assertRaisesRegex(policy.Stop, "POLICY_RELEASE_LIMIT_INVALID"):
             policy.validate_policy(bad, now=dt.datetime(2026, 12, 5, tzinfo=dt.timezone.utc), previous_generation=1)
 

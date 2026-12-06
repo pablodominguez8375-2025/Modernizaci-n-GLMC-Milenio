@@ -8,8 +8,11 @@ Decides, BEFORE anything is built, signed or published, whether the dev push is 
      the trust anchor; any `allowed_signers` file in the checkout is ignored (#1105 review 7438710838).
      The host additionally verifies the policy against its own root-installed signer: the producer is never the
      only anchor;
-  2. `installed`/`sequence` come from the policy seed + the chain of this policy's releases (qa525-autoweb-chain);
-  3. the reviewed classifier on installed.sha..HEAD says `auto-web`.
+  2. `installed`/`sequence` come from the last anchor (policy seed or a newer manual update) and the releases of this
+     policy (qa525-autoweb-chain, contract v1.4: cumulative releases);
+  3. the web tree (frontend/) changed since the newest release under that anchor (else NO_WEB_CHANGE: pushes that
+     only touch docs/tests/scripts do not burn release numbers);
+  4. the reviewed classifier on anchor..HEAD says `auto-web`.
 Output (stdout, one JSON line) is consumed by the workflow:
   {"publish": false, "reason": "<CODE>"}                                      -> nothing else runs
   {"publish": true, "installed": {...}, "sequence": N, "policy_sha256": "<hex>"} -> unprivileged build continues
@@ -35,7 +38,17 @@ def _load(name):
     return mod
 
 
-def decide(repo, candidate_sha, previous, *, now, signer_pubkey, workdir, verify=None, lineage=None, classify=None):
+def _web_tree(repo, sha):
+    import subprocess
+    out = subprocess.run(["git", "-C", str(repo), "rev-parse", "--verify", "--quiet", sha + ":frontend"],
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False, timeout=60)
+    if out.returncode != 0:
+        raise ValueError("no tree")
+    return out.stdout.strip()
+
+
+def decide(repo, candidate_sha, previous, *, now, signer_pubkey, workdir, verify=None, lineage=None, classify=None,
+           rebases=(), web_tree=None):
     pdir = Path(repo) / "ops" / "qa525" / "autoweb"
     paths = [pdir / "policy.json", pdir / "policy.json.sig"]
     if not all(p.is_file() for p in paths):
@@ -55,11 +68,18 @@ def decide(repo, candidate_sha, previous, *, now, signer_pubkey, workdir, verify
     psha = hashlib.sha256(raw).hexdigest()
     chain = _load("qa525-autoweb-chain")
     try:
-        nxt = chain.resolve(policy, previous, psha)
+        nxt = chain.resolve(policy, previous, psha, rebases)
     except chain.Fail as exc:
         return {"publish": False, "reason": str(exc)}
     if nxt["installed"]["sha"] == candidate_sha:
         return {"publish": False, "reason": "CANDIDATE_IS_INSTALLED"}
+    try:
+        tree = web_tree or _web_tree
+        unchanged = tree(repo, nxt["since"]) == tree(repo, candidate_sha)
+    except Exception:  # noqa: BLE001 - never publish on doubt
+        return {"publish": False, "reason": "LINEAGE_UNAVAILABLE"}
+    if unchanged:
+        return {"publish": False, "reason": "NO_WEB_CHANGE"}
     if lineage is None or classify is None:
         ci = _load("qa525-vnext-release-envelope-ci")
         lineage, classify = ci.lineage, ci.CLASSIFIER.classify
@@ -77,15 +97,21 @@ def decide(repo, candidate_sha, previous, *, now, signer_pubkey, workdir, verify
 
 
 def main(argv):
-    """gate.py REPO CANDIDATE_SHA PREVIOUS_JSON WORKDIR; env QA525_AUTOWEB_SIGNER_PUBKEY = repo variable."""
+    """gate.py REPO CANDIDATE_SHA PREVIOUS_JSON WORKDIR [REBASES_JSON]; env QA525_AUTOWEB_SIGNER_PUBKEY = repo var."""
     try:
-        repo, cand, prev_path, workdir = argv
+        repo, cand, prev_path, workdir = argv[:4]
+        if len(argv) not in (4, 5):
+            raise ValueError("args")
         with open(prev_path, "rb") as fh:
             previous = json.loads(fh.read())
+        rebases = []
+        if len(argv) == 5:
+            with open(argv[4], "rb") as fh:
+                rebases = json.loads(fh.read())
         if os.path.realpath(workdir).startswith(os.path.realpath(repo) + os.sep):
             raise ValueError("workdir inside the evaluated tree")
         out = decide(repo, cand, previous, now=dt.datetime.now(dt.timezone.utc),
-                     signer_pubkey=os.environ.get("QA525_AUTOWEB_SIGNER_PUBKEY"), workdir=workdir)
+                     signer_pubkey=os.environ.get("QA525_AUTOWEB_SIGNER_PUBKEY"), workdir=workdir, rebases=rebases)
     except Exception:  # noqa: BLE001
         out = {"publish": False, "reason": "GATE_INPUT_INVALID"}
     sys.stdout.write(json.dumps(out, sort_keys=True, separators=(",", ":")) + "\n")

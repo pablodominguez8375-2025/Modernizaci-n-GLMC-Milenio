@@ -29,8 +29,8 @@ COMPOSE_SHA = "sha256:" + __import__("hashlib").sha256(b"compose").hexdigest()
 INSTALLED = dict(T.INSTALLED, compose_bytes_sha256=COMPOSE_SHA)  # what the simulated host really measures
 
 
-def make(files=None):
-    return T.make(files or T.UI, installed=INSTALLED)
+def make(files=None, **kw):
+    return T.make(files or T.UI, installed=INSTALLED, **kw)
 
 
 class World:
@@ -42,6 +42,7 @@ class World:
                   "silo": {"cid": "6" * 64, "image": T.INSTALLED["silo_image_digest"], "sha": None},
                   "web": {"cid": "2" * 64, "image": T.INSTALLED["web_image_digest"], "sha": T.INST}}
         self.web_ok, self.rollback_ok, self.argv, self.n = web_ok, rollback_ok, [], 9  # new cids a..f
+        self.target = T.D("8")
         self.images = {}
         self.override = None
 
@@ -63,17 +64,17 @@ class World:
                   "ip": "10.0.0.%d" % (2 if svc == "api" else 3)}
             return 0, json.dumps(st).encode()
         if a[1] == "load":
-            self.images[T.D("8")] = T.image_config()
+            self.images[self.target] = dict(T.image_config(), Id=self.target)
             return 0, b""
         if a[1:3] == ["image", "inspect"]:
             return (0, json.dumps(self.images[a[-1]]).encode()) if a[-1] in self.images else (1, b"")
         if a[1] == "compose":
             assert a[-1] == "web" and "--no-deps" in a and "--pull" in a and "never" in a, a
             image = self.override
-            ok = self.web_ok if image == T.D("8") else self.rollback_ok
+            ok = self.web_ok if image == self.target else self.rollback_ok
             self.n += 1
             self.c["web"] = {"cid": ("%x" % self.n) * 64, "image": image,
-                             "sha": (T.CAND if image == T.D("8") else T.INST) if ok else None}
+                             "sha": (T.CAND if image == self.target else T.INST) if ok else None}
             return 0, b""
         raise AssertionError(a)
 
@@ -108,6 +109,14 @@ class Store:
 
     def write_intent(self, release_id, seq):
         self.intents.append((release_id, seq))
+
+    note = None
+
+    def note_applied(self, note):
+        self.note = note
+
+    def applied_note(self):
+        return self.note
 
     def mark(self, phase):
         self.marks.append(phase)
@@ -187,6 +196,28 @@ class EndToEnd(unittest.TestCase):
     def test_failed_rollback_is_critical(self):
         out, _ = self.tick(World(web_ok=False, rollback_ok=False))
         self.assertEqual((out["code"], out["critical"]), ("ROLLBACK_FAILED", True))
+
+    def test_v14_second_cumulative_release_is_checked_against_the_anchor(self):
+        """After applying release 12 (anchor -> CAND), release 14 from the SAME anchor applies on top (gap allowed)."""
+        w = World()
+        out, store = self.tick(w)
+        self.assertEqual(out["code"], "ACTIVE")
+        self.assertEqual(store.note["anchor"]["sha"], T.INSTALLED["sha"])
+        store.last = 12
+        raw = make(seq=14, cand={"web_image_digest": T.D("9")})
+        w.target = T.D("9")
+        self.assertNotEqual(w.c["web"]["image"], T.INSTALLED["web_image_digest"])  # host is on CAND, not the anchor
+        out, _ = self.tick(w, store, raw)
+        self.assertEqual((out["outcome"], out["code"]), ("auto-web", "ACTIVE"), out)
+        self.assertEqual(w.c["web"]["image"], T.D("9"))
+
+    def test_v14_note_is_ignored_when_the_host_moved_elsewhere(self):
+        w = World()
+        store = Store()
+        store.note = {"anchor": dict(T.INSTALLED, sha="9" * 40), "candidate_sha": "8" * 40,
+                      "web_image_digest": T.D("7")}
+        out, _ = self.tick(w, store)
+        self.assertEqual(out["code"], "ACTIVE")  # measured state used as-is
 
     def test_manual_release_touches_nothing(self):
         w = World()
