@@ -13,13 +13,15 @@ const gradeOptions: Array<{ value: CalendarGrade; label: string }> = [
 
 
 /** Cargado de forma diferida. El servidor decide quién puede publicar y quién recibe el aviso por grado. */
-export default function PublishActivityPanel({ calendarApi, organizations, onPublished }: { calendarApi: CalendarApiClient; organizations: Option[]; onPublished: (result: PublishActivityResult) => void }) {
+export default function PublishActivityPanel({ calendarApi, organizations, allowOrder = true, allowLodges = true, onPublished }: { calendarApi: CalendarApiClient; organizations: Option[]; allowOrder?: boolean; allowLodges?: boolean; onPublished: (result: PublishActivityResult) => void }) {
+  // Comunicaciones publica solo para la Obediencia; la Secretaría de Taller solo para su Taller (el servidor lo vuelve a exigir).
+  const lodgeOptions = allowLodges ? organizations : []
   const [title, setTitle] = useState('')
   const [date, setDate] = useState('')
   const [start, setStart] = useState('19:00')
   const [end, setEnd] = useState('21:00')
   const [place, setPlace] = useState('')
-  const [scope, setScope] = useState('')
+  const [scope, setScope] = useState(allowOrder ? '' : (lodgeOptions[0]?.id ?? ''))
   const [grade, setGrade] = useState<CalendarGrade>('all')
   const [notify, setNotify] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -63,7 +65,7 @@ export default function PublishActivityPanel({ calendarApi, organizations, onPub
       <label><span>Desde</span><input type="time" value={start} onChange={event => setStart(event.target.value)} required /></label>
       <label><span>Hasta</span><input type="time" value={end} onChange={event => setEnd(event.target.value)} required /></label>
       <label><span>Lugar (opcional)</span><input value={place} maxLength={200} onChange={event => setPlace(event.target.value)} /></label>
-      <label><span>Para</span><select value={scope} onChange={event => setScope(event.target.value)}><option value="">Toda la Obediencia</option>{organizations.map(org => <option key={org.id} value={org.id}>{org.label}</option>)}</select></label>
+      <label><span>Para</span><select value={scope} onChange={event => setScope(event.target.value)}>{allowOrder && <option value="">Toda la Obediencia</option>}{lodgeOptions.map(org => <option key={org.id} value={org.id}>{org.label}</option>)}</select></label>
       <label><span>Grado</span><select value={grade} onChange={event => setGrade(event.target.value as CalendarGrade)}>{gradeOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
     </div>
     <label className="publish-activity-notify"><input type="checkbox" checked={notify} onChange={event => setNotify(event.target.checked)} /> Avisar a los hermanos que pueden ver esta actividad según su grado</label>
