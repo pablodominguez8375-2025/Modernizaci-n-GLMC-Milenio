@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { describe,it,expect } from 'vitest'
 
-const scriptUrl = new URL('../../../../infrastructure/keycloak/themes/glmch/login/resources/js/login-rut.js', import.meta.url)
+const scriptUrl = new URL('../../../infrastructure/keycloak/themes/glmch/login/resources/js/login-rut.js', import.meta.url)
 const script = readFileSync(scriptUrl, 'utf8')
 const context:Record<string,unknown> = {}
 runInNewContext(script, context)
