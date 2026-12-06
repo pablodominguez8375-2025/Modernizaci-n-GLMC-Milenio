@@ -1,0 +1,2 @@
+Cambiar este archivo en dev recalcula los pines de la política auto-web (bases node/nginx pueden moverse). #1010
+2026-12-06 política g2 (clasificador F5)

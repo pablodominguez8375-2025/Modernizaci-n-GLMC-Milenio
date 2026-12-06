@@ -7,7 +7,12 @@ on:
   # workflow_dispatch needs the file on the default branch; the push trigger runs it once when it lands in dev.
   push:
     branches: [dev]
-    paths: [.github/workflows/qa-autoweb-policy-calibrate.yml]
+    paths:
+      - .github/workflows/qa-autoweb-policy-calibrate.yml
+      - scripts/qa/qa525-vnext-release-classifier.py
+      - ops/qa525/autoweb/web-build-args.json
+      - ops/qa525/autoweb/calibrate-request.txt
+      - frontend/Dockerfile
   workflow_dispatch: {}
 
 permissions:
