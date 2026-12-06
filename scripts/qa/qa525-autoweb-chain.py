@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""QA525 auto-web producer chain resolver (#1010 7431944593, decision A).  PURE: no network, no git, no signing.
+"""QA525 auto-web producer chain resolver (#1010).  PURE: no network, no git, no signing.
 
-The CI producer must never guess the host state.  It derives the envelope's `installed` and `sequence` from:
-  * the Sponsor-signed policy published in the repo (ops/qa525/autoweb/policy.json; its signature is verified by the
-    workflow before calling this), whose `seed` was measured read-only on the host before signing;
-  * the auto-web releases ALREADY published under this same policy (tag `qa-autoweb-<sha>`, their envelopes).
-Rule: installed = candidate state of the newest release of this policy (web image digest + sha of that candidate,
-api/compose/identity/silo carried from the seed: auto-web never changes them), or the seed if none; sequence = its
-sequence + 1, inside [first_sequence, last_sequence] and within max_releases.  Anything inconsistent => Fail (the
-workflow then publishes nothing).  A manual change on the host makes the host reject the next envelope as
-INSTALLED_DRIFT; the remedy is a new policy with a new seed.
+Contract v1.4 (Sponsor 2026-12-06, "re-semilla automática"): releases are CUMULATIVE from the last ANCHOR.
+  * anchor = the Sponsor-signed policy `seed` (measured read-only on the host before signing), or a newer manual
+    update: a `qa-manual-<sha>` release published after the policy's `valid_from` whose body carries
+    `qa525_rebase={"sha","api_image_digest","web_image_digest"}` (host-form image ids).  A manual update never changes
+    compose, identity or silo, so those are carried from the seed.  The Sponsor's "Autorizo" of each manual update is
+    what moves the anchor: no new signature is needed.
+  * installed (in the envelope) = the anchor; the classifier judges anchor..candidate.  The host accepts it when it is
+    on the anchor or on a release it applied under that anchor (subset argument: anchor..X web-only and
+    anchor..candidate web-only imply X..candidate web-only).
+  * sequence = 1 + the highest sequence published under THIS policy (or the seed's), within [first, last] and
+    max_releases; releases never relayed leave gaps (the host only rejects replays).
+Anything inconsistent => Fail (the workflow then publishes nothing).
 """
 import json
 import re
@@ -35,42 +38,58 @@ def _installed(value):
     return dict(value)
 
 
-def resolve(policy, previous, policy_sha256):
-    """policy: verified policy dict with `seed`; previous: [{"policy_sha256": <release body stamp>, "envelope": {...}}]
-    for the published `qa-autoweb-*` releases (any order).  Only releases stamped with THIS policy form the chain
-    (the envelope schema is unchanged; the workflow writes `policy_sha256=<hex>` in the release body)."""
+def _when(text):
+    if type(text) is not str or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", text):
+        raise Fail("CHAIN_TIME_INVALID")
+    return text  # fixed-width UTC Z strings order lexicographically
+
+
+def resolve(policy, previous, policy_sha256, rebases=()):
+    """policy: verified policy dict with `seed`; previous: [{"policy_sha256", "envelope", ["at"]}] for the published
+    `qa-autoweb-*` releases; rebases: [{"at": <UTC Z>, "rebase": {"sha","api_image_digest","web_image_digest"}}] from
+    the `qa-manual-*` release bodies.  Returns {"installed", "sequence", "since"} where `since` is the sha whose web
+    tree the candidate must differ from (newest release candidate under the anchor, else the anchor)."""
     seed = policy.get("seed") if type(policy) is dict else None
     if type(seed) is not dict or set(seed) != {"installed", "sequence"} or type(seed["sequence"]) is not int:
         raise Fail("CHAIN_SEED_INVALID")
-    base = _installed(seed["installed"])
+    anchor = _installed(seed["installed"])
     first, last, cap = policy["first_sequence"], policy["last_sequence"], policy["max_releases"]
     if not first - 1 <= seed["sequence"] < last:
         raise Fail("CHAIN_SEED_SEQUENCE_OUTSIDE_POLICY")
+    anchor_at = _when(policy.get("valid_from"))
+    for item in sorted(rebases, key=lambda r: _when(r.get("at") if type(r) is dict else None)):
+        reb = item.get("rebase")
+        if type(reb) is not dict or set(reb) != {"sha", "api_image_digest", "web_image_digest"}:
+            raise Fail("CHAIN_REBASE_INVALID")
+        if item["at"] <= anchor_at:
+            continue  # manual updates older than the policy are already inside its signed seed
+        anchor, anchor_at = _installed(dict(anchor, **reb)), item["at"]
     mine = []
     for item in previous:
         if type(item) is not dict or type(item.get("envelope")) is not dict:
             raise Fail("CHAIN_PREVIOUS_INVALID")
         if item.get("policy_sha256") == policy_sha256:
-            mine.append(item["envelope"])
-    mine.sort(key=lambda e: e["sequence"])
-    installed, sequence = base, seed["sequence"]
-    for env in mine:  # must be an unbroken chain starting at the seed
-        if env["sequence"] != sequence + 1 or _installed(env["installed"]) != installed:
+            mine.append(item)
+    top, since = seed["sequence"], anchor["sha"]
+    for item in sorted(mine, key=lambda i: i["envelope"].get("sequence") if type(i["envelope"].get("sequence")) is
+                       int else -1):
+        env = item["envelope"]
+        if type(env.get("sequence")) is not int or env["sequence"] <= top:
             raise Fail("CHAIN_BROKEN")
-        cand = env["candidate"]
-        if not SHA40.fullmatch(cand.get("sha", "")) or not DIGEST.fullmatch(cand.get("web_image_digest", "")):
+        cand = env.get("candidate") or {}
+        if not SHA40.fullmatch(cand.get("sha", "") if type(cand.get("sha")) is str else ""):
             raise Fail("CHAIN_PREVIOUS_INVALID")
-        installed = dict(installed, sha=cand["sha"], web_image_digest=cand["web_image_digest"])
-        sequence = env["sequence"]
-    nxt = sequence + 1
+        top = env["sequence"]
+        if _installed(env.get("installed")) == anchor:
+            since = cand["sha"]
+    nxt = top + 1
     if not first <= nxt <= last or len(mine) + 1 > cap:
         raise Fail("CHAIN_POLICY_EXHAUSTED")  # the Sponsor renews the policy; nothing is published
-    return {"installed": installed, "sequence": nxt}
+    return {"installed": anchor, "sequence": nxt, "since": since}
 
 
 def main(argv):
-    """`chain.py POLICY_JSON POLICY_SHA256 [PREVIOUS_JSON]` -> prints {"installed":...,"sequence":N}.
-    PREVIOUS_JSON = list of {"policy_sha256", "envelope"} collected by the workflow from the published releases."""
+    """`chain.py POLICY_JSON POLICY_SHA256 [PREVIOUS_JSON]` -> prints {"installed":...,"sequence":N,"since":sha}."""
     try:
         if len(argv) < 2 or not re.fullmatch(r"[0-9a-f]{64}", argv[1]):
             raise Fail("CHAIN_ARGS_INVALID")

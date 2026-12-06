@@ -62,7 +62,7 @@ def validate_policy(policy, *, now, previous_generation):
         raise Stop("POLICY_INTEGER_INVALID")
     if policy["policy_generation"] <= previous_generation or policy["policy_generation"] < 1:
         raise Stop("POLICY_GENERATION_NOT_MONOTONIC")
-    if not 1 <= policy["max_releases"] <= 5:
+    if not 1 <= policy["max_releases"] <= 50:  # v1.4: cumulative releases, one per web-changing dev push
         raise Stop("POLICY_RELEASE_LIMIT_INVALID")
     if (policy["first_sequence"] < 1 or policy["last_sequence"] < policy["first_sequence"]
             or policy["last_sequence"] - policy["first_sequence"] + 1 > policy["max_releases"]):

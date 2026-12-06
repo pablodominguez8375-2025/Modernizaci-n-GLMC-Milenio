@@ -34,8 +34,20 @@ def archive(svc, config=None, tag=None):
             info.size = len(data)
             tf.addfile(info, io.BytesIO(data))
     return buf.getvalue()
-OLD_IMG = {"api": "sha256:" + "3" * 64, "web": "sha256:" + "4" * 64, "db": "sha256:" + "5" * 64}
-CIDS = {"api": "a1" * 32, "web": "b2" * 32, "db": "c3" * 32}
+OLD_IMG = {"api": "sha256:" + "3" * 64, "web": "sha256:" + "4" * 64, "db": "sha256:" + "5" * 64,
+           "kc": "sha256:" + "8" * 64}
+CIDS = {"api": "a1" * 32, "web": "b2" * 32, "db": "c3" * 32, "kc": "d4" * 32}
+
+
+def theme_tar(text):
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        for name, data in (("glmch/login/theme.properties", b"parent=keycloak\n"),
+                           ("glmch/login/messages/messages_es.properties", text.encode())):
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tf.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
 SECRET = "s3cret-migrator"
 
 
@@ -48,6 +60,10 @@ class World:
         Path(self.files[0]).write_text("{}")
         self.served = OLD
         self.t = 0
+        self.theme_dir, self.restarts = os.path.join(tmp, "opt", "theme", "glmch"), 0
+        os.makedirs(os.path.join(self.theme_dir, "login", "messages"), exist_ok=True)
+        Path(self.theme_dir, "login", "theme.properties").write_text("parent=keycloak\n")
+        Path(self.theme_dir, "login", "messages", "messages_es.properties").write_text("old")
 
     def run(self, argv, timeout, stdin=None, stdout=None, env=None):
         self.calls.append(argv)
@@ -67,8 +83,12 @@ class World:
                               "Labels": {"com.docker.compose.project.config_files": ",".join(self.files),
                                          "com.docker.compose.project.working_dir": self.tmp,
                                          "com.docker.compose.project.environment_file": ""}},
-                   "NetworkSettings": {"Networks": {"net": {"IPAddress": "10.0.0.%d" % (len(svc))}}}}
+                   "NetworkSettings": {"Networks": {"net": {"IPAddress": "10.0.0.%d" % (len(svc))}}},
+                   "Mounts": [{"Source": self.theme_dir, "Destination": M.THEME_DEST}] if svc == "kc" else []}
             return 0, json.dumps(doc).encode()
+        if a[0] == "restart":
+            self.restarts += 1
+            return 0, b""
         if a[0] == "load":
             self.loaded.add(a[-1])
             return 0, b""
@@ -113,6 +133,42 @@ class World:
 
 
 class ManualUpdateTests(unittest.TestCase):
+    def manifest_v2(self, text):
+        data = theme_tar(text)
+        Path(self.src, "keycloak-theme.tar.gz").write_bytes(data)
+        man = json.loads(Path(self.src, "manifest.json").read_text())
+        man.update(schema=M.SCHEMA_V2, theme={"file": "keycloak-theme.tar.gz", "sha256": hashlib.sha256(data).hexdigest()})
+        raw = (json.dumps(man, sort_keys=True, separators=(",", ":")) + "\n").encode()
+        Path(self.src, "manifest.json").write_bytes(raw)
+        self.msha = hashlib.sha256(raw).hexdigest()
+
+    def test_theme_changed_is_swapped_and_keycloak_restarted(self):
+        self.manifest_v2("rut-login")
+        w = World(self.td.name)
+        with mock.patch.object(M, "THEME_HOST_PREFIX", self.td.name):
+            r = self.go(w)
+        self.assertEqual((r["result"], r["theme"], w.restarts), ("PASS", "UPDATED", 1))
+        self.assertEqual(Path(w.theme_dir, "login", "messages", "messages_es.properties").read_text(), "rut-login")
+        self.assertTrue([d for d in os.listdir(os.path.dirname(w.theme_dir)) if ".superseded-" in d])
+
+    def test_theme_unchanged_does_not_restart_keycloak(self):
+        self.manifest_v2("old")
+        w = World(self.td.name)
+        with mock.patch.object(M, "THEME_HOST_PREFIX", self.td.name):
+            r = self.go(w)
+        self.assertEqual((r["theme"], w.restarts), ("UNCHANGED", 0))
+
+    def test_theme_archive_with_traversal_is_refused(self):
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+            info = tarfile.TarInfo("glmch/../../etc/x")
+            info.size = 1
+            tf.addfile(info, io.BytesIO(b"x"))
+        path = os.path.join(self.td.name, "t.tgz")
+        Path(path).write_bytes(buf.getvalue())
+        with self.assertRaises(M.Stop):
+            M._extract_theme(path, os.path.join(self.td.name, "out"))
+
     def setUp(self):
         self.td = tempfile.TemporaryDirectory()
         tmp = self.td.name

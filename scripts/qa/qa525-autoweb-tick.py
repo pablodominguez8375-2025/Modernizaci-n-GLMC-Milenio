@@ -168,6 +168,20 @@ class Store:
         doc = dict(self._doc(), state="BLOCKED", last_applied_sequence=sequence, phase="APPLYING")
         self._write("state.json", json.dumps(doc, sort_keys=True).encode("ascii"))  # a crash from here is sticky
 
+    def note_applied(self, note):
+        """v1.4: anchor + candidate of the release being applied (written right after the intent)."""
+        self._write("applied.json", json.dumps(note, sort_keys=True).encode("ascii"))
+
+    def applied_note(self):
+        path = os.path.join(self.root, "applied.json")
+        if not os.path.lexists(path):
+            return None
+        try:
+            doc = json.loads(_read_root(path, 8192, self.uid).decode("ascii"))
+        except (Stop, OSError, ValueError, UnicodeError):
+            return None
+        return doc if type(doc) is dict else None
+
     def mark(self, phase):
         doc = dict(self._doc(), phase=phase)
         self._write("state.json", json.dumps(doc, sort_keys=True).encode("ascii"))

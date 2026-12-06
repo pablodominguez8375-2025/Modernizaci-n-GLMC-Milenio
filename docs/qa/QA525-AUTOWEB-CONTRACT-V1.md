@@ -35,6 +35,12 @@ Cambios respecto de v1.1 (v1.2 y v1.3):
 
   La política fija `oci_shape_sha256`, `base_diff_ids_sha256` y `content_layer_count=2`. Si la forma o la base cambian, el release es `manual`. En el host, `verify_loaded_image` recalcula los tres hashes sobre la imagen **cargada**, antes de gastar nada; ya no hay un booleano.
 - **v1.3 · `sequence` consecutiva:** `sequence == last_applied_sequence + 1` (`ENVELOPE_SEQUENCE_GAP`), dentro de `[first_sequence, last_sequence]` de la política.
+- **v1.4 · releases acumulativos (decisión del Sponsor 06-12-2026, «re-semilla automática»):**
+  - Se admite salto de `sequence`; solo se exige `sequence > last_applied_sequence` (`ENVELOPE_SEQUENCE_REPLAY`).
+  - `installed` del sobre es el último **ancla**: la semilla firmada o una actualización manual publicada como `qa-manual-<sha>` después de `valid_from`, con su línea `qa525_rebase=` en el cuerpo.
+  - La clasificación es acumulativa (ancla..candidato).
+  - El host acepta el sobre si lo medido es el ancla o el candidato de un release que él mismo aplicó bajo ese ancla (registro `applied` del store).
+  - `max_releases` sube a 50.
 - `source_repository_id` es numérico, igual que en #989; un nombre de repositorio solo no basta.
 
 Canonicalización: JSON ASCII con `sort_keys`, separadores compactos y salto final. Sin claves duplicadas, sin floats, sin NaN y con los campos exactos en cada nivel. `release_id` es el SHA256 de los bytes canónicos sin ese campo. Vigencia: `issued_at <= not_before < expires_at`, con un máximo de 72 h entre `not_before` y `expires_at` y entre `issued_at` y `not_before`; además, `issued_at` no puede tener más de 7 días (v1.3.1).

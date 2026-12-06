@@ -39,6 +39,15 @@ class StoreTests(unittest.TestCase):
         self.assertTrue(any(n.startswith("receipt-") for n in names))
         self.assertTrue(all(os.stat(os.path.join(self.dir, n)).st_mode & 0o777 == 0o600 for n in names))
 
+    def test_applied_note_roundtrip_and_corrupt_is_none(self):
+        self.assertIsNone(self.s.applied_note())
+        note = {"anchor": {"sha": "a" * 40}, "candidate_sha": "b" * 40, "web_image_digest": "sha256:" + "1" * 64}
+        self.s.note_applied(note)
+        self.assertEqual(self.s.applied_note(), note)
+        with open(os.path.join(self.dir, "applied.json"), "w") as fh:
+            fh.write("{not json")
+        self.assertIsNone(self.s.applied_note())
+
     def test_corrupt_state_is_blocked_and_unsafe_dir_refused(self):
         with open(os.path.join(self.dir, "state.json"), "w") as fh:
             fh.write('{"state": "WHATEVER"}')

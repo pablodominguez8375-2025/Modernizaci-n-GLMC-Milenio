@@ -279,8 +279,8 @@ def check(raw, *, expect, classifier_module, now):
         raise Stop("ENVELOPE_SEQUENCE_INVALID")
     if seq <= applied:
         raise Stop("ENVELOPE_SEQUENCE_REPLAY")
-    if seq != applied + 1:
-        raise Stop("ENVELOPE_SEQUENCE_GAP")
+    # v1.4 (#1010, Sponsor 2026-12-06): gaps are allowed.  Releases are cumulative from the last anchor (signed seed
+    # or a manual update); the phone relays only dev HEAD, so a release it never carried just leaves its number unused.
     if not first <= seq <= last:
         raise Stop("ENVELOPE_SEQUENCE_OUTSIDE_POLICY")
 

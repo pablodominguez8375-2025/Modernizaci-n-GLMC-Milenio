@@ -22,6 +22,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -30,8 +31,10 @@ import urllib.request
 
 OUT = "QA525_MANUAL_UPDATE"
 PROJECT = "centenario-qa-lab2"
-SERVICES = {"api": "api", "web": "web", "db": "postgres"}
-PORTS = {"api": 8080, "web": 80}
+SERVICES = {"api": "api", "web": "web", "db": "postgres", "kc": "keycloak"}
+PORTS = {"api": 8080, "web": 80, "kc": 8080}
+THEME_DEST = "/opt/keycloak/themes/glmch"  # bind mount of the GLMCh login theme inside the Keycloak container
+THEME_HOST_PREFIX = "/opt/centenario/"  # glmdch: /opt/centenario/qa-keycloak-theme-560/glmch (RO inventory 2026-12-06)
 DOCKER = "/usr/bin/docker"
 SYSTEMCTL = "/usr/bin/systemctl"
 SECRETS_ENV = "/etc/pmgm/srv01.env"
@@ -40,6 +43,7 @@ STATE = "/var/lib/pmgm-qa525/manual-update"
 BACKUPS = "/var/backups/pmgm"
 AUTOWEB_TIMER = "pmgm-qa525-autoweb.timer"
 SCHEMA = "pmgm-qa525-manual-update-v1"
+SCHEMA_V2 = "pmgm-qa525-manual-update-v2"  # + "theme": Keycloak login theme tar (infrastructure/keycloak/themes/glmch)
 HEX40 = re.compile(r"[0-9a-f]{40}\Z")
 HEX64 = re.compile(r"[0-9a-f]{64}\Z")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
@@ -160,8 +164,15 @@ def load_manifest(raw, sha):
         m = json.loads(raw.decode("utf-8"))
     except (UnicodeError, ValueError):
         raise Stop("MANIFEST_INVALID") from None
-    if type(m) is not dict or set(m) != {"schema", "sha", "api", "web"} or m["schema"] != SCHEMA or m["sha"] != sha:
+    keys = {"schema", "sha", "api", "web"}
+    if type(m) is not dict or m.get("sha") != sha or not (
+            (m.get("schema") == SCHEMA and set(m) == keys) or (m.get("schema") == SCHEMA_V2 and set(m) == keys | {"theme"})):
         raise Stop("MANIFEST_INVALID")
+    if "theme" in m:
+        t = m["theme"]
+        if (type(t) is not dict or set(t) != {"file", "sha256"} or t["file"] != "keycloak-theme.tar.gz"
+                or type(t["sha256"]) is not str or not HEX64.fullmatch(t["sha256"])):
+            raise Stop("MANIFEST_INVALID")
     for svc in ("api", "web"):
         e = m[svc]
         if (type(e) is not dict or set(e) != {"file", "sha256", "image_id"} or e["file"] != svc + "-image.tar.gz"
@@ -266,7 +277,9 @@ class Host:
                 "workdir": labels.get("com.docker.compose.project.working_dir") or "",
                 "envfiles": [f for f in (labels.get("com.docker.compose.project.environment_file") or "").split(",")
                              if f],
-                "ips": {n: (v or {}).get("IPAddress") or "" for n, v in nets.items()}}
+                "ips": {n: (v or {}).get("IPAddress") or "" for n, v in nets.items()},
+                "mounts": [((mt or {}).get("Source") or "", (mt or {}).get("Destination") or "")
+                           for mt in (doc.get("Mounts") or [])]}
 
     def http(self, ip, svc, path):
         return self._http(ip, PORTS[svc], path)
@@ -355,8 +368,8 @@ def check(h, sha, src, msha, *, secrets_env=SECRETS_ENV):
     if hashlib.sha256(raw).hexdigest() != msha:
         raise Stop("MANIFEST_HASH_MISMATCH")
     m = load_manifest(raw, sha)
-    for svc in ("api", "web"):
-        if sha256_file(os.path.join(src, m[svc]["file"])) != m[svc]["sha256"]:
+    for svc in ("api", "web", "theme"):
+        if svc in m and sha256_file(os.path.join(src, m[svc]["file"])) != m[svc]["sha256"]:
             raise Stop("PAYLOAD_HASH_MISMATCH_" + svc.upper())
     _, out = h.run(SYSTEMCTL, "is-active", AUTOWEB_TIMER)
     if out.decode("ascii", "replace").strip() == "active":
@@ -375,6 +388,11 @@ def check(h, sha, src, msha, *, secrets_env=SECRETS_ENV):
         raise Stop("CONNECTION_STRING_MISSING")
     with_credentials(conn[0], "pmgm_migrator", read_secret(secrets_env, MIGRATOR_KEY))
     compose_args(api, "/dev/null"), compose_args(web, "/dev/null")
+    if "theme" in m:
+        kc = h.inspect("kc")
+        srcs = [s for s, d in kc["mounts"] if d == THEME_DEST]
+        if kc["state"] != "running" or len(srcs) != 1 or not srcs[0].startswith(THEME_HOST_PREFIX):
+            raise Stop("THEME_MOUNT_UNKNOWN")
     rc, out = h.docker("exec", db["cid"], "sh", "-c", 'psql -U "$POSTGRES_USER" -d pmgm -XAtc "select 1"')
     if rc != 0 or out.strip() != b"1":
         raise Stop("DB_LOCAL_ACCESS_FAILED")
@@ -417,6 +435,88 @@ def _result(sha, doc):
     with open(path, "w", encoding="ascii") as fh:
         json.dump(doc, fh, sort_keys=True)
     os.chmod(path, 0o600)
+
+
+def _tree(root):
+    """{relative path: sha256} of regular files; any symlink/special file makes the tree invalid."""
+    out = {}
+    for dirpath, dirnames, filenames in os.walk(root):
+        for name in dirnames + filenames:
+            full = os.path.join(dirpath, name)
+            st = os.lstat(full)
+            if stat.S_ISLNK(st.st_mode) or not (stat.S_ISDIR(st.st_mode) or stat.S_ISREG(st.st_mode)):
+                raise Stop("THEME_TREE_INVALID")
+            if stat.S_ISREG(st.st_mode):
+                out[os.path.relpath(full, root)] = sha256_file(full)
+    return out
+
+
+def _extract_theme(tar_path, dest):
+    """Safe extraction of `glmch/...` regular files and dirs only (root-owned, 0755/0644)."""
+    os.makedirs(dest, mode=0o755)
+    with tarfile.open(tar_path, "r:gz") as tf:
+        for member in tf.getmembers():
+            name = member.name.rstrip("/")
+            parts = name.split("/")
+            if (not parts or parts[0] != "glmch" or any(p in ("", ".", "..") for p in parts)
+                    or not (member.isdir() or member.isreg()) or len(tf.getmembers()) > 2000):
+                raise Stop("THEME_ARCHIVE_INVALID")
+            target = os.path.join(dest, *parts)
+            if member.isdir():
+                os.makedirs(target, mode=0o755, exist_ok=True)
+                os.chmod(target, 0o755)
+            else:
+                os.makedirs(os.path.dirname(target), mode=0o755, exist_ok=True)
+                with tf.extractfile(member) as src, open(target, "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                os.chmod(target, 0o644)
+    root = os.path.join(dest, "glmch")
+    if not os.path.isfile(os.path.join(root, "login", "theme.properties")):
+        raise Stop("THEME_ARCHIVE_INVALID")
+    return root
+
+
+def _kc_ready(h, shared):
+    end = h.clock() + WAIT_S
+    while True:
+        try:
+            info = h.inspect("kc")
+            if info["state"] == "running":
+                rel = [e.split("=", 1)[1] for e in info["env"] if e.startswith("KC_HTTP_RELATIVE_PATH=")]
+                base = "/" + (rel[0].strip("/") + "/" if rel and rel[0].strip("/") else "")
+                ips = sorted(v for v in info["ips"].values() if v)
+                if ips and h.http(ips[0], "kc", base + "realms/pmgm/.well-known/openid-configuration")[0] == 200:
+                    return True
+        except Stop:
+            pass
+        if h.clock() >= end:
+            return False
+        h.sleep(POLL_S)
+
+
+def deploy_theme(h, tar_path, tar_sha, work, shared):
+    if sha256_file(tar_path) != tar_sha:
+        raise Stop("PAYLOAD_HASH_MISMATCH_THEME")
+    kc = h.inspect("kc")
+    srcs = [s for s, d in kc["mounts"] if d == THEME_DEST]
+    if len(srcs) != 1 or not srcs[0].startswith(THEME_HOST_PREFIX) or not os.path.isdir(srcs[0]):
+        return "THEME_MOUNT_UNKNOWN"
+    live = srcs[0]
+    new_root = _extract_theme(tar_path, os.path.join(work, "theme"))
+    if _tree(new_root) == _tree(live):
+        return "UNCHANGED"
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    staged, old = live + ".new-" + stamp, live + ".superseded-" + stamp
+    shutil.copytree(new_root, staged)
+    os.rename(live, old)
+    os.rename(staged, live)
+    rc, _ = h.docker("restart", kc["cid"], timeout=300)
+    if rc == 0 and _kc_ready(h, shared):
+        return "UPDATED"
+    os.rename(live, live + ".failed-" + stamp)  # back to the previous theme, keeping the failed one as evidence
+    os.rename(old, live)
+    rc, _ = h.docker("restart", kc["cid"], timeout=300)
+    return "THEME_ROLLED_BACK" if rc == 0 and _kc_ready(h, shared) else "THEME_ROLLBACK_FAILED"
 
 
 def grants_sql(source_text):
@@ -496,6 +596,13 @@ def run(h, sha, src, msha, *, secrets_env=SECRETS_ENV):
         report["stop"] = "%s_UNHEALTHY_%s" % (svc.upper(), "ROLLED_BACK" if ok else "ROLLBACK_FAILED")
         _result(sha, report)
         raise Stop(report["stop"])
+    # 6. Keycloak login theme (manifest v2): only when its files changed; Keycloak restart = theme cache cleared
+    if "theme" in m:
+        report["theme"] = deploy_theme(h, os.path.join(src, m["theme"]["file"]), m["theme"]["sha256"], work, shared)
+        if report["theme"] not in ("UNCHANGED", "UPDATED"):
+            report["stop"] = report["theme"]
+            _result(sha, report)
+            raise Stop(report["stop"])
     report["result"] = "PASS"
     _result(sha, report)
     return report
