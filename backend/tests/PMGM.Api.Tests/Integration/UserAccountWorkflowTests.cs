@@ -2,6 +2,7 @@ using Xunit;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
@@ -77,7 +78,7 @@ public sealed class UserAccountWorkflowTests
         {
             Assert.Equal(ids.Member,Assert.Single(links));Assert.True(identity.Enabled);
             using var json=JsonDocument.Parse(text);
-            Assert.Equal("12345678-5",json.RootElement.GetProperty("loginIdentifier").GetString());
+            Assert.Equal(ids.Rut,json.RootElement.GetProperty("loginIdentifier").GetString());
             Assert.True(json.RootElement.GetProperty("requiresPasswordChange").GetBoolean());
             Assert.True(json.RootElement.GetProperty("initialPasswordEmailSent").GetBoolean());
             var duplicate=await client.PostAsJsonAsync("/api/system/user-accounts",new {memberId=ids.Member,organizationId=ids.Organization},TestContext.Current.CancellationToken);Assert.Equal(HttpStatusCode.Conflict,duplicate.StatusCode);
@@ -890,15 +891,28 @@ public sealed class UserAccountWorkflowTests
             services.AddAuthentication(o=>{o.DefaultAuthenticateScheme=AccountAuth.SchemeName;o.DefaultChallengeScheme=AccountAuth.SchemeName;o.DefaultForbidScheme=AccountAuth.SchemeName;})
                 .AddScheme<AuthenticationSchemeOptions,AccountAuth>(AccountAuth.SchemeName,_=>{});
         }));
-    private static async Task<(Guid Member,Guid Organization,string Email)> Seed(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory,string status)
+    private static string NewRut()
+    {
+        var body=RandomNumberGenerator.GetInt32(10_000_000,99_999_999).ToString();
+        var sum=0;var multiplier=2;
+        for(var i=body.Length-1;i>=0;i--)
+        {
+            sum+=(body[i]-'0')*multiplier;
+            multiplier=multiplier==7?2:multiplier+1;
+        }
+        var remainder=11-(sum%11);
+        var checkDigit=remainder==11?"0":remainder==10?"K":remainder.ToString();
+        return body+"-"+checkDigit;
+    }
+    private static async Task<(Guid Member,Guid Organization,string Email,string Rut)> Seed(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory,string status)
     {
         await using var scope=factory.Services.CreateAsyncScope();var db=scope.ServiceProvider.GetRequiredService<PmgmDbContext>();await db.Database.MigrateAsync(TestContext.Current.CancellationToken);
         var org=new Organization{Name=$"Taller cuentas CI {Guid.NewGuid():N}",Type="workshop",Number="CI",City="Santiago",Country="Chile",OrienteCode="santiago"};
-        var person=new Person{FirstNames="Hermano",LastNames="Ficticio",Rut="12.345.678-5",Email=$"cuenta-{Guid.NewGuid():N}@example.invalid"};
+        var person=new Person{FirstNames="Hermano",LastNames="Ficticio",Rut=NewRut(),Email=$"cuenta-{Guid.NewGuid():N}@example.invalid"};
         var member=new Member{Person=person,PersonId=person.Id};
         db.AddRange(org,person,member,new Membership{Member=member,MemberId=member.Id,Organization=org,OrganizationId=org.Id,MembershipType="regular",Status="active",StartDate=DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1)},
             new InstitutionalStatusEvent{Member=member,MemberId=member.Id,EventType=status,EffectiveDate=DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1)});
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);return(member.Id,org.Id,person.Email!);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);return(member.Id,org.Id,person.Email!,person.Rut!);
     }
     private sealed class Identity:IAccountIdentityProvider,IAccountIdentityInventory,IAccountIdentitySecurityReader,IAccountIdentityLifecycleCommands,IUniqueMasterIdentityVerifier
     {
