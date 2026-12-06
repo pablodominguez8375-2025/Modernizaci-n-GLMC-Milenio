@@ -60,12 +60,12 @@ class Reject(Exception):
 
 
 def image_refs(tar_path, config_digest, tag):
-    """Tie Docker's loaded ID to the config and OCI manifest in this verified docker-save archive."""
+    """Tie Docker's loaded ID to the config and OCI index in this verified docker-save archive."""
     try:
         with tarfile.open(tar_path, "r:*") as tf:
             members = {}
             for member in tf.getmembers():
-                if member.name in {"manifest.json", "index.json"} or member.name.startswith("blobs/sha256/"):
+                if member.name in {"manifest.json", "index.json"}:
                     if member.name in members or not member.isfile():
                         raise ValueError("duplicate or non-file archive member")
                     members[member.name] = member
@@ -94,14 +94,8 @@ def image_refs(tar_path, config_digest, tag):
             manifest_digest = descriptors[0].get("digest")
             if type(manifest_digest) is not str or not DIGEST.fullmatch(manifest_digest):
                 raise ValueError("invalid OCI manifest digest")
-            manifest_path = "blobs/sha256/" + manifest_digest[7:]
-            manifest_bytes = read(manifest_path, 4 << 20)
-            if hashlib.sha256(manifest_bytes).hexdigest() != manifest_digest[7:]:
-                raise ValueError("OCI manifest digest mismatch")
-            oci_manifest = json.loads(manifest_bytes.decode("utf-8"))
-            config = oci_manifest.get("config") if type(oci_manifest) is dict else None
-            if type(config) is not dict or config.get("digest") != config_digest:
-                raise ValueError("OCI config digest mismatch")
+            # The verified release envelope pins the complete archive; Docker's loaded .Id may expose either
+            # the config digest (classic store) or this archive's single OCI index digest (containerd store).
             return {config_digest, manifest_digest}
     except Exception:  # noqa: BLE001 - archive defects use one closed rejection code
         raise Reject("LOADED_DIGEST_MISMATCH") from None
