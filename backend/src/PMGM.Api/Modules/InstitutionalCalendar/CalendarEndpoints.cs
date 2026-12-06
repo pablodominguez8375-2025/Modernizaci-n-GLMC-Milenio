@@ -159,6 +159,7 @@ public static class CalendarEndpoints
         PmgmDbContext auditDb,
         IInstitutionalCalendarProjectionService projection,
         ICalendarActivityAnnouncer announcer,
+        ICalendarAnnouncementOutbox outbox,
         IAuditService audit,
         CancellationToken cancellationToken)
     {
@@ -216,6 +217,17 @@ public static class CalendarEndpoints
         calendarEvent.SourceEntityId = calendarEvent.Id.ToString("N");
 
         db.CalendarEvents.Add(calendarEvent);
+        if (request.NotifyMembers)
+        {
+            // El aviso queda registrado junto con la actividad (misma transacción): si el intento inmediato falla o el
+            // servidor se reinicia, un proceso en segundo plano lo reintenta solo.
+            db.CalendarAnnouncementRequests.Add(new CalendarAnnouncementRequest
+            {
+                EventId = calendarEvent.Id,
+                NextAttemptAtUtc = DateTimeOffset.UtcNow.AddMinutes(2)
+            });
+        }
+
         await db.SaveChangesAsync(cancellationToken);
 
         audit.Add(httpContext, "calendar.event.created", nameof(InstitutionalCalendarEvent), calendarEvent.Id.ToString(),
@@ -235,16 +247,18 @@ public static class CalendarEndpoints
                     calendarEvent.OrganizationId, AuditResults.Success,
                     new { announced.Eligible, announced.Queued, announced.AlreadyNotified, calendarEvent.Grade });
                 await auditDb.SaveChangesAsync(cancellationToken);
+                await outbox.CompleteAsync(calendarEvent.Id, cancellationToken);
                 announcement = new { status = "completed", announced.Eligible, announced.Queued, announced.AlreadyNotified, announced.NotAllowed };
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 httpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("PMGM.Calendar")
                     .LogError(exception, "El aviso de la actividad {EventId} quedó incompleto.", calendarEvent.Id);
+                await outbox.FailAsync(calendarEvent.Id, exception.GetType().Name, CancellationToken.None);
                 announcement = new
                 {
                     status = "failed",
-                    message = "La actividad se publicó, pero el aviso no se completó. Use «Avisar de nuevo»: no duplica los avisos ya enviados."
+                    message = "La actividad se publicó, pero el aviso no se completó. El sistema lo reintentará automáticamente; también puede usar «Avisar de nuevo» (no duplica los avisos ya enviados)."
                 };
             }
         }
@@ -261,6 +275,7 @@ public static class CalendarEndpoints
         PmgmDbContext auditDb,
         IInstitutionalCalendarProjectionService projection,
         ICalendarActivityAnnouncer announcer,
+        ICalendarAnnouncementOutbox outbox,
         IAuditService audit,
         CancellationToken cancellationToken)
     {
@@ -282,6 +297,7 @@ public static class CalendarEndpoints
         }
 
         var announcement = await announcer.AnnounceAsync(calendarEvent, cancellationToken);
+        await outbox.CompleteAsync(calendarEvent.Id, cancellationToken);
         audit.Add(httpContext, "calendar.activity.announced", nameof(InstitutionalCalendarEvent), calendarEvent.Id.ToString(),
             calendarEvent.OrganizationId, AuditResults.Success,
             new { announcement.Eligible, announcement.Queued, announcement.AlreadyNotified, calendarEvent.Grade });

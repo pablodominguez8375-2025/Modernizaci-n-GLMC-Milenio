@@ -6,6 +6,7 @@ namespace PMGM.Api.Data;
 public sealed class CalendarDbContext(DbContextOptions<CalendarDbContext> options) : DbContext(options)
 {
     public DbSet<InstitutionalCalendarEvent> CalendarEvents => Set<InstitutionalCalendarEvent>();
+    public DbSet<CalendarAnnouncementRequest> CalendarAnnouncementRequests => Set<CalendarAnnouncementRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -36,6 +37,17 @@ public sealed class CalendarDbContext(DbContextOptions<CalendarDbContext> option
             entity.HasIndex(x => new { x.OrganizationId, x.StartsAtUtc });
             entity.HasIndex(x => new { x.SourceModule, x.SourceEntityType, x.SourceEntityId }).IsUnique();
             entity.HasIndex(x => new { x.SpaceId, x.StartsAtUtc });
+        });
+
+        modelBuilder.Entity<CalendarAnnouncementRequest>(entity =>
+        {
+            entity.ToTable("calendar_announcement_requests");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.LastError).HasMaxLength(500);
+            entity.HasIndex(x => x.EventId).IsUnique();
+            entity.HasIndex(x => new { x.Status, x.NextAttemptAtUtc });
+            entity.HasOne<InstitutionalCalendarEvent>().WithMany().HasForeignKey(x => x.EventId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
