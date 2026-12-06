@@ -134,7 +134,8 @@
       "WorkshopRegistryPostgreSqlTests",
       "WorkshopRetiredGuardPostgreSqlTests",
       "MemberRegistrationPostgreSqlTests",
-      "CalendarSingleEventPostgreSqlTests"
+      "CalendarSingleEventPostgreSqlTests",
+      "CalendarActivityAnnouncementPostgreSqlTests"
     ]
   }
 }

@@ -88,6 +88,12 @@ public sealed class InstitutionalCalendarProjectionService(IInstitutionalAccessS
             return true;
         }
 
+        // Comunicaciones publica actividades de toda la Obediencia (sin Taller propio); no gestiona Talleres.
+        if (organizationId is null && access.CanManageCommunications(user))
+        {
+            return true;
+        }
+
         return organizationId is not null && access.CanManageOrganization(user, organizationId.Value);
     }
 

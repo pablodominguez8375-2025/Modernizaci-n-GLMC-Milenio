@@ -1,3 +1,4 @@
+import { demoPublished } from './calendarDemoStore'
 export type CalendarStatus = 'draft' | 'tentative' | 'confirmed' | 'completed' | 'cancelled'
 
 export interface CalendarEvent {
@@ -22,6 +23,22 @@ export interface CalendarEvent {
 }
 
 export type CalendarGrade = 'all' | 'apprentice' | 'fellow_craft' | 'master'
+
+export interface PublishActivityRequest {
+  title: string
+  startsAtUtc: string
+  endsAtUtc: string
+  locationDisplay?: string
+  /** null = toda la Obediencia (Comunicaciones); un id = un Taller. */
+  organizationId: string | null
+  grade: 'all' | 'apprentice' | 'fellow_craft' | 'master'
+  notifyMembers: boolean
+}
+export interface PublishActivityResult {
+  event: CalendarEvent
+  announcement: { status: 'completed' | 'failed'; eligible?: number; queued?: number; alreadyNotified?: number; notAllowed?: number; message?: string } | null
+}
+export interface AnnounceActivityResult { eligible: number; queued: number; alreadyNotified: number; notAllowed: number }
 
 /** Quién mira la agenda en la demostración (en el sistema real lo decide el servidor). */
 export type CalendarDemoViewer = 'apprentice' | 'fellow_craft' | 'master' | 'office'
@@ -235,7 +252,7 @@ export class CalendarApiClient {
     if (this.useMocks) {
       const from = new Date(filters.fromUtc).getTime()
       const to = new Date(filters.toUtc).getTime()
-      const events = [...demoEvents, ...rollingDemoEvents()].filter(event => {
+      const events = [...demoEvents, ...demoPublished, ...rollingDemoEvents()].filter(event => {
         if (!demoCanSee(event, this.demoViewer)) return false
         const inWindow = new Date(event.endsAtUtc).getTime() > from && new Date(event.startsAtUtc).getTime() < to
         const inOrganization = !filters.organizationId || event.organizationId === filters.organizationId || event.organizationId === null
@@ -249,11 +266,24 @@ export class CalendarApiClient {
     return this.request<CalendarResponse>(`/api/calendar?${query}`)
   }
 
+  /** Publica una actividad confirmada y, si se pide, avisa por la bandeja interna a quienes su grado y Taller permiten. */
+  async publishActivity(request: PublishActivityRequest): Promise<PublishActivityResult> {
+    const publish = await import('./calendarPublish')
+    if (this.useMocks) return publish.demoPublishActivity(request)
+    return this.request<PublishActivityResult>('/api/calendar/manual', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(publish.publishBody(request)) })
+  }
+
+  /** Reenvía el aviso por grado de una actividad ya publicada; no duplica los avisos ya enviados. */
+  async announceActivity(eventId: string): Promise<AnnounceActivityResult> {
+    if (this.useMocks) return (await import('./calendarPublish')).demoAnnounceActivity()
+    return this.request<AnnounceActivityResult>(`/api/calendar/${encodeURIComponent(eventId)}/announce`, { method: 'POST' })
+  }
+
   /** Una actividad ya visible para la persona (grado/ámbito los decide el servidor; 404 si no puede verla). */
   async getEvent(eventId: string): Promise<CalendarEvent> {
     if (this.useMocks) {
       // Demo: el aviso sólo llega a quien corresponde por grado, así que aquí no se vuelve a filtrar por el visor de la agenda.
-      const found = [...demoEvents, ...rollingDemoEvents()].find(event => event.id === eventId)
+      const found = [...demoEvents, ...demoPublished, ...rollingDemoEvents()].find(event => event.id === eventId)
       if (!found) throw new CalendarApiHttpError(404, 'No encontramos esa actividad o no está disponible para su perfil.')
       return { ...found }
     }

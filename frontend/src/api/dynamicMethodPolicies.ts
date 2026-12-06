@@ -211,6 +211,8 @@ export const dynamicMethodPolicies: Record<string, Record<string, DynamicMethodP
   calendarApi: {
     getCalendar: { view: 'calendar', action: 'view' },
     getEvent: { view: 'calendar', action: 'view' },
+    publishActivity: { view: 'calendar', action: 'write' },
+    announceActivity: { view: 'calendar', action: 'write' },
     getSpaceConflicts: { view: 'calendar', action: 'view' },
     reconcileSources: { view: 'calendar', action: 'write' },
   },

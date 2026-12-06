@@ -102,3 +102,15 @@ export function downloadIcs(event: CalendarEvent) {
   anchor.remove()
   setTimeout(() => URL.revokeObjectURL(href), 1000)
 }
+
+/** Hora ingresada en horario institucional (America/Santiago) a instante UTC, sin depender de la zona del navegador. */
+export function santiagoLocalToUtcIso(date: string, time: string) {
+  const asUtc = Date.parse(`${date}T${time}:00Z`)
+  let guess = asUtc
+  for (let i = 0; i < 3; i++) {
+    const p = localParts(new Date(guess).toISOString())
+    const shown = Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`)
+    guess += asUtc - shown
+  }
+  return new Date(guess).toISOString()
+}
