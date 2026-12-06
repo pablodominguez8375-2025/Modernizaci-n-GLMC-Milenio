@@ -1,0 +1,95 @@
+name: QA525 manual update images
+
+# Phase B v0 of #1010: builds the API and WEB images of a dev SHA for scripts/qa/operators/qa525-manual-update.py
+# (glmdch has no egress: the Sponsor's phone carries the release assets).  build = unprivileged; publish = contents:write,
+# no checkout.  Runs when this file or ops/qa525/manual-update/request.txt changes on dev (workflow_dispatch needs the
+# file on the default branch).  No secrets, no host access.
+on:
+  push:
+    branches: [dev]
+    paths:
+      - .github/workflows/qa-manual-update-images.yml
+      - ops/qa525/manual-update/request.txt
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa525-manual-update-images
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - name: Only dev
+        run: test "$GITHUB_REF" = "refs/heads/dev"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build API image
+        run: |
+          set -euo pipefail
+          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "pmgm-api:manual-$GITHUB_SHA" backend
+      - name: Build WEB image (QA build args + served version marker)
+        run: |
+          set -euo pipefail
+          printf '{"environment":"QA_SYNTHETIC","source_sha":"%s"}\n' "$GITHUB_SHA" > frontend/public/qa-version.json
+          args=()
+          while IFS=$'\t' read -r k v; do args+=(--build-arg "$k=$v"); done < <(
+            python3 -c 'import json,sys; [print(k+"\t"+v) for k,v in sorted(json.load(open(sys.argv[1])).items())]' ops/qa525/autoweb/web-build-args.json)
+          docker build "${args[@]}" --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "pmgm-web:manual-$GITHUB_SHA" frontend
+      - name: Save images and manifest
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/out"; mkdir "$out"
+          for svc in api web; do
+            docker save "pmgm-$svc:manual-$GITHUB_SHA" | gzip -n -6 > "$out/$svc-image.tar.gz"
+          done
+          python3 -I - "$out" "$GITHUB_SHA" <<'PY'
+          import hashlib, json, subprocess, sys
+          out, sha = sys.argv[1], sys.argv[2]
+          m = {"schema": "pmgm-qa525-manual-update-v1", "sha": sha}
+          for svc in ("api", "web"):
+              f = "%s-image.tar.gz" % svc
+              h = hashlib.sha256(open("%s/%s" % (out, f), "rb").read()).hexdigest()
+              iid = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}",
+                                             "pmgm-%s:manual-%s" % (svc, sha)]).decode().strip()
+              m[svc] = {"file": f, "sha256": h, "image_id": iid}
+          raw = json.dumps(m, sort_keys=True, separators=(",", ":")) + "\n"
+          open(out + "/manifest.json", "w").write(raw)
+          print("QA525_MANUAL_MANIFEST_SHA256=" + hashlib.sha256(raw.encode()).hexdigest())
+          PY
+          { echo '```'; echo "sha=$GITHUB_SHA"; echo "manifest_sha256=$(sha256sum "$out/manifest.json" | cut -c1-64)"; cat "$out/manifest.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: qa-manual-${{ github.sha }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: qa-manual-${{ github.sha }}
+          path: ${{ runner.temp }}/out
+      - name: Publish prerelease qa-manual-<sha>
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/out"
+          ms=$(sha256sum manifest.json | cut -c1-64)
+          gh release create "qa-manual-$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "QA525 manual update ${GITHUB_SHA:0:12}" --notes "manifest_sha256=$ms" \
+            manifest.json api-image.tar.gz web-image.tar.gz

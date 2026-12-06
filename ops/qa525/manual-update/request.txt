@@ -1,0 +1,2 @@
+Cambiar este archivo en dev pide imagenes de actualizacion manual (qa-manual-<sha>) para glmdch. #1010
+2026-12-05 primera solicitud

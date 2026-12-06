@@ -164,6 +164,8 @@ jobs:
           args=()
           while IFS=$'\t' read -r k v; do args+=(--build-arg "$k=$v"); done < <(
             python3 -c 'import json,sys; [print(k+"\t"+v) for k,v in sorted(json.load(open(sys.argv[1])).items())]' ops/qa525/autoweb/web-build-args.json)
+          # Served version marker read by the host (/qa-version.json, source_sha): in public/ so it lands in the dist layer.
+          printf '{"environment":"QA_SYNTHETIC","source_sha":"%s"}\n' "$GITHUB_SHA" > frontend/public/qa-version.json
           docker build --pull=false "${args[@]}" -t "pmgm-web:autoweb-$GITHUB_SHA" frontend
           docker image inspect "pmgm-web:autoweb-$GITHUB_SHA" > "$RUNNER_TEMP/image-inspect.json"
           docker save "pmgm-web:autoweb-$GITHUB_SHA" -o "$RUNNER_TEMP/web-image.tar"

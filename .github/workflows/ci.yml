@@ -39,6 +39,8 @@ jobs:
           python3 -m unittest discover -s tests -p test_qa525_driver_install_v4.py -v
           python3 -m unittest discover -s tests -p test_qa525_cut_go_tools.py -v
           python3 -m unittest discover -s tests -p test_qa525_v3_gate_texts.py -v
+          python3 -m unittest discover -s tests -p test_qa525_manual_update.py -v
+          python3 -m unittest discover -s tests -p test_qa525_autoweb_host.py -v
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
