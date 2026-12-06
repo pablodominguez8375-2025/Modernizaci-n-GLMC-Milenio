@@ -10,10 +10,11 @@ const PublishActivityPanel = lazy(() => import('./PublishActivityPanel'))
 
 type CalendarMode = 'agenda' | 'month'
 
-export default function CalendarPage({ api, calendarApi, membershipApi, canManage }: { api: PmgmApiClient; calendarApi: CalendarApiClient; membershipApi?: MembershipApiClient; canManage: boolean }) {
+export default function CalendarPage({ api, calendarApi, membershipApi, canManage, canPublishOrder = canManage, canPublishLodge = canManage }: { api: PmgmApiClient; calendarApi: CalendarApiClient; membershipApi?: MembershipApiClient; canManage: boolean; canPublishOrder?: boolean; canPublishLodge?: boolean }) {
   const [mode, setMode] = useState<CalendarMode>('agenda')
   const [anchor, setAnchor] = useState(() => monthStart(new Date()))
   const [events, setEvents] = useState<CalendarEvent[]>([])
+  const canPublish = canPublishOrder || canPublishLodge
   const [organizations, setOrganizations] = useState<OrganizationOption[]>([])
   const [organizationId, setOrganizationId] = useState('')
   const [status, setStatus] = useState('active')
@@ -120,8 +121,8 @@ export default function CalendarPage({ api, calendarApi, membershipApi, canManag
         <label><span>Estado</span><select value={status} onChange={event => setStatus(event.target.value)}><option value="active">Vigentes</option><option value="">Todos</option><option value="confirmed">Confirmados</option><option value="tentative">Tentativos</option><option value="completed">Realizados</option><option value="cancelled">Cancelados</option></select></label>
         <label><span>Tipo</span><select value={eventType} onChange={event => setEventType(event.target.value)}><option value="">Todos</option>{eventTypes.map(type => <option key={type} value={type}>{eventTypeLabel(type)}</option>)}</select></label>
       </div>
-      {canManage && <div className="calendar-admin-actions"><button type="button" className="secondary-button" onClick={() => void inspectConflicts()}>Revisar conflictos{conflictCount !== null ? ` (${conflictCount})` : ''}</button><button type="button" onClick={() => void reconcile()}>Reconciliar fuentes</button><button type="button" onClick={() => setPublishing(value => !value)}>{publishing ? 'Cerrar publicación' : 'Publicar actividad'}</button></div>}
-      {canManage && publishing && <Suspense fallback={null}><PublishActivityPanel calendarApi={calendarApi} organizations={organizations.map(org => ({ id: org.id, label: organizationDisplayName(org.name, org.number) }))} onPublished={() => setReloadKey(value => value + 1)} /></Suspense>}
+      {(canManage || canPublish) && <div className="calendar-admin-actions">{canManage && <><button type="button" className="secondary-button" onClick={() => void inspectConflicts()}>Revisar conflictos{conflictCount !== null ? ` (${conflictCount})` : ''}</button><button type="button" onClick={() => void reconcile()}>Reconciliar fuentes</button></>}{canPublish && <button type="button" onClick={() => setPublishing(value => !value)}>{publishing ? 'Cerrar publicación' : 'Publicar actividad'}</button>}</div>}
+      {canPublish && publishing && <Suspense fallback={null}><PublishActivityPanel calendarApi={calendarApi} allowOrder={canPublishOrder} allowLodges={canPublishLodge} organizations={organizations.map(org => ({ id: org.id, label: organizationDisplayName(org.name, org.number) }))} onPublished={() => setReloadKey(value => value + 1)} /></Suspense>}
     </section>
     {calendarApi.useMocks && <section className="panel calendar-demo-viewer" aria-label="Demostración: quién mira la agenda">
       <label><span>Ver la agenda como (solo demostración)</span><select value={demoViewer} onChange={event => setDemoViewer(event.target.value as CalendarDemoViewer)}>
