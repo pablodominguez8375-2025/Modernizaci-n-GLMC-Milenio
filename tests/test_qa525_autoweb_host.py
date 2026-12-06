@@ -50,7 +50,6 @@ def image_archive(tag=None):
     entries = {
         "manifest.json": json.dumps(docker_manifest).encode(),
         "index.json": json.dumps(index).encode(),
-        "blobs/sha256/" + manifest_digest[7:]: manifest_bytes,
         "blobs/sha256/" + config_digest[7:]: b"fixture-config",
     }
     with tarfile.open(tmp.name, "w") as tf:
