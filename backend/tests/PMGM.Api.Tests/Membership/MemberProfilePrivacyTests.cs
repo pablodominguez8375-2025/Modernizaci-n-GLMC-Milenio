@@ -50,11 +50,11 @@ public sealed class MemberProfilePrivacyTests
     }
 
     [Theory]
-    [InlineData("10000013-k", "10.000.***-K")]
-    [InlineData("10.000.013-K", "10.000.***-K")]
-    [InlineData("12.345.678-5", "12.345.***-5")]
+    [InlineData("10000013-k", "1.000.****-K")]
+    [InlineData("10.000.013-K", "1.000.****-K")]
+    [InlineData("12.345.678-5", "1.234.****-5")]
     [InlineData("98765433", "9.876.***-3")]
-    public void Third_party_mask_preserves_only_prefix_and_verifier(string input, string expected)
+    public void Third_party_mask_preserves_first_four_digits_and_verifier(string input, string expected)
     {
         var masked = MemberProfilePrivacy.MaskRutForThirdParty(input);
         Assert.Equal(expected, masked);

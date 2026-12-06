@@ -1,14 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ActionDrawer } from './actionKit'
 
-/** 12.345.678-5 → 12.345.***-5 (conserva los primeros dígitos y el verificador). */
+/** 12.345.678-5 → 1.234.****-5 (conserva los primeros cuatro dígitos y el verificador). */
 export function maskRut(rut: string): string {
   const clean = rut.replace(/[^0-9kK]/g, '').toUpperCase()
   if (clean.length < 2) return '***'
   const body = clean.slice(0, -1); const dv = clean.slice(-1)
-  const visible = body.slice(0, Math.max(0, body.length - 3))
+  const visible = body.slice(0, Math.min(4, body.length))
+  const hidden = '*'.repeat(body.length - visible.length)
   const grouped = visible.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-  return `${grouped}.***-${dv}`
+  return `${grouped}.${hidden}-${dv}`
 }
 
 export const rutRevealReasons = [
