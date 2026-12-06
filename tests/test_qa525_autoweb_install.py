@@ -91,6 +91,8 @@ class Install(unittest.TestCase):
         self.assertEqual(cfg["layout"]["services"], {"api": "api", "web": "web", "identity": "keycloak",
                                                      "silo": "minio"})
         self.assertEqual(set(cfg["layout"]["config_files_by_service"]), {"web"})
+        self.assertEqual(cfg["transport"], {"kind": "inbox", "dir": self.ui.INBOX})
+        self.assertEqual(oct(os.stat(self.root + self.ui.INBOX).st_mode & 0o777), "0o700")
         self.assertEqual(oct(os.stat(self.root + self.ui.BASE + "/bin/gh").st_mode & 0o777), "0o755")
         signers = open(self.root + self.ui.SIGNERS).read()
         self.assertTrue(signers.startswith('sponsor@pmgm-qa525-autoweb namespaces="qa525-autoweb-policy-v1@pmgm" '
