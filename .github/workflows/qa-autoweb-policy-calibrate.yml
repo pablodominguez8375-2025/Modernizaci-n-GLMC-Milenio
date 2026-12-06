@@ -45,8 +45,16 @@ jobs:
           args=()
           while IFS=$'\t' read -r k v; do args+=(--build-arg "$k=$v"); done < <(
             python3 -c 'import json,sys; [print(k+"\t"+v) for k,v in sorted(json.load(open(sys.argv[1])).items())]' ops/qa525/autoweb/web-build-args.json)
+          # Deterministic base set: COPY keeps the checkout mtime, so nginx.conf (a layer BELOW the 2 content layers)
+          # changed diff_id on every run and base_diff_ids_sha256 could never match the policy pin.
+          find frontend -path frontend/node_modules -prune -o -exec touch -h -d '2000-01-01T00:00:00Z' {} +
           docker build --pull=false "${args[@]}" -t "pmgm-web:calibrate-$GITHUB_SHA" frontend
           docker image inspect "pmgm-web:calibrate-$GITHUB_SHA" > "$RUNNER_TEMP/image-inspect.json"
+          # Determinism self-check: a second clean build after new mtimes must give the same base diff_ids.
+          find frontend -path frontend/node_modules -prune -o -exec touch -h {} +
+          find frontend -path frontend/node_modules -prune -o -exec touch -h -d '2000-01-01T00:00:00Z' {} +
+          docker build --pull=false --no-cache "${args[@]}" -t "pmgm-web:calibrate2-$GITHUB_SHA" frontend
+          docker image inspect "pmgm-web:calibrate2-$GITHUB_SHA" > "$RUNNER_TEMP/image-inspect-2.json"
       - name: Print policy pins
         env:
           REPO_ID: ${{ github.repository_id }}
@@ -59,6 +67,10 @@ jobs:
           inspect = json.load(open(sys.argv[1]))
           inspect = inspect[0] if type(inspect) is list else inspect
           binding = env.image_binding(inspect, int(os.environ["CONTENT_LAYER_COUNT"]))
+          second = json.load(open(sys.argv[1].replace("image-inspect.json", "image-inspect-2.json")))
+          second = second[0] if type(second) is list else second
+          if env.image_binding(second, int(os.environ["CONTENT_LAYER_COUNT"]))["base_diff_ids_sha256"] != binding["base_diff_ids_sha256"]:
+              raise SystemExit("QA525_AUTOWEB_BASE_NOT_DETERMINISTIC")
           pins = {
               "allowed_base_image_digests": json.load(open(sys.argv[2])),
               "allowed_workflow_ref": {"workflow": ".github/workflows/qa-release-envelope.yml@refs/heads/dev",
