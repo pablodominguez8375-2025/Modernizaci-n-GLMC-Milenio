@@ -4,7 +4,7 @@
 
 export type HelpAccessKey =
   | 'everyone' | 'member' | 'calendar' | 'notifications' | 'lodgeSecretariat' | 'grandSecretariat'
-  | 'systemAdmin' | 'supportView' | 'library' | 'regimen'
+  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish'
 
 export type HelpAccess = Record<HelpAccessKey, boolean>
 
@@ -62,6 +62,19 @@ export const helpGuides: HelpGuide[] = [
       'Abajo verás atajos a las pantallas más usadas. El botón de menú abre el resto de las opciones.',
     ],
     keywords: 'celular movil telefono tablet',
+  },
+  {
+    id: 'ingreso-rut-correo', topic: 'Primeros pasos', needs: 'everyone',
+    title: 'Ingresar con tu RUT o con tu correo',
+    summary: 'En la pantalla de ingreso puedes escribir tu RUT o el correo con que te registraron.',
+    steps: [
+      'En la pantalla de ingreso, escribe tu RUT o tu correo en el campo «RUT o correo electrónico».',
+      'El RUT puedes escribirlo con o sin puntos, con guion y con la K en mayúscula o minúscula.',
+      'Escribe tu contraseña y pulsa para ingresar.',
+      'Si la olvidaste, usa «¿Olvidaste tu contraseña?» y escribe tu RUT o tu correo: te llega un enlace para crear una nueva.',
+    ],
+    tip: 'Las cuentas nuevas parten con tu RUT como usuario y el correo sigue funcionando. Las cuentas antiguas pueden seguir entrando con su correo hasta que se migren.',
+    keywords: 'ingresar login rut correo usuario contraseña olvide clave acceso entrar',
   },
   {
     id: 'inicio', topic: 'Primeros pasos', needs: 'everyone',
@@ -126,6 +139,35 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'agenda calendario tenida evento instruccion grado',
   },
   {
+    id: 'agregar-actividad-calendario', topic: 'Mi espacio', needs: 'calendar',
+    title: 'Agregar una actividad a mi calendario (Google u Outlook)',
+    summary: 'Lleva una actividad de la Agenda a tu calendario personal, para que te llegue el recordatorio en tu celular.',
+    steps: [
+      'Abre «Agenda» y busca la actividad. También puedes entrar desde un aviso de actividad nueva en «Avisos» y pulsar «Agregar a mi calendario».',
+      'En la tarjeta de la actividad pulsa «Agregar a mi calendario».',
+      'Elige dónde guardarla: «Google Calendar», «Outlook.com», «Outlook (Microsoft 365)» o «Descargar archivo .ics».',
+      'Se abre tu calendario con los datos ya escritos. Confirma allí con «Guardar».',
+    ],
+    tip: 'Google y Outlook reciben solo el título, la fecha y el lugar, y únicamente cuando tú pulsas. Si cambian la actividad, vuelve a agregarla. Las actividades canceladas, en borrador o con datos protegidos no ofrecen el botón.',
+    target: { view: 'calendar', label: 'Abrir la Agenda' },
+    keywords: 'agregar calendario google outlook ics importar recordatorio celular actividad agenda',
+  },
+  {
+    id: 'publicar-actividad', topic: 'Mi espacio', needs: 'calendarPublish',
+    title: 'Publicar una actividad y avisar a los hermanos',
+    summary: 'Comunicaciones publica para toda la Obediencia y la Secretaría del Taller para su Taller. Cada hermano recibe el aviso solo si puede ver la actividad por su grado.',
+    steps: [
+      'Abre «Agenda» y pulsa «Publicar actividad».',
+      'Escribe el «Título», la «Fecha», «Desde» y «Hasta» (hora de Santiago) y, si corresponde, el «Lugar».',
+      'En «Para» elige «Toda la Obediencia» (Comunicaciones) o tu Taller (Secretaría del Taller). En «Grado» elige quiénes la ven: todos, Aprendices, Compañeros o Maestros.',
+      'Deja marcado «Avisar a los hermanos que pueden ver esta actividad según su grado» y pulsa «Publicar actividad».',
+      'Cada hermano recibe el aviso en «Avisos», con el botón «Agregar a mi calendario».',
+    ],
+    tip: 'Si el aviso falla, la actividad igual queda publicada y el sistema lo reintenta solo; también puedes pulsar «Avisar de nuevo», que no duplica los avisos ya enviados. Solo reciben aviso los hermanos con cuenta en el sistema.',
+    target: { view: 'calendar', label: 'Abrir la Agenda' },
+    keywords: 'publicar actividad avisar comunicaciones secretaria obediencia grado aviso calendario evento',
+  },
+  {
     id: 'avisos', topic: 'Mi espacio', needs: 'notifications',
     title: 'Leer mis avisos',
     summary: 'Los mensajes del sistema para ti, como las respuestas a tus solicitudes.',
@@ -177,6 +219,21 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'templo sala solicitar pedir reserva espacio secretaria taller',
   },
   {
+    id: 'alta-hermano-secretaria', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Solicitar el alta de un hermano',
+    summary: 'La Secretaría del Taller pide registrar a un hermano vigente. Régimen Interior la aprueba o la rechaza.',
+    steps: [
+      'Abre «Secretaría del Taller» y entra a la pestaña «Alta de hermanos».',
+      'Pulsa «Solicitar alta de hermano».',
+      'Completa «Nombres», «Apellidos», «RUT», «Grado», «Inicio de pertenencia al Taller» y la «Referencia documental» (por ejemplo, el acta de tenida). El correo es opcional.',
+      'Pulsa «Enviar solicitud». Queda «Pendiente de Régimen Interior».',
+      'En «Trámites del Taller» ves si quedó «Aprobada» o «Rechazada», con la resolución.',
+    ],
+    tip: 'El hermano queda registrado con pertenencia activa en tu Taller solo cuando Régimen Interior aprueba. Revisa bien el RUT antes de enviar.',
+    target: { view: 'lodge', label: 'Abrir Secretaría del Taller' },
+    keywords: 'alta hermano nuevo registrar afiliar secretaria taller rut grado pertenencia solicitud regimen',
+  },
+  {
     id: 'imprimir-ficha-insinuado', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Imprimir la ficha de un insinuado',
     summary: 'La Secretaría del Taller imprime la ficha del candidato en una hoja, con su foto y su firma.',
@@ -206,6 +263,20 @@ export const helpGuides: HelpGuide[] = [
     ],
     tip: 'Si Régimen Interior observa o rechaza la propuesta, verás su motivo en la misma sección y podrás enviar una nueva. Mientras haya una propuesta pendiente no se puede enviar otra del mismo hermano.',
     keywords: 'historia hermano cargos pasados fecha iniciación aumento salario exaltación corregir completar ficha secretaria taller',
+  },
+  {
+    id: 'alta-hermano-regimen', topic: 'Gran Logia', needs: 'regimen',
+    title: 'Resolver las altas de hermanos que piden los Talleres',
+    summary: 'Régimen Interior aprueba o rechaza las altas solicitadas por las Secretarías de los Talleres.',
+    steps: [
+      'Abre «Régimen Interior» y entra a «Altas de hermanos».',
+      'En «Solicitudes de todos los Talleres» lee cada solicitud: Taller, datos del hermano, grado, inicio de pertenencia y referencia documental.',
+      'Escribe la «Resolución» (mínimo 10 caracteres) con el fundamento de tu decisión.',
+      'Pulsa «Aprobar alta» o «Rechazar».',
+    ],
+    tip: 'Al aprobar, el hermano queda registrado con pertenencia activa en su Taller. La resolución queda a la vista de la Secretaría que lo pidió.',
+    target: { view: 'regimen', label: 'Abrir Régimen Interior' },
+    keywords: 'alta hermano aprobar rechazar regimen interior solicitudes talleres resolucion',
   },
   {
     id: 'historia-hermano-regimen', topic: 'Gran Logia', needs: 'regimen',
