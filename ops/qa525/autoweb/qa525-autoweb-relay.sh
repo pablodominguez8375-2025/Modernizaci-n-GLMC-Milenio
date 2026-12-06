@@ -24,12 +24,19 @@ RAND="$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
 get() { curl -fsS --max-time 60 -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' "$1" -o "$2"; }
 json() { python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2], {"d": d}))' "$@"; }
 
-get "$API/commits/dev" "$W/commits-dev.json" || { echo "QA525_RELAY=STOP GITHUB_UNREACHABLE"; exit 1; }
-SHA="$(json "$W/commits-dev.json" 'd["sha"]')"
-[[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "QA525_RELAY=STOP HEAD_INVALID"; exit 1; }
-if ! get "$API/releases/tags/qa-autoweb-$SHA" "$W/release.json" 2>/dev/null; then
-  echo "QA525_RELAY=NOTHING dev=${SHA:0:12} (no auto-web release: manual change or still building)"; exit 0
+# Contract v1.4: the NEWEST qa-autoweb-<sha> release (cumulative from its anchor), not only dev HEAD: a later push that
+# only touched docs/tests/scripts publishes nothing (NO_WEB_CHANGE) and must not hide the pending web release.
+get "$API/releases?per_page=30" "$W/releases.json" || { echo "QA525_RELAY=STOP GITHUB_UNREACHABLE"; exit 1; }
+SHA="$(json "$W/releases.json" 'next((r["tag_name"][11:] for r in d if r.get("tag_name", "").startswith("qa-autoweb-")), "")')"
+if [ -z "$SHA" ]; then
+  echo "QA525_RELAY=NOTHING (no auto-web release published: nothing new for the web)"; exit 0
 fi
+[[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "QA525_RELAY=STOP RELEASE_TAG_INVALID"; exit 1; }
+# The host's fetch reads the candidate commit through the commits/dev slot of the inbox (the phone is not trusted:
+# the host re-verifies the attested envelope, which names the candidate sha and the dev workflow ref).
+get "$API/commits/$SHA" "$W/commits-dev.json" || { echo "QA525_RELAY=STOP GITHUB_UNREACHABLE"; exit 1; }
+[ "$(json "$W/commits-dev.json" 'd["sha"]')" = "$SHA" ] || { echo "QA525_RELAY=STOP COMMIT_MISMATCH"; exit 1; }
+get "$API/releases/tags/qa-autoweb-$SHA" "$W/release.json" || { echo "QA525_RELAY=STOP GITHUB_UNREACHABLE"; exit 1; }
 URL="$(json "$W/release.json" 'd["assets"][0]["browser_download_url"]')"
 DIGEST="$(json "$W/release.json" 'd["assets"][0]["digest"]')"
 [ "$(json "$W/release.json" 'len(d["assets"])')" = 1 ] || { echo "QA525_RELAY=STOP ASSET_CARDINALITY"; exit 1; }

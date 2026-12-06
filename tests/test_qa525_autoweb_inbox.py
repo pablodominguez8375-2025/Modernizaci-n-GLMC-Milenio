@@ -144,6 +144,8 @@ class RelayRun(unittest.TestCase):
         self.digest = hashlib.sha256(self.asset).hexdigest()
         url = "https://github.com/%s/releases/download/qa-autoweb-%s/qa-autoweb-%s.tar" % (I.REPO, SHA, SHA)
         (self.fx / "commits").write_text(json.dumps({"sha": SHA}))
+        (self.fx / "releases").write_text(json.dumps([{"tag_name": "qa-manual-" + "e" * 40},
+                                                      {"tag_name": "qa-autoweb-" + SHA}, {"tag_name": "qa-autoweb-" + "d" * 40}]))
         (self.fx / "release").write_text(json.dumps({"assets": [{"browser_download_url": url,
                                                                   "digest": "sha256:" + self.digest}]}))
         (self.fx / "att").write_text(json.dumps({"attestations": []}))
@@ -152,7 +154,8 @@ class RelayRun(unittest.TestCase):
 out=""; url=""
 while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2;; -H|--max-time) shift 2;; -*) shift;; *) url="$1"; shift;; esac; done
 case "$url" in
-  */commits/dev) cp "$FX/commits" "$out";;
+  */commits/*) cp "$FX/commits" "$out";;
+  */releases\?per_page=30) cp "$FX/releases" "$out";;
   */releases/tags/*) cp "$FX/release" "$out";;
   */attestations/*) cp "$FX/att" "$out";;
   https://github.com/*) cp "$FX/asset" "$out";;
@@ -192,6 +195,13 @@ esac
         self.assertEqual((rc, out), (1, "QA525_RELAY=STOP UPLOAD"))
         self.assertEqual((self.inbox / "CURRENT").read_text(), "a" * 40 + "\n")
         self.assertEqual((self.inbox / SHA / "asset.tar").read_bytes(), b"tampered")  # never deleted
+
+    def test_nothing_published_is_nothing(self):
+        (self.fx / "releases").write_text(json.dumps([{"tag_name": "qa-manual-" + "e" * 40}]))
+        rc, out = self.relay("soporte@h", "22107")
+        self.assertEqual(rc, 0)
+        self.assertTrue(out.startswith("QA525_RELAY=NOTHING"), out)
+        self.assertFalse((self.fx / "ssh-args").exists())
 
     def test_unpinned_host_key_refuses(self):
         os.unlink(self.home / ".ssh" / "pmgm-glmdch-known_hosts")
