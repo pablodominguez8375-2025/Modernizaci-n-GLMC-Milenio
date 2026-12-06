@@ -3,8 +3,10 @@ WEB; migration failure leaves the app untouched; an unhealthy WEB rolls back onc
 argv; the embedded grants SQL equals scripts/grant-pilot-db2.sh; one run per sha."""
 import hashlib
 import importlib.util
+import io
 import json
 import os
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,15 +19,29 @@ spec.loader.exec_module(M)
 
 SHA = "a" * 40
 OLD = "e5c40d3af861045ea6ae19356d7cd6054924a4d9"
-IMG = {"api": "sha256:" + "1" * 64, "web": "sha256:" + "2" * 64}
+IMG = {"api": "sha256:" + "1" * 64, "web": "sha256:" + "2" * 64}       # config digests (published)
+MAN = {"api": "sha256:" + "6" * 64, "web": "sha256:" + "7" * 64}       # OCI manifest digests (containerd store ids)
+
+
+def archive(svc, config=None, tag=None):
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        for name, doc in (("manifest.json", [{"Config": "blobs/sha256/" + (config or IMG[svc])[7:],
+                                               "RepoTags": [tag or "pmgm-%s:manual-%s" % (svc, SHA)]}]),
+                          ("index.json", {"manifests": [{"digest": MAN[svc]}]})):
+            data = json.dumps(doc).encode()
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tf.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
 OLD_IMG = {"api": "sha256:" + "3" * 64, "web": "sha256:" + "4" * 64, "db": "sha256:" + "5" * 64}
 CIDS = {"api": "a1" * 32, "web": "b2" * 32, "db": "c3" * 32}
 SECRET = "s3cret-migrator"
 
 
 class World:
-    def __init__(self, tmp, migrate_rc=0, web_ok=True):
-        self.tmp, self.migrate_rc, self.web_ok = tmp, migrate_rc, web_ok
+    def __init__(self, tmp, migrate_rc=0, web_ok=True, store="containerd"):
+        self.tmp, self.migrate_rc, self.web_ok, self.store = tmp, migrate_rc, web_ok, store
         self.images = dict(OLD_IMG)
         self.loaded, self.calls, self.envs, self.stdins = set(), [], [], []
         self.files = [os.path.join(tmp, "compose.json")]
@@ -57,7 +73,8 @@ class World:
             self.loaded.add(a[-1])
             return 0, b""
         if a[:2] == ["image", "inspect"]:
-            return 0, (a[-1] + "\n").encode()
+            svc = "api" if "pmgm-api:" in a[-1] else "web"
+            return 0, ((MAN if self.store == "containerd" else IMG)[svc] + "\n").encode()
         if a[0] == "exec":
             cmd = " ".join(a)
             self.stdins.append(stdin)
@@ -79,7 +96,7 @@ class World:
             key = "api" if svc == "api" else "web"
             self.images[key] = image
             if key == "web":
-                self.served = SHA if (image == IMG["web"] and self.web_ok) else OLD if image == OLD_IMG["web"] else ""
+                self.served = SHA if (image in (IMG["web"], MAN["web"]) and self.web_ok) else OLD if image == OLD_IMG["web"] else ""
             return 0, b""
         raise AssertionError(argv)
 
@@ -103,7 +120,7 @@ class ManualUpdateTests(unittest.TestCase):
         os.mkdir(self.src)
         man = {"schema": M.SCHEMA, "sha": SHA}
         for svc in ("api", "web"):
-            data = (svc * 100).encode()
+            data = archive(svc)
             Path(self.src, svc + "-image.tar.gz").write_bytes(data)
             man[svc] = {"file": svc + "-image.tar.gz", "sha256": hashlib.sha256(data).hexdigest(), "image_id": IMG[svc]}
         raw = (json.dumps(man, sort_keys=True, separators=(",", ":")) + "\n").encode()
@@ -139,7 +156,7 @@ class ManualUpdateTests(unittest.TestCase):
         w = World(self.td.name)
         r = self.go(w)
         self.assertEqual(r["result"], "PASS")
-        self.assertEqual((w.images["api"], w.images["web"]), (IMG["api"], IMG["web"]))
+        self.assertEqual((w.images["api"], w.images["web"]), (MAN["api"], MAN["web"]))
         kinds = []
         for a in w.calls:
             s = " ".join(a)
@@ -167,7 +184,21 @@ class ManualUpdateTests(unittest.TestCase):
             self.go(w)
         self.assertEqual(e.exception.args[0], "WEB_UNHEALTHY_ROLLED_BACK")
         self.assertEqual(w.images["web"], OLD_IMG["web"])
-        self.assertEqual(w.images["api"], IMG["api"])
+        self.assertEqual(w.images["api"], MAN["api"])
+
+    def test_classic_store_config_digest_also_accepted(self):
+        w = World(self.td.name, store="classic")
+        self.assertEqual(self.go(w)["result"], "PASS")
+        self.assertEqual((w.images["api"], w.images["web"]), (IMG["api"], IMG["web"]))
+
+    def test_archive_of_another_image_is_refused(self):
+        path = os.path.join(self.td.name, "x.tar.gz")
+        Path(path).write_bytes(archive("api", config="sha256:" + "9" * 64))
+        with self.assertRaises(M.Stop):
+            M.image_refs(path, IMG["api"], "pmgm-api:manual-" + SHA)
+        Path(path).write_bytes(archive("api", tag="evil:latest"))
+        with self.assertRaises(M.Stop):
+            M.image_refs(path, IMG["api"], "pmgm-api:manual-" + SHA)
 
     def test_one_run_per_sha(self):
         self.go(World(self.td.name))

@@ -24,6 +24,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import time
 import urllib.request
 
@@ -45,6 +46,10 @@ DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
 CID = re.compile(r"[0-9a-f]{64}\Z")
 SRC = re.compile(r"/home/soporte/qa525-manual-[0-9a-f]{40}\Z")
 WAIT_S, POLL_S = 240, 5
+# Run id: bumped when a run of the SAME sha stopped before any effect and the Sponsor authorised a new attempt.
+# r1 (2026-12-06 00:07 CLT) = STOP IMAGE_LOAD_MISMATCH_API: glmdch uses the containerd image store (docker 29), whose
+# image Id is the OCI manifest digest, not the config digest published by CI.  The r1 marker stays as evidence.
+RUN_ID = "r2"
 ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"}
 
 # SQL of scripts/grant-pilot-db2.sh (test-enforced byte equality with the heredoc), run as pmgm_migrator.
@@ -376,10 +381,30 @@ def check(h, sha, src, msha, *, secrets_env=SECRETS_ENV):
     return {"manifest": m, "api": api, "web": web, "db": db, "shared": shared, "current": current, "conn": conn[0]}
 
 
+def image_refs(path, config_digest, tag):
+    """From the hashed docker-save archive: the image may be known to the daemon by its config digest (classic store)
+    or by its OCI manifest digest (containerd image store, glmdch).  Both must belong to THIS archive and tag."""
+    try:
+        with tarfile.open(path, "r:gz") as tf:
+            manifest = json.loads(tf.extractfile("manifest.json").read(1 << 20))
+            index = json.loads(tf.extractfile("index.json").read(1 << 20))
+    except Exception:  # noqa: BLE001 - any archive defect is the same closed stop
+        raise Stop("IMAGE_ARCHIVE_INVALID") from None
+    if (type(manifest) is not list or len(manifest) != 1 or type(manifest[0]) is not dict
+            or manifest[0].get("Config") != "blobs/sha256/" + config_digest[7:]
+            or manifest[0].get("RepoTags") != [tag]):
+        raise Stop("IMAGE_ARCHIVE_INVALID")
+    mans = index.get("manifests") if type(index) is dict else None
+    if type(mans) is not list or len(mans) != 1 or type(mans[0]) is not dict or not DIGEST.fullmatch(
+            mans[0].get("digest") or ""):
+        raise Stop("IMAGE_ARCHIVE_INVALID")
+    return {"tag": tag, "ids": {config_digest, mans[0]["digest"]}}
+
+
 def _marker(sha):
     os.makedirs(STATE, mode=0o700, exist_ok=True)
     try:
-        fd = os.open(os.path.join(STATE, sha + ".started"), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        fd = os.open(os.path.join(STATE, "%s.%s.started" % (sha, RUN_ID)), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except FileExistsError:
         raise Stop("ALREADY_RUN_FOR_THIS_SHA") from None
     os.write(fd, ("%d\n" % int(time.time())).encode("ascii"))
@@ -388,7 +413,7 @@ def _marker(sha):
 
 
 def _result(sha, doc):
-    path = os.path.join(STATE, sha + ".result.json")
+    path = os.path.join(STATE, "%s.%s.result.json" % (sha, RUN_ID))
     with open(path, "w", encoding="ascii") as fh:
         json.dump(doc, fh, sort_keys=True)
     os.chmod(path, 0o600)
@@ -406,8 +431,9 @@ def run(h, sha, src, msha, *, secrets_env=SECRETS_ENV):
     m, api, web, db, shared = facts["manifest"], facts["api"], facts["web"], facts["db"], facts["shared"]
     _marker(sha)
     tag = sha[:12]
-    work = os.path.join(STATE, sha)
+    work = os.path.join(STATE, "%s.%s" % (sha, RUN_ID))
     os.makedirs(work, mode=0o700)
+    targets = {}
     # 1. payload copied to a root directory, re-hashed, loaded, image id checked
     for svc in ("api", "web"):
         dst = os.path.join(work, m[svc]["file"])
@@ -415,10 +441,13 @@ def run(h, sha, src, msha, *, secrets_env=SECRETS_ENV):
         os.chmod(dst, 0o600)
         if sha256_file(dst) != m[svc]["sha256"]:
             raise Stop("PAYLOAD_CHANGED_DURING_COPY")
+        expected = image_refs(dst, m[svc]["image_id"], "pmgm-%s:manual-%s" % (svc, sha))
         rc, _ = h.docker("load", "--quiet", "--input", dst, timeout=900)
-        rc2, out = h.docker("image", "inspect", "--format", "{{.Id}}", m[svc]["image_id"])
-        if rc != 0 or rc2 != 0 or out.decode("ascii", "replace").strip() != m[svc]["image_id"]:
+        rc2, out = h.docker("image", "inspect", "--format", "{{.Id}}", expected["tag"])
+        loaded = out.decode("ascii", "replace").strip()
+        if rc != 0 or rc2 != 0 or loaded not in expected["ids"]:
             raise Stop("IMAGE_LOAD_MISMATCH_" + svc.upper())
+        targets[svc] = loaded
     # 2. backup of the pmgm database (custom format), verified readable
     os.makedirs(BACKUPS, mode=0o700, exist_ok=True)
     dump = os.path.join(BACKUPS, "qa525-manual-update-%s-%s.dump" % (tag, time.strftime("%Y%m%dT%H%M%SZ",
@@ -435,7 +464,7 @@ def run(h, sha, src, msha, *, secrets_env=SECRETS_ENV):
         raise Stop("BACKUP_UNREADABLE")
     backup_sha = sha256_file(dump)
     # 3. EF migrations with the NEW API image, as pmgm_migrator, through the running API's own compose config
-    override_api = write_override("api", m["api"]["image_id"], tag)
+    override_api = write_override("api", targets["api"], tag)
     env = dict(ENV, ConnectionStrings__MainDatabase=with_credentials(
         facts["conn"], "pmgm_migrator", read_secret(secrets_env, MIGRATOR_KEY)))
     rc, _ = h.docker(*compose_args(api, override_api), "run", "--rm", "--no-deps", "-T",
@@ -453,7 +482,7 @@ def run(h, sha, src, msha, *, secrets_env=SECRETS_ENV):
     report = {"sha": sha, "backup": dump, "backup_sha256": backup_sha, "previous_sha": facts["current"],
               "previous_api": api["image"], "previous_web": web["image"]}
     # 5. API, then WEB; each rolls back once to its previous image on a failed health
-    for svc, info, target in (("api", api, m["api"]["image_id"]), ("web", web, m["web"]["image_id"])):
+    for svc, info, target in (("api", api, targets["api"]), ("web", web, targets["web"])):
         override = write_override(svc, target, tag)
         rc, _ = h.docker(*compose_args(info, override), "up", "-d", "--no-deps", "--no-build", "--pull", "never",
                          "--force-recreate", SERVICES[svc], timeout=600)
