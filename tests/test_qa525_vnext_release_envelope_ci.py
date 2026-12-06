@@ -65,7 +65,7 @@ class AutoWebCiProducerTests(unittest.TestCase):
                          ("removed", "none"))
         verdict = CI.CLASSIFIER.classify(lin["changed_files"], complete=True, total=4)
         self.assertEqual(verdict["result"], "manual")
-        self.assertTrue({"CONTENT_KIND_MISMATCH", "MODE_NOT_REGULAR_FILE", "F4A_REMOVAL_MANUAL"} <= set(verdict["reasons"]))
+        self.assertTrue({"CONTENT_KIND_MISMATCH", "MODE_NOT_REGULAR_FILE"} <= set(verdict["reasons"]))
 
     def test_only_png_change_is_auto_web(self):
         self.write("frontend/src/assets/new.png", PNG)

@@ -106,65 +106,65 @@ class AutoWebClassifierTests(unittest.TestCase):
     def res(self, files, **kw):
         return C.classify(files, complete=kw.get("complete", True), total=kw.get("total"))
 
-    def test_static_assets_only_are_auto_web_f4a(self):
-        self.assertEqual(self.res(UI), {"version": 3, "result": "auto-web",
-                                        "reasons": ["ALLOWLIST_ONLY", "F4A_STATIC_NON_EXECUTABLE"]})
+    def test_static_assets_are_auto_web(self):
+        self.assertEqual(self.res(UI), {"version": 4, "result": "auto-web", "reasons": ["ALLOWLIST_ONLY", "F5_WEB_ALL"]})
 
-    def test_f4a_executable_or_active_content_is_manual(self):
-        for p in ("frontend/src/LodgeManagementPage.tsx", "frontend/src/home-consistency.css",
-                  "frontend/src/icons/star.svg", "frontend/public/brand/logo.svg", "frontend/src/util.ts"):
+    def test_f5_any_web_change_is_auto_web(self):
+        """Sponsor 2026-12-06: «Toda la web» — screens, code, styles and web build files go automatically."""
+        for p in ("frontend/src/LodgeManagementPage.tsx", "frontend/src/home-consistency.css", "frontend/src/util.ts",
+                  "frontend/src/icons/star.svg", "frontend/public/brand/logo.svg", "frontend/src/main.tsx",
+                  "frontend/src/api/calendarApi.ts", "frontend/src/auth/config.ts", "frontend/index.html",
+                  "frontend/nginx.conf", "frontend/package-lock.json", "frontend/vite.config.ts",
+                  "frontend/src/help/README.md"):
             with self.subTest(path=p):
-                self.assertIn("F4A_ACTIVE_CONTENT_MANUAL", self.res([F(p)])["reasons"])
+                self.assertEqual(self.res([F(p, content_kind="unknown")])["result"], "auto-web")
+        self.assertEqual(self.res([F("frontend/public/favicon.ico", content_kind="ico")])["result"], "auto-web")
+        self.assertEqual(self.res([F("frontend/src/old.tsx", "removed", content_kind="none")])["result"], "auto-web")
+        moved = F("frontend/src/b.tsx", "renamed", content_kind="unknown", previous_path="frontend/src/a.tsx")
+        self.assertEqual(self.res([moved])["result"], "auto-web")
 
-    def test_content_kind_must_match_extension(self):
-        fake = F("frontend/src/assets/photo.png", content_kind="unknown")
-        self.assertIn("CONTENT_KIND_MISMATCH", self.res([fake])["reasons"])
-        jpeg_as_png = F("frontend/src/assets/photo.png", content_kind="jpeg")
-        self.assertIn("CONTENT_KIND_MISMATCH", self.res([jpeg_as_png])["reasons"])
-        self.assertIn("F4A_REMOVAL_MANUAL", self.res([F("frontend/src/assets/old.png", "removed")])["reasons"])
+    def test_repository_only_paths_are_ignored(self):
+        files = sorted([F("docs/qa/x.md", content_kind="unknown"), F("tests/test_x.py", content_kind="unknown"),
+                        F("scripts/qa/tool.sh", mode="100755", content_kind="unknown"),
+                        F(".github/workflows/ci.yml", content_kind="unknown"), F("README.md", content_kind="unknown"),
+                        F("ops/qa525/x.json", "renamed", content_kind="unknown", previous_path="ops/qa525/w.json"),
+                        F("frontend/src/App.tsx", content_kind="unknown")], key=lambda e: e["path"])
+        self.assertEqual(self.res(files)["result"], "auto-web")
 
-    def test_p2_coverage_denied_directory_jpeg_header_and_top_ico(self):
-        """The 3 mutants the independent review found uncovered."""
-        for p in ("frontend/src/api/logo.png", "frontend/src/auth/x.png", "frontend/src/Accounts/y.png"):
+    def test_server_side_and_recipe_paths_stay_manual(self):
+        for p, why in (("backend/src/Program.cs", "OUTSIDE_AUTO_WEB_ROOTS"),
+                       ("backend/src/PMGM.Api/Migrations/20261205010000_X.cs", "OUTSIDE_AUTO_WEB_ROOTS"),
+                       ("infrastructure/docker-compose.srv01.yml", "OUTSIDE_AUTO_WEB_ROOTS"),
+                       ("docs-old/x.md", "OUTSIDE_AUTO_WEB_ROOTS"), ("frontend/Dockerfile", "WEB_BUILD_RECIPE_MANUAL"),
+                       ("frontend/.dockerignore", "WEB_BUILD_RECIPE_MANUAL")):
             with self.subTest(path=p):
-                self.assertIn("DENIED_DIRECTORY", self.res([F(p)])["reasons"])
-        self.assertEqual(C.sniff(b"\xff\xd8" + b"0" * 10), "unknown")  # needs the 3rd 0xFF byte
-        self.assertEqual(C.sniff(b"\xff\xd8\xff"), "jpeg")
-        self.assertIn("EXTENSION_NOT_ALLOWED", self.res([F("frontend/public/favicon.ico")])["reasons"])
-        self.assertEqual(self.res([F("frontend/public/brand/favicon.ico")])["result"], "auto-web")
+                self.assertIn(why, self.res([F(p, content_kind="unknown")])["reasons"])
+        mixed = sorted([F("backend/src/Program.cs", content_kind="unknown"),
+                        F("frontend/src/App.tsx", content_kind="unknown")], key=lambda e: e["path"])
+        self.assertEqual(self.res(mixed)["result"], "manual")
+
+    def test_content_kind_must_match_binary_extension(self):
+        self.assertIn("CONTENT_KIND_MISMATCH", self.res([F("frontend/src/assets/photo.png", content_kind="unknown")])["reasons"])
+        self.assertIn("CONTENT_KIND_MISMATCH", self.res([F("frontend/src/assets/photo.png", content_kind="jpeg")])["reasons"])
+        self.assertEqual(self.res([F("frontend/src/assets/old.png", "removed", content_kind="none")])["result"], "auto-web")
 
     def test_sniff_magic_numbers(self):
         self.assertEqual(C.sniff(b"\x89PNG\r\n\x1a\n" + b"0" * 8), "png")
         self.assertEqual(C.sniff(b"\xff\xd8\xff\xe0" + b"0" * 8), "jpeg")
+        self.assertEqual(C.sniff(b"\xff\xd8" + b"0" * 10), "unknown")
         self.assertEqual(C.sniff(b"RIFF\x00\x00\x00\x00WEBPVP8 "), "webp")
         self.assertEqual(C.sniff(b"wOF2" + b"0" * 8), "woff2")
         self.assertEqual(C.sniff(b"\x00\x00\x01\x00" + b"0" * 8), "ico")
         for data in (b"<svg onload='x'>", b"GIF89a", b"", "png", b"\x89PNG" + b"0" * (3 * 1024 * 1024)):
             self.assertEqual(C.sniff(data), "unknown")
 
-    def test_denylist_paths_are_manual(self):
-        for p in ("frontend/src/main.tsx", "frontend/src/api/calendarApi.ts", "frontend/src/auth/config.ts",
-                  "frontend/src/accounts/accountLifecycle.ts", "frontend/src/vite-env.d.ts",
-                  "frontend/src/SessionPanel.tsx", "frontend/src/runtimeFlags.ts", "frontend/index.html",
-                  "frontend/nginx.conf", "frontend/Dockerfile", "frontend/package-lock.json",
-                  "frontend/vite.config.ts", "frontend/.env.production", "frontend/public/sw.js",
-                  "frontend/public/manifest.webmanifest", ".github/workflows/ci.yml",
-                  "scripts/qa/qa525-vnext-release-classifier.py", "backend/src/Program.cs",
-                  "frontend/src/api/decree-1759.json", "frontend/src/help/README.md"):
-            with self.subTest(path=p):
-                self.assertEqual(self.res([F(p)])["result"], "manual")
-
-    def test_rename_symlink_exec_binary_are_manual(self):
-        cases = [F("frontend/src/b.png", "renamed", previous_path="frontend/src/a.png"),
-                 F("frontend/src/link.png", mode="120000"), F("frontend/src/vendor", mode="160000"),
-                 F("frontend/src/tool.png", mode="100755"), F("frontend/public/lib.wasm", "added")]
+    def test_symlink_submodule_exec_and_rename_out_of_web_are_manual(self):
+        cases = [F("frontend/src/link.png", mode="120000"), F("frontend/src/vendor", mode="160000"),
+                 F("frontend/src/tool.sh", mode="100755", content_kind="unknown"),
+                 F("frontend/src/b.tsx", "renamed", content_kind="unknown", previous_path="backend/a.tsx")]
         for entry in cases:
             with self.subTest(entry=entry):
                 self.assertEqual(self.res([entry])["result"], "manual")
-
-    def test_brand_removal_is_manual_but_addition_is_auto(self):
-        self.assertIn("BRAND_REMOVAL", self.res([F("frontend/public/brand/logo.png", "removed")])["reasons"])
-        self.assertEqual(self.res([F("frontend/public/brand/logo-v3.png", "added")])["result"], "auto-web")
 
     def test_truncated_total_mismatch_unsorted_and_limit(self):
         self.assertIn("COMPARISON_INCOMPLETE", self.res(UI, complete=False)["reasons"])
@@ -329,15 +329,15 @@ class AutoWebSimulatorF1Tests(unittest.TestCase):
         self.assertOutcome(self.run_case(), "auto-web", "ACTIVE", spent=True, state="IDLE")
 
     def test_02_migration_api_compose_identity_silo_secrets_manual(self):
-        for p in ("backend/src/Migrations/20261114_X.cs", "frontend/src/api/lodgeApi.ts",
+        for p in ("backend/src/Migrations/20261114_X.cs", "backend/src/PMGM.Api/appsettings.json",
                   "deploy/qa/docker-compose.yml", "deploy/keycloak/realm.json", "deploy/minio/policy.json",
-                  "frontend/.env.qa"):
+                  "infrastructure/postgres/init.sql"):
             with self.subTest(path=p):
                 self.assertOutcome(self.run_case(make([F(p)])), "manual")
 
     def test_03_denylist_or_unknown_binary_manual(self):
-        self.assertOutcome(self.run_case(make([F("frontend/src/main.tsx")])), "manual")
-        self.assertOutcome(self.run_case(make([F("frontend/public/x.wasm", "added")])), "manual")
+        self.assertOutcome(self.run_case(make([F("frontend/Dockerfile")])), "manual")
+        self.assertOutcome(self.run_case(make([F("frontend/public/x.wasm", "added", mode="100755")])), "manual")
 
     def test_04_not_fast_forward_reject(self):
         self.assertOutcome(self.run_case(make(merge_base="c" * 40)), "reject", "NOT_DESCENDANT")
@@ -410,11 +410,11 @@ class AutoWebSimulatorF1Tests(unittest.TestCase):
         self.assertOutcome(self.run_case(make(cand=shaped)), "manual", "OCI_SHAPE_CHANGED")
         self.assertOutcome(self.run_case(make(cand={"base_image_digests": {"build": D("6"), "final": D("c")}})),
                            "manual", "BASE_IMAGE_DRIFT")
-        self.assertOutcome(self.run_case(make([F("frontend/src/Page.tsx")])), "manual", "F4A_ACTIVE_CONTENT")
+        self.assertOutcome(self.run_case(make([F("backend/src/Program.cs")])), "manual", "OUTSIDE_AUTO_WEB_ROOTS")
 
     def test_nothing_but_apply_paths_spend(self):
         """NO QUEMAR: only rows 01, 12, 13, 14 may spend a release slot."""
-        quiet = [self.run_case(make([F("frontend/src/main.tsx")])), self.run_case(make(seq=11)),
+        quiet = [self.run_case(make([F("backend/src/Program.cs")])), self.run_case(make(seq=11)),
                  self.run_case(lock_busy=True), self.run_case(state="BLOCKED"),
                  self.run_case(network_drop=True), self.run_case(invariants_pre_ok=False),
                  self.run_case(loaded_digest_ok=False), self.run_case(make(seq=13)),

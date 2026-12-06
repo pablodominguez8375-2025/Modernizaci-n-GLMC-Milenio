@@ -7,6 +7,9 @@ EMBEDDED (one installer = one sha256).  Run as root on glmdch, one mode per proc
   preflight                                  read-only; prints AWI_PREFLIGHT_OK bind=<dev:ino> layout=<sha256>
   apply <bind> <gh_tgz_path> <pubkey_file>   installs everything below, never enables the timer
   rollback <bind>                            moves every file this installer wrote aside (.rolledback-<epoch>)
+  upgrade <bind>                             installed + timer disabled: replaces changed modules, trusted root and
+                                             units (old ones kept as .superseded-<epoch>) and rewrites the config with
+                                             the new module hashes; keeps gh, signers, inbox, state and the policy
 
 apply writes ONLY new paths (O_EXCL; it refuses if any exists):
   /opt/centenario/qa525-autoweb/<modules>.py (0644), sigstore-trusted-root.jsonl (0644), bin/gh (0755, extracted from
@@ -259,6 +262,60 @@ def rollback(bind, run=subprocess.run, now=time.time):
     return "%s_ROLLBACK_OK moved=%d state_dirs_kept=1" % (OUT, moved)
 
 
+def upgrade(bind, run=subprocess.run, now=time.time):
+    data = {name: blob(name) for name in BLOBS}
+    if os.geteuid() != 0 and not ROOTFS:
+        raise Stop("NOT_ROOT")
+    if bind != _bind():
+        raise Stop("BIND_MISMATCH")
+    for path in (BASE, CONFIG, CONFIG_CONF, SIGNERS, INBOX) + STATE_DIRS:
+        if not os.path.lexists(p(path)):
+            raise Stop("NOT_INSTALLED")
+    if not ROOTFS and run(("/usr/bin/systemctl", "is-enabled", "--quiet", "pmgm-qa525-autoweb.timer"),
+                          check=False, timeout=30).returncode == 0:
+        raise Stop("TIMER_ENABLED_DISABLE_FIRST")
+    try:
+        old = json.loads(open(p(CONFIG), "rb").read(1 << 20).decode("ascii"))
+        gh_ok = hashlib.sha256(open(p(old["github"]["gh_path"]), "rb").read()).hexdigest() == old["github"]["gh_sha256"]
+    except (OSError, UnicodeError, ValueError, KeyError, TypeError):
+        raise Stop("CONFIG_UNREADABLE") from None
+    if not gh_ok:
+        raise Stop("GH_CHANGED")
+    _, lay = _layout()
+    root = BASE + "/sigstore-trusted-root.jsonl"
+    cfg = dict(old, layout=lay, module_sha256={n: hashlib.sha256(data[n]).hexdigest() for n in modules()},
+               github=dict(old["github"], trusted_root=root,
+                           trusted_root_sha256=hashlib.sha256(data["sigstore-trusted-root.jsonl"]).hexdigest()))
+    raw = (json.dumps(cfg, sort_keys=True, separators=(",", ":")) + "\n").encode("ascii")
+    sha = hashlib.sha256(raw).hexdigest()
+    wanted = [(BASE + "/" + n, data[n], 0o644) for n in modules()]
+    wanted += [(root, data["sigstore-trusted-root.jsonl"], 0o644), (CONFIG, raw, 0o600),
+               (CONFIG_CONF, ("PMGM_QA525_AUTOWEB_CONFIG_SHA256=%s\n" % sha).encode("ascii"), 0o644)]
+    wanted += [(UNIT_DIR + "/" + u, data[u], 0o644) for u in ("pmgm-qa525-autoweb.service", "pmgm-qa525-autoweb.timer")]
+    changes = []
+    for path, body, mode in wanted:
+        try:
+            same = open(p(path), "rb").read() == body
+        except FileNotFoundError:
+            same = False
+        if not same:
+            changes.append((path, body, mode))
+    stamp, staged = int(now()), []
+    try:
+        for path, body, mode in changes:  # 1. stage every new file next to its target (nothing replaced yet)
+            _write_new(path + ".upgrade-new-%d" % stamp, body, mode, staged)
+    except BaseException as exc:
+        moved = _move_aside(staged, "upgrade-failed", now)
+        raise Stop("UPGRADE_STAGE_FAILED_%s_MOVED_%d" % (exc if isinstance(exc, Stop) else "IO", moved)) from None
+    for path, _, _ in changes:  # 2. swap: old kept as .superseded-<epoch>, new renamed into place
+        if os.path.lexists(p(path)):
+            os.rename(p(path), p(path) + ".superseded-%d" % stamp)
+        os.rename(p(path + ".upgrade-new-%d" % stamp), p(path))
+    if not ROOTFS and any(c[0].startswith(UNIT_DIR) for c in changes):
+        run(("/usr/bin/systemctl", "daemon-reload"), check=False, timeout=60)
+    return "%s_UPGRADE_OK config=%s changed=%d timer=DISABLED" % (OUT, sha, len(changes))
+
+
 def main(argv=None, run=subprocess.run):
     a = sys.argv[1:] if argv is None else argv
     try:
@@ -268,6 +325,8 @@ def main(argv=None, run=subprocess.run):
             line = apply(a[1], a[2], a[3], run)
         elif len(a) == 2 and a[0] == "rollback" and re.fullmatch(r"[0-9]+:[0-9]+", a[1]):
             line = rollback(a[1], run)
+        elif len(a) == 2 and a[0] == "upgrade" and re.fullmatch(r"[0-9]+:[0-9]+", a[1]):
+            line = upgrade(a[1], run)
         else:
             raise Stop("ARGS_INVALID")
         sys.stdout.write(line + "\n")
