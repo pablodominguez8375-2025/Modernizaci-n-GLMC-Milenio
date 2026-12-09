@@ -1,3 +1,4 @@
 Cambiar este archivo en dev pide imagenes de actualizacion manual (qa-manual-<sha>) para glmdch. #1010
 2026-12-05 primera solicitud
 2026-12-06 login RUT (backend UserAccounts + tema Keycloak) y re-semilla v1.4
+2026-12-08 RUT con cuatro digitos visibles (backend MemberProfilePrivacy #1129), fichas de ayuda y relay/forma OCI del actualizador
