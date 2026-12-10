@@ -1,4 +1,5 @@
 using PMGM.Api.Modules.Authorization;
+using Microsoft.EntityFrameworkCore;
 
 namespace PMGM.Api.Modules.Bootstrap;
 
@@ -37,7 +38,7 @@ public static class BootstrapEndpoints
         if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 240)
             return Results.BadRequest(new { code = "INVALID_NAME" });
         if (await db.OfficeDefinitions.AnyAsync(x => x.Code == code, ct)) return Results.Conflict(new { code = "DUPLICATE_CODE" });
-        db.OfficeDefinitions.Add(new Entities.OfficeDefinition { Code = code, Name = request.Name.Trim(), Category = string.IsNullOrWhiteSpace(request.Category) ? BootstrapCodes.OfficeCategory.Administrative : request.Category.Trim(), OrganizationType = BootstrapCodes.WorkshopType, Description = request.Description?.Trim(), IsAdjunct = request.IsAdjunct, IsPrimary = request.IsPrimary, IsActive = true, SortOrder = request.SortOrder });
+        db.OfficeDefinitions.Add(new Entities.OfficeDefinition { Code = code, Name = request.Name.Trim(), Category = string.IsNullOrWhiteSpace(request.Category) ? BootstrapCodes.OfficeCategory.Administrative : request.Category.Trim(), OrganizationType = BootstrapCodes.WorkshopType, Description = request.Description?.Trim(), IsAdjunct = request.IsAdjunct ?? false, IsPrimary = request.IsPrimary ?? false, IsActive = true, SortOrder = request.SortOrder ?? 0 });
         await db.SaveChangesAsync(ct);
         return Results.Ok(new { code });
     }
@@ -106,4 +107,4 @@ public static class BootstrapEndpoints
     }
 }
 
-public sealed record OfficeCatalogRequest(string Code, string? Name = null, string? Category = null, string? Description = null, bool IsAdjunct = false, bool IsPrimary = false, bool? IsActive = null, int? SortOrder = null);
+public sealed record OfficeCatalogRequest(string Code, string? Name = null, string? Category = null, string? Description = null, bool? IsAdjunct = null, bool? IsPrimary = null, bool? IsActive = null, int? SortOrder = null);

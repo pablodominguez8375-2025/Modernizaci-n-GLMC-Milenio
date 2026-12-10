@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { HelpNote, WorkspacePanel, WorkspaceTabs } from './actionKit'
 import { type PmgmApiClient, type SystemSetting } from './api/pmgmApi'
 import './systemConfiguration.css'
@@ -10,8 +10,8 @@ import AreaCollaboratorsSection from './AreaCollaborators'
 import InstitutionalProfileMatrix from './InstitutionalProfileMatrix'
 import WorkshopRegistryPanel from './WorkshopRegistryPanel'
 import type { DocumentApiClient } from './api/documentApi'
-import OfficeCatalogPanel from './OfficeCatalogPanel'
 import type { BootstrapApiClient } from './api/bootstrapApi'
+const OfficeCatalogPanel = lazy(() => import('./OfficeCatalogPanel'))
 
 /* PMGM-UX administración ordenada (04-10-2026): un solo menú de secciones (antes había tres niveles de pestañas)
    y ningún formulario abierto: cada categoría se edita desde un único panel «Editar parámetros». */
@@ -48,7 +48,7 @@ export default function SystemConfigurationPage({ api, bootstrapApi, bootstrapSl
     <WorkspacePanel id="profiles" active={canManageProfiles&&tab==='profiles'}>{canManageProfiles&&tab==='profiles'&&<InstitutionalProfileMatrix api={api}/>}{canManageProfiles&&documentApi&&tab==='profiles'&&<><AreaCollaboratorsSection documentApi={documentApi} area="library" title="Colaboradores · Biblioteca Virtual"/><AreaCollaboratorsSection documentApi={documentApi} area="documentmanager" title="Colaboradores · Gestión Documental"/></>}</WorkspacePanel>
     {/* Sistema › Talleres (PO 09-11-2026): ver y descargar Máster y superusuarios; eliminar o dar de baja solo el Máster (lo decide el servidor). */}
     <WorkspacePanel id="workshops" active={canManageProfiles&&tab==='workshops'}>{canManageProfiles&&tab==='workshops'&&<WorkshopRegistryPanel api={api}/>}</WorkspacePanel>
-    <WorkspacePanel id="offices" active={canManageProfiles&&tab==='offices'}>{canManageProfiles&&tab==='offices'&&bootstrapApi&&<OfficeCatalogPanel api={bootstrapApi}/>}</WorkspacePanel>
+    <WorkspacePanel id="offices" active={canManageProfiles&&tab==='offices'}>{canManageProfiles&&tab==='offices'&&bootstrapApi&&<Suspense fallback={<p>Cargando catálogo…</p>}><OfficeCatalogPanel api={bootstrapApi}/></Suspense>}</WorkspacePanel>
     <WorkspacePanel id="support" active={tab==='support'}>{tab==='support' && <SupportDiagnosticsPanel api={api} onOpenAudit={() => setTab('audit')} />}</WorkspacePanel>
     <WorkspacePanel id="mail" active={tab==='mail'}>{tab==='mail'&&<SystemSettingsCategoryPanel api={api} category={MAIL} items={mailItems} onSaved={saved=>setItems(current=>current.map(value=>saved.find(x=>x.code===value.code)??value))} onMessage={setMessage} onError={setError} />}</WorkspacePanel>
     <WorkspacePanel id="forms" active={tab==='forms'}><FormSchemaAdminPanel api={api} /></WorkspacePanel>
