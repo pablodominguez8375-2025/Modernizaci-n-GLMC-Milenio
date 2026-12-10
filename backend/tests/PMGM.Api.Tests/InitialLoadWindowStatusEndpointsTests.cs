@@ -15,11 +15,13 @@ public sealed class InitialLoadWindowStatusEndpointsTests
     private static IConfiguration Config(
         string? subject = Subject,
         string? issuer = Issuer,
-        string? authority = Issuer)
+        string? authority = Issuer,
+        string? expectedIssuer = null)
         => new ConfigurationBuilder().AddInMemoryCollection(
             new Dictionary<string, string?>
             {
                 ["Authentication:Authority"] = authority,
+                ["Authentication:Issuer"] = expectedIssuer,
                 ["InitialLoad:MasterSubject"] = subject,
                 ["InitialLoad:MasterIssuer"] = issuer
             }).Build();
@@ -130,5 +132,35 @@ public sealed class InitialLoadWindowStatusEndpointsTests
             new Claim("X-User", "admin"));
         Assert.False(InitialLoadWindowStatusEndpoints.IsRegisteredMaster(
             identity, Access, Config()));
+    }
+
+    private const string InternalAuthority = "http://keycloak:8080/identity/realms/centenario";
+
+    [Fact]
+    public void Internal_backchannel_authority_needs_explicit_public_issuer()
+    {
+        // #1010: middleware reaches Keycloak by its internal URL; tokens carry the public issuer.
+        Assert.False(InitialLoadWindowStatusEndpoints.IsRegisteredMaster(
+            Principal(), Access, Config(authority: InternalAuthority)));
+        Assert.True(InitialLoadWindowStatusEndpoints.IsRegisteredMaster(
+            Principal(), Access, Config(authority: InternalAuthority, expectedIssuer: Issuer)));
+    }
+
+    [Fact]
+    public void Explicit_issuer_never_relaxes_master_registration_or_authority()
+    {
+        Assert.False(InitialLoadWindowStatusEndpoints.IsRegisteredMaster(
+            Principal(), Access, Config(authority: InternalAuthority,
+                expectedIssuer: "https://another.example.invalid/realms/centenario")));
+        Assert.False(InitialLoadWindowStatusEndpoints.IsRegisteredMaster(
+            Principal(), Access, Config(authority: null, expectedIssuer: Issuer)));
+        Assert.False(InitialLoadWindowStatusEndpoints.IsRegisteredMaster(
+            Principal(), Access, Config(authority: InternalAuthority, expectedIssuer: Issuer,
+                issuer: "https://another.example.invalid/realms/centenario")));
+        Assert.False(InitialLoadWindowStatusEndpoints.IsRegisteredMaster(
+            Principal(issuer: InternalAuthority), Access,
+            Config(authority: InternalAuthority, expectedIssuer: Issuer)));
+        Assert.False(InitialLoadWindowStatusEndpoints.IsRegisteredMaster(
+            Principal(), Access, Config(authority: InternalAuthority, expectedIssuer: Issuer.ToUpperInvariant())));
     }
 }

@@ -55,13 +55,21 @@ public static class InitialLoadWindowStatusEndpoints
         if (configuration is null || validatedJwtPrincipal is null)
             return false;
 
-        // Authority MUST already be configured in the JWT middleware and
-        // match the token issuer and the Master registration exactly.
+        // Authority MUST already be configured in the JWT middleware. The
+        // token issuer must match the expected public issuer exactly: the
+        // optional Authentication:Issuer when the middleware reaches the IdP
+        // through an internal backchannel URL (Authority) while tokens carry
+        // the public issuer (#1010); otherwise Authority itself. It must also
+        // match the Master registration exactly.
         var authority = configuration["Authentication:Authority"];
+        var configuredIssuer = configuration["Authentication:Issuer"];
+        var expectedIssuer = string.IsNullOrWhiteSpace(configuredIssuer)
+            ? authority
+            : configuredIssuer;
         var issuerClaims = validatedJwtPrincipal.FindAll("iss")
             .Select(x => x.Value).ToArray();
         if (string.IsNullOrWhiteSpace(authority) || issuerClaims.Length != 1 ||
-            !string.Equals(authority, issuerClaims[0], StringComparison.Ordinal))
+            !string.Equals(expectedIssuer, issuerClaims[0], StringComparison.Ordinal))
             return false;
 
         var registration = new InitialLoadMasterIdentityPolicy.TrustedMasterRegistration(
