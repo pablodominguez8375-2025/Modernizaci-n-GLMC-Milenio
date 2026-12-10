@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using PMGM.Api.Modules.Authorization;
@@ -80,7 +81,11 @@ public static class InitialLoadCsvPreviewEndpoints
 
         // Codes, field names and row indices only; NEVER echo cell values.
         // No temporary file, persisted draft, row write or credential required.
-        var result = InitialLoadCsvPreviewPolicy.Inspect(files);
+        var activeOfficeCodes = (await db.OfficeDefinitions.AsNoTracking()
+            .Where(x => x.IsActive && x.OrganizationType == BootstrapCodes.WorkshopType)
+            .Select(x => x.Code).ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.Ordinal);
+        var result = InitialLoadCsvPreviewPolicy.Inspect(files, activeOfficeCodes);
         var findings = result.Findings.ToList();
         var valid = result.Valid;
         if (valid)
@@ -98,7 +103,7 @@ public static class InitialLoadCsvPreviewEndpoints
 
         // Same eligibility rule as the apply endpoint: a readable preview can still be NOT applicable.
         var sheets = valid ? InitialLoadCsvPreviewPolicy.TryParseSheets(files) : null;
-        var applicability = InitialLoadApply.InitialLoadApplicabilityPolicy.Inspect(sheets);
+        var applicability = InitialLoadApply.InitialLoadApplicabilityPolicy.Inspect(sheets, activeOfficeCodes);
         string? receipt = null;
         DateTimeOffset? receiptExpires = null;
         if (valid && applicability.Applicable && InitialLoadApply.InitialLoadApplyEndpoint.IsEnabled(configuration))

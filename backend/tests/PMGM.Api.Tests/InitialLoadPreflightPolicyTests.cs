@@ -49,6 +49,27 @@ public sealed class InitialLoadPreflightPolicyTests
         Assert.Empty(result.Findings);
     }
 
+    [Fact]
+    public void Active_dynamic_adjunct_code_is_accepted_when_catalog_is_supplied()
+    {
+        var sheets = Example();
+        Set(sheets, "CargosVigentes.csv", "officeCode", "treasurer_adjunct_custom");
+        var result = InitialLoadPreflightPolicy.Inspect(
+            sheets, new HashSet<string>(StringComparer.Ordinal) { "treasurer_adjunct_custom" });
+        Assert.True(result.Valid, string.Join(", ", result.Findings.Select(x => x.Code)));
+    }
+
+    [Fact]
+    public void Inactive_dynamic_code_is_rejected_when_catalog_is_supplied()
+    {
+        var sheets = Example();
+        Set(sheets, "CargosVigentes.csv", "officeCode", "treasurer_adjunct_custom");
+        var result = InitialLoadPreflightPolicy.Inspect(
+            sheets, new HashSet<string>(StringComparer.Ordinal));
+        Assert.False(result.Valid);
+        Assert.Contains(result.Findings, x => x.Code == "UNKNOWN_OFFICE");
+    }
+
     [Theory]
     [InlineData("rut", "12.345.678-0", "INVALID_IDENTITY")]
     [InlineData("passport", "x", "INVALID_IDENTITY")]

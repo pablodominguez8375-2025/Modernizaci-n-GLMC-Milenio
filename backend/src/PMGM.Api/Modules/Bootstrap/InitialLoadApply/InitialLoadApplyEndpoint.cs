@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using PMGM.Api.Modules.Authorization;
@@ -108,10 +109,14 @@ public static class InitialLoadApplyEndpoint
             return new Outcome(422, new { code = verification.Code });
 
         var sheets = InitialLoadCsvPreviewPolicy.TryParseSheets(request.Files);
-        var applicability = InitialLoadApplicabilityPolicy.Inspect(sheets);
+        var activeOfficeCodes = (await db.OfficeDefinitions.AsNoTracking()
+            .Where(x => x.IsActive && x.OrganizationType == BootstrapCodes.WorkshopType)
+            .Select(x => x.Code).ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.Ordinal);
+        var applicability = InitialLoadApplicabilityPolicy.Inspect(sheets, activeOfficeCodes);
         if (!applicability.Applicable)
             return new Outcome(422, new { code = "BATCH_NOT_APPLICABLE", blockers = applicability.Blockers.Take(100) });
-        var plan = InitialLoadPlanAdapter.Build(sheets).Plan!;
+        var plan = InitialLoadPlanAdapter.Build(sheets, activeOfficeCodes).Plan!;
 
         var result = await orchestrator.ApplyAsync(
             true, verification.BatchFingerprint, plan.Workshops, plan.Members, plan.Offices,

@@ -1,4 +1,6 @@
 using PMGM.Api.Modules.Authorization;
+using PMGM.Api.Modules.Audit;
+using PMGM.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace PMGM.Api.Modules.Bootstrap;
@@ -29,25 +31,37 @@ public static class BootstrapEndpoints
     private static bool CanManage(IInstitutionalAccessService access, HttpContext ctx)
         => access.IsPlatformSuperAdmin(ctx.User) || (access.HasOrderScope(ctx.User) && access.HasRole(ctx.User, InstitutionalRoles.GranLogiaAdmin));
 
-    private static async Task<IResult> CreateOfficeAsync(HttpContext ctx, OfficeCatalogRequest request, BootstrapDbContext db, IInstitutionalAccessService access, CancellationToken ct)
+    private static async Task<IResult> CreateOfficeAsync(HttpContext ctx, OfficeCatalogRequest request, BootstrapDbContext db, PmgmDbContext auditDb, IInstitutionalAccessService access, IAuditService audit, CancellationToken ct)
     {
         if (!CanManage(access, ctx)) return Results.Forbid();
+        if (string.IsNullOrWhiteSpace(request.Code)) return Results.BadRequest(new { code = "INVALID_CODE" });
         var code = request.Code.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(code) || code.Length > 120 || !System.Text.RegularExpressions.Regex.IsMatch(code, "^[a-z0-9][a-z0-9_-]{1,119}$"))
             return Results.BadRequest(new { code = "INVALID_CODE" });
         if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 240)
             return Results.BadRequest(new { code = "INVALID_NAME" });
+        if (!ValidCategory(request.Category) || (request.Description?.Length ?? 0) > 1000)
+            return Results.BadRequest(new { code = "INVALID_CATALOG_FIELDS" });
         if (await db.OfficeDefinitions.AnyAsync(x => x.Code == code, ct)) return Results.Conflict(new { code = "DUPLICATE_CODE" });
-        db.OfficeDefinitions.Add(new Entities.OfficeDefinition { Code = code, Name = request.Name.Trim(), Category = string.IsNullOrWhiteSpace(request.Category) ? BootstrapCodes.OfficeCategory.Administrative : request.Category.Trim(), OrganizationType = BootstrapCodes.WorkshopType, Description = request.Description?.Trim(), IsAdjunct = request.IsAdjunct ?? false, IsPrimary = request.IsPrimary ?? false, IsActive = true, SortOrder = request.SortOrder ?? 0 });
-        await db.SaveChangesAsync(ct);
+        var office = new Entities.OfficeDefinition { Code = code, Name = request.Name.Trim(), Category = string.IsNullOrWhiteSpace(request.Category) ? BootstrapCodes.OfficeCategory.Administrative : request.Category.Trim(), OrganizationType = BootstrapCodes.WorkshopType, Description = request.Description?.Trim(), IsAdjunct = request.IsAdjunct ?? false, IsPrimary = request.IsPrimary ?? false, IsActive = true, SortOrder = request.SortOrder ?? 0 };
+        db.OfficeDefinitions.Add(office);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException) { return Results.Conflict(new { code = "DUPLICATE_CODE" }); }
+        audit.Add(ctx, "system.office.created", nameof(Entities.OfficeDefinition), office.Code, null, AuditResults.Success, new { office.Code, office.Category, office.IsAdjunct });
+        await auditDb.SaveChangesAsync(ct);
         return Results.Ok(new { code });
     }
 
-    private static async Task<IResult> UpdateOfficeAsync(HttpContext ctx, string code, OfficeCatalogRequest request, BootstrapDbContext db, IInstitutionalAccessService access, CancellationToken ct)
+    private static async Task<IResult> UpdateOfficeAsync(HttpContext ctx, string code, OfficeCatalogRequest request, BootstrapDbContext db, PmgmDbContext auditDb, IInstitutionalAccessService access, IAuditService audit, CancellationToken ct)
     {
         if (!CanManage(access, ctx)) return Results.Forbid();
         var office = await db.OfficeDefinitions.SingleOrDefaultAsync(x => x.Code == code.Trim().ToLowerInvariant(), ct);
         if (office is null) return Results.NotFound();
+        if (!ValidCategory(request.Category) || (request.Description?.Length ?? 0) > 1000 || (request.Name?.Trim().Length ?? 0) > 240)
+            return Results.BadRequest(new { code = "INVALID_CATALOG_FIELDS" });
+        var isBase = !office.IsAdjunct && office.IsPrimary;
+        if (isBase && request.IsActive == false)
+            return Results.Conflict(new { code = "BASE_OFFICE_CANNOT_DEACTIVATE" });
         if (!string.IsNullOrWhiteSpace(request.Name)) office.Name = request.Name.Trim();
         if (request.Description is not null) office.Description = request.Description.Trim();
         if (request.Category is not null) office.Category = request.Category.Trim();
@@ -56,8 +70,13 @@ public static class BootstrapEndpoints
         if (request.IsActive is not null) office.IsActive = request.IsActive.Value;
         if (request.SortOrder is not null) office.SortOrder = request.SortOrder.Value;
         await db.SaveChangesAsync(ct);
+        audit.Add(ctx, office.IsActive ? "system.office.updated" : "system.office.deactivated", nameof(Entities.OfficeDefinition), office.Code, null, AuditResults.Success, new { office.Code, office.Category, office.IsAdjunct, office.IsActive });
+        await auditDb.SaveChangesAsync(ct);
         return Results.Ok(new { code = office.Code });
     }
+
+    private static bool ValidCategory(string? value)
+        => value is null || string.IsNullOrWhiteSpace(value) || value.Trim() is BootstrapCodes.OfficeCategory.Administrative or BootstrapCodes.OfficeCategory.Ritual;
 
     private static async Task<IResult> PlanAsync(
         HttpContext httpContext,
