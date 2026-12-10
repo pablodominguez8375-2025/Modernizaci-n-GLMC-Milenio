@@ -8,6 +8,8 @@ namespace PMGM.Api.Modules.Bootstrap.InitialLoadApply;
 /// </summary>
 public static class InitialLoadApplicabilityPolicy
 {
+    public const int MaxMembersPerBatch = 60;
+
     public sealed record Finding(string Sheet, int Row, string Field, string Code);
 
     public sealed record Result(bool Applicable, IReadOnlyList<Finding> Blockers);
@@ -29,14 +31,14 @@ public static class InitialLoadApplicabilityPolicy
             if (V(workshops[i], "orienteCode").Length == 0)
                 blockers.Add(new Finding("Talleres.csv", i + 2, "orienteCode", "ORIENTE_REQUIRED_FOR_APPLY"));
 
-        // Sponsor #694: one workshop per import, with at most 30 members per batch.
+        // Sponsor #694: one workshop per import, with at most 60 members per batch (raised from 30 by the Sponsor, 2026-12-10).
         // This is NOT a cap on the total number of members registered in a workshop.
         if (workshops.Count != 1)
             blockers.Add(new Finding("Talleres.csv", 0, "workshopCode", "ONE_WORKSHOP_PER_BATCH_REQUIRED"));
 
         var members = sheets["Hermanos.csv"];
-        if (members.Count > 30)
-            blockers.Add(new Finding("Hermanos.csv", 0, "rows", "MEMBER_BATCH_LIMIT_30"));
+        if (members.Count > MaxMembersPerBatch)
+            blockers.Add(new Finding("Hermanos.csv", 0, "rows", "MEMBER_BATCH_LIMIT_60"));
 
         if (workshops.Count == 1)
         {

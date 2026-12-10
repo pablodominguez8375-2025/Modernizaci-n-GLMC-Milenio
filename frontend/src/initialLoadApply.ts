@@ -21,7 +21,7 @@ const blockerTexts: Record<string, string> = {
   PREFLIGHT_INVALID: 'Primero hay que corregir los problemas de la revisión',
   SHEETS_REQUIRED: 'Faltan archivos',
   ONE_WORKSHOP_PER_BATCH_REQUIRED: 'Cada carga debe traer un solo Taller',
-  MEMBER_BATCH_LIMIT_30: 'Cada carga admite como máximo 30 Hermanos; divida la nómina en varias cargas',
+  MEMBER_BATCH_LIMIT_60: 'Cada carga admite como máximo 60 Hermanos; divida la nómina en varias cargas',
   CROSS_WORKSHOP_BATCH: 'Hay filas de otro Taller dentro de la misma carga',
 }
 export function describeBlocker(code: string): string { return blockerTexts[code] ?? 'Este dato impide cargar el lote' }
