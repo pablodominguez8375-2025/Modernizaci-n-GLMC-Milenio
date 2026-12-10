@@ -324,7 +324,7 @@ export const helpGuides: HelpGuide[] = [
     summary: 'Crear, activar, desactivar y exportar cargos de los Talleres.',
     steps: [
       'Abre «Parámetros del sistema» y entra a «Cargos».',
-      'Para crear un cargo, escribe su código técnico, nombre visible y marca «Cargo adjunto» cuando corresponda. Luego pulsa «Crear cargo».',
+      'Para crear un cargo, escribe su código técnico, nombre visible, elige «Administrativo» o «Ritual», agrega una descripción opcional y marca «Cargo adjunto» cuando corresponda. Luego pulsa «Crear cargo».',
       'Usa «Activar» o «Desactivar» solo para cargos institucionales adicionales. Los cargos base no se pueden desactivar.',
       'Pulsa «Exportar CSV» para descargar el catálogo vigente, sin datos personales.',
     ],
