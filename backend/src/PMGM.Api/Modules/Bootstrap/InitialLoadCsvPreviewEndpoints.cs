@@ -78,7 +78,8 @@ public static class InitialLoadCsvPreviewEndpoints
 
         // Codes, field names and row indices only; NEVER echo cell values.
         // No temporary file, persisted draft, row write or credential required.
-        var result = InitialLoadCsvPreviewPolicy.Inspect(files);
+        var officeCodes = await OfficeCatalogReader.ActiveCodesAsync(db, cancellationToken);
+        var result = InitialLoadCsvPreviewPolicy.Inspect(files, officeCodes);
         var findings = result.Findings.ToList();
         var valid = result.Valid;
         if (valid)
@@ -96,13 +97,13 @@ public static class InitialLoadCsvPreviewEndpoints
 
         // Same eligibility rule as the apply endpoint: a readable preview can still be NOT applicable.
         var sheets = valid ? InitialLoadCsvPreviewPolicy.TryParseSheets(files) : null;
-        var applicability = InitialLoadApply.InitialLoadApplicabilityPolicy.Inspect(sheets);
+        var applicability = InitialLoadApply.InitialLoadApplicabilityPolicy.Inspect(sheets, officeCodes);
         string? receipt = null;
         DateTimeOffset? receiptExpires = null;
         if (valid && applicability.Applicable && InitialLoadApply.InitialLoadApplyEndpoint.IsEnabled(configuration))
         {
             var issued = InitialLoadPreflightReceiptPolicy.Issue(
-                files, InitialLoadApply.InitialLoadApplyEndpoint.ReceiptSecret(configuration), DateTimeOffset.UtcNow);
+                files, InitialLoadApply.InitialLoadApplyEndpoint.ReceiptSecret(configuration), DateTimeOffset.UtcNow, officeCodes);
             receipt = issued?.Token;
             receiptExpires = issued?.ExpiresAtUtc;
         }

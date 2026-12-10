@@ -13,11 +13,12 @@ public static class InitialLoadApplicabilityPolicy
     public sealed record Result(bool Applicable, IReadOnlyList<Finding> Blockers);
 
     public static Result Inspect(
-        IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, string>>>? sheets)
+        IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, string>>>? sheets,
+        IReadOnlySet<string>? activeOfficeCodes = null)
     {
         var blockers = new List<Finding>();
         if (sheets is null) return new Result(false, [new Finding("schema", 0, "files", "SHEETS_REQUIRED")]);
-        if (!InitialLoadPreflightPolicy.Inspect(sheets).Valid)
+        if (!InitialLoadPreflightPolicy.Inspect(sheets, activeOfficeCodes).Valid)
             return new Result(false, [new Finding("schema", 0, "files", "PREFLIGHT_INVALID")]);
 
         static string V(IReadOnlyDictionary<string, string> row, string key) =>
@@ -58,7 +59,7 @@ public static class InitialLoadApplicabilityPolicy
         }
 
         // Anything the adapter cannot map (e.g. a grade outside the closed 1/2/3 list) blocks too.
-        if (blockers.Count == 0 && InitialLoadPlanAdapter.Build(sheets).Plan is null)
+        if (blockers.Count == 0 && InitialLoadPlanAdapter.Build(sheets, activeOfficeCodes).Plan is null)
             blockers.Add(new Finding("schema", 0, "files", "PLAN_NOT_BUILDABLE"));
 
         return new Result(blockers.Count == 0, blockers);

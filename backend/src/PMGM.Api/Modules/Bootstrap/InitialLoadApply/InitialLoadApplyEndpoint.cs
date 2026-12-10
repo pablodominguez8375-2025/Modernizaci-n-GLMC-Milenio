@@ -103,15 +103,16 @@ public static class InitialLoadApplyEndpoint
             return new Outcome(400, new { code = "INVALID_APPLY_PAYLOAD" });
 
         // Server-side HMAC over the exact received bytes, bound to an unexpired preflight receipt.
-        var verification = InitialLoadPreflightReceiptPolicy.Verify(request.Files, request.Receipt, secret, nowUtc);
+        var officeCodes = await OfficeCatalogReader.ActiveCodesAsync(db, cancellationToken);
+        var verification = InitialLoadPreflightReceiptPolicy.Verify(request.Files, request.Receipt, secret, nowUtc, officeCodes);
         if (!verification.Valid || verification.BatchFingerprint is null)
             return new Outcome(422, new { code = verification.Code });
 
         var sheets = InitialLoadCsvPreviewPolicy.TryParseSheets(request.Files);
-        var applicability = InitialLoadApplicabilityPolicy.Inspect(sheets);
+        var applicability = InitialLoadApplicabilityPolicy.Inspect(sheets, officeCodes);
         if (!applicability.Applicable)
             return new Outcome(422, new { code = "BATCH_NOT_APPLICABLE", blockers = applicability.Blockers.Take(100) });
-        var plan = InitialLoadPlanAdapter.Build(sheets).Plan!;
+        var plan = InitialLoadPlanAdapter.Build(sheets, officeCodes).Plan!;
 
         var result = await orchestrator.ApplyAsync(
             true, verification.BatchFingerprint, plan.Workshops, plan.Members, plan.Offices,

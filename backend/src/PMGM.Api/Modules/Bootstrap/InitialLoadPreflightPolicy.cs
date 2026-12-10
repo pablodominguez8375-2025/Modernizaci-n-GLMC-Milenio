@@ -37,8 +37,11 @@ public static class InitialLoadPreflightPolicy
         bool Valid, bool CanApply, int WritesPerformed,
         IReadOnlyList<Finding> Findings);
 
+    /// <param name="activeOfficeCodes">Active office codes read from the institutional catalog (BD).
+    /// When null the seeded catalog is used (tests / callers without a database).</param>
     public static Result Inspect(
-        IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, string>>> sheets)
+        IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, string>>> sheets,
+        IReadOnlySet<string>? activeOfficeCodes = null)
     {
         var findings = new List<Finding>();
         var invalid = false;
@@ -71,7 +74,7 @@ public static class InitialLoadPreflightPolicy
         var workshops = new HashSet<string>(StringComparer.Ordinal);
         var persons = new Dictionary<string, string>(StringComparer.Ordinal);
         var identities = new HashSet<string>(StringComparer.Ordinal);
-        var officeCodes = BootstrapCodes.WorkshopOffices.Select(o => o.Code)
+        var officeCodes = activeOfficeCodes ?? BootstrapCodes.WorkshopOffices.Select(o => o.Code)
             .ToHashSet(StringComparer.Ordinal);
 
         string Read(IReadOnlyDictionary<string, string> row, string key)

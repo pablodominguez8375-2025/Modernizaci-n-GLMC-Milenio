@@ -18,7 +18,7 @@ public static class InitialLoadCsvPreviewPolicy
         IReadOnlyDictionary<string, int> DataRowCounts,
         IReadOnlyList<Finding> Findings);
 
-    public static Result Inspect(IReadOnlyDictionary<string, string>? csvFiles)
+    public static Result Inspect(IReadOnlyDictionary<string, string>? csvFiles, IReadOnlySet<string>? activeOfficeCodes = null)
     {
         var shape = InitialLoadCsvShapePolicy.Inspect(csvFiles);
         if (!shape.Valid || csvFiles is null)
@@ -35,7 +35,7 @@ public static class InitialLoadCsvPreviewPolicy
             rows.Add(definition.Name, parsed);
         }
 
-        var preflight = InitialLoadPreflightPolicy.Inspect(rows);
+        var preflight = InitialLoadPreflightPolicy.Inspect(rows, activeOfficeCodes);
         return new Result(
             preflight.Valid,
             false,
