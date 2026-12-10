@@ -3,7 +3,8 @@ import type { BootstrapApiClient, InitialLoadContract, InitialLoadStatus } from 
 import { describeInitialLoadStatus, initialLoadStatusErrorMessage } from './initialLoadStatus'
 import { describeInitialLoadFiles } from './initialLoadFiles'
 import { describeFieldEs, describeFindingEs, gradeOptions, initialLoadColumns, initialLoadFilePurpose, normalizeAll, officeOptions, spanishTemplate, statusOptions } from './initialLoadSpanish'
-import { INITIAL_LOAD_FILE_NAMES, checkChosenFile, checkTexts, describeField, describeFinding, describePreview } from './initialLoadPreview'
+import { INITIAL_LOAD_FILE_NAMES, checkChosenFile, describeField, describeFinding } from './initialLoadPreview'
+import { checkPartialTexts, describeReview } from './initialLoadPartial'
 import type { InitialLoadFileName, InitialLoadPreviewResult } from './initialLoadPreview'
 import { InitialLoadOperationError, INDETERMINATE_MESSAGE, READ_BACK_FAILED_MESSAGE, applyInitialLoad, applyThenVerify, applyReadiness, blockerRows, checkReason, closeInitialLoad, describeApplyHttpError, initialLoadReadBack, openInitialLoad, describeApplyResult, describeReadBack } from './initialLoadApply'
 import type { InitialLoadApplyResult, InitialLoadReadBack } from './initialLoadApply'
@@ -62,7 +63,7 @@ export default function InitialLoadPrepare({ bootstrapApi }: { bootstrapApi: Boo
   }
 
   async function review() {
-    const problem = checkTexts(texts)
+    const problem = checkPartialTexts(texts)
     if (problem) { setFileError(problem); return }
     setReviewing(true); setPreview(null); setPreviewError(null); setFileError(null)
     try { setPreview(await bootstrapApi.previewInitialLoad(normalizeAll(texts))) }
@@ -129,7 +130,7 @@ export default function InitialLoadPrepare({ bootstrapApi }: { bootstrapApi: Boo
       <div className="button-row"><button type="button" className="action-trigger secondary" disabled={downloading || !contract} onClick={() => void download()}>{downloading ? 'Descargando…' : 'Descargar plantillas oficiales (ZIP)'}</button></div>
     </details>
     <h3 className="initial-load-step">Paso 2 de 3 · Revisar los archivos</h3>
-    <p>Elija los tres archivos ya completados. El sistema solo los <strong>revisa</strong> (encabezados, columnas y largos): <strong>no guarda ni carga ningún dato</strong>. Los resultados muestran la fila y la columna con el problema, nunca el contenido.</p>
+    <p>Elija los archivos ya completados: puede revisar <strong>uno solo</strong> o los tres (para cargar de verdad se necesitan los tres). El sistema solo los <strong>revisa</strong> (encabezados, columnas y largos): <strong>no guarda ni carga ningún dato</strong>. Los resultados muestran la fila y la columna con el problema, nunca el contenido.</p>
     <div className="initial-load-pickers">
       {INITIAL_LOAD_FILE_NAMES.map(name => <label key={name} className="initial-load-picker">
         <span><strong>{name}</strong><small>{names[name] ? 'Archivo listo para revisar' : 'Sin elegir'}</small></span>
@@ -139,10 +140,10 @@ export default function InitialLoadPrepare({ bootstrapApi }: { bootstrapApi: Boo
     {fileError && <div className="error-banner" role="alert"><strong>Revise el archivo.</strong><span>{fileError}</span></div>}
     {previewError && <div className="error-banner" role="alert"><strong>No fue posible revisar los archivos.</strong><span>{previewError}</span></div>}
     <div className="button-row">
-      <button type="button" className="action-trigger primary" disabled={reviewing || INITIAL_LOAD_FILE_NAMES.some(n => texts[n] === undefined)} onClick={() => void review()}>{reviewing ? 'Revisando…' : 'Revisar archivos'}</button>
+      <button type="button" className="action-trigger primary" disabled={reviewing || INITIAL_LOAD_FILE_NAMES.every(n => texts[n] === undefined)} onClick={() => void review()}>{reviewing ? 'Revisando…' : 'Revisar archivos'}</button>
       <button type="button" className="action-trigger secondary" disabled={reviewing || INITIAL_LOAD_FILE_NAMES.every(n => texts[n] === undefined)} onClick={clearFiles}>Quitar los archivos</button>
     </div>
-    {preview && (() => { const view = describePreview(preview); return <div className={`initial-load-result ${view.tone}`} role="status">
+    {preview && (() => { const view = describeReview(preview); return <div className={`initial-load-result ${view.tone}`} role="status">
       <strong>{view.title}</strong><span>{view.detail}</span>
       <ul className="initial-load-counts">{view.counts.map(c => <li key={c.name}><span>{c.name}</span><strong>{c.rows} fila(s)</strong></li>)}</ul>
       {preview.findings.length > 0 && <div className="table-wrap"><table><thead><tr><th>Archivo</th><th>Fila</th><th>Columna</th><th>Qué pasa</th></tr></thead><tbody>

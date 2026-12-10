@@ -18,9 +18,10 @@ public static class InitialLoadCsvPreviewPolicy
         IReadOnlyDictionary<string, int> DataRowCounts,
         IReadOnlyList<Finding> Findings);
 
-    public static Result Inspect(IReadOnlyDictionary<string, string>? csvFiles, IReadOnlySet<string>? activeOfficeCodes = null)
+    public static Result Inspect(IReadOnlyDictionary<string, string>? csvFiles,
+        IReadOnlySet<string>? activeOfficeCodes = null, bool partial = false)
     {
-        var shape = InitialLoadCsvShapePolicy.Inspect(csvFiles);
+        var shape = InitialLoadCsvShapePolicy.Inspect(csvFiles, partial);
         if (!shape.Valid || csvFiles is null)
             return new Result(false, false, 0, shape.DataRowCounts,
                 shape.Findings.Select(x => new Finding(x.Sheet, x.Row, x.Field, x.Code)).ToArray());
@@ -29,13 +30,14 @@ public static class InitialLoadCsvPreviewPolicy
             StringComparer.Ordinal);
         foreach (var definition in InitialLoadTemplateEndpoints.Sheets)
         {
+            if (partial && !csvFiles.ContainsKey(definition.Name)) continue;
             if (!TryReadValidatedRows(csvFiles[definition.Name], definition.Columns, out var parsed))
                 return new Result(false, false, 0, shape.DataRowCounts,
                     [new Finding(definition.Name, 0, "content", "INVALID_CSV_STRUCTURE")]);
             rows.Add(definition.Name, parsed);
         }
 
-        var preflight = InitialLoadPreflightPolicy.Inspect(rows, activeOfficeCodes);
+        var preflight = InitialLoadPreflightPolicy.Inspect(rows, activeOfficeCodes, partial);
         return new Result(
             preflight.Valid,
             false,

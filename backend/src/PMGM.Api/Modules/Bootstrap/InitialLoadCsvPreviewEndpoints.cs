@@ -81,13 +81,16 @@ public static class InitialLoadCsvPreviewEndpoints
         // Codes, field names and row indices only; NEVER echo cell values.
         // No temporary file, persisted draft, row write or credential required.
         var officeCodes = await OfficeCatalogReader.ActiveCodesAsync(db, cancellationToken);
-        var result = InitialLoadCsvPreviewPolicy.Inspect(files, officeCodes);
+        // Revisión parcial: 1 o 2 archivos. Solo informa; nunca es aplicable ni emite recibo.
+        var partial = files.Count is >= 1 and < 3;
+        var result = InitialLoadCsvPreviewPolicy.Inspect(files, officeCodes, partial);
         var findings = result.Findings.ToList();
         var valid = result.Valid;
         if (valid)
         {
             foreach (var sheet in new[] { "Talleres.csv", "Hermanos.csv" })
             {
+                if (partial && !files.ContainsKey(sheet)) continue;
                 if (!result.DataRowCounts.TryGetValue(sheet, out var count) || count == 0)
                 {
                     valid = false;
@@ -98,11 +101,11 @@ public static class InitialLoadCsvPreviewEndpoints
         }
 
         // Same eligibility rule as the apply endpoint: a readable preview can still be NOT applicable.
-        var sheets = valid ? InitialLoadCsvPreviewPolicy.TryParseSheets(files) : null;
+        var sheets = valid && !partial ? InitialLoadCsvPreviewPolicy.TryParseSheets(files) : null;
         var applicability = InitialLoadApply.InitialLoadApplicabilityPolicy.Inspect(sheets, officeCodes);
         string? receipt = null;
         DateTimeOffset? receiptExpires = null;
-        if (valid && applicability.Applicable && InitialLoadApply.InitialLoadApplyEndpoint.IsEnabled(configuration))
+        if (valid && !partial && applicability.Applicable && InitialLoadApply.InitialLoadApplyEndpoint.IsEnabled(configuration))
         {
             var issued = InitialLoadPreflightReceiptPolicy.Issue(
                 files, InitialLoadApply.InitialLoadApplyEndpoint.ReceiptSecret(configuration), DateTimeOffset.UtcNow, officeCodes);
@@ -112,7 +115,11 @@ public static class InitialLoadCsvPreviewEndpoints
 
         return Results.Ok(new
         {
-            applicable = valid && applicability.Applicable,
+            applicable = valid && !partial && applicability.Applicable,
+            partial,
+            missingFiles = partial
+                ? InitialLoadTemplateEndpoints.Sheets.Select(s => s.Name).Where(n => !files.ContainsKey(n)).ToArray()
+                : Array.Empty<string>(),
             applyBlockers = valid ? applicability.Blockers.Take(100).ToArray() : [],
             receipt,
             receiptExpiresAtUtc = receiptExpires,
@@ -121,7 +128,9 @@ public static class InitialLoadCsvPreviewEndpoints
             databaseReconciliationPerformed = false, // CSV-only preview; no Organization lookup.
             canApply = receipt is not null && window.Status == InitialLoadWindow.Open, // Eligible batch, live receipt and open window; server still revalidates.
             writesPerformed = 0,
-            status = valid ? "PREVIEW_VALID" : "PREVIEW_REQUIRES_CORRECTION",
+            status = partial
+                ? (valid ? "PARTIAL_VALID" : "PARTIAL_REQUIRES_CORRECTION")
+                : (valid ? "PREVIEW_VALID" : "PREVIEW_REQUIRES_CORRECTION"),
             dataRowCounts = result.DataRowCounts,
             findings
         });

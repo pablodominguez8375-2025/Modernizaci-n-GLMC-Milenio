@@ -13,6 +13,8 @@ export interface InitialLoadPreviewResult {
   dataRowCounts: Record<string, number>
   findings: InitialLoadFinding[]
   /** #694: el servidor dice si el lote se puede cargar; el recibo solo existe si la función está habilitada y el lote es aplicable. */
+  /** Revisión de uno o dos archivos: solo informa, nunca se puede cargar. */
+  partial?: boolean; missingFiles?: string[]
   applicable?: boolean; applyBlockers?: InitialLoadFinding[]; receipt?: string | null; receiptExpiresAtUtc?: string | null
 }
 

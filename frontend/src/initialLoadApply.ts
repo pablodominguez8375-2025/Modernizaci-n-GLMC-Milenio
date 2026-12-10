@@ -70,6 +70,7 @@ export interface ApplyReadiness { canApply: boolean; reason: string }
 /** Qué hace falta para habilitar «Aplicar»: revisión aplicable con recibo vigente y ventana abierta. */
 export function applyReadiness(preview: InitialLoadPreviewResult | null, windowStatus: string | undefined, nowMs: number): ApplyReadiness {
   if (!preview) return { canApply: false, reason: 'Primero revise los archivos.' }
+  if (preview.partial) return { canApply: false, reason: 'Fue una revisión parcial: para cargar hay que revisar los tres archivos juntos.' }
   if (!preview.applicable || !preview.receipt) {
     return { canApply: false, reason: preview.valid ? 'Los archivos no cumplen las condiciones para cargarse (o la función no está habilitada).' : 'Corrija los problemas de la revisión.' }
   }

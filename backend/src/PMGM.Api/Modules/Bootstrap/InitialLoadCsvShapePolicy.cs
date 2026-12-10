@@ -19,7 +19,7 @@ public static class InitialLoadCsvShapePolicy
         IReadOnlyDictionary<string, int> DataRowCounts,
         IReadOnlyList<Finding> Findings);
 
-    public static Result Inspect(IReadOnlyDictionary<string, string>? csvFiles)
+    public static Result Inspect(IReadOnlyDictionary<string, string>? csvFiles, bool allowSubset = false)
     {
         var problems = new List<Finding>();
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -32,8 +32,11 @@ public static class InitialLoadCsvShapePolicy
                 problems.Add(new Finding(file, row, column, code));
         }
 
-        if (csvFiles is null || csvFiles.Count != allowed.Count ||
-            !csvFiles.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(allowed))
+        var knownNames = csvFiles?.Keys.ToHashSet(StringComparer.Ordinal);
+        var wrongSet = csvFiles is null || (allowSubset
+            ? csvFiles.Count == 0 || !knownNames!.IsSubsetOf(allowed)
+            : csvFiles.Count != allowed.Count || !knownNames!.SetEquals(allowed));
+        if (wrongSet)
         {
             Add("schema", 0, "files", "INVALID_SHEETS");
             return new Result(false, false, 0, counts, problems);
@@ -41,7 +44,8 @@ public static class InitialLoadCsvShapePolicy
 
         foreach (var definition in files)
         {
-            var text = csvFiles[definition.Name];
+            if (!csvFiles!.TryGetValue(definition.Name, out var text)) continue; // revisión parcial
+
             if (text is null || text.Length > MaxCharactersPerFile)
             {
                 Add(definition.Name, 0, "content", "INVALID_FILE_SIZE");
