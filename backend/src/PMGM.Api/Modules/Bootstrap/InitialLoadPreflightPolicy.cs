@@ -38,7 +38,8 @@ public static class InitialLoadPreflightPolicy
         IReadOnlyList<Finding> Findings);
 
     public static Result Inspect(
-        IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, string>>> sheets)
+        IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, string>>> sheets,
+        IReadOnlySet<string>? activeOfficeCodes = null)
     {
         var findings = new List<Finding>();
         var invalid = false;
@@ -71,8 +72,12 @@ public static class InitialLoadPreflightPolicy
         var workshops = new HashSet<string>(StringComparer.Ordinal);
         var persons = new Dictionary<string, string>(StringComparer.Ordinal);
         var identities = new HashSet<string>(StringComparer.Ordinal);
-        var officeCodes = BootstrapCodes.WorkshopOffices.Select(o => o.Code)
-            .ToHashSet(StringComparer.Ordinal);
+        // The default keeps the pure/unit-test contract backwards compatible.
+        // HTTP preview/apply passes the active database catalog so dynamic
+        // adjunct cargos are accepted consistently in both phases.
+        var officeCodes = activeOfficeCodes is null
+            ? BootstrapCodes.WorkshopOffices.Select(o => o.Code).ToHashSet(StringComparer.Ordinal)
+            : activeOfficeCodes;
 
         string Read(IReadOnlyDictionary<string, string> row, string key)
             => row.TryGetValue(key, out var value) ? (value ?? string.Empty).Trim() : string.Empty;

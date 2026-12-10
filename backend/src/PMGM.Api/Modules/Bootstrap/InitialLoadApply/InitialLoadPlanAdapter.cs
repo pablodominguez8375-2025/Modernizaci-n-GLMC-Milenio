@@ -21,10 +21,11 @@ public static class InitialLoadPlanAdapter
         { ["1"] = "apprentice", ["2"] = "fellowcraft", ["3"] = "master" };
 
     public static Result Build(
-        IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, string>>>? sheets)
+        IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, string>>>? sheets,
+        IReadOnlySet<string>? activeOfficeCodes = null)
     {
         if (sheets is null) return new Result(null, "SHEETS_REQUIRED");
-        var preflight = InitialLoadPreflightPolicy.Inspect(sheets);
+        var preflight = InitialLoadPreflightPolicy.Inspect(sheets, activeOfficeCodes);
         if (!preflight.Valid) return new Result(null, "PREFLIGHT_INVALID");
 
         static string V(IReadOnlyDictionary<string, string> row, string key) =>
