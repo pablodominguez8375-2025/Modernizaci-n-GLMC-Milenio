@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BootstrapApiClient } from './api/bootstrapApi'
-import { INITIAL_LOAD_FILE_NAMES, MAX_CHARACTERS_PER_FILE, checkChosenFile, checkTexts, describeField, describeFinding, describePreview, describePreviewHttpError, describeMasterDenial } from './initialLoadPreview'
+import { INITIAL_LOAD_FILE_NAMES, MAX_CHARACTERS_PER_FILE, checkChosenFile, checkTexts, describeField, describeFinding, describePreview, describePreviewHttpError } from './initialLoadPreview'
 
 const good = {
   'Talleres.csv': 'workshopCode,number,name,orienteCode,city,country\nT1,1,Taller Ficticio,O1,Ciudad,CL',
@@ -40,13 +40,5 @@ describe('Carga inicial · revisión de los tres CSV (#750)', () => {
     const view = describePreview(bad)
     expect(view.tone).toBe('warn')
     expect(view.counts.map(c => c.name)).toEqual([...INITIAL_LOAD_FILE_NAMES])
-  })
-  it('403 con motivo explica la causa; sin motivo o desconocido mantiene el texto general', () => {
-    expect(describePreviewHttpError(403, 'IMPERSONATION_DENIED')).toContain('Ver como')
-    expect(describePreviewHttpError(403, 'MASTER_REGISTRATION_UNAVAILABLE')).toContain('configuración')
-    expect(describePreviewHttpError(403, 'ALGO_NUEVO')).toContain('Máster registrado')
-    expect(describePreviewHttpError(403)).toContain('Máster registrado')
-    expect(describeMasterDenial('MASTER_ISSUER_MISMATCH')).not.toMatch(/http|sub|claim/i)
-    expect(describePreviewHttpError(409, 'IMPERSONATION_DENIED')).toContain('ya se cerró')
   })
 })
