@@ -105,6 +105,7 @@
       "ExecutiveReportingPostgreSqlTests",
       "DataQualityCaseQueuePostgreSqlTests",
       "InstitutionalBootstrapPostgreSqlTests",
+      "OfficeCatalogPostgreSqlTests",
       "NotificationPostgreSqlTests",
       "CandidatePublishedLockPostgreSqlTests",
       "RegimenInteriorReinstatementMovementPostgreSqlTests",

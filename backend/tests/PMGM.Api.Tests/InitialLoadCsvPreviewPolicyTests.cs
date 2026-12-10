@@ -33,6 +33,57 @@ public sealed class InitialLoadCsvPreviewPolicyTests
     }
 
     [Fact]
+    public void A_single_file_can_be_reviewed_on_its_own_without_cross_file_findings()
+    {
+        // Solo Hermanos: su Taller y los cargos no se pueden cruzar, pero el resto se revisa.
+        var only = new Dictionary<string, string> { ["Hermanos.csv"] = Synthetic()["Hermanos.csv"] };
+        var result = InitialLoadCsvPreviewPolicy.Inspect(only, partial: true);
+
+        Assert.True(result.Valid);
+        Assert.Empty(result.Findings);
+        Assert.False(result.CanApply);
+        Assert.Equal(0, result.WritesPerformed);
+        Assert.Single(result.DataRowCounts);
+    }
+
+    [Fact]
+    public void A_partial_review_still_reports_errors_inside_the_provided_file()
+    {
+        var files = Synthetic();
+        var only = new Dictionary<string, string>
+        {
+            ["Hermanos.csv"] = files["Hermanos.csv"].Replace("12.345.678-5", "12.345.678-0", StringComparison.Ordinal)
+        };
+        var result = InitialLoadCsvPreviewPolicy.Inspect(only, partial: true);
+
+        Assert.False(result.Valid);
+        Assert.Contains(result.Findings, x => x.Sheet == "Hermanos.csv" && x.Code == "INVALID_RUT_CHECK_DIGIT");
+        Assert.DoesNotContain(result.Findings, x => x.Code is "UNKNOWN_WORKSHOP" or "UNKNOWN_PERSON");
+    }
+
+    [Fact]
+    public void Two_files_are_cross_checked_and_unknown_or_empty_sets_are_rejected()
+    {
+        var files = Synthetic();
+        var two = new Dictionary<string, string>
+        {
+            ["Talleres.csv"] = files["Talleres.csv"], ["Hermanos.csv"] = files["Hermanos.csv"]
+        };
+        Assert.True(InitialLoadCsvPreviewPolicy.Inspect(two, partial: true).Valid);
+
+        // Con Talleres presente, un Taller inexistente en Hermanos sí se detecta.
+        two["Talleres.csv"] = "workshopCode,number,name,orienteCode,city,country\nOTRO,1,Otro,,Santiago,Chile\n";
+        Assert.Contains(InitialLoadCsvPreviewPolicy.Inspect(two, partial: true).Findings,
+            x => x.Code is "UNKNOWN_WORKSHOP" or "HEADER_MISMATCH" or "INVALID_CSV_STRUCTURE");
+
+        Assert.False(InitialLoadCsvPreviewPolicy.Inspect(new Dictionary<string, string>(), partial: true).Valid);
+        Assert.False(InitialLoadCsvPreviewPolicy.Inspect(
+            new Dictionary<string, string> { ["Otro.csv"] = "x" }, partial: true).Valid);
+        // Sin el modo parcial, siguen exigiéndose los tres.
+        Assert.False(InitialLoadCsvPreviewPolicy.Inspect(two).Valid);
+    }
+
+    [Fact]
     public void Identity_error_reports_only_canonical_metadata()
     {
         var files = Synthetic();
@@ -42,7 +93,7 @@ public sealed class InitialLoadCsvPreviewPolicyTests
 
         Assert.False(result.Valid);
         Assert.Contains(result.Findings, x => x.Sheet == "Hermanos.csv" &&
-            x.Field == "identityNumber" && x.Row == 2 && x.Code == "INVALID_IDENTITY");
+            x.Field == "identityNumber" && x.Row == 2 && x.Code == "INVALID_RUT_CHECK_DIGIT");
         Assert.False(result.CanApply);
         Assert.Equal(0, result.WritesPerformed);
         AssertNoPersonalValues(result);

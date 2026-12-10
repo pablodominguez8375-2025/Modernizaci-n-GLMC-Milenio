@@ -71,8 +71,10 @@ public sealed class InitialLoadPreflightPolicyTests
     }
 
     [Theory]
-    [InlineData("rut", "12.345.678-0", "INVALID_IDENTITY")]
-    [InlineData("passport", "x", "INVALID_IDENTITY")]
+    [InlineData("rut", "12.345.678-0", "INVALID_RUT_CHECK_DIGIT")]
+    [InlineData("rut", "12-345", "INVALID_RUT_FORMAT")]
+    [InlineData("rut", "1234 5678-5", "INVALID_RUT_FORMAT")]
+    [InlineData("passport", "x", "INVALID_PASSPORT_FORMAT")]
     [InlineData("license", "123456", "INVALID_IDENTITY_TYPE")]
     public void Identity_errors_are_redacted_and_never_authorize_apply(
         string type, string value, string code)

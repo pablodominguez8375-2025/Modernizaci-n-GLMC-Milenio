@@ -8,6 +8,22 @@ namespace PMGM.Api.Modules.Core;
 /// </summary>
 public static class ChileanRut
 {
+    public enum Problem { None, Format, CheckDigit }
+
+    /// <summary>Why a RUT is not valid (shape vs. check digit). Never returns or echoes the value.</summary>
+    public static Problem Diagnose(string? input)
+    {
+        if (TryNormalize(input, out _, out _)) return Problem.None;
+        if (string.IsNullOrWhiteSpace(input)) return Problem.Format;
+        var value = input.Trim().ToUpperInvariant();
+        var wellFormed = Regex.IsMatch(value, @"^[0-9]{1,8}-?[0-9K]$", RegexOptions.CultureInvariant) ||
+            Regex.IsMatch(value, @"^[0-9]{1,3}(?:\.[0-9]{3}){1,2}-?[0-9K]$", RegexOptions.CultureInvariant);
+        if (!wellFormed) return Problem.Format;
+        var digits = Regex.Replace(value, @"[^0-9K]", string.Empty);
+        return digits.Length < 2 || digits[..^1].TrimStart('0').Length == 0 || digits[..^1].Length > 8
+            ? Problem.Format : Problem.CheckDigit;
+    }
+
     public static bool TryNormalize(string? input, out string normalized, out string formatted)
     {
         normalized = string.Empty;

@@ -43,11 +43,12 @@ public static class InitialLoadPreflightReceiptPolicy
     public static Receipt? Issue(
         IReadOnlyDictionary<string, string>? csvFiles,
         byte[]? serverSecret,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        IReadOnlySet<string>? activeOfficeCodes = null)
     {
         if (!HasValidSecret(serverSecret) ||
             nowUtc.Offset != TimeSpan.Zero || csvFiles is null ||
-            !PassesPreflight(csvFiles))
+            !PassesPreflight(csvFiles, activeOfficeCodes))
             return null;
 
         var digest = Fingerprint(csvFiles, serverSecret!);
@@ -69,7 +70,8 @@ public static class InitialLoadPreflightReceiptPolicy
         IReadOnlyDictionary<string, string>? csvFiles,
         string? token,
         byte[]? serverSecret,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        IReadOnlySet<string>? activeOfficeCodes = null)
     {
         static Verification Deny(string code) => new(false, code, null);
 
@@ -96,7 +98,7 @@ public static class InitialLoadPreflightReceiptPolicy
         if (issuedAt > nowUtc || nowUtc - issuedAt > Validity)
             return Deny("RECEIPT_EXPIRED");
 
-        if (csvFiles is null || !PassesPreflight(csvFiles))
+        if (csvFiles is null || !PassesPreflight(csvFiles, activeOfficeCodes))
             return Deny("INVALID_PREFLIGHT");
 
         var fingerprint = Fingerprint(csvFiles, serverSecret!);
@@ -115,9 +117,10 @@ public static class InitialLoadPreflightReceiptPolicy
     }
 
     private static bool PassesPreflight(
-        IReadOnlyDictionary<string, string> csvFiles)
+        IReadOnlyDictionary<string, string> csvFiles,
+        IReadOnlySet<string>? activeOfficeCodes)
     {
-        var preview = InitialLoadCsvPreviewPolicy.Inspect(csvFiles);
+        var preview = InitialLoadCsvPreviewPolicy.Inspect(csvFiles, activeOfficeCodes);
         // Header-only package is not an initial-load batch. A workshop and
         // a person are mandatory; an office row can be absent.
         return preview.Valid &&

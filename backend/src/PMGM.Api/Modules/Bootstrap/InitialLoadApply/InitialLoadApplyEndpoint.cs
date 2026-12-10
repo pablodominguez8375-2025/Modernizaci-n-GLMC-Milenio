@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using PMGM.Api.Modules.Authorization;
@@ -104,19 +103,16 @@ public static class InitialLoadApplyEndpoint
             return new Outcome(400, new { code = "INVALID_APPLY_PAYLOAD" });
 
         // Server-side HMAC over the exact received bytes, bound to an unexpired preflight receipt.
-        var verification = InitialLoadPreflightReceiptPolicy.Verify(request.Files, request.Receipt, secret, nowUtc);
+        var officeCodes = await OfficeCatalogReader.ActiveCodesAsync(db, cancellationToken);
+        var verification = InitialLoadPreflightReceiptPolicy.Verify(request.Files, request.Receipt, secret, nowUtc, officeCodes);
         if (!verification.Valid || verification.BatchFingerprint is null)
             return new Outcome(422, new { code = verification.Code });
 
         var sheets = InitialLoadCsvPreviewPolicy.TryParseSheets(request.Files);
-        var activeOfficeCodes = (await db.OfficeDefinitions.AsNoTracking()
-            .Where(x => x.IsActive && x.OrganizationType == BootstrapCodes.WorkshopType)
-            .Select(x => x.Code).ToListAsync(cancellationToken))
-            .ToHashSet(StringComparer.Ordinal);
-        var applicability = InitialLoadApplicabilityPolicy.Inspect(sheets, activeOfficeCodes);
+        var applicability = InitialLoadApplicabilityPolicy.Inspect(sheets, officeCodes);
         if (!applicability.Applicable)
             return new Outcome(422, new { code = "BATCH_NOT_APPLICABLE", blockers = applicability.Blockers.Take(100) });
-        var plan = InitialLoadPlanAdapter.Build(sheets, activeOfficeCodes).Plan!;
+        var plan = InitialLoadPlanAdapter.Build(sheets, officeCodes).Plan!;
 
         var result = await orchestrator.ApplyAsync(
             true, verification.BatchFingerprint, plan.Workshops, plan.Members, plan.Offices,

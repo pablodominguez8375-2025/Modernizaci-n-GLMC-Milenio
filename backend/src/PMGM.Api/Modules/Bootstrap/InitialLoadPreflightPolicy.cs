@@ -37,9 +37,12 @@ public static class InitialLoadPreflightPolicy
         bool Valid, bool CanApply, int WritesPerformed,
         IReadOnlyList<Finding> Findings);
 
+    /// <param name="activeOfficeCodes">Active office codes read from the institutional catalog (BD).
+    /// When null the seeded catalog is used (tests / callers without a database).</param>
     public static Result Inspect(
         IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, string>>> sheets,
-        IReadOnlySet<string>? activeOfficeCodes = null)
+        IReadOnlySet<string>? activeOfficeCodes = null,
+        bool partial = false)
     {
         var findings = new List<Finding>();
         var invalid = false;
@@ -52,8 +55,11 @@ public static class InitialLoadPreflightPolicy
 
         var allowed = InitialLoadTemplateEndpoints.Sheets.Select(s => s.Name)
             .ToHashSet(StringComparer.Ordinal);
-        if (sheets is null || sheets.Count != allowed.Count ||
-            !sheets.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(allowed))
+        // partial: revisión de uno o dos archivos; solo se omiten los cruces con archivos ausentes.
+        if (sheets is null || (partial
+            ? sheets.Count == 0 || !sheets.Keys.ToHashSet(StringComparer.Ordinal).IsSubsetOf(allowed)
+            : sheets.Count != allowed.Count ||
+              !sheets.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(allowed)))
         {
             Add("schema", 0, "files", "INVALID_SHEETS");
             return new Result(false, false, 0, findings);
@@ -61,6 +67,7 @@ public static class InitialLoadPreflightPolicy
 
         foreach (var schema in InitialLoadTemplateEndpoints.Sheets)
         {
+            if (partial && !sheets.ContainsKey(schema.Name)) continue;
             if (!sheets.TryGetValue(schema.Name, out var rows) || rows is null ||
                 rows.Count > MaxRowsPerSheet)
             {
@@ -72,12 +79,8 @@ public static class InitialLoadPreflightPolicy
         var workshops = new HashSet<string>(StringComparer.Ordinal);
         var persons = new Dictionary<string, string>(StringComparer.Ordinal);
         var identities = new HashSet<string>(StringComparer.Ordinal);
-        // The default keeps the pure/unit-test contract backwards compatible.
-        // HTTP preview/apply passes the active database catalog so dynamic
-        // adjunct cargos are accepted consistently in both phases.
-        var officeCodes = activeOfficeCodes is null
-            ? BootstrapCodes.WorkshopOffices.Select(o => o.Code).ToHashSet(StringComparer.Ordinal)
-            : activeOfficeCodes;
+        var officeCodes = activeOfficeCodes ?? BootstrapCodes.WorkshopOffices.Select(o => o.Code)
+            .ToHashSet(StringComparer.Ordinal);
 
         string Read(IReadOnlyDictionary<string, string> row, string key)
             => row.TryGetValue(key, out var value) ? (value ?? string.Empty).Trim() : string.Empty;
@@ -119,7 +122,12 @@ public static class InitialLoadPreflightPolicy
         var personSchema = InitialLoadTemplateEndpoints.Sheets[1].Columns;
         var officeSchema = InitialLoadTemplateEndpoints.Sheets[2].Columns;
 
-        var ws = sheets[workshopFile];
+        IReadOnlyList<IReadOnlyDictionary<string, string>> Sheet(string name)
+            => sheets.TryGetValue(name, out var found) ? found : [];
+        var hasWorkshops = sheets.ContainsKey(workshopFile);
+        var hasPersons = sheets.ContainsKey(personFile);
+
+        var ws = Sheet(workshopFile);
         for (var i = 0; i < ws.Count; i++)
         {
             var row = ws[i];
@@ -132,7 +140,7 @@ public static class InitialLoadPreflightPolicy
                 Required(workshopFile, i, row, key);
         }
 
-        var ps = sheets[personFile];
+        var ps = Sheet(personFile);
         for (var i = 0; i < ps.Count; i++)
         {
             var row = ps[i];
@@ -144,7 +152,7 @@ public static class InitialLoadPreflightPolicy
                 if (!persons.TryAdd(reference, Read(row, "workshopCode")))
                     Add(personFile, i + 2, "personRef", "DUPLICATE");
             }
-            if (Code(personFile, i, row, "workshopCode") &&
+            if (Code(personFile, i, row, "workshopCode") && hasWorkshops &&
                 !workshops.Contains(Read(row, "workshopCode")))
                 Add(personFile, i + 2, "workshopCode", "UNKNOWN_WORKSHOP");
             foreach (var key in new[] { "firstNames", "lastNames" })
@@ -171,21 +179,27 @@ public static class InitialLoadPreflightPolicy
             var type = Read(row, "identityType");
             var number = Read(row, "identityNumber");
             string? normalized = null;
+            // Specific codes tell WHICH rule failed (format vs. check digit), never the value.
+            string? identityProblem = null;
             if (type == "rut")
             {
                 if (ChileanRut.TryNormalize(number, out var rut, out _))
                     normalized = "rut:" + rut;
+                else
+                    identityProblem = ChileanRut.Diagnose(number) == ChileanRut.Problem.CheckDigit
+                        ? "INVALID_RUT_CHECK_DIGIT" : "INVALID_RUT_FORMAT";
             }
             else if (type == "passport")
             {
                 if (Regex.IsMatch(number, @"\A[A-Za-z0-9]{4,24}\z",
                     RegexOptions.CultureInvariant))
                     normalized = "passport:" + number.ToUpperInvariant();
+                else identityProblem = "INVALID_PASSPORT_FORMAT";
             }
             else Add(personFile, i + 2, "identityType", "INVALID_IDENTITY_TYPE");
 
             if (normalized is null)
-                Add(personFile, i + 2, "identityNumber", "INVALID_IDENTITY");
+                Add(personFile, i + 2, "identityNumber", identityProblem ?? "INVALID_IDENTITY");
             else if (!identities.Add(normalized))
                 Add(personFile, i + 2, "identityNumber", "DUPLICATE");
         }
@@ -195,7 +209,7 @@ public static class InitialLoadPreflightPolicy
         // This remains a fail-closed preview; deduplication against persisted
         // records belongs to the future transactional plan/apply workflow.
         var officeMandates = new HashSet<(string Person, string Workshop, string Office, string StartDate)>();
-        var os = sheets[officeFile];
+        var os = Sheet(officeFile);
         for (var i = 0; i < os.Count; i++)
         {
             var row = os[i];
@@ -205,9 +219,9 @@ public static class InitialLoadPreflightPolicy
             var shop = Read(row, "workshopCode");
             var validPersonRef = Code(officeFile, i, row, "personRef");
             var validWorkshopCode = Code(officeFile, i, row, "workshopCode");
-            if (validPersonRef && !persons.ContainsKey(reference))
+            if (validPersonRef && hasPersons && !persons.ContainsKey(reference))
                 Add(officeFile, i + 2, "personRef", "UNKNOWN_PERSON");
-            if (validWorkshopCode && !workshops.Contains(shop))
+            if (validWorkshopCode && hasWorkshops && !workshops.Contains(shop))
                 Add(officeFile, i + 2, "workshopCode", "UNKNOWN_WORKSHOP");
             if (persons.TryGetValue(reference, out var memberShop) &&
                 !string.Equals(shop, memberShop, StringComparison.Ordinal))

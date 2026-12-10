@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { initialLoadColumns, normalizeInitialLoadCsv, spanishTemplate } from './initialLoadSpanish'
+import { initialLoadColumns, normalizeInitialLoadCsv, spanishTemplate, describeFindingEs } from './initialLoadSpanish'
 
 describe('Carga inicial en español', () => {
   it('la plantilla en español lleva solo los títulos', () => {
@@ -19,5 +19,13 @@ describe('Carga inicial en español', () => {
     const keys = initialLoadColumns['Talleres.csv'].map(c => c.key).join(',')
     const out = normalizeInitialLoadCsv('Talleres.csv', `${keys}\r\nT1,1,Uno,,Stgo,Chile\r\n`)
     expect(out.text).toBe(`${keys}\r\nT1,1,Uno,,Stgo,Chile\r\n`)
+  })
+  it('explica por qué falla un RUT o un pasaporte (formato o dígito), sin repetir datos', () => {
+    for (const code of ['INVALID_RUT_FORMAT', 'INVALID_RUT_CHECK_DIGIT', 'INVALID_PASSPORT_FORMAT']) {
+      const text = describeFindingEs(code)
+      expect(text).toBeTruthy()
+      expect(text).not.toMatch(/\d{9,}/)
+    }
+    expect(describeFindingEs('INVALID_RUT_CHECK_DIGIT')).toMatch(/dígito verificador/)
   })
 })
