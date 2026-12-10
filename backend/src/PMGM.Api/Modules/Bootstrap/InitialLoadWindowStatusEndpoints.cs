@@ -51,23 +51,55 @@ public static class InitialLoadWindowStatusEndpoints
         ClaimsPrincipal? validatedJwtPrincipal,
         IInstitutionalAccessService? access,
         IConfiguration? configuration)
+        => EvaluateMaster(validatedJwtPrincipal, access, configuration) == "MASTER_VERIFIED";
+
+    /// <summary>
+    /// Same decision as <see cref="IsRegisteredMaster"/> but returns a stable,
+    /// secret-free reason code (never a configured value) so the operator can
+    /// tell WHY the Master was refused.
+    /// </summary>
+    public static string EvaluateMaster(
+        ClaimsPrincipal? validatedJwtPrincipal,
+        IInstitutionalAccessService? access,
+        IConfiguration? configuration)
     {
         if (configuration is null || validatedJwtPrincipal is null)
-            return false;
+            return "AUTHENTICATION_REQUIRED";
 
         // Authority MUST already be configured in the JWT middleware and
         // match the token issuer and the Master registration exactly.
         var authority = configuration["Authentication:Authority"];
         var issuerClaims = validatedJwtPrincipal.FindAll("iss")
             .Select(x => x.Value).ToArray();
-        if (string.IsNullOrWhiteSpace(authority) || issuerClaims.Length != 1 ||
+        if (string.IsNullOrWhiteSpace(authority)) return "AUTHORITY_NOT_CONFIGURED";
+        if (issuerClaims.Length != 1 ||
             !string.Equals(authority, issuerClaims[0], StringComparison.Ordinal))
-            return false;
+            return "AUTHORITY_ISSUER_MISMATCH";
 
         var registration = new InitialLoadMasterIdentityPolicy.TrustedMasterRegistration(
             configuration["InitialLoad:MasterSubject"],
             configuration["InitialLoad:MasterIssuer"]);
         return InitialLoadMasterIdentityPolicy.Verify(
-            validatedJwtPrincipal, access, issuerClaims[0], registration).Verified;
+            validatedJwtPrincipal, access, issuerClaims[0], registration).Code;
+    }
+
+    /// <summary>
+    /// 403 for a refused Master. The reason code is revealed ONLY to an
+    /// authenticated platform super administrator (the intended Master
+    /// operator); everyone else gets the bare 403 without configuration hints.
+    /// </summary>
+    public static IResult ForbidMaster(
+        ClaimsPrincipal? validatedJwtPrincipal,
+        IInstitutionalAccessService? access,
+        IConfiguration? configuration)
+    {
+        if (validatedJwtPrincipal?.Identity?.IsAuthenticated == true && access is not null &&
+            access.IsPlatformSuperAdmin(validatedJwtPrincipal))
+        {
+            var code = EvaluateMaster(validatedJwtPrincipal, access, configuration);
+            if (code != "MASTER_VERIFIED")
+                return Results.Json(new { code }, statusCode: StatusCodes.Status403Forbidden);
+        }
+        return Results.Forbid();
     }
 }

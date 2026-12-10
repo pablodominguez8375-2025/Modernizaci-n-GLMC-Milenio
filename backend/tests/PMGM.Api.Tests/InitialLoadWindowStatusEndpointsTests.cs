@@ -72,6 +72,25 @@ public sealed class InitialLoadWindowStatusEndpointsTests
     }
 
     [Fact]
+    public void Denial_reason_codes_tell_the_operator_why_without_revealing_values()
+    {
+        Assert.Equal("MASTER_VERIFIED", InitialLoadWindowStatusEndpoints.EvaluateMaster(
+            Principal(), Access, Config()));
+        Assert.Equal("MASTER_REGISTRATION_UNAVAILABLE", InitialLoadWindowStatusEndpoints.EvaluateMaster(
+            Principal(), Access, Config(subject: null)));
+        Assert.Equal("AUTHORITY_NOT_CONFIGURED", InitialLoadWindowStatusEndpoints.EvaluateMaster(
+            Principal(), Access, Config(authority: null)));
+        Assert.Equal("AUTHORITY_ISSUER_MISMATCH", InitialLoadWindowStatusEndpoints.EvaluateMaster(
+            Principal(), Access, Config(authority: "https://other.example.invalid/realms/x")));
+        Assert.Equal("MASTER_ACCOUNT_REQUIRED", InitialLoadWindowStatusEndpoints.EvaluateMaster(
+            Principal(subject: "someone-else"), Access, Config()));
+        Assert.Equal("IMPERSONATION_DENIED", InitialLoadWindowStatusEndpoints.EvaluateMaster(
+            Principal(impersonation: true), Access, Config()));
+        Assert.Equal("MASTER_ROLE_REQUIRED", InitialLoadWindowStatusEndpoints.EvaluateMaster(
+            Principal(role: InstitutionalRoles.GranSecretaria), Access, Config()));
+    }
+
+    [Fact]
     public void No_server_master_registration_is_denied_by_default()
     {
         Assert.False(InitialLoadWindowStatusEndpoints.IsRegisteredMaster(

@@ -30,10 +30,12 @@ public static class InitialLoadCsvPreviewEndpoints
         // Only a server-registered unique Master with issuer-bound JWT may
         // handle personal data. Roles in a forged HTTP body are never trusted.
         var authentication = await context.AuthenticateAsync(JwtBearerDefaults.AuthenticationScheme);
-        if (!authentication.Succeeded || authentication.Principal is null ||
-            !InitialLoadWindowStatusEndpoints.IsRegisteredMaster(
-                authentication.Principal, access, configuration))
+        if (!authentication.Succeeded || authentication.Principal is null)
             return Results.Forbid();
+        if (!InitialLoadWindowStatusEndpoints.IsRegisteredMaster(
+                authentication.Principal, access, configuration))
+            return InitialLoadWindowStatusEndpoints.ForbidMaster(
+                authentication.Principal, access, configuration);
 
         // Once closed, the initial-load channel is permanently sealed.
         // A nonpersistent dry-run is possible before opening; a real import is not.

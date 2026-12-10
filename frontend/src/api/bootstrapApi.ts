@@ -123,7 +123,9 @@ export class BootstrapApiClient {
     })
     if (!response.ok) {
       if (response.status === 401) await this.onUnauthorized?.()
-      throw new Error(describePreviewHttpError(response.status))
+      let code: string | undefined
+      if (response.status === 403) { try { const body = await response.json() as { code?: unknown }; code = typeof body.code === 'string' ? body.code : undefined } catch { /* 403 sin cuerpo */ } }
+      throw new Error(describePreviewHttpError(response.status, code))
     }
     return response.json() as Promise<InitialLoadPreviewResult>
   }
