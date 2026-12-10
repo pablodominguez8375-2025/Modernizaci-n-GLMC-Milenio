@@ -66,6 +66,7 @@ public sealed class BootstrapDbContext(DbContextOptions<BootstrapDbContext> opti
             entity.Property(x => x.Name).HasMaxLength(240).IsRequired();
             entity.Property(x => x.Category).HasMaxLength(40).IsRequired();
             entity.Property(x => x.OrganizationType).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1200);
             entity.Property(x => x.AliasesJson).HasColumnType("jsonb");
             entity.Property(x => x.CreatedAtUtc).IsRequired();
             entity.HasIndex(x => x.Code).IsUnique();

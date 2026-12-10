@@ -20,7 +20,7 @@ export interface SecurityProfileDefinition {
   code: string; name: string; scope: string; category: string; description: string; isSystem: boolean; isActive: boolean
 }
 export interface OfficeDefinition {
-  code: string; name: string; category: string; isPrimary: boolean; isActive: boolean; aliasesJson: string | null
+  code: string; name: string; category: string; isPrimary: boolean; isActive: boolean; aliasesJson: string | null; isAdjunct?: boolean; description?: string | null
 }
 export interface BootstrapCatalogResponse { securityProfiles: SecurityProfileDefinition[]; officeDefinitions: OfficeDefinition[] }
 export interface BootstrapPlanResponse {
@@ -99,6 +99,8 @@ export class BootstrapApiClient {
     if (this.useMocks) return mockCatalog
     return this.get<BootstrapCatalogResponse>('/api/platform/bootstrap/catalog')
   }
+
+
 
   /** #694 — contrato de las 3 plantillas CSV de la Carga inicial (solo lectura; no recibe datos). */
   async initialLoadContract(): Promise<InitialLoadContract> {

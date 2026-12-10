@@ -36,7 +36,9 @@ public sealed class OfficeDefinition
     public required string Name { get; set; }
     public required string Category { get; set; }
     public required string OrganizationType { get; set; }
+    public string? Description { get; set; }
     public string? AliasesJson { get; set; }
+    public bool IsAdjunct { get; set; }
     public bool IsPrimary { get; set; }
     public bool IsActive { get; set; } = true;
     public int SortOrder { get; set; }

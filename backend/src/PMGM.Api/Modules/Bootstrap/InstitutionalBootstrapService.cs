@@ -360,6 +360,7 @@ public sealed class InstitutionalBootstrapService(BootstrapDbContext db) : IInst
                 OrganizationType = BootstrapCodes.WorkshopType,
                 AliasesJson = seed.Aliases is null ? null : JsonSerializer.Serialize(seed.Aliases, JsonOptions),
                 IsPrimary = seed.IsPrimary,
+                IsAdjunct = seed.IsAdjunct,
                 IsActive = true,
                 SortOrder = seed.SortOrder
             });
@@ -378,7 +379,7 @@ public sealed class InstitutionalBootstrapService(BootstrapDbContext db) : IInst
         var offices = await db.OfficeDefinitions
             .AsNoTracking()
             .OrderBy(x => x.SortOrder)
-            .Select(x => new OfficeDefinitionDto(x.Code, x.Name, x.Category, x.IsPrimary, x.IsActive, x.AliasesJson))
+            .Select(x => new OfficeDefinitionDto(x.Code, x.Name, x.Category, x.IsPrimary, x.IsActive, x.AliasesJson, x.IsAdjunct, x.Description))
             .ToListAsync(cancellationToken);
 
         return new BootstrapCatalogResponse(profiles, offices);
@@ -528,7 +529,9 @@ public sealed record OfficeDefinitionDto(
     string Category,
     bool IsPrimary,
     bool IsActive,
-    string? AliasesJson);
+    string? AliasesJson,
+    bool IsAdjunct = false,
+    string? Description = null);
 
 public sealed record OrganizationBootstrapDto(
     Guid Id,
