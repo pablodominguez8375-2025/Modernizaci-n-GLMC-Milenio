@@ -2,3 +2,4 @@ Cambiar este archivo en dev pide imagenes de actualizacion manual (qa-manual-<sh
 2026-12-05 primera solicitud
 2026-12-06 login RUT (backend UserAccounts + tema Keycloak) y re-semilla v1.4
 2026-12-08 RUT con cuatro digitos visibles (backend MemberProfilePrivacy #1129), fichas de ayuda y relay/forma OCI del actualizador
+2026-12-10 emisor publico explicito para verificar al Master en Carga inicial (#1135) y Microsoft.Bcl.Cryptography 10.0.16
