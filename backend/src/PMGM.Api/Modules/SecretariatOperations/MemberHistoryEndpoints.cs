@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using PMGM.Api.Data;
 using PMGM.Api.Modules.Audit;
@@ -28,7 +29,7 @@ public static class MemberHistoryEndpoints
     private static readonly string[] DegreeEventTypes =
         [MembershipCodes.DegreeEvent.Initiation, MembershipCodes.DegreeEvent.WageIncrease, MembershipCodes.DegreeEvent.Exaltation];
 
-    private static readonly HashSet<string> OfficeCodes =
+    private static readonly HashSet<string> DefaultOfficeCodes =
         BootstrapCodes.WorkshopOffices.Select(x => x.Code).ToHashSet(StringComparer.Ordinal);
 
     private const int MaxItems = 40;
@@ -53,7 +54,7 @@ public static class MemberHistoryEndpoints
 
     private static async Task<IResult> GetForLodgeAsync(
         Guid organizationId, Guid memberId, HttpContext http, PmgmDbContext db,
-        IInstitutionalAccessService access, CancellationToken ct)
+        BootstrapDbContext bootstrapDb, IInstitutionalAccessService access, CancellationToken ct)
     {
         if (!access.CanManageLodgeSecretariat(http.User, organizationId)) return Results.Forbid();
         if (!await IsLodgeMemberAsync(db, organizationId, memberId, ct)) return Results.NotFound();
@@ -74,18 +75,19 @@ public static class MemberHistoryEndpoints
             .OrderByDescending(x => x.CreatedAtUtc).Take(20)
             .ToListAsync(ct);
 
+        var officeOptions = await LoadOfficeOptionsAsync(bootstrapDb, ct);
         return Results.Ok(new
         {
             offices,
             degreeEvents = degrees,
-            officeOptions = BootstrapCodes.WorkshopOffices.OrderBy(x => x.SortOrder).Select(x => new { code = x.Code, name = x.Name }),
+            officeOptions,
             proposals = proposals.Select(ToProposalDto),
         });
     }
 
     private static async Task<IResult> ProposeAsync(
         Guid organizationId, Guid memberId, MemberHistoryProposalRequest request, HttpContext http,
-        PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
+        PmgmDbContext db, BootstrapDbContext bootstrapDb, IInstitutionalAccessService access, CancellationToken ct)
     {
         if (!access.CanManageLodgeSecretariat(http.User, organizationId)) return Results.Forbid();
         if (!await IsLodgeMemberAsync(db, organizationId, memberId, ct))
@@ -99,7 +101,8 @@ public static class MemberHistoryEndpoints
         var existingDegrees = await db.DegreeEvents.AsNoTracking()
             .Where(x => x.MemberId == memberId && DegreeEventTypes.Contains(x.EventType)).ToListAsync(ct);
 
-        var error = Validate(request, existingOffices, existingDegrees);
+        var officeCodes = await LoadActiveOfficeCodesAsync(bootstrapDb, ct);
+        var error = Validate(request, existingOffices, existingDegrees, officeCodes);
         if (error is not null) return Results.BadRequest(new { message = error });
 
         var proposal = new MemberHistoryProposal
@@ -183,7 +186,7 @@ public static class MemberHistoryEndpoints
 
     private static async Task<IResult> ResolveAsync(
         Guid proposalId, MemberHistoryResolveRequest request, HttpContext http, PmgmDbContext db,
-        IInstitutionalAccessService access, CancellationToken ct)
+        BootstrapDbContext bootstrapDb, IInstitutionalAccessService access, CancellationToken ct)
     {
         if (!access.CanReviewHistoricalMemberIntake(http.User)) return Results.Forbid();
         if (request.Decision is not ("approve" or "observe" or "reject"))
@@ -214,7 +217,8 @@ public static class MemberHistoryEndpoints
         var degrees = await db.DegreeEvents
             .Where(x => x.MemberId == proposal.MemberId && DegreeEventTypes.Contains(x.EventType)).ToListAsync(ct);
 
-        var recheck = Validate(ToRequest(proposal), offices, degrees);
+        var officeCodes = await LoadActiveOfficeCodesAsync(bootstrapDb, ct);
+        var recheck = Validate(ToRequest(proposal), offices, degrees, officeCodes);
         if (recheck is not null)
             return Results.Conflict(new { message = $"El historial cambió desde la propuesta: {recheck} Pida a la Secretaría que la presente de nuevo." });
 
@@ -279,7 +283,8 @@ public static class MemberHistoryEndpoints
     public static string? Validate(
         MemberHistoryProposalRequest request,
         IReadOnlyCollection<OfficeAssignment> offices,
-        IReadOnlyCollection<DegreeEvent> degrees)
+        IReadOnlyCollection<DegreeEvent> degrees,
+        IReadOnlySet<string>? officeCodes = null)
     {
         if (request.Items is null || request.Items.Count == 0) return "Agregue al menos un cambio.";
         if (request.Items.Count > MaxItems) return $"Una propuesta admite hasta {MaxItems} cambios.";
@@ -303,7 +308,7 @@ public static class MemberHistoryEndpoints
 
             if (item.Kind == "office")
             {
-                if (string.IsNullOrWhiteSpace(item.OfficeType) || !OfficeCodes.Contains(item.OfficeType.Trim())) return "Elija un cargo de la lista.";
+                if (string.IsNullOrWhiteSpace(item.OfficeType) || !(officeCodes ?? DefaultOfficeCodes).Contains(item.OfficeType.Trim())) return "Elija un cargo de la lista.";
                 if (string.IsNullOrWhiteSpace(item.Period) || item.Period.Trim().Length > 80) return "Indique el período del cargo (por ejemplo 2019-2020).";
                 if (item.StartDate is { } s && (s < minDate || s > tomorrow)) return "La fecha de inicio del cargo no es válida.";
                 if (item.EndDate is { } e && (e < minDate || e > tomorrow)) return "La fecha de término del cargo no es válida.";
@@ -352,6 +357,39 @@ public static class MemberHistoryEndpoints
     private static string Subject(ClaimsPrincipal user)
         => user.FindFirstValue("sub") ?? user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown";
 
+    private static async Task<HashSet<string>> LoadActiveOfficeCodesAsync(BootstrapDbContext db, CancellationToken ct)
+    {
+        try
+        {
+            return (await db.OfficeDefinitions.AsNoTracking()
+                .Where(x => x.IsActive && x.OrganizationType == BootstrapCodes.WorkshopType)
+                .Select(x => x.Code).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
+        }
+        catch (DbException)
+        {
+            return new HashSet<string>(DefaultOfficeCodes, StringComparer.Ordinal);
+        }
+    }
+
+    private static async Task<IReadOnlyList<object>> LoadOfficeOptionsAsync(BootstrapDbContext db, CancellationToken ct)
+    {
+        try
+        {
+            var rows = await db.OfficeDefinitions.AsNoTracking()
+                .Where(x => x.IsActive && x.OrganizationType == BootstrapCodes.WorkshopType)
+                .OrderBy(x => x.SortOrder).ThenBy(x => x.Name)
+                .Select(x => new OfficeOptionDto(x.Code, x.Name, x.IsAdjunct))
+                .ToListAsync(ct);
+            return rows.Cast<object>().ToArray();
+        }
+        catch (DbException)
+        {
+            return BootstrapCodes.WorkshopOffices.OrderBy(x => x.SortOrder)
+                .Select(x => (object)new OfficeOptionDto(x.Code, x.Name, x.IsAdjunct))
+                .ToArray();
+        }
+    }
+
     private static MemberHistoryProposalRequest ToRequest(MemberHistoryProposal p) => new(
         p.EvidenceReference, p.Reason,
         p.Items.Select(i => new MemberHistoryItemRequest(i.Kind, i.Action, i.TargetRecordId, i.OfficeType, i.Period, i.StartDate, i.EndDate, i.EventType, i.EventDate)).ToList());
@@ -364,6 +402,7 @@ public static class MemberHistoryEndpoints
 }
 
 public sealed record OfficeDto(Guid Id, string OfficeType, string Period, DateOnly? StartDate, DateOnly? EndDate, string? EvidenceReference);
+public sealed record OfficeOptionDto(string code, string name, bool isAdjunct);
 public sealed record DegreeDto(Guid Id, string EventType, DateOnly EffectiveDate, string? EvidenceReference);
 
 public sealed record MemberHistoryItemRequest(
