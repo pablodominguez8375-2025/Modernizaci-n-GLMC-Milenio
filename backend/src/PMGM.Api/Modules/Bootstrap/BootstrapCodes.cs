@@ -76,6 +76,9 @@ public static class BootstrapCodes
         new OfficeSeed("inner_guard", "Guarda Templo Interno", OfficeCategory.Ritual, false, 140),
         new OfficeSeed("outer_guard", "Guarda Templo Externo", OfficeCategory.Ritual, false, 150, new[] { "Retejador" }),
         new OfficeSeed("master_of_harmony", "Maestro de Armonía", OfficeCategory.Ritual, false, 160)
+        ,new OfficeSeed("treasurer_deputy", "Tesorero Adjunto", OfficeCategory.Administrative, false, 85, null, true)
+        ,new OfficeSeed("secretary_deputy", "Secretario Adjunto", OfficeCategory.Administrative, false, 86, null, true)
+        ,new OfficeSeed("hospitalaria_deputy", "Hospitalario Adjunto", OfficeCategory.Administrative, false, 87, null, true)
     };
 }
 
@@ -92,4 +95,5 @@ public sealed record OfficeSeed(
     string Category,
     bool IsPrimary,
     int SortOrder,
-    IReadOnlyList<string>? Aliases = null);
+    IReadOnlyList<string>? Aliases = null,
+    bool IsAdjunct = false);

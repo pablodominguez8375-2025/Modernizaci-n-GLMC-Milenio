@@ -20,8 +20,9 @@ export interface SecurityProfileDefinition {
   code: string; name: string; scope: string; category: string; description: string; isSystem: boolean; isActive: boolean
 }
 export interface OfficeDefinition {
-  code: string; name: string; category: string; isPrimary: boolean; isActive: boolean; aliasesJson: string | null
+  code: string; name: string; category: string; isPrimary: boolean; isActive: boolean; aliasesJson: string | null; isAdjunct?: boolean; description?: string | null
 }
+export interface OfficeCatalogRequest { code: string; name?: string; category?: string; description?: string; isAdjunct?: boolean; isPrimary?: boolean; isActive?: boolean; sortOrder?: number }
 export interface BootstrapCatalogResponse { securityProfiles: SecurityProfileDefinition[]; officeDefinitions: OfficeDefinition[] }
 export interface BootstrapPlanResponse {
   valid: boolean; alreadyApplied: boolean; payloadSha256: string; errors: string[]; changes: BootstrapChangeSummary; catalog: BootstrapCatalogResponse
@@ -98,6 +99,16 @@ export class BootstrapApiClient {
   async catalog(): Promise<BootstrapCatalogResponse> {
     if (this.useMocks) return mockCatalog
     return this.get<BootstrapCatalogResponse>('/api/platform/bootstrap/catalog')
+  }
+
+  async createOffice(input: OfficeCatalogRequest): Promise<void> {
+    if (this.useMocks) { mockCatalog.officeDefinitions.push({ code: input.code, name: input.name ?? input.code, category: input.category ?? 'administrative', isPrimary: input.isPrimary ?? false, isActive: true, aliasesJson: null, isAdjunct: input.isAdjunct ?? false, description: input.description ?? null }); return }
+    await this.authorized('/api/platform/bootstrap/catalog/offices', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })
+  }
+
+  async updateOffice(code: string, input: Omit<OfficeCatalogRequest, 'code'>): Promise<void> {
+    if (this.useMocks) { const item=mockCatalog.officeDefinitions.find(x=>x.code===code); if(item){Object.assign(item,input)}; return }
+    await this.authorized('/api/platform/bootstrap/catalog/offices/'+encodeURIComponent(code), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, ...input }) })
   }
 
   /** #694 — contrato de las 3 plantillas CSV de la Carga inicial (solo lectura; no recibe datos). */
