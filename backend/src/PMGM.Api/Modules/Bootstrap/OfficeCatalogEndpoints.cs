@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.RegularExpressions;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using PMGM.Api.Modules.Audit;
 using PMGM.Api.Modules.Authorization;
@@ -82,6 +83,8 @@ public static class OfficeCatalogEndpoints
         endpoints.MapPost("/api/platform/bootstrap/catalog/offices", CreateAsync)
             .WithTags("Catálogo institucional de cargos").RequireAuthorization();
         endpoints.MapPatch("/api/platform/bootstrap/catalog/offices/{code}", UpdateAsync)
+            .WithTags("Catálogo institucional de cargos").RequireAuthorization();
+        endpoints.MapGet("/api/platform/bootstrap/catalog/offices.csv", ExportCsvAsync)
             .WithTags("Catálogo institucional de cargos").RequireAuthorization();
         return endpoints;
     }
@@ -182,5 +185,20 @@ public static class OfficeCatalogEndpoints
             new { code = office.Code, before, after = new { office.Name, office.Category, office.Description, office.IsAdjunct, office.IsActive, office.SortOrder } }));
         await db.SaveChangesAsync(ct);
         return Results.Ok(new { code = office.Code });
+    }
+
+    private static async Task<IResult> ExportCsvAsync(
+        HttpContext ctx, BootstrapDbContext db, IInstitutionalAccessService access, CancellationToken ct)
+    {
+        if (!CanManage(access, ctx.User)) return Results.Forbid();
+        var offices = await db.OfficeDefinitions.AsNoTracking()
+            .Where(x => x.OrganizationType == BootstrapCodes.WorkshopType)
+            .OrderBy(x => x.SortOrder).ThenBy(x => x.Code)
+            .Select(x => new { x.Code, x.Name, x.Category, x.Description, x.IsAdjunct, x.IsPrimary, x.IsActive, x.SortOrder })
+            .ToListAsync(ct);
+        static string Csv(string? value) => "\"" + (value ?? string.Empty).Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
+        var lines = new List<string> { "code,name,category,description,isAdjunct,isPrimary,isActive,sortOrder" };
+        lines.AddRange(offices.Select(x => string.Join(',', Csv(x.Code), Csv(x.Name), Csv(x.Category), Csv(x.Description), x.IsAdjunct, x.IsPrimary, x.IsActive, x.SortOrder)));
+        return Results.File(Encoding.UTF8.GetBytes(string.Join("\r\n", lines) + "\r\n"), "text/csv", "catalogo-cargos.csv");
     }
 }

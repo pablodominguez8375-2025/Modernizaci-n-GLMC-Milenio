@@ -319,6 +319,20 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'regimen interior padron asamblea cerrar informe asambleistas votar saldo bloqueo',
   },
   {
+    id: 'catalogo-cargos', topic: 'Sistema', needs: 'systemAdmin',
+    title: 'Administrar cargos institucionales',
+    summary: 'Crear, activar, desactivar y exportar cargos de los Talleres.',
+    steps: [
+      'Abre «Parámetros del sistema» y entra a «Cargos».',
+      'Para crear un cargo, escribe su código técnico, nombre visible y marca «Cargo adjunto» cuando corresponda. Luego pulsa «Crear cargo».',
+      'Usa «Activar» o «Desactivar» solo para cargos institucionales adicionales. Los cargos base no se pueden desactivar.',
+      'Pulsa «Exportar CSV» para descargar el catálogo vigente, sin datos personales.',
+    ],
+    tip: 'Crear o modificar un cargo no asigna permisos técnicos ni lo asigna automáticamente a un hermano. La asignación se propone desde la ficha del hermano y la resuelve Régimen Interior.',
+    target: { view: 'system', label: 'Abrir Parámetros del sistema' },
+    keywords: 'cargos catalogo institucional adjunto tesorero secretario hospitalaria exportar csv activar desactivar',
+  },
+  {
     id: 'restablecer-acceso', topic: 'Sistema', needs: 'systemAdmin',
     title: 'Ayudar a alguien que no puede ingresar',
     summary: 'Restablecer el acceso de un usuario, sin conocer su clave.',
