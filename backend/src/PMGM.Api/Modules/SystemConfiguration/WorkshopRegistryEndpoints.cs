@@ -5,6 +5,7 @@ using Npgsql;
 using PMGM.Api.Data;
 using PMGM.Api.Modules.Audit;
 using PMGM.Api.Modules.Authorization;
+using PMGM.Api.Modules.Treasury;
 
 namespace PMGM.Api.Modules.SystemConfiguration;
 
