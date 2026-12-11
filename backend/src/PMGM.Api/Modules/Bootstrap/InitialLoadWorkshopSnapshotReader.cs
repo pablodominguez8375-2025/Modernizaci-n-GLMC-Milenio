@@ -40,11 +40,12 @@ internal static class InitialLoadWorkshopSnapshotReader
     internal static async Task<IReadOnlyList<Workshop>> ReadWorkshopCandidatesAsync(
         BootstrapDbContext db, CancellationToken cancellationToken)
     {
-        // Los Talleres de demostración sembrados por el propio sistema (Origin "qa_seed", sin oriente)
-        // no son datos institucionales: no deben volver ambigua la identidad compuesta ni bloquear
+        // El Taller 00 de soporte (Id fijo, sin oriente) y los Talleres de demostración sembrados por el
+        // propio sistema (Origin "qa_seed", sin oriente) no son datos institucionales: no deben volver ambigua la identidad compuesta ni bloquear
         // una carga real. Cualquier otro Taller sin número u oriente sigue bloqueando (fail-closed).
         return await db.Organizations.AsNoTracking()
-            .Where(x => x.Type == "workshop" && x.Origin != "qa_seed")
+            .Where(x => x.Type == "workshop" && x.Origin != "qa_seed"
+                && x.Id != PMGM.Api.Modules.SystemConfiguration.WorkshopRegistryFacts.SupportWorkshopId)
             .Select(x => new Workshop(x.Id, x.Name, x.Number, x.Type,
                 x.OrienteCode, x.City, x.Country))
             .ToListAsync(cancellationToken);
