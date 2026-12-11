@@ -40,8 +40,11 @@ internal static class InitialLoadWorkshopSnapshotReader
     internal static async Task<IReadOnlyList<Workshop>> ReadWorkshopCandidatesAsync(
         BootstrapDbContext db, CancellationToken cancellationToken)
     {
+        // Los Talleres de demostración sembrados por el propio sistema (Origin "qa_seed", sin oriente)
+        // no son datos institucionales: no deben volver ambigua la identidad compuesta ni bloquear
+        // una carga real. Cualquier otro Taller sin número u oriente sigue bloqueando (fail-closed).
         return await db.Organizations.AsNoTracking()
-            .Where(x => x.Type == "workshop")
+            .Where(x => x.Type == "workshop" && x.Origin != "qa_seed")
             .Select(x => new Workshop(x.Id, x.Name, x.Number, x.Type,
                 x.OrienteCode, x.City, x.Country))
             .ToListAsync(cancellationToken);
