@@ -1,0 +1,245 @@
+# Proyecto Centenario — perfil «servidor real» (#1155).
+# Instala en un Ubuntu limpio lo mismo que corre en QA glmdch (centenario-qa-lab2):
+# BD2 (pmgm_migrator/pmgm_runtime), Silo con IAM no-root, ClamAV, Keycloak bajo /identity,
+# API con emisor público y Máster registrado, web y gateway HTTPS (Caddy).
+# Se usa SOLO a través de scripts/real/instalar.sh, que genera realm y Caddyfile en
+# ${PMGM_REAL_STATE_DIR} y valida /etc/pmgm/real.env (root 0600) antes de arrancar.
+name: ${PMGM_REAL_COMPOSE_PROJECT:-centenario-real}
+
+x-real-network: &real-network
+  networks: [centenario_real_internal]
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pmgm
+      POSTGRES_USER: pmgm_app
+      POSTGRES_PASSWORD: ${PMGM_REAL_DB_ADMIN_PASSWORD:?falta PMGM_REAL_DB_ADMIN_PASSWORD}
+      # 05-create-qa-db2.sh (BD2) lee estos nombres; solo existen dentro de initdb.
+      PMGM_QA_KC_DB_PASSWORD: ${PMGM_REAL_KC_DB_PASSWORD:?falta PMGM_REAL_KC_DB_PASSWORD}
+      PMGM_QA_RUNTIME_DB_PASSWORD: ${PMGM_REAL_RUNTIME_DB_PASSWORD:?falta PMGM_REAL_RUNTIME_DB_PASSWORD}
+      PMGM_QA_MIGRATOR_DB_PASSWORD: ${PMGM_REAL_MIGRATOR_DB_PASSWORD:?falta PMGM_REAL_MIGRATOR_DB_PASSWORD}
+      PMGM_QA_REPORT_DB_PASSWORD: ${PMGM_REAL_REPORT_DB_PASSWORD:?falta PMGM_REAL_REPORT_DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../postgres/05-create-qa-db2.sh:/docker-entrypoint-initdb.d/05-create-qa-db2.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pmgm_app -d pmgm"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    <<: *real-network
+
+  # Silo (fork AGPL-3.0 de MinIO, licencia aceptada por el Sponsor 2026-12-11, #1155).
+  # Alias de red «minio» conservado por compatibilidad con los scripts QA existentes.
+  minio:
+    image: docker.io/pgsty/silo@sha256:aaac6bce13eb99316b3c88bd20143fc3c38ab607585256a411a095c44ee57f62
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${PMGM_REAL_STORAGE_ADMIN_USER:?falta PMGM_REAL_STORAGE_ADMIN_USER}
+      MINIO_ROOT_PASSWORD: ${PMGM_REAL_STORAGE_ADMIN_PASSWORD:?falta PMGM_REAL_STORAGE_ADMIN_PASSWORD}
+    volumes:
+      - silo_data:/data
+    healthcheck:
+      test: ["CMD", "silo", "healthcheck", "ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    <<: *real-network
+
+  # Única pieza que usa la cuenta raíz de Silo: crea bucket privado y usuarios acotados.
+  minio-init:
+    image: docker.io/pgsty/silo@sha256:aaac6bce13eb99316b3c88bd20143fc3c38ab607585256a411a095c44ee57f62
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${PMGM_REAL_STORAGE_ADMIN_USER:?falta PMGM_REAL_STORAGE_ADMIN_USER}
+      MINIO_ROOT_PASSWORD: ${PMGM_REAL_STORAGE_ADMIN_PASSWORD:?falta PMGM_REAL_STORAGE_ADMIN_PASSWORD}
+      DOCUMENT_ACCESS_KEY: ${PMGM_REAL_DOCUMENT_ACCESS_KEY:?falta PMGM_REAL_DOCUMENT_ACCESS_KEY}
+      DOCUMENT_SECRET_KEY: ${PMGM_REAL_DOCUMENT_SECRET_KEY:?falta PMGM_REAL_DOCUMENT_SECRET_KEY}
+      BACKUP_ACCESS_KEY: ${PMGM_REAL_BACKUP_ACCESS_KEY:?falta PMGM_REAL_BACKUP_ACCESS_KEY}
+      BACKUP_SECRET_KEY: ${PMGM_REAL_BACKUP_SECRET_KEY:?falta PMGM_REAL_BACKUP_SECRET_KEY}
+    volumes:
+      - ../silo/pmgm-qa-documents-policy.json:/policies/documents.json:ro
+      - ../silo/pmgm-qa-backup-policy.json:/policies/backup.json:ro
+      - ../../scripts/qa/qa-provision-silo.sh:/scripts/qa-provision-silo.sh:ro
+    entrypoint: ["/bin/sh", "/scripts/qa-provision-silo.sh"]
+    <<: *real-network
+
+  clamav:
+    image: clamav/clamav:1.4
+    restart: unless-stopped
+    volumes:
+      - clamav_db:/var/lib/clamav
+    <<: *real-network
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.7.3
+    restart: unless-stopped
+    command: ["start", "--import-realm"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/pmgm_keycloak
+      KC_DB_USERNAME: pmgm_keycloak
+      KC_DB_PASSWORD: ${PMGM_REAL_KC_DB_PASSWORD:?falta PMGM_REAL_KC_DB_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: kc-admin-interno
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${PMGM_REAL_KEYCLOAK_ADMIN_PASSWORD:?falta PMGM_REAL_KEYCLOAK_ADMIN_PASSWORD}
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: /identity
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME: ${PMGM_REAL_PUBLIC_URL:?falta PMGM_REAL_PUBLIC_URL}/identity
+      KC_HOSTNAME_STRICT: "true"
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # Marcadores ${...} del realm importado (Keycloak los reemplaza al importar).
+      PMGM_QA_WEB_PUBLIC_URL: ${PMGM_REAL_PUBLIC_URL}
+      PMGM_QA_USER_PASSWORD: ${PMGM_REAL_SYNTHETIC_USER_PASSWORD:-}
+      PMGM_REAL_MASTER_PASSWORD: ${PMGM_REAL_MASTER_PASSWORD:?falta PMGM_REAL_MASTER_PASSWORD}
+      PMGM_ACCOUNT_SMTP_HOST: ${PMGM_ACCOUNT_SMTP_HOST:-}
+      PMGM_ACCOUNT_SMTP_PORT: ${PMGM_ACCOUNT_SMTP_PORT:-587}
+      PMGM_ACCOUNT_SMTP_USER: ${PMGM_ACCOUNT_SMTP_USER:-}
+      PMGM_ACCOUNT_SMTP_PASSWORD: ${PMGM_ACCOUNT_SMTP_PASSWORD:-}
+      PMGM_ACCOUNT_SMTP_FROM: ${PMGM_ACCOUNT_SMTP_FROM:-no-reply@pmgm.invalid}
+      PMGM_ACCOUNT_SMTP_AUTH: ${PMGM_ACCOUNT_SMTP_AUTH:-true}
+    volumes:
+      - ${PMGM_REAL_STATE_DIR:?falta PMGM_REAL_STATE_DIR}/pmgm-realm.json:/opt/keycloak/data/import/pmgm-realm.json:ro
+      - ../keycloak/themes/glmch:/opt/keycloak/themes/glmch:ro
+    <<: *real-network
+
+  # Migraciones como pmgm_migrator (dueño de los objetos); la API nunca migra.
+  migrator:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile
+    image: centenario-real-api:${PMGM_REAL_SOURCE_SHA:-local}
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Staging
+      Database__ApplyMigrationsOnStartup: "true"
+      Database__RunMigrationsAndExit: "true"
+      DemoData__Enabled: "false"
+      ConnectionStrings__MainDatabase: Host=postgres;Port=5432;Database=pmgm;Username=pmgm_migrator;Password=${PMGM_REAL_MIGRATOR_DB_PASSWORD}
+    <<: *real-network
+
+  db-grants:
+    image: postgres:17
+    restart: "no"
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+    environment:
+      PGPASSWORD: ${PMGM_REAL_MIGRATOR_DB_PASSWORD}
+    volumes:
+      - ../../scripts/grant-pilot-db2.sh:/scripts/grant-pilot-db2.sh:ro
+    command: ["bash", "/scripts/grant-pilot-db2.sh"]
+    <<: *real-network
+
+  api:
+    image: centenario-real-api:${PMGM_REAL_SOURCE_SHA:-local}
+    restart: unless-stopped
+    depends_on:
+      db-grants:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+      clamav:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Staging
+      Database__ApplyMigrationsOnStartup: "false"
+      Database__RunMigrationsAndExit: "false"
+      DemoData__Enabled: "false"
+      ConnectionStrings__MainDatabase: Host=postgres;Port=5432;Database=pmgm;Username=pmgm_runtime;Password=${PMGM_REAL_RUNTIME_DB_PASSWORD}
+      # Authority interna (red Docker) + Issuer público (#1135): sin Issuer la Carga inicial da 403.
+      Authentication__Authority: http://keycloak:8080/identity/realms/pmgm
+      Authentication__Issuer: ${PMGM_REAL_PUBLIC_URL}/identity/realms/pmgm
+      Authentication__Audience: pmgm-api
+      Authentication__RequireHttpsMetadata: "false"
+      InitialLoad__MasterSubject: ${PMGM_REAL_MASTER_SUBJECT:?falta PMGM_REAL_MASTER_SUBJECT}
+      InitialLoad__MasterIssuer: ${PMGM_REAL_PUBLIC_URL}/identity/realms/pmgm
+      InitialLoad__ApplyEnabled: ${PMGM_REAL_INITIAL_LOAD_APPLY_ENABLED:-true}
+      InitialLoad__ReceiptSecret: ${PMGM_REAL_INITIAL_LOAD_RECEIPT_SECRET:?falta PMGM_REAL_INITIAL_LOAD_RECEIPT_SECRET}
+      InitialLoad__ExternalApprovalDigest: ${PMGM_REAL_INITIAL_LOAD_EXTERNAL_APPROVAL_DIGEST:-}
+      WorkshopRegistry__RetireEnabled: ${PMGM_REAL_WORKSHOP_RETIRE_ENABLED:-true}
+      WorkshopRegistry__RetiredSessionEnabled: ${PMGM_REAL_WORKSHOP_RETIRED_SESSION_ENABLED:-true}
+      Workshops__StatusBaselineUtc: ${PMGM_REAL_WORKSHOP_STATUS_BASELINE_UTC:-}
+      UserAccounts__Identity__ServerUrl: ${PMGM_ACCOUNT_IDENTITY_URL:-}
+      UserAccounts__Identity__Issuer: ${PMGM_ACCOUNT_ISSUER:-}
+      UserAccounts__Identity__ClientId: ${PMGM_ACCOUNT_CLIENT_ID:-pmgm-account-admin}
+      UserAccounts__Identity__ClientSecret: ${PMGM_ACCOUNT_CLIENT_SECRET:-}
+      UserAccounts__Mail__Host: ${PMGM_ACCOUNT_SMTP_HOST:-}
+      UserAccounts__Mail__Port: ${PMGM_ACCOUNT_SMTP_PORT:-587}
+      UserAccounts__Mail__EnableSsl: "true"
+      UserAccounts__Mail__Username: ${PMGM_ACCOUNT_SMTP_USER:-}
+      UserAccounts__Mail__Password: ${PMGM_ACCOUNT_SMTP_PASSWORD:-}
+      UserAccounts__Mail__From: ${PMGM_ACCOUNT_SMTP_FROM:-}
+      UserAccounts__Mail__LoginUrl: ${PMGM_REAL_PUBLIC_URL}
+      SystemMail__EncryptionKey: ${PMGM_SMTP_ENCRYPTION_KEY:-}
+      DocumentStorage__ServiceUrl: http://minio:9000
+      DocumentStorage__Region: us-east-1
+      DocumentStorage__Bucket: pmgm-documents
+      DocumentStorage__AccessKey: ${PMGM_REAL_DOCUMENT_ACCESS_KEY}
+      DocumentStorage__SecretKey: ${PMGM_REAL_DOCUMENT_SECRET_KEY}
+      DocumentStorage__ForcePathStyle: "true"
+      DocumentStorage__MaxUploadBytes: "52428800"
+      DocumentMalware__Host: clamav
+      DocumentMalware__Port: "3310"
+      DocumentMalware__MaxStreamBytes: "52428800"
+    <<: *real-network
+
+  web:
+    build:
+      context: ../../frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ""
+        VITE_USE_MOCKS: "false"
+        VITE_OIDC_AUTHORITY: ${PMGM_REAL_PUBLIC_URL}/identity/realms/pmgm
+        VITE_OIDC_CLIENT_ID: pmgm-web
+        VITE_OIDC_SCOPE: openid profile
+        VITE_OIDC_ALLOW_HTTP_LOCAL: "false"
+        VITE_OIDC_ALLOW_HTTP_QA: "false"
+    image: centenario-real-web:${PMGM_REAL_SOURCE_SHA:-local}
+    restart: unless-stopped
+    depends_on: [api, keycloak]
+    <<: *real-network
+
+  # Única puerta publicada del servidor: 80/443. Postgres, Silo, ClamAV, Keycloak y API
+  # quedan solo en la red interna.
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [web, keycloak]
+    ports:
+      - "${PMGM_REAL_BIND_ADDRESS:-0.0.0.0}:80:80"
+      - "${PMGM_REAL_BIND_ADDRESS:-0.0.0.0}:443:443"
+    volumes:
+      - ${PMGM_REAL_STATE_DIR}/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${PMGM_REAL_TLS_DIR:-/etc/pmgm/tls}:/etc/caddy/tls:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    <<: *real-network
+
+networks:
+  centenario_real_internal:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  silo_data:
+  clamav_db:
+  caddy_data:
+  caddy_config:

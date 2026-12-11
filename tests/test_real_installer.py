@@ -1,0 +1,85 @@
+"""#1155: reglas del renderizador del perfil «servidor real» (sin Docker)."""
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("render_real", ROOT / "scripts/real/render-real.py")
+render = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(render)
+
+SUBJECT = "3f1c2a4b-5d6e-4f70-8a9b-0c1d2e3f4a5b"
+ORIGIN = "https://192.168.2.133"
+
+
+def base_env(**extra):
+    env = {"PMGM_REAL_PUBLIC_URL": ORIGIN, "PMGM_REAL_MASTER_SUBJECT": SUBJECT, "PMGM_REAL_TLS": "internal"}
+    env.update(extra)
+    return env
+
+
+class RealInstallerRenderTest(unittest.TestCase):
+    def render(self, **extra):
+        with tempfile.TemporaryDirectory() as tmp:
+            render.main(base_env(**extra), Path(tmp))
+            return (json.loads((Path(tmp) / "pmgm-realm.json").read_text(encoding="utf-8")),
+                    (Path(tmp) / "Caddyfile").read_text(encoding="utf-8"))
+
+    def test_real_server_has_only_the_master(self):
+        realm, _ = self.render()
+        self.assertEqual([u["username"] for u in realm["users"]], ["admin"])
+        master = realm["users"][0]
+        self.assertEqual(master["id"], SUBJECT)
+        self.assertIn("platform_superadmin", master["realmRoles"])
+        self.assertEqual(master["attributes"]["pmgm_scope"], ["order"])
+        self.assertTrue(master["credentials"][0]["temporary"])
+        self.assertEqual(master["credentials"][0]["value"], "${PMGM_REAL_MASTER_PASSWORD}")
+        self.assertEqual(realm["sslRequired"], "external")
+
+    def test_synthetic_users_never_get_a_second_master(self):
+        realm, _ = self.render(PMGM_REAL_SYNTHETIC_USERS="true", PMGM_REAL_MASTER_PASSWORD_TEMPORARY="false")
+        masters = [u["username"] for u in realm["users"] if "platform_superadmin" in u.get("realmRoles", [])]
+        self.assertEqual(masters, ["admin"])
+        self.assertGreater(len(realm["users"]), 10)
+        self.assertFalse(realm["users"][0]["credentials"][0]["temporary"])
+
+    def test_web_client_only_accepts_public_origin(self):
+        for synthetic, grants in (("false", False), ("true", True)):
+            realm, _ = self.render(PMGM_REAL_SYNTHETIC_USERS=synthetic)
+            client = next(c for c in realm["clients"] if c["clientId"] == "pmgm-web")
+            self.assertEqual(client["redirectUris"], [ORIGIN + "/auth/callback"])
+            self.assertEqual(client["webOrigins"], [ORIGIN])
+            self.assertEqual(client["attributes"]["post.logout.redirect.uris"], ORIGIN + "/auth/logout")
+            self.assertIs(client["directAccessGrantsEnabled"], grants)
+
+    def test_caddy_tls_modes_and_admin_console_closed(self):
+        _, internal = self.render()
+        self.assertTrue(internal.startswith("{\n    default_sni 192.168.2.133\n}\n\n192.168.2.133 {\n    tls internal\n"))
+        _, named = self.render(PMGM_REAL_PUBLIC_URL="https://sistema.ejemplo.cl")
+        self.assertTrue(named.startswith("sistema.ejemplo.cl {\n    tls internal\n"))
+        self.assertIn("respond @denyIdentityAdmin", internal)
+        _, acme = self.render(PMGM_REAL_TLS="acme")
+        self.assertNotIn("tls ", acme.split("encode")[0])
+        _, archivo = self.render(PMGM_REAL_TLS="archivo")
+        self.assertIn("tls /etc/caddy/tls/cert.pem /etc/caddy/tls/key.pem", archivo)
+
+    def test_rejects_bad_inputs(self):
+        for env in (base_env(PMGM_REAL_PUBLIC_URL="http://x.cl"), base_env(PMGM_REAL_PUBLIC_URL="https://x.cl/ruta"),
+                    base_env(PMGM_REAL_MASTER_SUBJECT="no-uuid"), base_env(PMGM_REAL_TLS="otro"),
+                    base_env(PMGM_REAL_SYNTHETIC_USERS="si")):
+            with tempfile.TemporaryDirectory() as tmp, self.assertRaises(render.RenderError):
+                render.main(env, Path(tmp))
+
+    def test_compose_publishes_only_the_gateway(self):
+        text = (ROOT / "infrastructure/real/docker-compose.real.yml").read_text(encoding="utf-8")
+        self.assertEqual(text.count("    ports:"), 1)
+        self.assertIn('DemoData__Enabled: "false"', text)
+        self.assertNotIn('DemoData__Enabled: "true"', text)
+        self.assertIn("Username=pmgm_runtime", text)
+        self.assertIn("Authentication__Issuer: ${PMGM_REAL_PUBLIC_URL}/identity/realms/pmgm", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

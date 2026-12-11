@@ -1,0 +1,98 @@
+name: Servidor real — instalación en Ubuntu limpio
+
+# #1155: instala el perfil «servidor real» en un runner Ubuntu 24.04 recién creado
+# con el mismo instalador que se usa en la VM, y prueba el sistema funcionando.
+# Secretos aleatorios de un solo uso, generados en el runner; nunca se imprimen.
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'infrastructure/real/**'
+      - 'scripts/real/**'
+      - 'infrastructure/keycloak/**'
+      - 'infrastructure/caddy/Caddyfile.qa'
+      - 'infrastructure/postgres/05-create-qa-db2.sh'
+      - 'infrastructure/silo/**'
+      - 'scripts/qa/qa-provision-silo.sh'
+      - 'scripts/grant-pilot-db2.sh'
+      - '.github/workflows/real-installer-e2e.yml'
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-installer-e2e-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Instalar y probar en Ubuntu 24.04 limpio
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+
+      - name: Validar scripts
+        run: |
+          bash -n scripts/real/instalar.sh
+          bash -n scripts/real/probar-instalacion.sh
+          python3 -m py_compile scripts/real/render-real.py
+          python3 -m unittest discover -s tests -p 'test_real_installer.py' -v
+
+      - name: Generar /etc/pmgm/real.env (secretos de un solo uso)
+        run: |
+          sudo bash scripts/real/instalar.sh --generar-env https://127.0.0.1
+          sudo sed -i \
+            -e 's/^PMGM_REAL_SYNTHETIC_USERS=.*/PMGM_REAL_SYNTHETIC_USERS=true/' \
+            -e "s/^PMGM_REAL_SYNTHETIC_USER_PASSWORD=.*/PMGM_REAL_SYNTHETIC_USER_PASSWORD=Sx-$(openssl rand -hex 12)A9/" \
+            -e 's/^PMGM_REAL_MASTER_PASSWORD_TEMPORARY=.*/PMGM_REAL_MASTER_PASSWORD_TEMPORARY=false/' \
+            /etc/pmgm/real.env
+          sudo bash scripts/real/instalar.sh --verificar
+
+      - name: Instalar
+        run: sudo bash scripts/real/instalar.sh
+
+      - name: Prueba funcional
+        run: sudo bash scripts/real/probar-instalacion.sh
+
+      - name: Reinstalar sobre lo instalado (idempotencia)
+        run: |
+          sudo bash scripts/real/instalar.sh
+          sudo bash scripts/real/probar-instalacion.sh
+
+      - name: Diagnóstico si falla (sin variables de entorno)
+        if: failure()
+        run: |
+          set -a; . <(sudo cat /etc/pmgm/real.env); set +a
+          c="docker compose -p centenario-real --env-file /etc/pmgm/real.env -f infrastructure/real/docker-compose.real.yml"
+          sudo $c ps -a --format 'table {{.Service}}\t{{.State}}\t{{.Status}}' || true
+          for s in migrator db-grants minio-init api keycloak gateway; do
+            echo "::group::$s"; sudo $c logs --no-color --tail 80 "$s" 2>&1 | grep -viE 'password|secret|token' || true; echo "::endgroup::"
+          done
+
+      - name: Empaquetar instalador del mismo SHA
+        if: success()
+        run: |
+          sha="$(git rev-parse HEAD)"; short="${sha:0:12}"
+          name="Proyecto-Centenario-Servidor-Real-$short"
+          mkdir -p out
+          git archive --format=tar --prefix="$name/" HEAD > "out/$name.tar"
+          mkdir -p "stage/$name"
+          printf 'SOURCE_SHA=%s\nBUILT_UTC=%s\nPROFILE=real\n' "$sha" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "stage/$name/BUILD-INFO.txt"
+          printf '#!/usr/bin/env bash\nexec bash "$(dirname "$0")/scripts/real/instalar.sh" "$@"\n' > "stage/$name/INSTALAR.sh"
+          chmod +x "stage/$name/INSTALAR.sh"
+          tar -rf "out/$name.tar" -C stage "$name/BUILD-INFO.txt" "$name/INSTALAR.sh"
+          gzip -9 "out/$name.tar"
+          (cd out && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256" && cat "$name.tar.gz.sha256")
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: servidor-real-instalador
+          path: out/*
+          retention-days: 30
