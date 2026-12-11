@@ -7,6 +7,7 @@ entorno ya validadas por instalar.sh. Salida: <estado>/pmgm-realm.json y
 <estado>/Caddyfile.
 """
 import copy
+import ipaddress
 import json
 import os
 import re
@@ -89,7 +90,15 @@ def render_caddy(source, origin, tls_mode):
         tls = "    tls /etc/caddy/tls/cert.pem /etc/caddy/tls/key.pem\n"
     else:
         raise RenderError("PMGM_REAL_TLS debe ser acme, internal o archivo")
-    return host + " {\n" + tls + rest.lstrip("\n")
+    # Navegadores y curl no envían SNI cuando la dirección es una IP: sin default_sni
+    # Caddy no sabe qué certificado entregar y corta el TLS (alerta «internal error»).
+    hostname = urlparse(origin).hostname
+    try:
+        ipaddress.ip_address(hostname)
+        prefix = "{\n    default_sni %s\n}\n\n" % hostname
+    except ValueError:
+        prefix = ""
+    return prefix + host + " {\n" + tls + rest.lstrip("\n")
 
 
 def main(env, state_dir):

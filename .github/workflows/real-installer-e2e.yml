@@ -46,7 +46,7 @@ jobs:
 
       - name: Generar /etc/pmgm/real.env (secretos de un solo uso)
         run: |
-          sudo bash scripts/real/instalar.sh --generar-env https://localhost
+          sudo bash scripts/real/instalar.sh --generar-env https://127.0.0.1
           sudo sed -i \
             -e 's/^PMGM_REAL_SYNTHETIC_USERS=.*/PMGM_REAL_SYNTHETIC_USERS=true/' \
             -e "s/^PMGM_REAL_SYNTHETIC_USER_PASSWORD=.*/PMGM_REAL_SYNTHETIC_USER_PASSWORD=Sx-$(openssl rand -hex 12)A9/" \

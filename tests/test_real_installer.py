@@ -56,7 +56,9 @@ class RealInstallerRenderTest(unittest.TestCase):
 
     def test_caddy_tls_modes_and_admin_console_closed(self):
         _, internal = self.render()
-        self.assertTrue(internal.startswith("192.168.2.133 {\n    tls internal\n"))
+        self.assertTrue(internal.startswith("{\n    default_sni 192.168.2.133\n}\n\n192.168.2.133 {\n    tls internal\n"))
+        _, named = self.render(PMGM_REAL_PUBLIC_URL="https://sistema.ejemplo.cl")
+        self.assertTrue(named.startswith("sistema.ejemplo.cl {\n    tls internal\n"))
         self.assertIn("respond @denyIdentityAdmin", internal)
         _, acme = self.render(PMGM_REAL_TLS="acme")
         self.assertNotIn("tls ", acme.split("encode")[0])
