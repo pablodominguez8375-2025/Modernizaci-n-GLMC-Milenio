@@ -14,7 +14,7 @@ public sealed class InitialLoadPlanAdapterTests
                 .Zip(f).ToDictionary(x => x.First, x => x.Second, StringComparer.Ordinal);
         return new(StringComparer.Ordinal)
         {
-            ["Talleres.csv"] = [Row("Talleres.csv", "t1", "9801", "Taller sintético", "SYA", "Santiago", "Chile")],
+            ["Talleres.csv"] = [Row("Talleres.csv", "t1", "9801", "Taller sintético", "santiago", "Santiago", "Chile")],
             ["Hermanos.csv"] = [Row("Hermanos.csv", "h1", identityType, number, "Ana", "Pérez",
                 "qa@example.invalid", "t1", grade, "active", "regular")],
             ["CargosVigentes.csv"] = [Row("CargosVigentes.csv", "h1", "t1", "worshipful_master", "2026-03-01", "2026")]

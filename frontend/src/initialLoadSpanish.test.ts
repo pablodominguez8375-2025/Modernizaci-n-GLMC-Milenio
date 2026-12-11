@@ -28,4 +28,9 @@ describe('Carga inicial en español', () => {
     }
     expect(describeFindingEs('INVALID_RUT_CHECK_DIGIT')).toMatch(/dígito verificador/)
   })
+  it('convierte el Oriente escrito en español (o «SCL») al código del servidor', () => {
+    const csv = 'workshopCode,number,name,orienteCode,city,country\nT1,1,Taller,Santiago,Santiago,Chile\nT2,2,Taller,SCL,Santiago,Chile\nT3,3,Taller,Otra ciudad de Chile,Temuco,Chile\nT4,4,Taller,Perú,Lima,Perú\n'
+    const rows = normalizeInitialLoadCsv('Talleres.csv', csv).text.trim().split(/\r?\n/).slice(1).map(r => r.split(',')[3])
+    expect(rows).toEqual(['santiago', 'santiago', 'other_chile', 'peru'])
+  })
 })

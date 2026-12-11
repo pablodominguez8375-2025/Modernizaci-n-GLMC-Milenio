@@ -32,7 +32,9 @@ public static class InitialLoadPlanAdapter
             row.TryGetValue(key, out var v) ? (v ?? "").Trim() : "";
 
         var workshops = sheets["Talleres.csv"].Select(r => new InitialLoadWorkshopMatchPolicy.Incoming(
-            V(r, "workshopCode"), V(r, "number"), V(r, "name"), V(r, "orienteCode"),
+            V(r, "workshopCode"), V(r, "number"), V(r, "name"),
+            V(r, "orienteCode").Length > 0 ? V(r, "orienteCode")
+                : PMGM.Api.Modules.Treasury.WorkshopOriente.FromLocation(V(r, "city"), V(r, "country")) ?? "",
             V(r, "city"), V(r, "country"))).ToArray();
 
         var members = new List<InitialLoadMemberRowPolicy.Row>();

@@ -14,7 +14,9 @@ export interface InitialLoadReadBack {
 }
 
 const blockerTexts: Record<string, string> = {
-  ORIENTE_REQUIRED_FOR_APPLY: 'El Taller necesita su Oriente para poder cargarse',
+  ORIENTE_REQUIRED_FOR_APPLY: 'No se puede determinar el Oriente: la ciudad y el país del Taller deben ser de Chile o de Perú',
+  ORIENTE_NOT_RECOGNIZED: 'El Oriente no es válido: escriba Santiago, Otra ciudad de Chile o Perú (en el archivo: santiago, other_chile o peru)',
+  ORIENTE_CITY_MISMATCH: 'La ciudad y el país no coinciden con el Oriente (Santiago exige ciudad Santiago y país Chile; Perú exige país Perú)',
   STATUS_NOT_APPLICABLE: 'Solo se pueden cargar Hermanos con estado «Activo»',
   IDENTITY_TYPE_UNSUPPORTED: 'Solo se aceptan Hermanos identificados con RUT',
   PLAN_NOT_BUILDABLE: 'Con estos archivos no se puede armar la carga',

@@ -28,8 +28,21 @@ public static class InitialLoadApplicabilityPolicy
 
         var workshops = sheets["Talleres.csv"];
         for (var i = 0; i < workshops.Count; i++)
-            if (V(workshops[i], "orienteCode").Length == 0)
-                blockers.Add(new Finding("Talleres.csv", i + 2, "orienteCode", "ORIENTE_REQUIRED_FOR_APPLY"));
+        {
+            // El Oriente es la ciudad del Taller: se calcula con ciudad + país (Chile o Perú). La columna
+            // orienteCode es opcional; si viene debe ser «santiago», «other_chile» o «peru» y coincidir.
+            var oriente = V(workshops[i], "orienteCode");
+            var derived = PMGM.Api.Modules.Treasury.WorkshopOriente.FromLocation(V(workshops[i], "city"), V(workshops[i], "country"));
+            if (oriente.Length == 0)
+            {
+                if (derived is null)
+                    blockers.Add(new Finding("Talleres.csv", i + 2, "city", "ORIENTE_REQUIRED_FOR_APPLY"));
+            }
+            else if (!PMGM.Api.Modules.Treasury.WorkshopOriente.IsValid(oriente))
+                blockers.Add(new Finding("Talleres.csv", i + 2, "orienteCode", "ORIENTE_NOT_RECOGNIZED"));
+            else if (derived != oriente)
+                blockers.Add(new Finding("Talleres.csv", i + 2, "city", "ORIENTE_CITY_MISMATCH"));
+        }
 
         // Sponsor #694: one workshop per import, with at most 60 members per batch (raised from 30 by the Sponsor, 2026-12-10).
         // This is NOT a cap on the total number of members registered in a workshop.
