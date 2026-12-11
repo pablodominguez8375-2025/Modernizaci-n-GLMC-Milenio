@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# Proyecto Centenario — instalador del servidor real (#1155).
+#
+#   sudo bash scripts/real/instalar.sh --generar-env https://HOST   # 1 vez: crea /etc/pmgm/real.env
+#   sudo bash scripts/real/instalar.sh                              # instala o re-aplica (idempotente)
+#   sudo bash scripts/real/instalar.sh --verificar                  # solo comprobaciones, no cambia nada
+#
+# Requiere Ubuntu con Docker y Compose v2 y salida a internet (pull/build).
+# Nunca imprime secretos. No usar en glmdch: allí rige el perfil centenario-qa-lab2.
+set -euo pipefail
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
+ENV_FILE="${PMGM_REAL_ENV_FILE:-/etc/pmgm/real.env}"
+COMPOSE_FILE="$ROOT/infrastructure/real/docker-compose.real.yml"
+MODE=install
+NEW_URL=""
+
+die(){ echo "INSTALAR_BLOQUEADO: $*" >&2; exit 1; }
+step(){ echo; echo "== $*"; }
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --generar-env) MODE=generate; NEW_URL="${2:-}"; shift 2 || die "falta la URL https://HOST" ;;
+    --verificar) MODE=verify; shift ;;
+    --env) ENV_FILE="${2:?falta ruta}"; shift 2 ;;
+    -h|--help) sed -n 2,9p "$0"; exit 0 ;;
+    *) die "argumento no reconocido: $1" ;;
+  esac
+done
+
+[ "$(id -u)" = 0 ] || die "ejecutar con sudo"
+
+secret(){ openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-32; }
+# Cumple la política del realm (14+, dígito, minúscula, mayúscula, especial) sin caracteres
+# que el archivo .env o Compose interpreten ($, comillas, espacios).
+kc_password(){ printf '%s-Kc7%s' "$(secret | cut -c1-12)" "$(secret | cut -c1-12)"; }
+kc_policy(){ printf %s "$1" | python3 -c 'import re,sys;p=sys.stdin.read();sys.exit(0 if len(p)>=14 and all(re.search(r,p) for r in (r"\d",r"[a-z]",r"[A-Z]",r"[^A-Za-z0-9]")) and not re.search(r"[$\x27\"`\s\\]",p) else 1)'; }
+
+generate_env(){
+  [ -n "$NEW_URL" ] || die "uso: --generar-env https://HOST"
+  [ ! -e "$ENV_FILE" ] || die "$ENV_FILE ya existe; no se sobrescribe"
+  case "$NEW_URL" in https://*) ;; *) die "la URL debe empezar con https://" ;; esac
+  install -d -m 750 -o root -g root "$(dirname "$ENV_FILE")"
+  local tmp; tmp="$(mktemp)"; chmod 600 "$tmp"
+  sed -e "s|^PMGM_REAL_PUBLIC_URL=.*|PMGM_REAL_PUBLIC_URL=${NEW_URL%/}|" \
+      -e "s|^PMGM_REAL_MASTER_SUBJECT=.*|PMGM_REAL_MASTER_SUBJECT=$(python3 -c 'import uuid;print(uuid.uuid4())')|" \
+      -e "s|^PMGM_REAL_INITIAL_LOAD_RECEIPT_SECRET=.*|PMGM_REAL_INITIAL_LOAD_RECEIPT_SECRET=$(openssl rand -base64 32)|" \
+      "$ROOT/infrastructure/real/real.env.example" > "$tmp"
+  local key
+  sed -i "s|^PMGM_REAL_MASTER_PASSWORD=.*|PMGM_REAL_MASTER_PASSWORD=$(kc_password)|" "$tmp"
+  for key in DB_ADMIN_PASSWORD KC_DB_PASSWORD RUNTIME_DB_PASSWORD MIGRATOR_DB_PASSWORD \
+             REPORT_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD STORAGE_ADMIN_PASSWORD DOCUMENT_SECRET_KEY BACKUP_SECRET_KEY; do
+    sed -i "s|^PMGM_REAL_${key}=.*|PMGM_REAL_${key}=$(secret)|" "$tmp"
+  done
+  sed -i -e "s|^PMGM_REAL_STORAGE_ADMIN_USER=.*|PMGM_REAL_STORAGE_ADMIN_USER=silo-raiz-$(secret | cut -c1-8)|" \
+         -e "s|^PMGM_REAL_DOCUMENT_ACCESS_KEY=.*|PMGM_REAL_DOCUMENT_ACCESS_KEY=pmgm-docs-$(secret | cut -c1-8)|" \
+         -e "s|^PMGM_REAL_BACKUP_ACCESS_KEY=.*|PMGM_REAL_BACKUP_ACCESS_KEY=pmgm-backup-$(secret | cut -c1-8)|" "$tmp"
+  install -m 600 -o root -g root "$tmp" "$ENV_FILE"; rm -f "$tmp"
+  echo "ENV_CREADO $ENV_FILE (root 0600, secretos aleatorios, no se muestran)"
+  echo "RESPALDAR: copie $ENV_FILE a Bitwarden como nota segura antes de instalar."
+}
+
+check_env(){
+  [ -f "$ENV_FILE" ] || die "no existe $ENV_FILE (use --generar-env)"
+  [ "$(stat -c '%U:%a' "$ENV_FILE")" = "root:600" ] || die "$ENV_FILE debe ser root y 0600"
+  ! grep -q 'REEMPLAZAR' "$ENV_FILE" || die "quedan valores REEMPLAZAR_* en $ENV_FILE"
+  set -a; # shellcheck disable=SC1090
+  . "$ENV_FILE"; set +a
+  local var val
+  for var in PMGM_REAL_MASTER_PASSWORD PMGM_REAL_DB_ADMIN_PASSWORD PMGM_REAL_KC_DB_PASSWORD PMGM_REAL_RUNTIME_DB_PASSWORD \
+             PMGM_REAL_MIGRATOR_DB_PASSWORD PMGM_REAL_REPORT_DB_PASSWORD PMGM_REAL_KEYCLOAK_ADMIN_PASSWORD \
+             PMGM_REAL_STORAGE_ADMIN_PASSWORD PMGM_REAL_DOCUMENT_SECRET_KEY PMGM_REAL_BACKUP_SECRET_KEY; do
+    val="${!var:-}"; [ "${#val}" -ge 20 ] || die "$var debe tener al menos 20 caracteres"
+  done
+  kc_policy "$PMGM_REAL_MASTER_PASSWORD" || die "PMGM_REAL_MASTER_PASSWORD no cumple la política del realm (14+, dígito, minúscula, mayúscula, especial; sin $ ni comillas)"
+  local dups
+  dups="$(for var in PMGM_REAL_MASTER_PASSWORD PMGM_REAL_DB_ADMIN_PASSWORD PMGM_REAL_KC_DB_PASSWORD PMGM_REAL_RUNTIME_DB_PASSWORD \
+             PMGM_REAL_MIGRATOR_DB_PASSWORD PMGM_REAL_REPORT_DB_PASSWORD PMGM_REAL_KEYCLOAK_ADMIN_PASSWORD \
+             PMGM_REAL_STORAGE_ADMIN_PASSWORD PMGM_REAL_DOCUMENT_SECRET_KEY PMGM_REAL_BACKUP_SECRET_KEY; do printf '%s\n' "${!var}"; done | sort | uniq -d | wc -l)"
+  [ "$dups" = 0 ] || die "hay secretos repetidos entre servicios"
+  if [ "${PMGM_REAL_SYNTHETIC_USERS:-false}" = true ]; then
+    kc_policy "${PMGM_REAL_SYNTHETIC_USER_PASSWORD:-}" || die "PMGM_REAL_SYNTHETIC_USER_PASSWORD no cumple la política del realm (14+, dígito, minúscula, mayúscula, especial)"
+  fi
+  if [ "${PMGM_REAL_TLS:-internal}" = archivo ]; then
+    [ -f "${PMGM_REAL_TLS_DIR:-/etc/pmgm/tls}/cert.pem" ] && [ -f "${PMGM_REAL_TLS_DIR:-/etc/pmgm/tls}/key.pem" ] \
+      || die "PMGM_REAL_TLS=archivo exige cert.pem y key.pem en ${PMGM_REAL_TLS_DIR:-/etc/pmgm/tls}"
+  fi
+  export PMGM_REAL_STATE_DIR="${PMGM_REAL_STATE_DIR:-/var/lib/centenario-real}"
+  export PMGM_REAL_TLS_DIR="${PMGM_REAL_TLS_DIR:-/etc/pmgm/tls}"
+  echo "ENV_OK $ENV_FILE"
+}
+
+check_host(){
+  command -v docker >/dev/null || die "Docker no está instalado"
+  docker compose version >/dev/null 2>&1 || die "falta Docker Compose v2"
+  command -v python3 >/dev/null || die "falta python3"
+  command -v curl >/dev/null || die "falta curl"
+  local free_gb; free_gb="$(df -BG --output=avail /var/lib/docker 2>/dev/null | tail -1 | tr -dc 0-9)"
+  [ "${free_gb:-0}" -ge 15 ] || die "se necesitan al menos 15 GB libres para Docker (hay ${free_gb:-0} GB)"
+  local mem_mb; mem_mb="$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)"
+  [ "$mem_mb" -ge 6000 ] || die "se necesitan al menos 6 GB de RAM (hay $mem_mb MB)"
+  echo "HOST_OK docker=$(docker version --format '{{.Server.Version}}') compose=$(docker compose version --short) libre=${free_gb}G ram=${mem_mb}M"
+}
+
+source_sha(){
+  if [ -f "$ROOT/BUILD-INFO.txt" ]; then awk -F= '$1=="SOURCE_SHA" {print substr($2,1,12)}' "$ROOT/BUILD-INFO.txt"
+  else git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null || echo local; fi
+}
+
+if [ "$MODE" = generate ]; then generate_env; exit 0; fi
+
+step "1/6 Comprobaciones"
+check_host
+check_env
+export PMGM_REAL_SOURCE_SHA; PMGM_REAL_SOURCE_SHA="$(source_sha)"
+install -d -m 750 "$PMGM_REAL_STATE_DIR"
+python3 "$ROOT/scripts/real/render-real.py" "$PMGM_REAL_STATE_DIR"
+chmod 640 "$PMGM_REAL_STATE_DIR"/pmgm-realm.json "$PMGM_REAL_STATE_DIR"/Caddyfile
+install -d -m 750 "$PMGM_REAL_TLS_DIR"
+compose=(docker compose -p "${PMGM_REAL_COMPOSE_PROJECT:-centenario-real}" --env-file "$ENV_FILE" -f "$COMPOSE_FILE")
+"${compose[@]}" config --quiet || die "la configuración compose no es válida"
+echo "COMPOSE_OK sha=$PMGM_REAL_SOURCE_SHA"
+[ "$MODE" = verify ] && { echo "VERIFICAR_OK (no se cambió nada en Docker)"; exit 0; }
+
+step "2/6 Descargando imágenes base"
+"${compose[@]}" pull --quiet postgres minio clamav keycloak gateway db-grants
+
+step "3/6 Construyendo API y web del commit $PMGM_REAL_SOURCE_SHA"
+"${compose[@]}" build migrator web
+
+step "4/6 Levantando servicios (migraciones como pmgm_migrator, API como pmgm_runtime)"
+"${compose[@]}" up -d --remove-orphans
+
+step "5/6 Esperando que el sistema responda"
+host="$(python3 -c 'import os,urllib.parse as u;print(u.urlparse(os.environ["PMGM_REAL_PUBLIC_URL"]).hostname)')"
+port="$(python3 -c 'import os,urllib.parse as u;print(u.urlparse(os.environ["PMGM_REAL_PUBLIC_URL"]).port or 443)')"
+curl_local=(curl -fsS --max-time 10 --resolve "$host:$port:127.0.0.1")
+[ "${PMGM_REAL_TLS:-internal}" = acme ] || curl_local+=(-k)
+ready=false
+for _ in $(seq 1 90); do
+  if "${curl_local[@]}" -o /dev/null "$PMGM_REAL_PUBLIC_URL/health/ready" 2>/dev/null; then ready=true; break; fi
+  sleep 10
+done
+if [ "$ready" != true ]; then
+  "${compose[@]}" ps --format 'table {{.Service}}\t{{.State}}\t{{.Status}}'
+  die "/health/ready no respondió en 15 minutos (revise: docker compose logs api)"
+fi
+echo "HEALTH_READY_OK"
+issuer="$("${curl_local[@]}" "$PMGM_REAL_PUBLIC_URL/identity/realms/pmgm/.well-known/openid-configuration" | python3 -c 'import json,sys;print(json.load(sys.stdin)["issuer"])')"
+[ "$issuer" = "$PMGM_REAL_PUBLIC_URL/identity/realms/pmgm" ] || die "issuer OIDC distinto del esperado ($issuer)"
+echo "OIDC_ISSUER_OK"
+
+step "6/6 Resumen"
+"${compose[@]}" ps --format 'table {{.Service}}\t{{.State}}\t{{.Status}}'
+for job in minio-init migrator db-grants; do
+  code="$(docker inspect -f '{{.State.ExitCode}}' "$("${compose[@]}" ps -a -q "$job")")"
+  [ "$code" = 0 ] || die "el paso $job terminó con código $code"
+done
+echo
+echo "INSTALACION_OK sha=$PMGM_REAL_SOURCE_SHA url=$PMGM_REAL_PUBLIC_URL"
+echo "Máster: usuario ${PMGM_REAL_MASTER_USERNAME:-admin}; su contraseña inicial está en $ENV_FILE (PMGM_REAL_MASTER_PASSWORD)."
+if [ "${PMGM_REAL_TLS:-internal}" = internal ]; then
+  "${compose[@]}" exec -T gateway cat /data/caddy/pki/authorities/local/root.crt > "$PMGM_REAL_STATE_DIR/ca-local.crt" 2>/dev/null \
+    && echo "CA local para el navegador: $PMGM_REAL_STATE_DIR/ca-local.crt (certificado público, NO GUARDAR en Bitwarden)"
+fi
