@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react'
 import InitialLoadPrepare from './InitialLoadPrepare'
 import { type BootstrapApiClient, type BootstrapApplyResponse, type BootstrapPlanResponse, type InstitutionalBootstrapRequest } from './api/bootstrapApi'
 
+// v2: el Taller por defecto es el Taller 00 - Soporte (existe en todo servidor); ya no se propone un Taller de ejemplo.
 const initialPackage: InstitutionalBootstrapRequest = {
-  packageKey: 'glmch-pilot-v1',
+  packageKey: 'glmch-pilot-v2',
   packageVersion: 1,
   institution: { name: 'Gran Logia Mixta de Chile' },
-  workshops: [{ name: 'Respetable Logia Libertad Nº 23', number: '23' }],
+  workshops: [{ name: 'Taller 00 - Soporte', number: '00' }],
 }
 
 export default function BootstrapPage({ bootstrapApi }: { bootstrapApi: BootstrapApiClient }) {
