@@ -37,6 +37,12 @@ const applyErrors: Record<string, string> = {
   MEMBER_CONFLICT_EXISTING_PERSON: 'Una persona ya existe con datos distintos. No se guardó nada.',
   WORKSHOP_RESOLUTION_AMBIGUOUS: 'No se pudo identificar el Taller de forma única. No se guardó nada.',
   OFFICE_CODE_NOT_EXACT: 'Un cargo no coincide con el catálogo de cargos. No se guardó nada.',
+  MEMBER_WORKSHOP_UNKNOWN: 'Un hermano apunta a un Taller que no está en la carga. No se guardó nada.',
+  OFFICE_PERSON_UNKNOWN: 'Un cargo apunta a un hermano que no está en la carga. No se guardó nada.',
+  OFFICE_MEMBER_WORKSHOP_MISMATCH: 'El Taller de un cargo no es el Taller de ese hermano. No se guardó nada.',
+  OFFICE_WORKSHOP_UNKNOWN: 'Un cargo apunta a un Taller que no está en la carga. No se guardó nada.',
+  OFFICE_CONFLICT_EXISTING_ASSIGNMENT: 'Ya existe un cargo igual con otras fechas. No se guardó nada.',
+  PLAN_MISMATCH: 'El Taller del archivo no coincide con el ya guardado. No se guardó nada.',
 }
 export function describeApplyCode(code: string): string { return applyErrors[code] ?? 'La carga no se aplicó y no se guardó nada.' }
 
@@ -52,7 +58,7 @@ export function describeApplyHttpError(status: number, code?: string): string {
     case 404: return 'Esta función no está habilitada en este servidor.'
     case 409: return 'La ventana de carga no lo permite en este momento.'
     case 413: return 'El envío es demasiado grande.'
-    case 422: return 'El servidor rechazó la operación. No se guardó nada.'
+    case 422: return code ? `El servidor rechazó la operación (motivo técnico: ${code}). No se guardó nada.` : 'El servidor rechazó la operación. No se guardó nada.'
     // 503 y cualquier otro estado: pudo fallar antes o DESPUÉS de confirmar la transacción; no se afirma rechazo.
     default: return INDETERMINATE_MESSAGE
   }
