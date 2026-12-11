@@ -42,6 +42,8 @@ describe('texts', () => {
     expect(describeApplyHttpError(409, 'WINDOW_NOT_OPEN')).toMatch(/Ábrala/)
     expect(describeApplyHttpError(422, 'RECEIPT_EXPIRED')).toMatch(/venció/)
     expect(describeApplyHttpError(422)).toMatch(/No se guardó nada/)
+    expect(describeApplyHttpError(422, 'ALGO_NUEVO')).toMatch(/motivo técnico: ALGO_NUEVO/)
+    expect(describeApplyHttpError(422, 'OFFICE_PERSON_UNKNOWN')).toMatch(/hermano/)
   })
   it('describes blockers without echoing data and read-back counts', () => {
     expect(describeBlocker('MEMBER_BATCH_LIMIT_60')).toMatch(/60/)
