@@ -1,7 +1,7 @@
 /** Registro de Talleres para el Máster y los superusuarios de soporte (decisión del PO 09-11-2026, opciones A y A).
     Contrato de servidor para ChatGPT en el Issue «Sistema › Talleres». La UI nunca decide permisos: usa `canManage` y `hasData` del servidor.
     - Ver y descargar: Máster y superusuarios.
-    - Eliminar: solo el Máster y solo si el Taller no tiene datos asociados.
+    - Editar datos básicos, eliminar: solo el Máster; eliminar solo si el Taller no tiene datos asociados.
     - Si tiene datos: solo el Máster puede «Dar de baja» (queda oculto y sin operación, con su historia intacta) y «Reactivar».
     - La Gran Logia y el «Taller 00 · Soporte» nunca se eliminan ni se dan de baja (`protected`). */
 export type WorkshopRegistryOrigin = 'initial_load' | 'qa_seed' | 'bootstrap' | 'other' | string
@@ -24,11 +24,13 @@ export interface WorkshopRegistryItem {
   /** Solo indica si hay datos asociados (hermanos, cargos, Tesorería, Hospitalaria, actas, documentos); nunca cuántos (Ley 21.719). */
   hasData: boolean
   protected: boolean
+  country?: string | null
 }
 /** `retireEnabled`: el servidor activa «Dar de baja» solo tras cerrar el corte de la guardia de BD (T1). DEFAULT-DENY: solo `true` la habilita; si falta (servidor antiguo) o es false, la UI no la ofrece. La demo lo declara explícitamente. */
-export interface WorkshopRegistry { items: WorkshopRegistryItem[]; canManage: boolean; reasonMinLength: number; reasonMaxLength: number; retireEnabled?: boolean }
+export interface WorkshopRegistry { items: WorkshopRegistryItem[]; canManage: boolean; canEdit?: boolean; reasonMinLength: number; reasonMaxLength: number; retireEnabled?: boolean }
 export interface WorkshopRegistryRequest { reason: string; confirmation?: string }
 export interface WorkshopRegistryResult { id: string; action: WorkshopRegistryAction; completed: boolean }
+export interface WorkshopBasicData { number: string | null; name: string; orienteCode: string | null; city: string | null; country: string | null }
 
 export const WORKSHOP_ACTION_LABELS: Record<WorkshopRegistryAction, string> = { delete: 'Eliminar', retire: 'Dar de baja', reactivate: 'Reactivar' }
 export const WORKSHOP_ORIGIN_LABELS: Record<string, string> = { initial_load: 'Carga inicial', qa_seed: 'Prueba (creado por el sistema QA)', bootstrap: 'Configuración inicial', other: 'Otro' }
@@ -86,7 +88,7 @@ export function workshopRegistryCsv(items: WorkshopRegistryItem[]): string {
 
 const shortCode = (id: string) => id.replace(/-/g, '').slice(0, 8).toUpperCase()
 const demoItem = (id: string, number: string | null, name: string, extra: Partial<WorkshopRegistryItem> = {}): WorkshopRegistryItem =>
-  ({ id, shortCode: shortCode(id), number, name, type: 'workshop', orienteCode: 'SCL', city: 'Santiago', createdAtUtc: '2026-10-18T13:00:00Z', origin: 'qa_seed', status: 'active', retiredAtUtc: null, hasData: true, protected: false, ...extra })
+  ({ id, shortCode: shortCode(id), number, name, type: 'workshop', orienteCode: 'santiago', city: 'Santiago', country: 'Chile', createdAtUtc: '2026-10-18T13:00:00Z', origin: 'qa_seed', status: 'active', retiredAtUtc: null, hasData: true, protected: false, ...extra })
 
 /** Demo (datos ficticios): el Máster gestiona; el superusuario solo ve y descarga. */
 export class WorkshopRegistryDemo {
@@ -103,7 +105,16 @@ export class WorkshopRegistryDemo {
     ]
   }
   private authorize() { if (!this.canRead()) throw new Error('Su cuenta no tiene permiso para ver el registro de Talleres.') }
-  registry(): WorkshopRegistry { this.authorize(); return { items: structuredClone(this.items), canManage: this.isMaster(), reasonMinLength: 10, reasonMaxLength: 500, retireEnabled: true } }
+  registry(): WorkshopRegistry { this.authorize(); return { items: structuredClone(this.items), canManage: this.isMaster(), canEdit: this.isMaster(), reasonMinLength: 10, reasonMaxLength: 500, retireEnabled: true } }
+  updateBasicData(id: string, data: WorkshopBasicData): void {
+    this.authorize()
+    if (!this.isMaster()) throw new Error('Solo el Master puede modificar los datos básicos de los Talleres.')
+    const item = this.items.find(value => value.id === id)
+    if (!item) throw new Error('El Taller ya no existe.')
+    if (item.protected) throw new Error('Este Taller está protegido y no se puede modificar.')
+    if (!data.name.trim()) throw new Error('El nombre del Taller es obligatorio.')
+    item.number = data.number?.trim() || null; item.name = data.name.trim(); item.orienteCode = data.orienteCode?.trim() || null; item.city = data.city?.trim() || null; item.country = data.country?.trim() || null
+  }
   csv(): { blob: Blob; fileName: string } { this.authorize(); return { blob: new Blob([workshopRegistryCsv(this.items)], { type: 'text/csv;charset=utf-8' }), fileName: 'talleres-registrados.csv' } }
   run(id: string, action: WorkshopRegistryAction, request: WorkshopRegistryRequest): WorkshopRegistryResult {
     this.authorize()
@@ -132,9 +143,10 @@ export interface WorkshopRegistryClient {
 export interface WorkshopRegistryApi {
   registry(): Promise<WorkshopRegistry>
   run(id: string, action: WorkshopRegistryAction, request: WorkshopRegistryRequest): Promise<WorkshopRegistryResult>
+  updateBasicData(id: string, data: WorkshopBasicData): Promise<void>
   downloadCsv(): Promise<{ blob: Blob; fileName: string }>
 }
-/** Contrato de servidor (Issue para ChatGPT): GET /api/system/workshops · POST /api/system/workshops/{id}/{delete|retire|reactivate} · GET /api/system/workshops/export.csv */
+/** Contrato de servidor: GET/PATCH /api/system/workshops/{id} para datos básicos · POST /api/system/workshops/{id}/{delete|retire|reactivate} · GET /api/system/workshops/export.csv */
 const clients = new WeakMap<object, WorkshopRegistryApi>()
 /** Cliente de Sistema › Talleres para un PmgmApiClient (uno por cliente, así la demo conserva sus cambios). No vive en pmgmApi.ts para no sumar a la carga inicial. */
 export function workshopRegistryFor(api: object): WorkshopRegistryApi {
@@ -145,11 +157,16 @@ export function workshopRegistryFor(api: object): WorkshopRegistryApi {
 export function createWorkshopRegistryApi(client: WorkshopRegistryClient): WorkshopRegistryApi {
   if (client.useMocks) {
     const demo = new WorkshopRegistryDemo(() => client.demoAccessSubject === 'demo:systemAdmin', () => client.demoAccessSubject === 'demo:systemAdmin' || client.demoAccessSubject === 'demo:supportUser')
-    return { registry: async () => demo.registry(), run: async (id, action, request) => demo.run(id, action, request), downloadCsv: async () => demo.csv() }
+    return { registry: async () => demo.registry(), run: async (id, action, request) => demo.run(id, action, request), updateBasicData: async (id, data) => demo.updateBasicData(id, data), downloadCsv: async () => demo.csv() }
   }
   return {
     registry: () => client.request<WorkshopRegistry>('/api/system/workshops'),
     run: (id, action, request) => client.postJson<WorkshopRegistryResult>(`/api/system/workshops/${encodeURIComponent(id)}/${action}`, request).catch(reason => { throw workshopServerError(reason) }),
+    updateBasicData: async (id, data) => {
+      const token = await client.getAccessToken?.(); if (!token) throw new Error('Debe ingresar como Master para editar el Taller.')
+      const response = await fetch(`${client.baseUrl}/api/system/workshops/${encodeURIComponent(id)}`, { method: 'PATCH', credentials: 'omit', cache: 'no-store', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(data) })
+      if (!response.ok) { let code = ''; try { code = ((await response.json()) as { code?: string }).code ?? '' } catch { /* sin cuerpo */ }; throw new Error(code === 'NUMBER_ALREADY_IN_USE' ? 'Ese número de Taller ya está utilizado.' : code === 'PROTECTED_WORKSHOP' ? 'Este Taller está protegido y no se puede modificar.' : `La API respondió ${response.status}.`) }
+    },
     async downloadCsv() {
       const token = await client.getAccessToken?.(); if (!token) throw new Error('Debe ingresar para descargar el registro de Talleres.')
       const response = await fetch(`${client.baseUrl}/api/system/workshops/export.csv`, { credentials: 'omit', redirect: 'error', cache: 'no-store', headers: new Headers({ Authorization: `Bearer ${token}` }) })
