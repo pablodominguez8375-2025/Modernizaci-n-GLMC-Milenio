@@ -9,9 +9,10 @@ using PMGM.Api.Modules.Authorization;
 namespace PMGM.Api.Modules.SystemConfiguration;
 
 public sealed record WorkshopRegistryRequest(string? Reason, string? Confirmation);
+public sealed record WorkshopBasicDataRequest(string? Number, string? Name, string? OrienteCode, string? City, string? Country);
 
 /// <summary>
-/// Sistema › Talleres (#1035). Ver y descargar: Máster y superusuarios. Eliminar, dar de baja y reactivar: solo Máster.
+/// Sistema › Talleres (#1035). Ver y descargar: Máster y superusuarios. Editar datos básicos, eliminar, dar de baja y reactivar: solo Máster.
 /// «Tiene datos asociados» se calcula sobre el catálogo de PostgreSQL (toda tabla con una columna uuid que apunte a
 /// core.organizations por clave foránea o cuyo nombre termine en OrganizationId/WorkshopId/LodgeId/TallerId, p. ej.
 /// OriginOrganizationId, SourceOrganizationId) y solo se expone como booleano (Ley 21.719). Es un superconjunto a
@@ -46,6 +47,7 @@ public static class WorkshopRegistryEndpoints
         var group = endpoints.MapGroup("/api/system/workshops").RequireAuthorization().WithTags("Registro de Talleres");
         group.MapGet("", GetRegistry);
         group.MapGet("/export.csv", ExportCsv);
+        group.MapPatch("/{id:guid}", UpdateBasicData);
         group.MapPost("/{id:guid}/{action}", Run);
         return endpoints;
     }
@@ -169,13 +171,13 @@ public static class WorkshopRegistryEndpoints
         }
     }
 
-    private sealed record Row(Guid Id, string? Number, string Name, string Type, string? OrienteCode, string? City,
+    private sealed record Row(Guid Id, string? Number, string Name, string Type, string? OrienteCode, string? City, string? Country,
         DateTimeOffset CreatedAtUtc, string Origin, string Status, DateTimeOffset? RetiredAtUtc);
 
     private static async Task<List<Row>> LoadAsync(PmgmDbContext db, CancellationToken ct)
     {
         var rows = await db.Organizations.AsNoTracking()
-            .Select(x => new Row(x.Id, x.Number, x.Name, x.Type, x.OrienteCode, x.City, x.CreatedAtUtc, x.Origin, x.Status, x.RetiredAtUtc))
+            .Select(x => new Row(x.Id, x.Number, x.Name, x.Type, x.OrienteCode, x.City, x.Country, x.CreatedAtUtc, x.Origin, x.Status, x.RetiredAtUtc))
             .ToListAsync(ct);
         return rows
             .OrderBy(x => x.Type == WorkshopRegistryCodes.GrandLodgeType ? 0 : x.Type == WorkshopRegistryCodes.SupportType ? 1 : 2)
@@ -223,6 +225,7 @@ public static class WorkshopRegistryEndpoints
             type = x.Type,
             orienteCode = x.OrienteCode,
             city = x.City,
+            country = x.Country,
             createdAtUtc = x.CreatedAtUtc,
             origin = WorkshopRegistryCodes.DisplayOrigin(x.Origin, x.Type),
             status = x.Status,
@@ -234,10 +237,52 @@ public static class WorkshopRegistryEndpoints
         {
             items,
             canManage = access.IsPlatformSuperAdmin(ctx.User),
+            canEdit = access.IsPlatformSuperAdmin(ctx.User),
             retireEnabled = RetireEnabled(config),
             reasonMinLength = WorkshopRegistryCodes.ReasonMinLength,
             reasonMaxLength = WorkshopRegistryCodes.ReasonMaxLength
         });
+    }
+
+    private static async Task<IResult> UpdateBasicData(Guid id, WorkshopBasicDataRequest? request, HttpContext ctx,
+        PmgmDbContext db, IInstitutionalAccessService access, IAuditService audit, CancellationToken ct)
+    {
+        ctx.Response.Headers.CacheControl = "private, no-store";
+        if (!access.IsPlatformSuperAdmin(ctx.User)) return Results.Forbid();
+        if (request is null) return Results.BadRequest(new { code = "INVALID_REQUEST" });
+        var organization = await db.Organizations.SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (organization is null || !string.Equals(organization.Type, "workshop", StringComparison.OrdinalIgnoreCase)) return Results.NotFound();
+        if (new WorkshopRegistryFacts(id, organization.Number, organization.Type, organization.Status, false).Protected)
+            return Results.Conflict(new { code = "PROTECTED_WORKSHOP" });
+
+        var name = request.Name?.Trim();
+        var number = string.IsNullOrWhiteSpace(request.Number) ? null : request.Number.Trim();
+        var city = string.IsNullOrWhiteSpace(request.City) ? null : request.City.Trim();
+        var country = string.IsNullOrWhiteSpace(request.Country) ? null : request.Country.Trim();
+        var oriente = string.IsNullOrWhiteSpace(request.OrienteCode) ? null : request.OrienteCode.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 200 || number?.Length > 32 || city?.Length > 120 || country?.Length > 120)
+            return Results.BadRequest(new { code = "INVALID_BASIC_DATA" });
+        if (oriente is not null && !WorkshopOriente.IsValid(oriente)) return Results.BadRequest(new { code = "INVALID_ORIENTE" });
+        if (oriente is not null && oriente != "santiago" && string.IsNullOrWhiteSpace(city)) return Results.BadRequest(new { code = "CITY_REQUIRED_FOR_ORIENTE" });
+        if (number is not null && await db.Organizations.AnyAsync(x => x.Id != id && x.Type == "workshop" && x.Number == number, ct))
+            return Results.Conflict(new { code = "NUMBER_ALREADY_IN_USE" });
+        if (oriente is not null)
+        {
+            country = oriente == "peru" ? "Perú" : "Chile";
+            if (oriente == "santiago") city = "Santiago";
+            if (WorkshopOriente.FromLocation(city, country) != oriente) return Results.BadRequest(new { code = "LOCATION_MISMATCH" });
+        }
+        var previous = new { organization.Number, organization.Name, organization.OrienteCode, organization.City, organization.Country, organization.TreasuryTerritory };
+        organization.Number = number;
+        organization.Name = name;
+        organization.OrienteCode = oriente ?? WorkshopOriente.FromLocation(city, country);
+        organization.City = city;
+        organization.Country = country;
+        organization.TreasuryTerritory = WorkshopOriente.Territory(organization);
+        audit.Add(ctx, "system.workshops.basic_data_updated", "Organization", id.ToString(), id, AuditResults.Success,
+            new { previous, current = new { organization.Number, organization.Name, organization.OrienteCode, organization.City, organization.Country, organization.TreasuryTerritory } });
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new { id, number = organization.Number, name = organization.Name, orienteCode = organization.OrienteCode, city = organization.City, country = organization.Country });
     }
 
     private static async Task<IResult> ExportCsv(HttpContext ctx, PmgmDbContext db, IInstitutionalAccessService access, IAuditService audit, CancellationToken ct)
