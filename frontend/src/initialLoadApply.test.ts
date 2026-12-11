@@ -44,7 +44,7 @@ describe('texts', () => {
     expect(describeApplyHttpError(422)).toMatch(/No se guardó nada/)
   })
   it('describes blockers without echoing data and read-back counts', () => {
-    expect(describeBlocker('MEMBER_BATCH_LIMIT_30')).toMatch(/30/)
+    expect(describeBlocker('MEMBER_BATCH_LIMIT_60')).toMatch(/60/)
     expect(describeBlocker('UNKNOWN')).toMatch(/impide/)
     expect(blockerRows([{ sheet: 'Hermanos.csv', row: 4, field: 'rows', code: 'STATUS_NOT_APPLICABLE' }])[0].where).toBe('Hermanos.csv, fila 4')
     expect(describeReadBack({ windowStatus: 'open', workshops: 1, members: 2, memberships: 2, officeAssignments: 1, batches: [] })).toEqual(['Talleres cargados: 1', 'Hermanos: 2', 'Membresías: 2', 'Cargos: 1'])

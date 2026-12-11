@@ -151,7 +151,7 @@ export default function InitialLoadPrepare({ bootstrapApi }: { bootstrapApi: Boo
       </tbody></table></div>}
     </div>})()}
     <h3 className="initial-load-step">Paso 3 de 3 · Abrir, aplicar y cerrar la carga</h3>
-    <p>Solo el Máster registrado puede hacerlo. Cada carga trae <strong>un solo Taller y hasta 30 Hermanos</strong>; para más, repita la carga. La autorización institucional para tratar los datos la gestiona la institución fuera del sistema.</p>
+    <p>Solo el Máster registrado puede hacerlo. Cada carga trae <strong>un solo Taller y hasta 60 Hermanos</strong>; para más, repita la carga. La autorización institucional para tratar los datos la gestiona la institución fuera del sistema.</p>
     {preview?.applyBlockers && preview.applyBlockers.length > 0 && <div className="table-wrap"><table><thead><tr><th>Dónde</th><th>Por qué no se puede cargar</th></tr></thead><tbody>
       {blockerRows(preview.applyBlockers).map((r, i) => <tr key={i}><td>{r.where}</td><td>{r.text}</td></tr>)}
     </tbody></table></div>}

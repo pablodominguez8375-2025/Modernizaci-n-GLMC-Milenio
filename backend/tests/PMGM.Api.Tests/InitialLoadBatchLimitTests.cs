@@ -39,15 +39,15 @@ public sealed class InitialLoadBatchLimitTests
         InitialLoadApplicabilityPolicy.Inspect(s).Blockers.Select(b => b.Code).ToArray();
 
     [Fact]
-    public void Exactly_30_members_in_one_workshop_is_applicable() =>
-        Assert.True(InitialLoadApplicabilityPolicy.Inspect(Batch(30)).Applicable);
+    public void Exactly_60_members_in_one_workshop_is_applicable() =>
+        Assert.True(InitialLoadApplicabilityPolicy.Inspect(Batch(60)).Applicable);
 
     [Fact]
-    public void Thirty_one_members_are_blocked_with_a_code_and_no_pii()
+    public void Sixty_one_members_are_blocked_with_a_code_and_no_pii()
     {
-        var r = InitialLoadApplicabilityPolicy.Inspect(Batch(31));
+        var r = InitialLoadApplicabilityPolicy.Inspect(Batch(61));
         Assert.False(r.Applicable);
-        Assert.Contains(r.Blockers, b => b.Code == "MEMBER_BATCH_LIMIT_30");
+        Assert.Contains(r.Blockers, b => b.Code == "MEMBER_BATCH_LIMIT_60");
         Assert.DoesNotContain("example.invalid", System.Text.Json.JsonSerializer.Serialize(r));
     }
 
@@ -72,7 +72,7 @@ public sealed class InitialLoadBatchLimitTests
     public void A_second_batch_of_30_for_the_same_workshop_is_a_separate_applicable_batch()
     {
         // The limit is per batch, not per workshop: successive batches are evaluated independently.
-        Assert.True(InitialLoadApplicabilityPolicy.Inspect(Batch(30)).Applicable);
-        Assert.True(InitialLoadApplicabilityPolicy.Inspect(Batch(30)).Applicable);
+        Assert.True(InitialLoadApplicabilityPolicy.Inspect(Batch(60)).Applicable);
+        Assert.True(InitialLoadApplicabilityPolicy.Inspect(Batch(60)).Applicable);
     }
 }
