@@ -238,6 +238,50 @@ public sealed class InitialLoadWorkshopApplyPostgreSqlTests
         Assert.Equal(0, await db.InitialLoadBatchLedgers.CountAsync(ct));
     }
 
+    [Fact]
+    public async Task Seeded_demo_workshops_without_oriente_do_not_block_a_real_import()
+    {
+        // Los Talleres de demostración (Origin qa_seed, p. ej. «Nº 23» sin oriente) conviven con la carga real.
+        if (string.IsNullOrWhiteSpace(Conn)) return;
+        var ct = TestContext.Current.CancellationToken;
+        await using var iso = await IsolatedDb.CreateAsync(Conn!, ct);
+        await using var db = await OpenDbAsync(iso.Connection, ct);
+        await OpenWindowAsync(db, ct);
+        db.Organizations.Add(new PMGM.Api.Modules.Core.Entities.Organization
+        {
+            Name = "Taller Demostrativo Nº 23", Number = "23", Type = "workshop", Origin = "qa_seed"
+        });
+        await db.SaveChangesAsync(ct);
+
+        var result = await new InitialLoadWorkshopApplyService(db)
+            .ApplyAsync(true, Fingerprint(), [W("L23", "23", "SCL")], "synthetic", "c-demo", ct);
+        Assert.True(result.Applied, result.Code);
+        Assert.Equal(1, await CountInitialLoadOrgsAsync(db, ct));
+        Assert.Equal(1, await db.Organizations.CountAsync(x => x.Origin == "qa_seed", ct));
+    }
+
+    [Fact]
+    public async Task The_support_workshop_00_without_oriente_does_not_block_a_real_import()
+    {
+        if (string.IsNullOrWhiteSpace(Conn)) return;
+        var ct = TestContext.Current.CancellationToken;
+        await using var iso = await IsolatedDb.CreateAsync(Conn!, ct);
+        await using var db = await OpenDbAsync(iso.Connection, ct);
+        await OpenWindowAsync(db, ct);
+        // Idempotente: la migración ya siembra el Taller 00 de soporte (Id fijo, número «00», sin oriente).
+        var supportId = PMGM.Api.Modules.SystemConfiguration.WorkshopRegistryFacts.SupportWorkshopId;
+        if (!await db.Organizations.AnyAsync(x => x.Id == supportId, ct))
+        {
+            db.Organizations.Add(new PMGM.Api.Modules.Core.Entities.Organization
+            { Id = supportId, Name = "Taller 00 - Soporte", Number = "00", Type = "workshop", Origin = "bootstrap" });
+            await db.SaveChangesAsync(ct);
+        }
+
+        var result = await new InitialLoadWorkshopApplyService(db)
+            .ApplyAsync(true, Fingerprint(), [W("L23", "23", "SCL")], "synthetic", "c-support", ct);
+        Assert.True(result.Applied, result.Code);
+    }
+
     /// <summary>Throw-away database so committed state never leaks into other tests.</summary>
     private sealed class IsolatedDb : IAsyncDisposable
     {
