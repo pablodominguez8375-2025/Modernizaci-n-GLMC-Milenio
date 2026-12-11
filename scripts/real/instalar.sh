@@ -168,6 +168,6 @@ echo
 echo "INSTALACION_OK sha=$PMGM_REAL_SOURCE_SHA url=$PMGM_REAL_PUBLIC_URL"
 echo "Máster: usuario ${PMGM_REAL_MASTER_USERNAME:-admin}; su contraseña inicial está en $ENV_FILE (PMGM_REAL_MASTER_PASSWORD)."
 if [ "${PMGM_REAL_TLS:-internal}" = internal ]; then
-  "${compose[@]}" exec -T gateway cat /data/caddy/pki/authorities/local/root.crt > "$PMGM_REAL_STATE_DIR/ca-local.crt" 2>/dev/null \
+  "${compose[@]}" exec -T gateway cat /data/caddy/pki/authorities/local/root.crt </dev/null > "$PMGM_REAL_STATE_DIR/ca-local.crt" 2>/dev/null \
     && echo "CA local para el navegador: $PMGM_REAL_STATE_DIR/ca-local.crt (certificado público, NO GUARDAR en Bitwarden)"
 fi

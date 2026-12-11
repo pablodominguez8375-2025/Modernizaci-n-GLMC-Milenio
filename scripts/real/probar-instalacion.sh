@@ -48,7 +48,7 @@ echo "OK  Carga inicial: el Máster NO recibe 403 (HTTP $mc)"; pass=$((pass+1))
   echo prueba-e2e-centenario | mcli pipe d/pmgm-documents/e2e/prueba.txt >/dev/null
   [ "$(mcli cat d/pmgm-documents/e2e/prueba.txt)" = prueba-e2e-centenario ]
   mcli rm d/pmgm-documents/e2e/prueba.txt >/dev/null
-  if mcli mb d/bucket-no-permitido >/dev/null 2>&1; then exit 7; fi' \
+  if mcli mb d/bucket-no-permitido >/dev/null 2>&1; then exit 7; fi' </dev/null \
   && { echo "OK  Silo: usuario documental escribe/lee/borra y no crea buckets"; pass=$((pass+1)); } || die "Silo"
 
 echo "PRUEBA_OK $pass/7"
