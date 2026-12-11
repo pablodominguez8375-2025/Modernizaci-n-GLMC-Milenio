@@ -113,10 +113,14 @@ public sealed class InstitutionalBootstrapPostgreSqlTests
 
         var support = await bootstrapDb.Organizations.AsNoTracking()
             .SingleAsync(x => x.Type == "support" && x.Number == "00", cancellationToken);
+        // La base de integración es compartida: esta prueba nunca crea la Gran Logia
+        // (la prueba Libertad23 espera crearla). Sin Gran Logia solo valida el plan.
         var institutionName = await bootstrapDb.Organizations.AsNoTracking()
             .Where(x => x.Type == BootstrapCodes.GrandLodgeType)
             .Select(x => x.Name)
-            .SingleOrDefaultAsync(cancellationToken) ?? "Gran Logia Mixta de Chile";
+            .SingleOrDefaultAsync(cancellationToken);
+        var institutionExists = institutionName is not null;
+        institutionName ??= "Gran Logia Mixta de Chile";
 
         // Paquete por defecto de la Configuración inicial (#1158): el Taller 00 - Soporte.
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -131,6 +135,7 @@ public sealed class InstitutionalBootstrapPostgreSqlTests
         Assert.True(plan.Valid);
         Assert.Equal(0, plan.Changes.WorkshopsToCreate);
         Assert.Equal(1, plan.Changes.WorkshopsUnchanged);
+        if (!institutionExists) return;
 
         var applied = await service.ApplyAsync(CreateSuperAdminContext($"bootstrap-t00-{suffix}"), package, cancellationToken);
         Assert.True(applied.Applied);
