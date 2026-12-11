@@ -6,3 +6,4 @@ Cambiar este archivo en dev pide imagenes de actualizacion manual (qa-manual-<sh
 2026-12-10 cargos dinamicos por Taller y adjuntos (#1139 #1141 #1143, migracion aditiva AddDynamicOfficeCatalogFields), Carga inicial motivo 403 y revision parcial (#1134 #1144)
 2026-12-10 catalogo de cargos: formulario completo y edicion (#1146 #1147); auto-web rechazo BASE_IMAGE_DRIFT (bases node/nginx actualizadas aguas arriba)
 2026-12-10 carga inicial: motivo tecnico de errores (#1150)
+2026-12-11 carga inicial qa_seed no bloquea (#1152), Master edita datos basicos de Talleres (#1153), Oriente=ciudad+pais (#1154)
