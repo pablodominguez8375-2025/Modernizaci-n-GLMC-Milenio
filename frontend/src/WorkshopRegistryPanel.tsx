@@ -3,7 +3,7 @@ import { ActionDrawer, HelpNote } from './actionKit'
 import type { PmgmApiClient } from './api/pmgmApi'
 import {
   WORKSHOP_ACTION_LABELS, availableWorkshopActions, workshopActionDescription, workshopConfirmationText, workshopLabel, workshopOriginLabel, workshopRequestValid,
-  workshopRegistryFor, type WorkshopRegistry, type WorkshopRegistryAction, type WorkshopRegistryItem,
+  workshopRegistryFor, type WorkshopBasicData, type WorkshopRegistry, type WorkshopRegistryAction, type WorkshopRegistryItem,
 } from './api/workshopRegistry'
 import './account-inventory.css'
 import './workshop-registry.css'
@@ -43,6 +43,37 @@ function ActionButton({ api, item, action, policy, onDone }: { api: PmgmApiClien
   const label = WORKSHOP_ACTION_LABELS[action]
   return <ActionDrawer label={label} title={`${label} · ${workshopLabel(item)}`} confirmMessage={action === 'delete' ? `Se eliminará para siempre el Taller ${workshopLabel(item)}. No se puede deshacer.` : undefined} tone="secondary" open={open} onOpenChange={setOpen} keepOpen>
     {open && <ActionForm api={api} item={item} action={action} policy={policy} onDone={message => { setOpen(false); onDone(message) }} />}
+  </ActionDrawer>
+}
+
+function BasicDataButton({ api, item, onDone }: { api: PmgmApiClient; item: WorkshopRegistryItem; onDone: (message: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const [number, setNumber] = useState(item.number ?? '')
+  const [name, setName] = useState(item.name)
+  const [orienteCode, setOrienteCode] = useState(item.orienteCode ?? '')
+  const [city, setCity] = useState(item.city ?? '')
+  const [country, setCountry] = useState(item.country ?? '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const save = async () => {
+    setBusy(true); setError('')
+    try {
+      const data: WorkshopBasicData = { number: number.trim() || null, name: name.trim(), orienteCode: orienteCode || null, city: city.trim() || null, country: country.trim() || null }
+      await workshopRegistryFor(api).updateBasicData(item.id, data)
+      setOpen(false); onDone('Datos básicos del Taller actualizados.')
+    } catch (reason) { setError(errorText(reason)) } finally { setBusy(false) }
+  }
+  return <ActionDrawer label="Editar datos básicos" title={`Editar datos básicos · ${workshopLabel(item)}`} tone="secondary" open={open} onOpenChange={setOpen} keepOpen>
+    {open && <form className="workshop-basic-edit" onSubmit={event => { event.preventDefault(); void save() }}>
+      <p>El Master puede corregir el número, nombre, Oriente y ubicación del Taller. El código interno no cambia.</p>
+      {error && <p role="alert">{error}</p>}
+      <label><span>Número del Taller</span><input value={number} maxLength={32} disabled={busy} onChange={event => setNumber(event.target.value)} /></label>
+      <label><span>Nombre del Taller</span><input required maxLength={200} value={name} disabled={busy} onChange={event => setName(event.target.value)} /></label>
+      <label><span>Oriente</span><select required value={orienteCode} disabled={busy} onChange={event => setOrienteCode(event.target.value)}><option value="">Seleccione…</option><option value="santiago">Santiago</option><option value="other_chile">Otros Orientes de Chile</option><option value="peru">Perú</option></select></label>
+      <label><span>Ciudad</span><input maxLength={120} value={city} disabled={busy} onChange={event => setCity(event.target.value)} placeholder="Santiago" /></label>
+      <label><span>País</span><input maxLength={120} value={country} disabled={busy} onChange={event => setCountry(event.target.value)} placeholder="Chile" /></label>
+      <div className="action-bar"><button type="submit" disabled={busy || !name.trim() || !orienteCode}>{busy ? 'Guardando…' : 'Guardar cambios'}</button><button type="button" className="secondary" disabled={busy} onClick={() => setOpen(false)}>Cancelar</button></div>
+    </form>}
   </ActionDrawer>
 }
 
@@ -104,7 +135,7 @@ export default function WorkshopRegistryPanel({ api }: { api: PmgmApiClient }) {
           <small>Código interno: <code>{item.shortCode}</code></small>
           <small>{[item.city, item.orienteCode && `Oriente ${item.orienteCode}`].filter(Boolean).join(' · ') || 'Sin Oriente registrado'}</small>
           <small>Origen: {workshopOriginLabel(item.origin)} · creado el {dateLabel(item.createdAtUtc)}</small>
-          {actions.length > 0 && <div className="action-bar">{actions.map(action => <ActionButton key={action} api={api} item={item} action={action} policy={registry} onDone={finished} />)}</div>}
+          {(registry.canEdit === true || actions.length > 0) && <div className="action-bar">{registry.canEdit === true && !item.protected && <BasicDataButton api={api} item={item} onDone={finished} />}{actions.map(action => <ActionButton key={action} api={api} item={item} action={action} policy={registry} onDone={finished} />)}</div>}
         </li>
       })}
     </ul>
