@@ -146,7 +146,13 @@ if [ "$ready" != true ]; then
   die "/health/ready no respondió en 15 minutos (revise: docker compose logs api)"
 fi
 echo "HEALTH_READY_OK"
-issuer="$("${curl_local[@]}" "$PMGM_REAL_PUBLIC_URL/identity/realms/pmgm/.well-known/openid-configuration" | python3 -c 'import json,sys;print(json.load(sys.stdin)["issuer"])')"
+discovery="$PMGM_REAL_PUBLIC_URL/identity/realms/pmgm/.well-known/openid-configuration"
+issuer=""
+for _ in $(seq 1 60); do
+  # Keycloak responde 503 mientras importa el realm en el primer arranque.
+  issuer="$("${curl_local[@]}" "$discovery" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["issuer"])' 2>/dev/null)" && break
+  sleep 5
+done
 [ "$issuer" = "$PMGM_REAL_PUBLIC_URL/identity/realms/pmgm" ] || die "issuer OIDC distinto del esperado ($issuer)"
 echo "OIDC_ISSUER_OK"
 
