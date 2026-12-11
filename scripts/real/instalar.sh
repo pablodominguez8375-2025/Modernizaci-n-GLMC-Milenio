@@ -130,6 +130,8 @@ step "3/6 Construyendo API y web del commit $PMGM_REAL_SOURCE_SHA"
 
 step "4/6 Levantando servicios (migraciones como pmgm_migrator, API como pmgm_runtime)"
 "${compose[@]}" up -d --remove-orphans
+# El Caddyfile se regenera en cada instalación; recrear el gateway para que lo lea.
+"${compose[@]}" up -d --no-deps --force-recreate gateway
 
 step "5/6 Esperando que el sistema responda"
 host="$(python3 -c 'import os,urllib.parse as u;print(u.urlparse(os.environ["PMGM_REAL_PUBLIC_URL"]).hostname)')"
