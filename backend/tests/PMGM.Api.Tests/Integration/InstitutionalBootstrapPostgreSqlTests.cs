@@ -94,6 +94,65 @@ public sealed class InstitutionalBootstrapPostgreSqlTests
     }
 
     [Fact]
+    public async Task Bootstrap_reuses_seeded_support_workshop_00_instead_of_inserting_a_workshop()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var coreOptions = new DbContextOptionsBuilder<PmgmDbContext>().UseNpgsql(connectionString).Options;
+        var bootstrapOptions = new DbContextOptionsBuilder<BootstrapDbContext>().UseNpgsql(connectionString).Options;
+        await using var coreDb = new PmgmDbContext(coreOptions);
+        await coreDb.Database.MigrateAsync(cancellationToken);
+        await using var bootstrapDb = new BootstrapDbContext(bootstrapOptions);
+        await bootstrapDb.Database.MigrateAsync(cancellationToken);
+
+        var window = await bootstrapDb.InitialLoadWindows.AsNoTracking()
+            .SingleAsync(x => x.Id == InitialLoadWindow.SingletonId, cancellationToken);
+        if (!InitialLoadLegacyBootstrapWriteGuard.AllowsApply(window)) return;
+
+        var support = await bootstrapDb.Organizations.AsNoTracking()
+            .SingleAsync(x => x.Type == "support" && x.Number == "00", cancellationToken);
+        var institutionName = await bootstrapDb.Organizations.AsNoTracking()
+            .Where(x => x.Type == BootstrapCodes.GrandLodgeType)
+            .Select(x => x.Name)
+            .SingleOrDefaultAsync(cancellationToken) ?? "Gran Logia Mixta de Chile";
+
+        // Paquete por defecto de la Configuración inicial (#1158): el Taller 00 - Soporte.
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var package = new InstitutionalBootstrapRequest(
+            $"glmch-pilot-v2-{suffix}",
+            1,
+            new BootstrapInstitution(institutionName),
+            new[] { new BootstrapWorkshop(support.Name, "00") });
+
+        var service = new InstitutionalBootstrapService(bootstrapDb);
+        var plan = await service.PlanAsync(package, cancellationToken);
+        Assert.True(plan.Valid);
+        Assert.Equal(0, plan.Changes.WorkshopsToCreate);
+        Assert.Equal(1, plan.Changes.WorkshopsUnchanged);
+
+        var applied = await service.ApplyAsync(CreateSuperAdminContext($"bootstrap-t00-{suffix}"), package, cancellationToken);
+        Assert.True(applied.Applied);
+        var workshop = Assert.Single(applied.Workshops);
+        Assert.Equal(support.Id, workshop.Id);
+        Assert.Equal(1, await bootstrapDb.Organizations.CountAsync(x => x.Number == "00", cancellationToken));
+
+        var repeated = await service.ApplyAsync(CreateSuperAdminContext($"bootstrap-t00-{suffix}"), package, cancellationToken);
+        Assert.True(repeated.AlreadyApplied);
+        Assert.Equal(support.Id, Assert.Single(repeated.Workshops).Id);
+
+        var renamed = package with
+        {
+            PackageKey = $"glmch-pilot-v3-{suffix}",
+            Workshops = new[] { new BootstrapWorkshop("Respetable Logia Cero", "00") }
+        };
+        var rejected = await service.PlanAsync(renamed, cancellationToken);
+        Assert.False(rejected.Valid);
+        Assert.Contains(rejected.Errors, x => x.Contains("reservado al Taller de soporte", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Initial_load_window_is_unopened_and_database_blocks_deletion_or_bypass()
     {
         var connectionString = Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");

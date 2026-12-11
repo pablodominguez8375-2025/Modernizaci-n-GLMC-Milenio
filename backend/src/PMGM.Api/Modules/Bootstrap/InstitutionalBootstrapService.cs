@@ -161,6 +161,16 @@ public sealed class InstitutionalBootstrapService(BootstrapDbContext db) : IInst
         var workshops = new List<Organization>();
         foreach (var workshopRequest in normalized.Workshops)
         {
+            if (IsSupportWorkshop(workshopRequest.Number))
+            {
+                // El Taller 00 - Soporte lo siembra la migración SeedSupportWorkshop00
+                // (Type = support). Nunca se crea un Taller común con número 00: la
+                // restricción CK_organizations_support_number_00 lo impide.
+                workshops.Add(await db.Organizations.SingleAsync(
+                    x => x.Type == SupportType && x.Number == SupportWorkshopNumber, cancellationToken));
+                continue;
+            }
+
             var workshop = await db.Organizations.SingleOrDefaultAsync(
                 x => x.Type == BootstrapCodes.WorkshopType && x.Number == workshopRequest.Number,
                 cancellationToken);
@@ -272,6 +282,21 @@ public sealed class InstitutionalBootstrapService(BootstrapDbContext db) : IInst
         var knownInstitutionId = institutions.Count == 1 ? institutions[0].Id : (Guid?)null;
         foreach (var workshop in request.Workshops)
         {
+            if (IsSupportWorkshop(workshop.Number))
+            {
+                var support = await db.Organizations
+                    .AsNoTracking()
+                    .SingleOrDefaultAsync(x => x.Type == SupportType && x.Number == SupportWorkshopNumber,
+                        cancellationToken);
+                if (support is null)
+                    errors.Add("El Taller 00 - Soporte no existe en este servidor; no se puede incluir en el paquete.");
+                else if (!Same(support.Name, workshop.Name))
+                    errors.Add($"El Taller Nº 00 está reservado al Taller de soporte: '{support.Name}'.");
+                else
+                    workshopUnchanged++;
+                continue;
+            }
+
             var existing = await db.Organizations
                 .AsNoTracking()
                 .SingleOrDefaultAsync(
@@ -385,6 +410,12 @@ public sealed class InstitutionalBootstrapService(BootstrapDbContext db) : IInst
         return new BootstrapCatalogResponse(profiles, offices);
     }
 
+    private const string SupportType = "support";
+    private const string SupportWorkshopNumber = "00";
+
+    private static bool IsSupportWorkshop(string? number)
+        => string.Equals(number?.Trim(), SupportWorkshopNumber, StringComparison.Ordinal);
+
     private async Task<ResolvedOrganizations> ResolveOrganizationsAsync(
         InstitutionalBootstrapRequest request,
         CancellationToken cancellationToken)
@@ -393,9 +424,11 @@ public sealed class InstitutionalBootstrapService(BootstrapDbContext db) : IInst
             .AsNoTracking()
             .SingleAsync(x => x.Type == BootstrapCodes.GrandLodgeType, cancellationToken);
         var numbers = request.Workshops.Select(x => x.Number).ToArray();
+        var includeSupport = numbers.Any(IsSupportWorkshop);
         var workshops = await db.Organizations
             .AsNoTracking()
-            .Where(x => x.Type == BootstrapCodes.WorkshopType && x.Number != null && numbers.Contains(x.Number))
+            .Where(x => (x.Type == BootstrapCodes.WorkshopType && x.Number != null && numbers.Contains(x.Number))
+                || (includeSupport && x.Type == SupportType && x.Number == SupportWorkshopNumber))
             .OrderBy(x => x.Number)
             .ToListAsync(cancellationToken);
 
