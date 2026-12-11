@@ -9,8 +9,8 @@ export const initialLoadColumns: Record<InitialLoadFileName, InitialLoadColumn[]
     { key: 'workshopCode', label: 'Código del Taller', required: true, help: 'Un código corto que usted inventa para identificar el Taller en los otros dos archivos. Solo letras, números, guion o guion bajo, sin espacios (máximo 32). No se repite.', example: 'T23' },
     { key: 'number', label: 'Número', required: true, help: 'Número oficial del Taller.', example: '23' },
     { key: 'name', label: 'Nombre del Taller', required: true, help: 'Nombre completo del Taller.', example: 'Taller Ejemplo Nº 23' },
-    { key: 'orienteCode', label: 'Código del Oriente', required: false, help: 'Código del Oriente al que pertenece. Puede quedar vacío si aún no está definido.', example: 'SCL' },
-    { key: 'city', label: 'Ciudad', required: true, help: 'Ciudad donde funciona el Taller.', example: 'Santiago' },
+    { key: 'orienteCode', label: 'Código del Oriente', required: false, help: 'Déjelo vacío: el Oriente es la ciudad del Taller y se calcula con la Ciudad y el País (Chile o Perú). Solo si lo escribe, use santiago, other_chile o peru y que coincida.', example: '' },
+    { key: 'city', label: 'Ciudad', required: true, help: 'Ciudad donde funciona el Taller (su Oriente), por ejemplo Santiago.', example: 'Santiago' },
     { key: 'country', label: 'País', required: true, help: 'País del Taller.', example: 'Chile' },
   ],
   'Hermanos.csv': [
@@ -69,6 +69,7 @@ const officeMap = lookup(officeOptions, {
   'guarda templo externo': 'outer_guard', retejador: 'outer_guard', secretario: 'secretary', secretaria: 'secretary', tesorero: 'treasurer', tesorera: 'treasurer',
   oradora: 'orator', hospitalario: 'hospitalaria', 'venerable maestra': 'worshipful_master', 'primer vigilante': 'first_warden', 'segundo vigilante': 'second_warden',
 })
+const orienteMap = lookup([{ code: 'santiago', label: 'Santiago' }, { code: 'other_chile', label: 'Otra ciudad de Chile' }, { code: 'peru', label: 'Perú' }], { scl: 'santiago', regiones: 'other_chile', 'otro oriente': 'other_chile', 'regiones de chile': 'other_chile' })
 const membershipMap = lookup([{ code: 'regular', label: 'Regular' }])
 const identityMap = lookup([{ code: 'rut', label: 'RUT' }, { code: 'passport', label: 'Pasaporte' }])
 
@@ -132,6 +133,7 @@ export function normalizeInitialLoadCsv(name: InitialLoadFileName, text: string)
       case 'institutionalStatus': return pick(statusMap)
       case 'membershipType': return pick(membershipMap)
       case 'officeCode': return pick(officeMap)
+      case 'orienteCode': return pick(orienteMap)
       case 'startDate': return dateToIso(v)
       default: return v
     }

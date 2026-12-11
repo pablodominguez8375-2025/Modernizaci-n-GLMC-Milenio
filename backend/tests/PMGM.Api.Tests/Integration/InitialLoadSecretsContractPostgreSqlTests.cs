@@ -84,7 +84,7 @@ public sealed class InitialLoadSecretsContractPostgreSqlTests
         static string H(string f) => string.Join(",", InitialLoadTemplateEndpoints.Sheets.Single(s => s.Name == f).Columns) + "\r\n";
         return new()
         {
-            ["Talleres.csv"] = H("Talleres.csv") + "t1,9951,Taller sintético,SYA,Santiago,Chile\r\n",
+            ["Talleres.csv"] = H("Talleres.csv") + "t1,9951,Taller sintético,santiago,Santiago,Chile\r\n",
             ["Hermanos.csv"] = H("Hermanos.csv") + "h1,rut,12.345.678-5,Ana,Pérez,qa@example.invalid,t1,3,active,regular\r\n",
             ["CargosVigentes.csv"] = H("CargosVigentes.csv") + "h1,t1,worshipful_master,2026-03-01,2026\r\n"
         };

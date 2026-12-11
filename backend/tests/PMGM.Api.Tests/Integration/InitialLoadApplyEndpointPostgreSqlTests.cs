@@ -26,13 +26,13 @@ public sealed class InitialLoadApplyEndpointPostgreSqlTests
     private static string? Conn => Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");
 
     private static Dictionary<string, string> Csv(
-        string status = "active", string oriente = "SYA", string number = "9901", string period = "2026")
+        string status = "active", string oriente = "santiago", string number = "9901", string period = "2026", string country = "Chile")
     {
         static string Header(string file) =>
             string.Join(",", InitialLoadTemplateEndpoints.Sheets.Single(s => s.Name == file).Columns) + "\r\n";
         return new Dictionary<string, string>
         {
-            ["Talleres.csv"] = Header("Talleres.csv") + $"t1,{number},Taller sintético,{oriente},Santiago,Chile\r\n",
+            ["Talleres.csv"] = Header("Talleres.csv") + $"t1,{number},Taller sintético,{oriente},Santiago,{country}\r\n",
             ["Hermanos.csv"] = Header("Hermanos.csv") +
                 $"h1,rut,12.345.678-5,Ana,Pérez,qa@example.invalid,t1,3,{status},regular\r\n",
             ["CargosVigentes.csv"] = Header("CargosVigentes.csv") + $"h1,t1,worshipful_master,2026-03-01,{period}\r\n"
@@ -100,11 +100,22 @@ public sealed class InitialLoadApplyEndpointPostgreSqlTests
     }
 
     [Fact]
+    public void A_blank_oriente_is_derived_from_city_and_country()
+    {
+        var files = Csv(oriente: "");
+        var sheets = InitialLoadCsvPreviewPolicy.TryParseSheets(files);
+        Assert.True(InitialLoadApplicabilityPolicy.Inspect(sheets).Applicable);
+        Assert.Equal("santiago", InitialLoadPlanAdapter.Build(sheets).Plan!.Workshops.Single().OrienteCode);
+    }
+
+    [Fact]
     public async Task Preview_marks_legacy_rows_as_readable_but_not_applicable()
     {
         foreach (var (files, code) in new[]
         {
-            (Csv(oriente: ""), "ORIENTE_REQUIRED_FOR_APPLY"),
+            (Csv(oriente: "", country: "Argentina"), "ORIENTE_REQUIRED_FOR_APPLY"), // sin Oriente calculable
+            (Csv(oriente: "SCL"), "ORIENTE_NOT_RECOGNIZED"),
+            (Csv(oriente: "peru"), "ORIENTE_CITY_MISMATCH"), // ciudad Santiago / país Chile no calzan con Perú
             (Csv(status: "inactive"), "STATUS_NOT_APPLICABLE"),
         })
         {

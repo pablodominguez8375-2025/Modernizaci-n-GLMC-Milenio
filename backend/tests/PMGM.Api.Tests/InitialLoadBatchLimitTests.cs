@@ -23,7 +23,7 @@ public sealed class InitialLoadBatchLimitTests
     private static Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, string>>> Batch(int members, int workshops = 1)
     {
         var shops = Enumerable.Range(1, workshops)
-            .Select(i => Row("Talleres.csv", $"t{i}", (9800 + i).ToString(), $"Taller {i}", "SYA", "Santiago", "Chile")).ToList();
+            .Select(i => Row("Talleres.csv", $"t{i}", (9800 + i).ToString(), $"Taller {i}", "santiago", "Santiago", "Chile")).ToList();
         var people = Enumerable.Range(1, members)
             .Select(i => Row("Hermanos.csv", $"h{i}", "rut", Rut(10_000_000 + i), "Ana", "Pérez",
                 $"qa{i}@example.invalid", "t1", "3", "active", "regular")).ToList();
