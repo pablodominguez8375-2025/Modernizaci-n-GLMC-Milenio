@@ -7,3 +7,4 @@ Cambiar este archivo en dev pide imagenes de actualizacion manual (qa-manual-<sh
 2026-12-10 catalogo de cargos: formulario completo y edicion (#1146 #1147); auto-web rechazo BASE_IMAGE_DRIFT (bases node/nginx actualizadas aguas arriba)
 2026-12-10 carga inicial: motivo tecnico de errores (#1150)
 2026-12-11 carga inicial qa_seed no bloquea (#1152), Master edita datos basicos de Talleres (#1153), Oriente=ciudad+pais (#1154)
+2026-12-11 configuracion inicial: paquete por defecto usa el Taller 00 - Soporte (#1158)
