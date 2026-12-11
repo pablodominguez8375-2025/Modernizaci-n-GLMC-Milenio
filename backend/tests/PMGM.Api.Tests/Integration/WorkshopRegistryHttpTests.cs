@@ -39,6 +39,31 @@ public sealed class WorkshopRegistryHttpTests
     private static JsonElement Item(JsonElement registry, Guid id) => registry.GetProperty("items").EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == id);
 
     [Fact]
+    public async Task Master_updates_basic_workshop_data_but_superuser_cannot()
+    {
+        if (string.IsNullOrWhiteSpace(Connection)) return;
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = Factory(Connection);
+        var workshop = new Organization { Name = "Taller edición CI", Number = "ED-CI", Type = "workshop", City = "Santiago", Country = "Chile", OrienteCode = "santiago", Origin = "qa_seed" };
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
+            await db.Database.MigrateAsync(ct); db.Organizations.Add(workshop); await db.SaveChangesAsync(ct);
+        }
+        using var master = As(factory, "master");
+        using var superuser = As(factory, "superuser");
+        var updated = await master.PatchAsJsonAsync($"/api/system/workshops/{workshop.Id}", new { number = "23", name = "Libertad Nº 23", orienteCode = "other_chile", city = "Valparaíso", country = "Chile" }, ct);
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        var denied = await superuser.PatchAsJsonAsync($"/api/system/workshops/{workshop.Id}", new { name = "No autorizado", orienteCode = "santiago", city = "Santiago", country = "Chile" }, ct);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        await using var verifyScope = factory.Services.CreateAsyncScope();
+        var verify = verifyScope.ServiceProvider.GetRequiredService<PmgmDbContext>();
+        var stored = await verify.Organizations.AsNoTracking().SingleAsync(x => x.Id == workshop.Id, ct);
+        Assert.Equal("Libertad Nº 23", stored.Name); Assert.Equal("other_chile", stored.OrienteCode); Assert.Equal("Valparaíso", stored.City);
+        await verify.Organizations.Where(x => x.Id == workshop.Id).ExecuteDeleteAsync(ct);
+    }
+
+    [Fact]
     public async Task Master_lists_deletes_empty_retires_with_data_reactivates_and_audits()
     {
         if (string.IsNullOrWhiteSpace(Connection)) return;
