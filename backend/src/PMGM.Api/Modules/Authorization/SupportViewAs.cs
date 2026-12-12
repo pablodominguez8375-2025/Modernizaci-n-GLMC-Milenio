@@ -45,7 +45,7 @@ public static class SupportViewAsAllowlist
 {
     private static readonly HashSet<string> Routes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "/api/session/me", "/api/session/view-access", "/api/session/treasury-access",
+        "/api/session/me", "/api/session/view-access", "/api/session/treasury-access", "/api/system/info",
         "/api/biblioteca", "/api/biblioteca/facetas", "/api/biblioteca/buscar",
         "/api/calendar", "/api/publicaciones-oficiales",
     };
