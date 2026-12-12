@@ -128,13 +128,6 @@ export class UserAccountsDemo {
   const subject=crypto.randomUUID();this.users.push({subject,email,name:platform?request.platformName!.trim():candidate!.name,enabled:true,kind:platform?'superuser':'member'})
   return{subject,email,memberId:platform?null:candidate!.memberId,organizationId:platform?null:candidate!.organizationId,superuser:platform,requiresPasswordChange:true,initialPasswordEmailSent:false}
  }
- changeSuperuserEmail(subject:string,request:ChangeAccountEmailRequest):ChangeAccountEmailResult{
-  this.authorize();if(!this.platformAllowed())throw new Error('Su cuenta no tiene permiso para realizar esta operación.')
-  const email=request.email.trim().toLowerCase(),user=this.users.find(u=>u.subject===subject)
-  if(user?.kind!=='superuser')throw new Error('La cuenta no existe o no es administrada por la plataforma.')
-  if(!email.includes('@')||request.reason.trim().length<10||this.users.some(u=>u.email.toLowerCase()===email))throw new Error('Ya existe una cuenta para este correo.')
-  user.email=email;return{subject,name:user.name,email}
- }
  resetAccess(subject:string,request:AccessResetRequest):AccessResetResult{
   this.authorize();if(!this.platformAllowed())throw new Error('Sólo el Máster de plataforma puede restablecer accesos.')
   const user=this.users.find(u=>u.subject===subject);if(!user)throw new Error('La cuenta no existe o no es administrada por la plataforma.')
