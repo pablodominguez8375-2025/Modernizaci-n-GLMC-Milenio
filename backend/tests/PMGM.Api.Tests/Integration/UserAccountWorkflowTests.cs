@@ -259,6 +259,37 @@ public sealed class UserAccountWorkflowTests
     }
 
     [Fact]
+    public async Task Master_changes_a_superuser_email_with_reason_and_audit_but_nobody_else_can()
+    {
+        var connection=Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");if(string.IsNullOrWhiteSpace(connection))return;
+        var identity=new Identity();using var factory=Factory(connection,identity,new Mail());using var master=factory.CreateClient();await Seed(factory,"active");
+        var ct=TestContext.Current.CancellationToken;
+        master.DefaultRequestHeaders.Add("X-Account-Role",InstitutionalRoles.PlatformSuperAdmin);
+        var hermano=Guid.NewGuid().ToString();var soporte=Guid.NewGuid().ToString();var maestro=Guid.NewGuid().ToString();
+        identity.Managed[hermano]=new(hermano,"Hermano Ficticio","h@example.invalid",true,"member");
+        identity.Managed[soporte]=new(soporte,"Soporte Ficticio","s@example.invalid",true,"superuser");
+        identity.Managed[maestro]=new(maestro,"Máster","x@example.invalid",true,"platform");
+        string P(string s)=>$"/api/system/user-accounts/{s}/change-email";
+        var body=new{email="nuevo-soporte@example.invalid",reason="Correo duplicado con su ficha de Hermano"};
+        using var superuser=factory.CreateClient();superuser.DefaultRequestHeaders.Add("X-Account-Kind","superuser");
+        Assert.Equal(HttpStatusCode.Forbidden,(await superuser.PostAsJsonAsync(P(soporte),body,ct)).StatusCode);
+        Assert.Equal(0,identity.EmailChanges);
+        Assert.Equal(HttpStatusCode.BadRequest,(await master.PostAsJsonAsync(P(soporte),new{email="no-es-correo",reason=body.reason},ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await master.PostAsJsonAsync(P(soporte),new{email=body.email,reason="corto"},ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,(await master.PostAsJsonAsync(P(hermano),body,ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,(await master.PostAsJsonAsync(P(maestro),body,ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,(await master.PostAsJsonAsync(P(Guid.NewGuid().ToString()),body,ct)).StatusCode);
+        identity.EmailConflict=true;
+        Assert.Equal(HttpStatusCode.Conflict,(await master.PostAsJsonAsync(P(soporte),body,ct)).StatusCode);
+        identity.EmailConflict=false;
+        var ok=await master.PostAsJsonAsync(P(soporte),body,ct);
+        Assert.Equal(HttpStatusCode.OK,ok.StatusCode);
+        Assert.Equal(1,identity.EmailChanges);Assert.Equal("nuevo-soporte@example.invalid",identity.NewEmail);
+        var text=await ok.Content.ReadAsStringAsync(ct);Assert.DoesNotContain("password",text,StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(HttpStatusCode.BadRequest,(await master.PostAsJsonAsync(P(soporte),body,ct)).StatusCode); // mismo correo
+    }
+
+    [Fact]
     public async Task Access_reset_is_master_only_audited_and_never_exposes_the_password_outside_the_response()
     {
         var connection=Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");if(string.IsNullOrWhiteSpace(connection))return;
@@ -915,8 +946,10 @@ public sealed class UserAccountWorkflowTests
             new InstitutionalStatusEvent{Member=member,MemberId=member.Id,EventType=status,EffectiveDate=DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1)});
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);return(member.Id,org.Id,person.Email!,person.Rut!);
     }
-    private sealed class Identity:IAccountIdentityProvider,IAccountIdentityInventory,IAccountIdentitySecurityReader,IAccountIdentityLifecycleCommands,IUniqueMasterIdentityVerifier
+    private sealed class Identity:IAccountIdentityProvider,IAccountIdentityInventory,IAccountIdentitySecurityReader,IAccountIdentityLifecycleCommands,IUniqueMasterIdentityVerifier,IAccountIdentityEmailCommands
     {
+        public int EmailChanges;public string? NewEmail;public bool EmailConflict;
+        public Task ChangeSuperuserEmailAsync(string subject,string newEmail,CancellationToken ct){if(EmailConflict)throw new AccountConflictException();EmailChanges++;NewEmail=newEmail;Managed[subject]=Managed[subject] with{Email=newEmail};return Task.CompletedTask;}
         public bool Available=true;public bool Configured=>Available;public string Issuer{get;}=$"https://identity.example.invalid/{Guid.NewGuid():N}";
         public string Subject{get;}=Guid.NewGuid().ToString();public bool Enabled,Removed,EnableFails;public int Prepares;public AccountIdentity? Account;
         public Task<PreparedIdentity> PrepareDisabledAsync(AccountIdentity account,string password,CancellationToken ct)

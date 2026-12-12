@@ -38,6 +38,11 @@ describe('restablecer acceso',()=>{
   const b=await api.resetUserAccountAccess(u.subject,{modality:'temporary',reason:'Hermano sin correo, verificado en persona'})
   expect(b.temporaryPassword).toHaveLength(24);expect(b.requiresPasswordChange).toBe(true)
   await expect(api.resetUserAccountAccess('inexistente',{modality:'email'})).rejects.toThrow('no existe')
+  await expect(api.changeSuperuserAccountEmail('inexistente',{email:'a@b.cl',reason:'Motivo suficiente'})).rejects.toThrow('no existe')
+  await expect(api.changeSuperuserAccountEmail(u.subject,{email:'a@b.cl',reason:'Motivo suficiente'})).rejects.toThrow('no es administrada') // un Hermano no
+  const sup=await api.createUserAccount({superuser:true,platformName:'Soporte ficticio',platformEmail:'soporte@example.invalid'})
+  await expect(api.changeSuperuserAccountEmail(sup.subject,{email:'soporte@example.invalid',reason:'Motivo suficiente'})).rejects.toThrow('Ya existe')
+  const ch=await api.changeSuperuserAccountEmail(sup.subject,{email:'Nuevo@Example.invalid',reason:'Correo duplicado con su ficha'});expect(ch.email).toBe('nuevo@example.invalid')
   api.demoAccessSubject='demo:grandLodge';await expect(api.resetUserAccountAccess(u.subject,{modality:'email'})).rejects.toThrow('Máster')
  })
 })

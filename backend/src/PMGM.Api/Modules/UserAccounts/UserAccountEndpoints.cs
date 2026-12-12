@@ -45,6 +45,7 @@ public static class UserAccountEndpoints
             MutateLifecycle(subject,request,AccountLifecycleAction.DeletePermanently,ctx,db,access,identity,audit,opts,ct));
         group.MapPost("",CreateUserAccount);
         group.MapPost("/{subject}/password-recovery",ResetAccountAccess);
+        group.MapPost("/{subject}/change-email",ChangeSuperuserEmail);
         return endpoints;
     }
     private static async Task<IResult> GetEligibleMembers(HttpContext ctx,PmgmDbContext db,IInstitutionalAccessService access,
@@ -551,6 +552,57 @@ public static class UserAccountEndpoints
         }
     }
     public static void ResetRateLimits(){lock(RecoveryAttempts)RecoveryAttempts.Clear();}
+    private static string MaskEmail(string email)
+    {
+        var at=email.IndexOf('@');
+        return at<=1?"***"+(at>=0?email[at..]:""):email[0]+"***"+email[at..];
+    }
+    private static async Task<IResult> ChangeSuperuserEmail(string subject,ChangeAccountEmailRequest request,HttpContext ctx,PmgmDbContext db,
+        IInstitutionalAccessService access,IAccountIdentityProvider identity,IAuditService audit,CancellationToken ct)
+    {
+        ctx.Response.Headers.CacheControl="private, no-store";
+        // Solo el Máster; un Superusuario no cambia correos (ni el suyo).
+        if(!access.CanConfigureSystem(ctx.User) || !access.IsPlatformSuperAdmin(ctx.User)) return Results.Forbid();
+        var email=request.Email?.Trim()??"";
+        var reason=request.Reason?.Trim()??"";
+        if(!AccountPassword.ValidEmail(email) || email.Length>254)
+            return Results.BadRequest(new { message="Escriba un correo válido." });
+        if(reason.Length<10 || reason.Length>200)
+            return Results.BadRequest(new { message="Indique el motivo (10 a 200 caracteres)." });
+        var actor=DynamicTreasuryAccess.Subject(ctx.User)??"";
+        async Task<IResult> Reject(int status,string message,string why)
+        {
+            audit.Add(ctx,"system.users.email_change_denied","UserAccount",subject,null,AuditResults.Rejected,new { reason=why });
+            await db.SaveChangesAsync(ct);
+            return Results.Json(new { message },statusCode:status);
+        }
+        if(!Guid.TryParse(subject,out var parsed)) return Results.NotFound(new { message="La cuenta no existe o no es administrada por la plataforma." });
+        subject=parsed.ToString();
+        if(!identity.Configured || identity is not IAccountIdentityEmailCommands commands) return Failure();
+        if(RateLimited("email-actor:"+actor,10,TimeSpan.FromMinutes(10)) || RateLimited("email-account:"+subject,3,TimeSpan.FromMinutes(10)))
+            return await Reject(StatusCodes.Status429TooManyRequests,"Demasiados intentos. Espere unos minutos antes de reintentar.","rate_limited");
+        try
+        {
+            var user=await identity.FindManagedAsync(subject,ct);
+            if(user is null) return await Reject(StatusCodes.Status404NotFound,"La cuenta no existe o no es administrada por la plataforma.","unknown_account");
+            if(user.Kind!="superuser") return await Reject(StatusCodes.Status403Forbidden,"Solo se puede cambiar el correo de una cuenta de Superusuario. El de un Hermano se corrige en su ficha.","not_superuser");
+            if(string.Equals(user.Email,email,StringComparison.OrdinalIgnoreCase))
+                return await Reject(StatusCodes.Status400BadRequest,"El correo nuevo es igual al actual.","same_email");
+            await commands.ChangeSuperuserEmailAsync(subject,email,ct);
+            audit.Add(ctx,"system.users.email_changed","UserAccount",subject,null,AuditResults.Success,
+                new { accountKind="superuser",previous=MaskEmail(user.Email),current=MaskEmail(email),reason,sessionsClosed=true });
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { subject,name=user.Name,email=email.ToLowerInvariant(),loginIdentifier=email.ToLowerInvariant(),sessionsClosed=true });
+        }
+        catch(AccountConflictException)
+        {
+            return await Reject(StatusCodes.Status409Conflict,"Ese correo ya está en uso por otra cuenta o la cuenta no admite el cambio.","conflict");
+        }
+        catch(Exception e) when(e is AccountDeliveryException or HttpRequestException or TaskCanceledException)
+        {
+            return Failure();
+        }
+    }
     private static async Task<IResult> ResetAccountAccess(string subject,PasswordRecoveryRequest request,HttpContext ctx,PmgmDbContext db,
         IInstitutionalAccessService access,IAccountIdentityProvider identity,IAuditService audit,ILoggerFactory logs,CancellationToken ct)
     {

@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace PMGM.Api.Modules.UserAccounts;
 
-public sealed class KeycloakAccountIdentityProvider(HttpClient http, IOptions<AccountIdentityOptions> options) : IAccountIdentityProvider, IAccountIdentityInventory, IAccountIdentitySecurityReader, IUniqueMasterIdentityVerifier, IAccountIdentityLifecycleCommands
+public sealed class KeycloakAccountIdentityProvider(HttpClient http, IOptions<AccountIdentityOptions> options) : IAccountIdentityProvider, IAccountIdentityInventory, IAccountIdentitySecurityReader, IUniqueMasterIdentityVerifier, IAccountIdentityLifecycleCommands, IAccountIdentityEmailCommands
 {
     private readonly AccountIdentityOptions settings = options.Value;
     public string Issuer => settings.Issuer.Trim();
@@ -342,6 +342,24 @@ public sealed class KeycloakAccountIdentityProvider(HttpClient http, IOptions<Ac
     {
         using var password=await Send(HttpMethod.Put,$"users/{Uri.EscapeDataString(subject)}/reset-password",new{type="password",value=temporaryPassword,temporary=true},ct);
         Success(password);
+        await LogoutAsync(subject,ct);
+    }
+    public async Task ChangeSuperuserEmailAsync(string subject,string newEmail,CancellationToken ct)
+    {
+        if(!Guid.TryParse(subject,out var id)) throw new AccountConflictException();
+        // Solo cuentas Superusuario gestionadas por la plataforma; nunca el Máster ni cuentas de Hermanos.
+        using(var current=await Send(HttpMethod.Get,$"users/{id}",null,ct))
+        {
+            if(current.StatusCode==HttpStatusCode.NotFound) throw new AccountConflictException();
+            Success(current);
+            using var json=JsonDocument.Parse(await current.Content.ReadAsStringAsync(ct));
+            if(Attribute(json.RootElement,"pmgm_managed")!="active-member-accounts" || Attribute(json.RootElement,"pmgm_account_kind")!="superuser")
+                throw new AccountConflictException();
+        }
+        var normalized=newEmail.Trim().ToLowerInvariant();
+        // En el Superusuario el nombre de ingreso es el correo: se cambian juntos. Un correo ya usado responde 409.
+        using var update=await Send(HttpMethod.Put,$"users/{id}",new{username=normalized,email=normalized,emailVerified=false},ct);
+        Success(update);
         await LogoutAsync(subject,ct);
     }
     private async Task LogoutAsync(string subject,CancellationToken ct)

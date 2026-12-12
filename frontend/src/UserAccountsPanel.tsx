@@ -36,6 +36,24 @@ function ResetAccessForm({api,user,onDone}:{api:PmgmApiClient;user:AccountUser;o
   <button disabled={busy}>{busy?'Restableciendo…':modality==='email'?'Enviar enlace de acceso':'Generar clave temporal'}</button>
  </form>
 }
+function ChangeEmailForm({api,user,onDone,onChanged}:{api:PmgmApiClient;user:AccountUser;onDone:()=>void;onChanged:()=>void}){
+ const [email,setEmail]=useState('');const [reason,setReason]=useState('');const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [done,setDone]=useState<string|null>(null)
+ const submit=async()=>{setBusy(true);setError('');try{const r=await api.changeSuperuserAccountEmail(user.subject,{email:email.trim(),reason:reason.trim()});setDone(r.email);onChanged()}catch(e){setError(e instanceof Error?e.message:'No se pudo cambiar el correo.')}finally{setBusy(false)}}
+ if(done)return <div role="status"><p><strong>Correo cambiado.</strong> {user.name} ahora ingresa con <strong>{done}</strong> y la misma clave. Se cerraron sus sesiones activas.</p><button type="button" onClick={onDone}>Listo</button></div>
+ return <form onSubmit={e=>{e.preventDefault();void submit()}}>
+  <p>Cuenta de soporte de <strong>{user.name}</strong>. Su correo es también su nombre de ingreso, así que el cambio vale para ambos. Se cerrarán sus sesiones y la acción queda en la auditoría.</p>
+  {error&&<p role="alert">{error}</p>}
+  <label><span>Correo nuevo</span><input type="email" required maxLength={254} value={email} disabled={busy} onChange={e=>setEmail(e.target.value)} placeholder="nombre@dominio.cl"/></label>
+  <label><span>Motivo (10 a 200 caracteres)</span><input required minLength={10} maxLength={200} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)} placeholder="Ej.: El correo estaba duplicado con su ficha de Hermano"/></label>
+  <button disabled={busy}>{busy?'Cambiando…':'Cambiar correo'}</button>
+ </form>
+}
+function ChangeEmailDrawer({api,user,onChanged}:{api:PmgmApiClient;user:AccountUser;onChanged:()=>void}){
+ const [open,setOpen]=useState(false)
+ return <ActionDrawer label="Cambiar correo" title="Cambiar correo de la cuenta" description="Solo el Máster. Corrige el correo con el que ingresa un Superusuario de soporte." tone="secondary" open={open} onOpenChange={setOpen} keepOpen>
+  {open&&<ChangeEmailForm api={api} user={user} onDone={()=>setOpen(false)} onChanged={onChanged}/>}
+ </ActionDrawer>
+}
 function ResetAccessDrawer({api,user}:{api:PmgmApiClient;user:AccountUser}){
  const [open,setOpen]=useState(false)
  return <ActionDrawer label="Restablecer acceso" title="Restablecer acceso" description="El Hermano recupera su ingreso sin que nadie conozca su clave." tone="secondary" open={open} onOpenChange={setOpen} keepOpen>
@@ -178,7 +196,7 @@ export default function UserAccountsPanel({api}:{api:PmgmApiClient}){
      aria-describedby={creationBlockReason?'user-account-create-blocked':undefined}>
      {busy?'Creando cuenta…':creationBlockReason?'Ver por qué no se puede crear la cuenta':'Crear usuario y enviar clave inicial'}
     </button>
-   </form></ActionDrawer><h3>Usuarios configurados</h3><span className="count-badge">{users.length}</span></div><div className="system-users-list">{users.length===0&&<p>Sin cuentas creadas mediante este formulario.</p>}{users.map(u=><div className="system-user-row" key={u.subject}><strong>{u.name}</strong><span>{u.email}</span><small>{u.kind==='platform'?'Máster de plataforma':u.kind==='superuser'?'Superusuario de soporte':'Hermano institucional'} · {u.enabled?'Habilitado':'Alta pendiente'}</small><small>Identificador de usuario: {u.subject}</small>{data?.canCreateUser&&u.enabled&&u.kind!=='platform'&&<div className="action-bar"><ResetAccessDrawer api={api} user={u}/>{u.kind==='member'&&<ViewAsDrawer api={api} user={u}/>}{corr?.isMaster&&u.kind==='superuser'&&<GrantCorrectionDrawer api={api} user={u} onChanged={refreshCorrections}/>}</div>}{corr?.isMaster&&u.kind==='superuser'&&corr.grants.filter(g=>g.operatorSubject===u.subject).map(g=><CorrectionGrantLine key={g.grantId} api={api} grant={g} onChanged={refreshCorrections}/>)}{corr?.canCorrect&&u.kind==='member'&&u.enabled&&<div className="action-bar"><CorrectContactDrawer api={api} user={u} status={corr}/><ResendNoticeDrawer api={api} user={u}/></div>}</div>)}</div></div>
+   </form></ActionDrawer><h3>Usuarios configurados</h3><span className="count-badge">{users.length}</span></div><div className="system-users-list">{users.length===0&&<p>Sin cuentas creadas mediante este formulario.</p>}{users.map(u=><div className="system-user-row" key={u.subject}><strong>{u.name}</strong><span>{u.email}</span><small>{u.kind==='platform'?'Máster de plataforma':u.kind==='superuser'?'Superusuario de soporte':'Hermano institucional'} · {u.enabled?'Habilitado':'Alta pendiente'}</small><small>Identificador de usuario: {u.subject}</small>{data?.canCreateUser&&u.enabled&&u.kind!=='platform'&&<div className="action-bar"><ResetAccessDrawer api={api} user={u}/>{u.kind==='member'&&<ViewAsDrawer api={api} user={u}/>}{corr?.isMaster&&u.kind==='superuser'&&<GrantCorrectionDrawer api={api} user={u} onChanged={refreshCorrections}/>}{corr?.isMaster&&u.kind==='superuser'&&<ChangeEmailDrawer api={api} user={u} onChanged={()=>{void api.getUserAccounts().then(r=>setUsers(r.items)).catch(()=>undefined)}}/>}</div>}{corr?.isMaster&&u.kind==='superuser'&&corr.grants.filter(g=>g.operatorSubject===u.subject).map(g=><CorrectionGrantLine key={g.grantId} api={api} grant={g} onChanged={refreshCorrections}/>)}{corr?.canCorrect&&u.kind==='member'&&u.enabled&&<div className="action-bar"><CorrectContactDrawer api={api} user={u} status={corr}/><ResendNoticeDrawer api={api} user={u}/></div>}</div>)}</div></div>
  {corr?.isMaster&&<AccountInventoryCard api={api} refreshKey={users.length} onChanged={()=>{void api.getUserAccounts().then(r=>setUsers(r.items)).catch(()=>undefined)}}/>}
  </section>
 }
