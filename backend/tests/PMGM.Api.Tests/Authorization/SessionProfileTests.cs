@@ -145,7 +145,7 @@ public sealed class SessionProfileTests
         var properties = typeof(SessionProfileDto).GetProperties().Select(x => x.Name).Order().ToArray();
 
         Assert.Equal(
-            new[] { "AccessScope", "Capabilities", "DisplayName" },
+            new[] { "AccessScope", "CanChangeOwnEmail", "Capabilities", "DisplayName" },
             properties);
     }
 
