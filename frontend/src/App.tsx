@@ -41,6 +41,7 @@ import { buildPendingTasks, isOperationalProfile, isSystemAdministrator, navigat
 // Cada módulo se descarga recién cuando se abre (carga inicial más liviana).
 const ReportsHub = lazy(() => import('./ReportsHub'))
 const PrivacyPage = lazy(() => import('./PrivacyPage'))
+const NewFeaturesCard = lazy(() => import('./NewFeaturesCard'))
 const HelpCenterPage = lazy(() => import('./HelpCenterPage'))
 const AdmissionsPage = lazy(() => import('./AdmissionsPage'))
 const BootstrapPage = lazy(() => import('./BootstrapPage'))
@@ -475,6 +476,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
         {view === 'help' && <HelpCenterPage access={helpAccess} canOpen={helpCanOpen} onOpenView={target => setView(target)} build={{ demo: api.useMocks, versionLabel, sha: import.meta.env.VITE_BUILD_SHA || import.meta.env.VITE_SHOWCASE_SHA, environment: import.meta.env.VITE_APP_ENV }} />}
         {view === 'privacy' && <PrivacyPage contactEmail={privacyEmail} corrections={supportCorrections} api={profile?.canChangeOwnEmail ? api : undefined} onOpenProfile={canMemberPortal ? () => setView('memberPortal') : undefined} />}
         {activeViewAllowed && (view === 'memberPortal' || view === 'memberPayments' || view === 'memberAttendance') && canMemberPortal && <MemberPortalPage section={view === 'memberPayments' ? 'pagos' : view === 'memberAttendance' ? 'asistencias' : 'datos'} profile={effectiveProfile} useMocks={api.useMocks} membershipApi={membershipApi} documentApi={documentApi} onOpenCalendar={canCalendar ? () => setView('calendar') : undefined} onOpenNotifications={canNotifications ? () => setView('notifications') : undefined} onOpenLodge={canLodge ? () => setView('lodge') : undefined} />}
+        {view === 'dashboard' && <Suspense fallback={null}><NewFeaturesCard access={helpAccess} seeAll={canConfigureSystem || supportViewEnabled} canOpen={helpCanOpen} onOpenView={target => setView(target)} onOpenHelp={() => setView('help')} /></Suspense>}
         {view === 'dashboard' && <DashboardPage membershipApi={membershipApi} pendingTasks={pendingTasks} operational={operational} administrator={isSystemAdministrator(pendingFlags)} onOpenPending={openPendingTarget} portal={portal} systemInfo={systemInfo} profile={effectiveProfile} loading={loading} calendarApi={calendarApi} notificationApi={notificationApi} onOpenCandidates={() => setView('candidates')} onOpenCalendar={() => setView('calendar')} onOpenNotifications={() => setView('notifications')} onOpenSecretariat={canSecretariat ? () => setView('secretariat') : undefined} onOpenLodge={canLodge ? () => setView('lodge') : undefined} />}
         {activeViewAllowed && <>
         {/* PMGM-UX menús sin repetir: módulos relacionados como pestañas de una sola opción del menú. */}
