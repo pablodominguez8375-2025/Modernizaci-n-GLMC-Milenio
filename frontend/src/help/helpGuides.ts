@@ -24,11 +24,26 @@ export type HelpGuide = {
   tip?: string
   target?: { view: HelpTarget; label: string }
   keywords?: string
+  /** Fecha (AAAA-MM-DD) en que la función se instaló; solo funciones nuevas, nunca correcciones. Alimenta «Novedades» del Inicio. */
+  novelty?: string
 }
 
 export const helpTopics: HelpTopic[] = ['Primeros pasos', 'Mi espacio', 'Mi Taller', 'Gran Logia', 'Sistema']
 
 export const helpGuides: HelpGuide[] = [
+  {
+    id: 'novedades', novelty: '2026-12-11', topic: 'Primeros pasos', needs: 'everyone',
+    title: 'Ver las novedades de la plataforma',
+    summary: 'En el Inicio aparece «Novedades» con las funciones nuevas que puedes usar con tu cargo.',
+    steps: [
+      'Entra al Inicio: si hay funciones nuevas para ti, verás la tarjeta «Novedades».',
+      'Pulsa el botón de la función para abrirla, o «Ver cómo se usa» para leer su guía paso a paso.',
+      'Cuando ya la conozcas, pulsa «Marcar como vista» (o «Marcar todas como vistas»).',
+    ],
+    tip: 'Solo aparecen funciones nuevas (no correcciones) de los menús a los que tienes acceso. Lo ya visto se recuerda en este navegador.',
+    target: { view: 'dashboard', label: 'Ir al Inicio' },
+    keywords: 'novedades nuevas funciones avisos qué hay de nuevo inicio',
+  },
   {
     id: 'buscar', topic: 'Primeros pasos', needs: 'everyone',
     title: 'Encontrar una pantalla con el buscador',
@@ -64,7 +79,7 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'celular movil telefono tablet',
   },
   {
-    id: 'ingreso-rut-correo', topic: 'Primeros pasos', needs: 'everyone',
+    id: 'ingreso-rut-correo', novelty: '2026-12-06', topic: 'Primeros pasos', needs: 'everyone',
     title: 'Ingresar con tu RUT o con tu correo',
     summary: 'En la pantalla de ingreso puedes escribir tu RUT o el correo con que te registraron.',
     steps: [
@@ -139,7 +154,7 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'agenda calendario tenida evento instruccion grado',
   },
   {
-    id: 'agregar-actividad-calendario', topic: 'Mi espacio', needs: 'calendar',
+    id: 'agregar-actividad-calendario', novelty: '2026-12-06', topic: 'Mi espacio', needs: 'calendar',
     title: 'Agregar una actividad a mi calendario (Google u Outlook)',
     summary: 'Lleva una actividad de la Agenda a tu calendario personal, para que te llegue el recordatorio en tu celular.',
     steps: [
@@ -153,7 +168,7 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'agregar calendario google outlook ics importar recordatorio celular actividad agenda',
   },
   {
-    id: 'publicar-actividad', topic: 'Mi espacio', needs: 'calendarPublish',
+    id: 'publicar-actividad', novelty: '2026-12-06', topic: 'Mi espacio', needs: 'calendarPublish',
     title: 'Publicar una actividad y avisar a los hermanos',
     summary: 'Comunicaciones publica para toda la Obediencia y la Secretaría del Taller para su Taller. Cada hermano recibe el aviso solo si puede ver la actividad por su grado.',
     steps: [
@@ -219,7 +234,7 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'templo sala solicitar pedir reserva espacio secretaria taller',
   },
   {
-    id: 'alta-hermano-secretaria', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    id: 'alta-hermano-secretaria', novelty: '2026-12-06', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Solicitar el alta de un hermano',
     summary: 'La Secretaría del Taller pide registrar a un hermano vigente. Régimen Interior la aprueba o la rechaza.',
     steps: [
@@ -265,7 +280,7 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'historia hermano cargos pasados fecha iniciación aumento salario exaltación corregir completar ficha secretaria taller',
   },
   {
-    id: 'alta-hermano-regimen', topic: 'Gran Logia', needs: 'regimen',
+    id: 'alta-hermano-regimen', novelty: '2026-12-06', topic: 'Gran Logia', needs: 'regimen',
     title: 'Resolver las altas de hermanos que piden los Talleres',
     summary: 'Régimen Interior aprueba o rechaza las altas solicitadas por las Secretarías de los Talleres.',
     steps: [
@@ -319,7 +334,7 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'regimen interior padron asamblea cerrar informe asambleistas votar saldo bloqueo',
   },
   {
-    id: 'catalogo-cargos', topic: 'Sistema', needs: 'systemAdmin',
+    id: 'catalogo-cargos', novelty: '2026-12-10', topic: 'Sistema', needs: 'systemAdmin',
     title: 'Administrar cargos institucionales',
     summary: 'Crear, activar, desactivar y exportar cargos de los Talleres.',
     steps: [
@@ -347,7 +362,7 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'restablecer acceso clave olvide no puede ingresar usuario enlace temporal',
   },
   {
-    id: 'cambiar-correo-superusuario', topic: 'Sistema', needs: 'systemAdmin',
+    id: 'cambiar-correo-superusuario', novelty: '2026-12-11', topic: 'Sistema', needs: 'systemAdmin',
     title: 'Cambiar el correo de un Superusuario de soporte',
     summary: 'El Máster corrige el correo con el que ingresa una cuenta de soporte.',
     steps: [
@@ -361,7 +376,7 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'cambiar correo superusuario soporte email duplicado cuenta ingreso máster',
   },
   {
-    id: 'cambiar-mi-correo-soporte', topic: 'Sistema', needs: 'supportView',
+    id: 'cambiar-mi-correo-soporte', novelty: '2026-12-11', topic: 'Sistema', needs: 'supportView',
     title: 'Cambiar mi propio correo (Superusuario de soporte)',
     summary: 'Un Superusuario de soporte cambia el correo con el que ingresa.',
     steps: [
