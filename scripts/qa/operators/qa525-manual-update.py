@@ -53,7 +53,11 @@ WAIT_S, POLL_S = 240, 5
 # Run id: bumped when a run of the SAME sha stopped before any effect and the Sponsor authorised a new attempt.
 # r1 (2026-12-06 00:07 CLT) = STOP IMAGE_LOAD_MISMATCH_API: glmdch uses the containerd image store (docker 29), whose
 # image Id is the OCI manifest digest, not the config digest published by CI.  The r1 marker stays as evidence.
-RUN_ID = "r2"
+# r2 (2026-12-11 20:26 CLT, sha 6474df13) = STOP UNEXPECTED_TIMEOUTEXPIRED in step 3 (migrator `compose run` did not
+# return within 900 s; DB intact, app unchanged).  r3: children get stdin=/dev/null, the migrator's output goes to a
+# root-only log and a timeout becomes MIGRATIONS_TIMEOUT_APP_UNCHANGED with the one-off container removed.
+RUN_ID = "r3"
+MIGRATE_TIMEOUT_S = 900
 ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"}
 
 # SQL of scripts/grant-pilot-db2.sh (test-enforced byte equality with the heredoc), run as pmgm_migrator.
@@ -229,9 +233,12 @@ class Host:
         self.clock, self.sleep = clock, sleep
 
     @staticmethod
-    def _subprocess(argv, timeout, stdin=None, stdout=None, env=None):
-        proc = subprocess.run(list(argv), input=stdin, stdout=subprocess.PIPE if stdout is None else stdout,
-                              stderr=subprocess.DEVNULL, timeout=timeout, env=env or ENV, check=False)
+    def _subprocess(argv, timeout, stdin=None, stdout=None, env=None, merge_stderr=False):
+        # Never inherit the operator's terminal: a child waiting on a tty prompt would hang until the timeout.
+        feed = {"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}
+        proc = subprocess.run(list(argv), stdout=subprocess.PIPE if stdout is None else stdout,
+                              stderr=subprocess.STDOUT if merge_stderr else subprocess.DEVNULL, timeout=timeout,
+                              env=env or ENV, check=False, **feed)
         return proc.returncode, proc.stdout if stdout is None else b""
 
     @staticmethod
@@ -243,10 +250,11 @@ class Host:
         except Exception:  # noqa: BLE001 - any failure is "not ready"
             return 0, b""
 
-    def run(self, *argv, timeout=60, stdin=None, stdout=None, env=None):
+    def run(self, *argv, timeout=60, stdin=None, stdout=None, env=None, merge_stderr=False):
         if any(type(a) is not str or "\x00" in a for a in argv):
             raise Stop("ARGV_INVALID")
-        return self._run(argv, timeout, stdin=stdin, stdout=stdout, env=env)
+        extra = {"merge_stderr": True} if merge_stderr else {}
+        return self._run(argv, timeout, stdin=stdin, stdout=stdout, env=env, **extra)
 
     def docker(self, *argv, **kw):
         return self.run(DOCKER, *argv, **kw)
@@ -296,6 +304,16 @@ def compose_args(info, override):
             raise Stop("COMPOSE_FILE_MISSING")
         args += ["-f", f]
     return args + ["-f", override]
+
+
+def remove_oneoff(h, svc):
+    """Remove compose one-off containers of a service (left behind when the CLI is killed on timeout)."""
+    rc, out = h.docker("ps", "-aq", "--no-trunc", "--filter", "label=com.docker.compose.project=" + PROJECT,
+                       "--filter", "label=com.docker.compose.service=" + SERVICES[svc],
+                       "--filter", "label=com.docker.compose.oneoff=True")
+    for cid in out.decode("ascii", "replace").split() if rc == 0 else ():
+        if CID.fullmatch(cid):
+            h.docker("rm", "-f", cid, timeout=120)
 
 
 def write_override(svc, image, tag):
@@ -567,10 +585,19 @@ def run(h, sha, src, msha, *, secrets_env=SECRETS_ENV):
     override_api = write_override("api", targets["api"], tag)
     env = dict(ENV, ConnectionStrings__MainDatabase=with_credentials(
         facts["conn"], "pmgm_migrator", read_secret(secrets_env, MIGRATOR_KEY)))
-    rc, _ = h.docker(*compose_args(api, override_api), "run", "--rm", "--no-deps", "-T",
-                     "-e", "ConnectionStrings__MainDatabase", "-e", "Database__ApplyMigrationsOnStartup=true",
-                     "-e", "Database__RunMigrationsAndExit=true", SERVICES["api"], timeout=900, env=env)
-    del env
+    log = os.path.join(work, "migrator.log")  # root 0600, never printed: read by the operator on the host only
+    fd = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            rc, _ = h.docker(*compose_args(api, override_api), "run", "--rm", "--no-deps", "-T",
+                             "-e", "ConnectionStrings__MainDatabase", "-e", "Database__ApplyMigrationsOnStartup=true",
+                             "-e", "Database__RunMigrationsAndExit=true", SERVICES["api"], timeout=MIGRATE_TIMEOUT_S,
+                             env=env, stdout=fh, merge_stderr=True)
+    except subprocess.TimeoutExpired:
+        remove_oneoff(h, "api")
+        raise Stop("MIGRATIONS_TIMEOUT_APP_UNCHANGED") from None
+    finally:
+        del env
     if rc != 0:
         raise Stop("MIGRATIONS_FAILED_APP_UNCHANGED")
     # 4. BD2 grants (idempotent), as the owner role, no password

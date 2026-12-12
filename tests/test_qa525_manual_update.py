@@ -6,6 +6,7 @@ import importlib.util
 import io
 import json
 import os
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -52,8 +53,9 @@ SECRET = "s3cret-migrator"
 
 
 class World:
-    def __init__(self, tmp, migrate_rc=0, web_ok=True, store="containerd"):
+    def __init__(self, tmp, migrate_rc=0, web_ok=True, store="containerd", migrate_hangs=False):
         self.tmp, self.migrate_rc, self.web_ok, self.store = tmp, migrate_rc, web_ok, store
+        self.migrate_hangs, self.removed, self.migrate_kw = migrate_hangs, [], None
         self.images = dict(OLD_IMG)
         self.loaded, self.calls, self.envs, self.stdins = set(), [], [], []
         self.files = [os.path.join(tmp, "compose.json")]
@@ -65,13 +67,18 @@ class World:
         Path(self.theme_dir, "login", "theme.properties").write_text("parent=keycloak\n")
         Path(self.theme_dir, "login", "messages", "messages_es.properties").write_text("old")
 
-    def run(self, argv, timeout, stdin=None, stdout=None, env=None):
+    def run(self, argv, timeout, stdin=None, stdout=None, env=None, **kw):
         self.calls.append(argv)
         self.envs.append(env)
         a = list(argv)
         if a[0] == M.SYSTEMCTL:
             return 3, b"inactive\n"
         a = a[1:]
+        if a[0] == "ps" and "label=com.docker.compose.oneoff=True" in a:
+            return 0, (("e" * 64 + "\n") if self.migrate_hangs else "").encode()
+        if a[:2] == ["rm", "-f"]:
+            self.removed.append(a[-1])
+            return 0, b""
         if a[0] == "ps":
             svc = [k for k, v in M.SERVICES.items() if "label=com.docker.compose.service=" + v in a][0]
             return 0, (CIDS[svc] + "\n").encode()
@@ -109,6 +116,10 @@ class World:
                 return 0, b""
         if a[0] == "compose":
             if "run" in a:
+                self.migrate_kw = dict(kw, stdout=stdout)
+                if self.migrate_hangs:
+                    raise M.subprocess.TimeoutExpired(argv, timeout)
+                stdout.write(b"migrator says hi\n")
                 return self.migrate_rc, b""
             svc = a[-1]
             override = a[a.index("up") - 1]
@@ -233,6 +244,30 @@ class ManualUpdateTests(unittest.TestCase):
             self.go(w)
         self.assertEqual(e.exception.args[0], "MIGRATIONS_FAILED_APP_UNCHANGED")
         self.assertEqual((w.images["api"], w.images["web"]), (OLD_IMG["api"], OLD_IMG["web"]))
+
+    def test_migration_timeout_removes_oneoff_and_leaves_app_unchanged(self):
+        w = World(self.td.name, migrate_hangs=True)
+        with self.assertRaises(M.Stop) as e:
+            self.go(w)
+        self.assertEqual(e.exception.args[0], "MIGRATIONS_TIMEOUT_APP_UNCHANGED")
+        self.assertEqual(w.removed, ["e" * 64])
+        self.assertEqual((w.images["api"], w.images["web"]), (OLD_IMG["api"], OLD_IMG["web"]))
+        self.assertFalse(any("up" in a for a in w.calls if "compose" in a))
+
+    def test_migrator_output_goes_to_root_only_log(self):
+        w = World(self.td.name)
+        self.go(w)
+        self.assertTrue(w.migrate_kw.get("merge_stderr"))
+        log = os.path.join(M.STATE, "%s.%s" % (SHA, M.RUN_ID), "migrator.log")
+        self.assertEqual(Path(log).read_bytes(), b"migrator says hi\n")
+        self.assertEqual(os.stat(log).st_mode & 0o777, 0o600)
+
+    def test_children_never_inherit_the_terminal_stdin(self):
+        code = "import sys; print(len(sys.stdin.read()))"
+        rc, out = M.Host._subprocess([sys.executable, "-I", "-c", code], 30)
+        self.assertEqual((rc, out.strip()), (0, b"0"))
+        rc, out = M.Host._subprocess([sys.executable, "-I", "-c", code], 30, stdin=b"abc")
+        self.assertEqual((rc, out.strip()), (0, b"3"))
 
     def test_unhealthy_web_rolls_back_once(self):
         w = World(self.td.name, web_ok=False)
