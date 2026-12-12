@@ -90,7 +90,7 @@ public interface IInitialAccountMail
     bool Configured { get; }
     Task SendAsync(AccountIdentity account, string temporaryPassword, CancellationToken ct);
 }
-public sealed class AccountDeliveryException : Exception { }
+public sealed class AccountDeliveryException : Exception { public string? Detail { get; init; } }
 public sealed class AccountConflictException : Exception { }
 
 public static class AccountPassword
