@@ -73,13 +73,6 @@ public static class LodgeManagementCodes
         public static bool IsValid(string value) => value is Member or Visitor;
     }
 
-    public static class AttendanceType
-    {
-        public const string Member = "member";
-        public const string Visitor = "visitor";
-        public static bool IsValid(string value) => value is Member or Visitor;
-    }
-
     public static class MinuteStatus
     {
         public const string Draft = "draft";
