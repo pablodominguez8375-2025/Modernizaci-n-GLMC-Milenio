@@ -64,7 +64,7 @@ export interface SessionCapabilities {
   canPublishOfficialDocuments?: boolean
 }
 /** `retired_workshop` (#1035 T2c): todos sus ámbitos de Taller están dados de baja; sin ámbito operativo, solo consulta histórica propia. */
-export interface SessionProfile { displayName: string; accessScope: 'order' | 'organization' | 'authenticated' | 'retired_workshop'; capabilities: SessionCapabilities }
+export interface SessionProfile { displayName: string; accessScope: 'order' | 'organization' | 'authenticated' | 'retired_workshop'; capabilities: SessionCapabilities; canChangeOwnEmail?: boolean }
 export type TreasuryTerritory = 'santiago' | 'other_oriente' | 'peru'
 export interface OrganizationOption { id: string; name: string; number: string | null; type: string }
 export interface TreasuryTerritoryOption extends OrganizationOption { treasuryTerritory: TreasuryTerritory | null; city?:string|null; country?:string|null; orienteCode?:string|null }
@@ -512,6 +512,7 @@ export class PmgmApiClient {
   async getUserAccountInventory():Promise<{items:AccountInventoryItem[];configured:boolean}>{if(this.useMocks)return this.userAccountsDemo.inventory();return this.request('/api/system/user-accounts/inventory')}
   async getUserAccountLifecyclePolicy():Promise<AccountLifecyclePolicy>{if(this.useMocks)return this.userAccountsDemo.lifecyclePolicy();return this.request('/api/system/user-accounts/lifecycle-policy')}
   async runUserAccountLifecycle(subject:string,action:AccountLifecycleAction,request:AccountLifecycleRequest):Promise<AccountLifecycleResult>{if(this.useMocks)return this.userAccountsDemo.lifecycleAction(subject,action,request);return this.postJson<AccountLifecycleResult>(`/api/system/user-accounts/${encodeURIComponent(subject)}/${action}`,request)}
+  changeOwnEmail(email:string):Promise<{email:string}>{return this.request('/api/session/my-email',{method:'POST',body:JSON.stringify({email})})}
   changeSuperuserAccountEmail(s:string,r:ChangeAccountEmailRequest):Promise<ChangeAccountEmailResult>{return this.request(`/api/system/user-accounts/${encodeURIComponent(s)}/change-email`,{method:'POST',body:JSON.stringify(r)})}
   async resetUserAccountAccess(subject:string,request:AccessResetRequest):Promise<AccessResetResult>{if(this.useMocks)return this.userAccountsDemo.resetAccess(subject,request);return this.request(`/api/system/user-accounts/${encodeURIComponent(subject)}/password-recovery`,{method:'POST',body:JSON.stringify(request)})}
   async startSupportView(request:SupportViewStartRequest):Promise<SupportViewStart>{if(this.useMocks)return this.userAccountsDemo.startViewAs(request);return this.postJson<SupportViewStart>('/api/system/support/view-as',request)}

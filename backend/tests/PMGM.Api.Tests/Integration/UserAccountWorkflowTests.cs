@@ -290,6 +290,30 @@ public sealed class UserAccountWorkflowTests
     }
 
     [Fact]
+    public async Task A_superuser_changes_only_their_own_email_and_a_hermano_cannot()
+    {
+        var connection=Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");if(string.IsNullOrWhiteSpace(connection))return;
+        UserAccountEndpoints.ResetRateLimits();
+        var identity=new Identity();using var factory=Factory(connection,identity,new Mail());await Seed(factory,"active");
+        var ct=TestContext.Current.CancellationToken;
+        var soporte=Guid.NewGuid().ToString();var hermano=Guid.NewGuid().ToString();
+        identity.Managed[soporte]=new(soporte,"Soporte Ficticio","s@example.invalid",true,"superuser");
+        identity.Managed[hermano]=new(hermano,"Hermano Ficticio","h@example.invalid",true,"member");
+        const string P="/api/session/my-email";
+        HttpClient As(string subject,string kind){var c=factory.CreateClient();c.DefaultRequestHeaders.Add("X-Account-Kind",kind);c.DefaultRequestHeaders.Add("X-Test-Subject",subject);return c;}
+        using var own=As(soporte,"superuser");using var member=As(hermano,"member");
+        Assert.Equal(HttpStatusCode.BadRequest,(await own.PostAsJsonAsync(P,new{email="no-es-correo"},ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,(await member.PostAsJsonAsync(P,new{email="otro@example.invalid"},ct)).StatusCode);
+        Assert.Equal(0,identity.EmailChanges);
+        var ok=await own.PostAsJsonAsync(P,new{email="Nuevo-Soporte@Example.Invalid"},ct);
+        Assert.Equal(HttpStatusCode.OK,ok.StatusCode);
+        Assert.Equal(1,identity.EmailChanges);Assert.Equal("Nuevo-Soporte@Example.Invalid",identity.NewEmail);
+        Assert.DoesNotContain("password",await ok.Content.ReadAsStringAsync(ct),StringComparison.OrdinalIgnoreCase);
+        identity.EmailConflict=true;
+        Assert.Equal(HttpStatusCode.Conflict,(await own.PostAsJsonAsync(P,new{email="duplicado@example.invalid"},ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task Access_reset_is_master_only_audited_and_never_exposes_the_password_outside_the_response()
     {
         var connection=Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");if(string.IsNullOrWhiteSpace(connection))return;

@@ -1,3 +1,5 @@
+import type { PmgmApiClient } from './api/pmgmApi'
+import OwnEmailForm from './OwnEmailForm'
 import type { MySupportCorrection } from './api/userAccounts'
 import InstitutionalIcon, { type InstitutionalIconName } from './InstitutionalIcon'
 
@@ -20,7 +22,7 @@ const dataGroups: Array<{ title: string; text: string }> = [
 ]
 
 /** Hallazgo 4 de la auditoría 13-10-2026 · Ley 21.719: política de privacidad en lenguaje simple y derechos del titular. */
-export default function PrivacyPage({ contactEmail, onOpenProfile, corrections = [] }: { contactEmail: string; onOpenProfile?: () => void; corrections?: MySupportCorrection[] }) {
+export default function PrivacyPage({ contactEmail, onOpenProfile, corrections = [], api }: { contactEmail: string; onOpenProfile?: () => void; corrections?: MySupportCorrection[]; api?: PmgmApiClient }) {
   return <section className="privacy-page" aria-labelledby="privacidad-titulo">
     <h2 id="privacidad-titulo">Privacidad y mis datos</h2>
     <p>Tus datos son tuyos. Aquí te explicamos, en simple, cómo los cuidamos y qué puedes pedir.</p>
@@ -43,6 +45,7 @@ export default function PrivacyPage({ contactEmail, onOpenProfile, corrections =
         </article>)}
       </div>
     </>}
+    {api && <OwnEmailForm api={api} />}
     <h3 className="privacy-subtitle">Tus derechos</h3>
     <div className="privacy-grid">
       {rights.map(right => <article key={right.title} className="privacy-card privacy-right">

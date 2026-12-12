@@ -135,7 +135,8 @@ public static class SessionEndpoints
 public sealed record SessionProfileDto(
     string DisplayName,
     string AccessScope,
-    SessionCapabilitiesDto Capabilities);
+    SessionCapabilitiesDto Capabilities,
+    bool CanChangeOwnEmail = false);
 
 public sealed record SessionCapabilitiesDto(
     bool CanBootstrapInstitutional,
@@ -247,6 +248,7 @@ public static class SessionProfileBuilder
                 CanManageLibrary: access.CanManageLibrary(user, null),
                 CanManageCommunications: access.CanManageCommunications(user),
                 CanReadOfficialDocuments: user.Identity?.IsAuthenticated == true,
-                CanPublishOfficialDocuments: PMGM.Api.Modules.GrandArchive.GrandArchivePolicy.IsGrandArchivist(user)));
+                CanPublishOfficialDocuments: PMGM.Api.Modules.GrandArchive.GrandArchivePolicy.IsGrandArchivist(user)),
+            CanChangeOwnEmail: access.IsPlatformSuperUser(user));
     }
 }

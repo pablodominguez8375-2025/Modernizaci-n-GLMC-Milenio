@@ -46,6 +46,8 @@ public static class UserAccountEndpoints
         group.MapPost("",CreateUserAccount);
         group.MapPost("/{subject}/password-recovery",ResetAccountAccess);
         group.MapPost("/{subject}/change-email",ChangeSuperuserEmail);
+        // Fuera del menú Sistema: un Superusuario no tiene esa vista y la ruta se autoriza por su propia identidad.
+        endpoints.MapPost("/api/session/my-email",ChangeOwnEmail).RequireAuthorization().WithTags("Cuentas de usuarios");
         return endpoints;
     }
     private static async Task<IResult> GetEligibleMembers(HttpContext ctx,PmgmDbContext db,IInstitutionalAccessService access,
@@ -569,6 +571,25 @@ public static class UserAccountEndpoints
             return Results.BadRequest(new { message="Escriba un correo válido." });
         if(reason.Length<10 || reason.Length>200)
             return Results.BadRequest(new { message="Indique el motivo (10 a 200 caracteres)." });
+        return await ApplyEmailChange(subject,email,reason,false,ctx,db,identity,audit,ct);
+    }
+
+    // Un Superusuario cambia su propio correo (inmediato, con su sesión vigente; la app nunca maneja claves).
+    private static async Task<IResult> ChangeOwnEmail(ChangeAccountEmailRequest request,HttpContext ctx,PmgmDbContext db,
+        IInstitutionalAccessService access,IAccountIdentityProvider identity,IAuditService audit,CancellationToken ct)
+    {
+        ctx.Response.Headers.CacheControl="private, no-store";
+        var own=DynamicTreasuryAccess.Subject(ctx.User)??"";
+        if(!Guid.TryParse(own,out _) || !access.IsPlatformSuperUser(ctx.User)) return Results.Forbid();
+        var email=request.Email?.Trim()??"";
+        if(!AccountPassword.ValidEmail(email) || email.Length>254)
+            return Results.BadRequest(new { message="Escriba un correo válido." });
+        return await ApplyEmailChange(own,email,"Cambio de correo por el propio Superusuario",true,ctx,db,identity,audit,ct);
+    }
+
+    private static async Task<IResult> ApplyEmailChange(string subject,string email,string reason,bool self,HttpContext ctx,PmgmDbContext db,
+        IAccountIdentityProvider identity,IAuditService audit,CancellationToken ct)
+    {
         var actor=DynamicTreasuryAccess.Subject(ctx.User)??"";
         async Task<IResult> Reject(int status,string message,string why)
         {
@@ -590,7 +611,7 @@ public static class UserAccountEndpoints
                 return await Reject(StatusCodes.Status400BadRequest,"El correo nuevo es igual al actual.","same_email");
             await commands.ChangeSuperuserEmailAsync(subject,email,ct);
             audit.Add(ctx,"system.users.email_changed","UserAccount",subject,null,AuditResults.Success,
-                new { accountKind="superuser",previous=MaskEmail(user.Email),current=MaskEmail(email),reason,sessionsClosed=true });
+                new { accountKind="superuser",self,previous=MaskEmail(user.Email),current=MaskEmail(email),reason,sessionsClosed=true });
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { subject,name=user.Name,email=email.ToLowerInvariant(),loginIdentifier=email.ToLowerInvariant(),sessionsClosed=true });
         }

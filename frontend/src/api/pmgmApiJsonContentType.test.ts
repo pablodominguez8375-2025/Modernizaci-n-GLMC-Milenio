@@ -27,6 +27,15 @@ describe('PmgmApiClient JSON bodies', () => {
     expect(JSON.parse(String(init?.body))).toEqual({ email: 'a@b.cl', reason: 'correo duplicado con su ficha' })
   })
 
+  it('posts the own-email change to /api/session/my-email as JSON', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ email: 'a@b.cl' }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    const client = new PmgmApiClient({ baseUrl: '', getAccessToken: async () => 'token-test' })
+    await client.changeOwnEmail('a@b.cl')
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/session/my-email')
+    expect(JSON.parse(String(init?.body))).toEqual({ email: 'a@b.cl' })
+  })
+
   it('keeps an explicit Content-Type untouched', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ status: 'ok' }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     const client = new PmgmApiClient({ baseUrl: '', getAccessToken: async () => 'token-test' })
