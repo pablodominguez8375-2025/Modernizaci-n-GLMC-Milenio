@@ -24,6 +24,8 @@ public sealed class LodgeAttendanceRecord
     public Guid MeetingId { get; set; }
     public LodgeMeeting Meeting { get; set; } = null!;
     public Guid MemberId { get; set; }
+    public Guid? OriginOrganizationId { get; set; }
+    public string AttendanceType { get; set; } = "member";
     public required string Status { get; set; }
     public string? ExcuseReason { get; set; }
     public DateTimeOffset RecordedAtUtc { get; init; } = DateTimeOffset.UtcNow;
