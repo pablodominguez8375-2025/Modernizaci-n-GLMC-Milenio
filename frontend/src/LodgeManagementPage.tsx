@@ -6,6 +6,7 @@ import {
   type LodgeApiClient,
   type LodgeAttendanceCurrent,
   type LodgeAttendanceStatus,
+  type LodgeAttendanceType,
   type LodgeCeremonyType,
   type LodgeGrade,
   type LodgeInstruction,
@@ -13,6 +14,7 @@ import {
   type LodgeMeetingModality,
   type LodgeMeetingType,
   type LodgeMemberOption,
+  type LodgeVisitorOption,
   type LodgeMinute,
 } from './api/lodgeApi'
 import './regularity.css'
@@ -84,6 +86,7 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
   const [meetings, setMeetings] = useState<LodgeMeeting[]>([])
   const [selectedMeetingId, setSelectedMeetingId] = useState('')
   const [members, setMembers] = useState<LodgeMemberOption[]>([])
+  const [visitorOptions, setVisitorOptions] = useState<LodgeVisitorOption[]>([])
   const [instructionMembers, setInstructionMembers] = useState<LodgeMemberOption[]>([])
   const [attendance, setAttendance] = useState<LodgeAttendanceCurrent[]>([])
   const [minutes, setMinutes] = useState<LodgeMinute[]>([])
@@ -125,6 +128,8 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
   const [virtualAccessReference, setVirtualAccessReference] = useState('')
   const [title, setTitle] = useState('')
   const [memberId, setMemberId] = useState('')
+  const [attendanceType, setAttendanceType] = useState<LodgeAttendanceType>('member')
+  const [originOrganizationId, setOriginOrganizationId] = useState('')
   const [attendanceStatus, setAttendanceStatus] = useState<LodgeAttendanceStatus>('present')
   const [excuseReason, setExcuseReason] = useState('')
   const [minuteContent, setMinuteContent] = useState('')
@@ -158,22 +163,25 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
   }, [api])
 
   useEffect(() => {
-    if (!organizationId) { setMeetings([]); setMembers([]); setSelectedMeetingId(''); return }
+    if (!organizationId) { setMeetings([]); setMembers([]); setVisitorOptions([]); setSelectedMeetingId(''); return }
     let active = true
     setWorking(true); setError(null)
-    Promise.allSettled([lodgeApi.getMeetings(organizationId), lodgeApi.getMemberOptions(organizationId), lodgeApi.getInstructions(organizationId)])
-      .then(([meetingResult, memberResult, instructionResult]) => {
+    Promise.allSettled([lodgeApi.getMeetings(organizationId), lodgeApi.getMemberOptions(organizationId), lodgeApi.getVisitorOptions(organizationId), lodgeApi.getInstructions(organizationId)])
+      .then(([meetingResult, memberResult, visitorResult, instructionResult]) => {
         if (!active) return
         const meetingItems = meetingResult.status === 'fulfilled' ? meetingResult.value.items : []
         const memberItems = memberResult.status === 'fulfilled' ? memberResult.value.items : []
+        const visitorItems = visitorResult.status === 'fulfilled' ? visitorResult.value.items : []
         setMeetings(meetingItems)
         setMembers(memberItems)
+        setVisitorOptions(visitorItems)
         setInstructions(instructionResult.status === 'fulfilled' ? instructionResult.value.items : [])
         setMemberId(memberItems[0]?.id ?? '')
         setSelectedMeetingId(current => meetingItems.some(item => item.id === current) ? current : meetingItems[0]?.id ?? '')
         const failures = [
           meetingResult.status === 'rejected' ? `las tenidas (${toMessage(meetingResult.reason)})` : '',
           memberResult.status === 'rejected' ? `los hermanos del Taller (${toMessage(memberResult.reason)})` : '',
+          visitorResult.status === 'rejected' ? `los visitantes (${toMessage(visitorResult.reason)})` : '',
           instructionResult.status === 'rejected' ? `las instrucciones (${toMessage(instructionResult.reason)})` : '',
         ].filter(Boolean)
         if (failures.length > 0) setError(`No se pudieron cargar ${failures.join(', ')}. El resto de la pantalla sigue disponible.`)
@@ -256,6 +264,8 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
     void lodgeApi.recordAttendance(selectedMeetingId, {
       memberId,
       status: attendanceStatus,
+      attendanceType,
+      originOrganizationId: attendanceType === 'visitor' ? originOrganizationId || null : null,
       excuseReason: attendanceStatus === 'excused' ? excuseReason.trim() || null : null,
     })
       .then(async () => {
@@ -432,7 +442,7 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
 
         <article className="panel lodge-detail lodge-operation-panel">
           {!selectedMeeting ? <div className="empty-state"><strong>Seleccione o cree una Tenida para operar asistencia y actas.</strong></div> : <><div className="panel-heading"><div><p className="eyebrow">Tenida seleccionada</p><h2>{selectedMeeting.title || meetingTypeLabel(selectedMeeting.meetingType)}</h2><p>{formatDateOnly(selectedMeeting.meetingDate)} · {meetingTypeLabel(selectedMeeting.meetingType)} · {gradeLabel(selectedMeeting.grade)} · {selectedMeeting.modality === 'virtual' ? 'Virtual' : 'Presencial'}{selectedMeeting.ceremonyType ? ` · ${ceremonyTypeLabel(selectedMeeting.ceremonyType)}` : ''}</p></div><button className="regularity-secondary" type="button" disabled={working || meetingFinalized} onClick={markMeetingHeld}>Marcar realizada</button></div>
-            <section className="lodge-section"><div><p className="eyebrow">Después de la ejecución</p><h3>Asistencia</h3><small>{canRecordMeetingAttendance ? 'La Tenida está realizada: puede registrar o corregir su asistencia.' : 'Primero marque la Tenida como Realizada.'}</small></div><ActionDrawer keepOpen label="Registrar asistencia" description="Marque el estado de cada hermano en esta Tenida."><form className="regularity-form" onSubmit={recordAttendance}><label className="regularity-field"><span>Hermano/a</span><select required value={memberId} disabled={!canRecordMeetingAttendance} onChange={event => setMemberId(event.target.value)}><option value="">Seleccione…</option>{members.map(item => <option key={item.id} value={item.id}>{item.displayName}</option>)}</select></label><div className="lodge-form-row"><label className="regularity-field"><span>Estado</span><select value={attendanceStatus} disabled={!canRecordMeetingAttendance} onChange={event => setAttendanceStatus(event.target.value as LodgeAttendanceStatus)}>{attendanceOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{attendanceStatus === 'excused' && <label className="regularity-field"><span>Justificación</span><input maxLength={1000} value={excuseReason} disabled={!canRecordMeetingAttendance} onChange={event => setExcuseReason(event.target.value)} /></label>}</div><button className="regularity-primary" type="submit" disabled={working || !canRecordMeetingAttendance || !memberId}>Registrar asistencia</button></form></ActionDrawer><div className="lodge-attendance-list">{attendance.length === 0 ? <small>Sin asistencia registrada.</small> : attendance.map(item => <div key={item.memberId}><div><strong>{item.displayName}</strong>{item.excuseReason && <small>{item.excuseReason}</small>}</div><span className={attendanceClass(item.status)}>{attendanceLabel(item.status)}</span></div>)}</div></section>
+            <section className="lodge-section"><div><p className="eyebrow">Después de la ejecución</p><h3>Asistencia</h3><small>{canRecordMeetingAttendance ? 'La Tenida está realizada: puede registrar hermanos del Taller o visitantes.' : 'Primero marque la Tenida como Realizada.'}</small></div><ActionDrawer keepOpen label="Registrar asistencia" description="La asistencia como visitante no cambia la pertenencia, cargo ni cuotas del hermano."><form className="regularity-form" onSubmit={recordAttendance}><label className="regularity-field"><span>Tipo de asistencia</span><select value={attendanceType} disabled={!canRecordMeetingAttendance} onChange={event => { const value = event.target.value as LodgeAttendanceType; setAttendanceType(value); setMemberId(value === 'member' ? members[0]?.id ?? '' : visitorOptions[0]?.id ?? ''); setOriginOrganizationId(value === 'visitor' ? visitorOptions[0]?.originOrganizationId ?? '' : '') }}><option value="member">Hermano del Taller</option><option value="visitor">Visitante de otro Taller</option></select></label><label className="regularity-field"><span>Hermano/a</span><select required value={memberId} disabled={!canRecordMeetingAttendance} onChange={event => setMemberId(event.target.value)}><option value="">Seleccione…</option>{attendanceType === 'member' ? members.map(item => <option key={item.id} value={item.id}>{item.displayName}</option>) : visitorOptions.map(item => <option key={`${item.id}-${item.originOrganizationId}`} value={item.id}>{item.displayName} · {item.originOrganizationName}{item.originOrganizationNumber ? ` Nº ${item.originOrganizationNumber}` : ''}</option>)}</select></label><div className="lodge-form-row">{attendanceType === 'visitor' && <label className="regularity-field"><span>Taller de origen</span><select required value={originOrganizationId} disabled={!canRecordMeetingAttendance} onChange={event => setOriginOrganizationId(event.target.value)}>{visitorOptions.filter(item => item.id === memberId).map(item => <option key={item.originOrganizationId} value={item.originOrganizationId}>{item.originOrganizationName}{item.originOrganizationNumber ? ` Nº ${item.originOrganizationNumber}` : ''}</option>)}</select></label>}<label className="regularity-field"><span>Estado</span><select value={attendanceStatus} disabled={!canRecordMeetingAttendance} onChange={event => setAttendanceStatus(event.target.value as LodgeAttendanceStatus)}>{attendanceOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{attendanceStatus === 'excused' && <label className="regularity-field"><span>Justificación</span><input maxLength={1000} value={excuseReason} disabled={!canRecordMeetingAttendance} onChange={event => setExcuseReason(event.target.value)} /></label>}</div><button className="regularity-primary" type="submit" disabled={working || !canRecordMeetingAttendance || !memberId || (attendanceType === 'visitor' && !originOrganizationId)}>Registrar asistencia</button></form></ActionDrawer><div className="lodge-attendance-list">{attendance.length === 0 ? <small>Sin asistencia registrada.</small> : attendance.map(item => <div key={`${item.memberId}-${item.attendanceType ?? 'member'}`}><div><strong>{item.displayName}</strong><small>{item.attendanceType === 'visitor' ? 'Visitante' : 'Miembro del Taller'}{item.excuseReason ? ` · ${item.excuseReason}` : ''}</small></div><span className={attendanceClass(item.status)}>{attendanceLabel(item.status)}</span></div>)}</div></section>
             <LodgeBallotPanel meetingId={selectedMeeting.id} attendeeCount={attendance.filter(item => item.status === 'present').length} enabled={canRecordMeetingAttendance} api={lodgeApi} onError={setError} />
             <section className="lodge-section"><div><p className="eyebrow">Documento histórico</p><h3>Actas versionadas</h3><small>Genere el borrador desde la Tenida, asistencia y escrutinios; complete únicamente los antecedentes narrativos pendientes.</small></div><ActionDrawer label="Redactar acta" tone="secondary" description="Genere el Extracto de Acta desde la Tenida y complete los antecedentes narrativos. Cada guardado crea una nueva versión."><button className="regularity-secondary" type="button" disabled={working || !canRecordMeetingAttendance} onClick={generateMinuteExtract}>Generar Extracto de Acta</button>{minuteContent && <MinuteExtractEditor baseContent={minuteContent} onApply={setMinuteContent} />}<form className="regularity-form" onSubmit={createMinute}><label className="regularity-field"><span>Nueva versión del acta</span><textarea rows={18} maxLength={20000} value={minuteContent} onChange={event => setMinuteContent(event.target.value)} placeholder="Genere el extracto automático o redacte una nueva versión…" /></label><button className="regularity-primary" type="submit" disabled={working || !minuteContent.trim()}>Crear nueva versión</button></form></ActionDrawer><div className="lodge-minute-list">{minutes.length === 0 ? <small>Sin versiones de acta.</small> : minutes.map(minute => <article key={minute.id}><div className="lodge-minute-heading"><strong>Versión {minute.version}</strong><span className={minute.status === 'approved' ? 'regularity-status good' : minute.status === 'superseded' ? 'regularity-status blocked' : 'regularity-status pending'}>{minuteStatusLabel(minute.status)}</span></div><p>{minute.content}</p><small>Creada {formatChile(minute.createdAtUtc)}{minute.approvedAtUtc ? ` · aprobada ${formatChile(minute.approvedAtUtc)}` : ''}</small>{minute.status === 'draft' && <button className="regularity-secondary" type="button" disabled={working} onClick={() => approveMinute(minute.id)}>Aprobar esta versión</button>}</article>)}</div></section>
           </>}

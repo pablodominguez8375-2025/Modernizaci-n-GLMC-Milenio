@@ -5,11 +5,14 @@ export type LodgeMeetingStatus = 'scheduled' | 'open' | 'held' | 'closed' | 'can
 export type LodgeMeetingModality = 'in_person' | 'virtual'
 export type LodgeCeremonyType = 'initiation' | 'wage_increase' | 'exaltation' | 'affiliation' | 'incorporation'
 export type LodgeAttendanceStatus = 'present' | 'excused' | 'absent'
+export type LodgeAttendanceType = 'member' | 'visitor'
 export type LodgeInstructionAttendanceStatus = 'present' | 'excused' | 'absent'
 export type LodgeMinuteStatus = 'draft' | 'approved' | 'superseded'
 
 export interface LodgeMemberOption { id: string; displayName: string }
 export interface LodgeMemberOptionsResponse { total: number; items: LodgeMemberOption[] }
+export interface LodgeVisitorOption extends LodgeMemberOption { originOrganizationId: string; originOrganizationName: string; originOrganizationNumber: string | null }
+export interface LodgeVisitorOptionsResponse { total: number; items: LodgeVisitorOption[] }
 export interface LodgeMeeting {
   id: string
   organizationId: string
@@ -41,12 +44,14 @@ export interface LodgeAttendanceCurrent {
   recordId: string
   memberId: string
   displayName: string
+  attendanceType?: LodgeAttendanceType
+  originOrganizationId?: string | null
   status: LodgeAttendanceStatus
   excuseReason: string | null
   recordedAtUtc: string
 }
 export interface LodgeAttendanceResponse { total: number; items: LodgeAttendanceCurrent[] }
-export interface LodgeAttendanceRequest { memberId: string; status: LodgeAttendanceStatus; excuseReason?: string | null }
+export interface LodgeAttendanceRequest { memberId: string; status: LodgeAttendanceStatus; excuseReason?: string | null; attendanceType?: LodgeAttendanceType; originOrganizationId?: string | null }
 export interface LodgeMinute {
   id: string
   meetingId: string
@@ -257,6 +262,13 @@ export class LodgeApiClient {
     }
     const query = grade && asOf ? `?grade=${encodeURIComponent(grade)}&asOf=${encodeURIComponent(asOf)}` : ''
     return this.request<LodgeMemberOptionsResponse>(`/api/gestion-logial/talleres/${encodeURIComponent(organizationId)}/miembros/opciones${query}`)
+  }
+
+  async getVisitorOptions(organizationId: string): Promise<LodgeVisitorOptionsResponse> {
+    if (this.useMocks) {
+      return { total: 1, items: [{ id: demoMembers[2].id, displayName: demoMembers[2].displayName, originOrganizationId: DEMO_LODGE_1_ID, originOrganizationName: 'Taller Demostrativo Nº 1', originOrganizationNumber: '1' }] }
+    }
+    return this.request<LodgeVisitorOptionsResponse>(`/api/gestion-logial/talleres/${encodeURIComponent(organizationId)}/visitantes/opciones`)
   }
 
 

@@ -18,6 +18,7 @@ public static class LodgeManagementEndpoints
             .RequireAuthorization();
 
         group.MapGet("/talleres/{organizationId:guid}/miembros/opciones", GetMemberOptionsAsync);
+        group.MapGet("/talleres/{organizationId:guid}/visitantes/opciones", GetVisitorOptionsAsync);
         group.MapPost("/talleres/{organizationId:guid}/tenidas", CreateMeetingAsync);
         group.MapGet("/talleres/{organizationId:guid}/tenidas", GetMeetingsAsync);
         group.MapPost("/tenidas/{meetingId:guid}/realizar", MarkMeetingHeldAsync);
@@ -92,6 +93,39 @@ public static class LodgeManagementEndpoints
 
         httpContext.Response.Headers.CacheControl = "private, no-store";
         return Results.Ok(new LodgeMemberOptionsResponse(members.Count, members));
+    }
+
+    private static async Task<IResult> GetVisitorOptionsAsync(
+        Guid organizationId,
+        HttpContext httpContext,
+        PmgmDbContext institutionalDb,
+        IInstitutionalAccessService access,
+        CancellationToken cancellationToken)
+    {
+        if (!access.CanManageOrganization(httpContext.User, organizationId)) return Results.Forbid();
+
+        var items = await institutionalDb.Memberships
+            .AsNoTracking()
+            .Where(x => x.OrganizationId != organizationId &&
+                        x.Organization.Type == "workshop" &&
+                        x.EndDate == null &&
+                        x.Status == MembershipCodes.MembershipStatus.Active &&
+                        !institutionalDb.Memberships.Any(host => host.MemberId == x.MemberId &&
+                            host.OrganizationId == organizationId && host.EndDate == null &&
+                            host.Status == MembershipCodes.MembershipStatus.Active))
+            .OrderBy(x => x.Member.Person.LastNames)
+            .ThenBy(x => x.Member.Person.FirstNames)
+            .Select(x => new LodgeVisitorOptionDto(
+                x.MemberId,
+                (x.Member.Person.FirstNames + " " + x.Member.Person.LastNames).Trim(),
+                x.OrganizationId,
+                x.Organization.Name,
+                x.Organization.Number))
+            .Take(1000)
+            .ToListAsync(cancellationToken);
+
+        httpContext.Response.Headers.CacheControl = "private, no-store";
+        return Results.Ok(new LodgeVisitorOptionsResponse(items.Count, items));
     }
 
     private static async Task<IResult> CreateMeetingAsync(
@@ -274,7 +308,11 @@ public static class LodgeManagementEndpoints
         IInstitutionalAccessService access,
         CancellationToken cancellationToken)
     {
-        if (!LodgeManagementCodes.AttendanceStatus.IsValid(request.Status))
+        var attendanceType = string.IsNullOrWhiteSpace(request.AttendanceType)
+            ? LodgeManagementCodes.AttendanceType.Member
+            : request.AttendanceType.Trim().ToLowerInvariant();
+        if (!LodgeManagementCodes.AttendanceStatus.IsValid(request.Status) ||
+            !LodgeManagementCodes.AttendanceType.IsValid(attendanceType))
             return Results.BadRequest(new { message = "El estado de asistencia indicado no es válido." });
 
         var meeting = await db.LodgeMeetings.AsNoTracking().SingleOrDefaultAsync(x => x.Id == meetingId, cancellationToken);
@@ -290,13 +328,31 @@ public static class LodgeManagementEndpoints
                            x.EndDate == null &&
                            x.Status == MembershipCodes.MembershipStatus.Active,
                 cancellationToken);
-        if (!memberBelongs)
+        Guid? originOrganizationId = null;
+        if (attendanceType == LodgeManagementCodes.AttendanceType.Member && !memberBelongs)
             return Results.BadRequest(new { message = "El hermano no registra una pertenencia activa al Taller de la tenida." });
+        if (attendanceType == LodgeManagementCodes.AttendanceType.Visitor)
+        {
+            var visitorMemberships = await institutionalDb.Memberships
+                .AsNoTracking()
+                .Where(x => x.MemberId == request.MemberId && x.OrganizationId != meeting.OrganizationId &&
+                            x.Organization.Type == "workshop" && x.EndDate == null &&
+                            x.Status == MembershipCodes.MembershipStatus.Active)
+                .Select(x => new { x.OrganizationId })
+                .ToListAsync(cancellationToken);
+            originOrganizationId = request.OriginOrganizationId;
+            if (originOrganizationId is null && visitorMemberships.Count == 1)
+                originOrganizationId = visitorMemberships[0].OrganizationId;
+            if (originOrganizationId is null || !visitorMemberships.Any(x => x.OrganizationId == originOrganizationId))
+                return Results.BadRequest(new { message = "El visitante debe tener un Taller de origen vigente." });
+        }
 
         var record = new LodgeAttendanceRecord
         {
             MeetingId = meeting.Id,
             MemberId = request.MemberId,
+            OriginOrganizationId = originOrganizationId,
+            AttendanceType = attendanceType,
             Status = request.Status,
             ExcuseReason = request.Status == LodgeManagementCodes.AttendanceStatus.Excused
                 ? NormalizeOptional(request.ExcuseReason)
@@ -311,7 +367,7 @@ public static class LodgeManagementEndpoints
             record.Id.ToString(),
             meeting.OrganizationId,
             AuditResults.Success,
-            new { meetingId = meeting.Id, record.Status }));
+            new { meetingId = meeting.Id, record.Status, record.AttendanceType, record.OriginOrganizationId }));
         await db.SaveChangesAsync(cancellationToken);
 
         return Results.Created($"/api/gestion-logial/tenidas/{meetingId}/asistencia/{record.Id}", new
@@ -319,6 +375,8 @@ public static class LodgeManagementEndpoints
             record.Id,
             record.MeetingId,
             record.MemberId,
+            record.OriginOrganizationId,
+            record.AttendanceType,
             record.Status,
             record.ExcuseReason,
             record.RecordedAtUtc
@@ -344,7 +402,7 @@ public static class LodgeManagementEndpoints
             .ThenByDescending(x => x.Id)
             .ToListAsync(cancellationToken);
 
-        var latest = rows.GroupBy(x => x.MemberId).Select(x => x.First()).ToList();
+        var latest = rows.GroupBy(x => new { x.MemberId, x.AttendanceType }).Select(x => x.First()).ToList();
         var memberIds = latest.Select(x => x.MemberId).ToArray();
         var names = memberIds.Length == 0
             ? new Dictionary<Guid, string>()
@@ -363,6 +421,8 @@ public static class LodgeManagementEndpoints
                 x.Id,
                 x.MemberId,
                 names.GetValueOrDefault(x.MemberId, "Hermano no disponible"),
+                x.AttendanceType,
+                x.OriginOrganizationId,
                 x.Status,
                 x.ExcuseReason,
                 x.RecordedAtUtc))
@@ -647,13 +707,17 @@ public sealed record CreateLodgeMeetingRequest(
 public sealed record LodgeAttendanceRequest(
     Guid MemberId,
     string Status,
-    string? ExcuseReason);
+    string? ExcuseReason,
+    string? AttendanceType = null,
+    Guid? OriginOrganizationId = null);
 
 public sealed record LodgeMinuteVersionRequest(string Content);
 public sealed record LodgeAnonymousBallotRequest(string BallotType, int? ProcedureNumber, string Subject, int EligibleCount, int PositiveCount, int NegativeCount, string? RecountObservation);
 
 public sealed record LodgeMemberOptionDto(Guid Id, string DisplayName);
 public sealed record LodgeMemberOptionsResponse(int Total, IReadOnlyList<LodgeMemberOptionDto> Items);
+public sealed record LodgeVisitorOptionDto(Guid Id, string DisplayName, Guid OriginOrganizationId, string OriginOrganizationName, string? OriginOrganizationNumber);
+public sealed record LodgeVisitorOptionsResponse(int Total, IReadOnlyList<LodgeVisitorOptionDto> Items);
 
 public sealed record LodgeMeetingDto(
     Guid Id,
@@ -676,6 +740,8 @@ public sealed record LodgeAttendanceCurrentDto(
     Guid RecordId,
     Guid MemberId,
     string DisplayName,
+    string AttendanceType,
+    Guid? OriginOrganizationId,
     string Status,
     string? ExcuseReason,
     DateTimeOffset RecordedAtUtc);
