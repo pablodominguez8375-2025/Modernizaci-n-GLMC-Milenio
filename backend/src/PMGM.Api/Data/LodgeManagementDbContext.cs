@@ -44,10 +44,12 @@ public sealed class LodgeManagementDbContext(DbContextOptions<LodgeManagementDbC
             entity.ToTable("lodge_attendance_records");
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Status).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.AttendanceType).HasMaxLength(40).IsRequired();
             entity.Property(x => x.ExcuseReason).HasMaxLength(1000);
             entity.Property(x => x.RecordedAtUtc).IsRequired();
             entity.HasOne(x => x.Meeting).WithMany().HasForeignKey(x => x.MeetingId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => new { x.MeetingId, x.MemberId, x.RecordedAtUtc });
+            entity.HasIndex(x => new { x.MeetingId, x.AttendanceType, x.MemberId, x.RecordedAtUtc });
         });
 
         modelBuilder.Entity<LodgeMinute>(entity =>
