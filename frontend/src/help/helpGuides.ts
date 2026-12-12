@@ -347,6 +347,33 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'restablecer acceso clave olvide no puede ingresar usuario enlace temporal',
   },
   {
+    id: 'cambiar-correo-superusuario', topic: 'Sistema', needs: 'systemAdmin',
+    title: 'Cambiar el correo de un Superusuario de soporte',
+    summary: 'El Máster corrige el correo con el que ingresa una cuenta de soporte.',
+    steps: [
+      'Entra como Máster a «Parámetros del sistema» y abre la sección de usuarios.',
+      'Busca la cuenta de Superusuario de soporte y pulsa «Cambiar correo».',
+      'Escribe el correo nuevo y el motivo (10 a 200 caracteres).',
+      'Confirma. Desde ese momento la persona ingresa con el correo nuevo y la misma clave; se cierran sus sesiones.',
+    ],
+    tip: 'El correo de un Hermano no se cambia aquí: se corrige en su ficha. Un correo que ya usa otra cuenta no se acepta.',
+    target: { view: 'system', label: 'Abrir Parámetros del sistema' },
+    keywords: 'cambiar correo superusuario soporte email duplicado cuenta ingreso máster',
+  },
+  {
+    id: 'cambiar-mi-correo-soporte', topic: 'Sistema', needs: 'supportView',
+    title: 'Cambiar mi propio correo (Superusuario de soporte)',
+    summary: 'Un Superusuario de soporte cambia el correo con el que ingresa.',
+    steps: [
+      'Abre «Privacidad y mis datos» desde el menú lateral.',
+      'En «Cambiar mi correo de acceso», escribe el correo nuevo y pulsa «Cambiar mi correo».',
+      'Se cierra tu sesión. Ingresa de nuevo con el correo nuevo y tu misma clave.',
+    ],
+    tip: 'Si el correo ya lo usa otra cuenta (por ejemplo, un Hermano), no se acepta: usa otro, como una variante con +alias. Si te equivocas de correo, pídele al Máster que lo corrija.',
+    target: { view: 'privacy', label: 'Abrir Privacidad y mis datos' },
+    keywords: 'cambiar mi correo superusuario soporte email ingreso cuenta propio',
+  },
+  {
     id: 'ver-como', topic: 'Sistema', needs: 'supportView',
     title: 'Ver el sistema como un cargo (por perfil)',
     summary: 'Para revisar lo que ve un cargo. Solo lectura, 30 minutos, no pide motivo.',

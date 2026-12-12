@@ -60,6 +60,13 @@ public interface IAccountIdentityLifecycleCommands
     Task DeleteDisabledAsync(string subject, CancellationToken ct);
 }
 
+/// <summary>El Máster corrige el correo de un Superusuario (su nombre de ingreso es ese correo).</summary>
+public interface IAccountIdentityEmailCommands
+{
+    Task ChangeSuperuserEmailAsync(string subject, string newEmail, CancellationToken ct);
+}
+public sealed record ChangeAccountEmailRequest(string? Email, string? Reason);
+
 public interface IAccountIdentityProvider
 {
     bool Configured { get; }

@@ -26,6 +26,8 @@ export const SUPPORT_CORRECTION_DURATIONS=[{minutes:30,label:'30 minutos'},{minu
 
 export interface SupportViewStartRequest { targetSubject?:string;reason?:string;profileKey?:string }
 export type AccessResetModality='email'|'temporary'
+export interface ChangeAccountEmailRequest { email:string;reason:string }
+export interface ChangeAccountEmailResult { subject:string;name:string;email:string;loginIdentifier?:string;sessionsClosed?:boolean }
 export interface AccessResetRequest { modality:AccessResetModality;reason?:string }
 export interface AccessResetResult { subject:string;name:string;modality:AccessResetModality;emailSent?:boolean;email?:string;expiresInMinutes?:number;temporaryPassword?:string;requiresPasswordChange?:boolean;shownOnce?:boolean }
 
