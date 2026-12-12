@@ -10,3 +10,4 @@ Cambiar este archivo en dev pide imagenes de actualizacion manual (qa-manual-<sh
 2026-12-11 configuracion inicial: paquete por defecto usa el Taller 00 - Soporte (#1158)
 2026-12-11 configuracion inicial: el Taller 00 del paquete reutiliza el Taller de soporte (#1160)
 2026-12-11 restablecer acceso 415: Content-Type JSON (#1163)
+2026-12-11 correo de Superusuario de soporte (#1166), Ver como /api/system/info y selector de perfiles vacio (#1167)
