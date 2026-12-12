@@ -357,9 +357,26 @@ public sealed class KeycloakAccountIdentityProvider(HttpClient http, IOptions<Ac
                 throw new AccountConflictException();
         }
         var normalized=newEmail.Trim().ToLowerInvariant();
-        // En el Superusuario el nombre de ingreso es el correo: se cambian juntos. Un correo ya usado responde 409.
-        using var update=await Send(HttpMethod.Put,$"users/{id}",new{username=normalized,email=normalized,emailVerified=false},ct);
-        Success(update);
+        // Se devuelve la representación COMPLETA con los tres campos cambiados: con el perfil de usuario declarativo de Keycloak,
+        // un PUT parcial puede rechazarse por atributos obligatorios (nombre/apellido). En el Superusuario el nombre de ingreso es el correo.
+        System.Text.Json.Nodes.JsonObject representation;
+        using(var current=await Send(HttpMethod.Get,$"users/{id}",null,ct))
+        {
+            Success(current);
+            representation=System.Text.Json.Nodes.JsonNode.Parse(await current.Content.ReadAsStringAsync(ct)) as System.Text.Json.Nodes.JsonObject ?? throw new AccountDeliveryException{Detail="keycloak_user_unreadable"};
+        }
+        representation["username"]=normalized;
+        representation["email"]=normalized;
+        representation["emailVerified"]=false;
+        using var update=await Send(HttpMethod.Put,$"users/{id}",representation,ct);
+        if(update.StatusCode==HttpStatusCode.Conflict) throw new AccountConflictException();
+        if(!update.IsSuccessStatusCode)
+        {
+            // Solo el código y el mensaje técnico de Keycloak (p. ej. error-user-attribute-required); nunca datos personales.
+            var reason="";
+            try { using var doc=JsonDocument.Parse(await update.Content.ReadAsStringAsync(ct)); reason=doc.RootElement.TryGetProperty("errorMessage",out var m)?m.GetString()??"":""; } catch(JsonException) { }
+            throw new AccountDeliveryException{Detail=$"keycloak_{(int)update.StatusCode}"+(reason.Length is > 0 and <= 80 && reason.All(c=>char.IsLetterOrDigit(c)||c is '-' or '_' or '.' or ' ')?":"+reason:"")};
+        }
         await LogoutAsync(subject,ct);
     }
     private async Task LogoutAsync(string subject,CancellationToken ct)

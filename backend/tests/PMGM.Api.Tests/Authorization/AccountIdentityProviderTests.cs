@@ -45,6 +45,38 @@ public sealed class AccountIdentityProviderTests
         await provider.RemoveAsync(prepared.Subject,TestContext.Current.CancellationToken);
         Assert.Equal("DELETE",handler.Methods.Last());
     }
+    [Fact]
+    public async Task Superuser_email_change_sends_the_full_representation_and_reports_the_technical_reason()
+    {
+        var handler=new EmailChangeHandler();
+        var provider=new KeycloakAccountIdentityProvider(new HttpClient(handler),Options.Create(new AccountIdentityOptions{
+            ServerUrl="https://identity.example.invalid",Issuer="https://identity.example.invalid/realms/pmgm",ClientSecret="synthetic-test-only"}));
+        var subject=Guid.NewGuid().ToString();
+        await provider.ChangeSuperuserEmailAsync(subject,"Nuevo@Example.Invalid",TestContext.Current.CancellationToken);
+        using var sent=JsonDocument.Parse(handler.PutBody!);
+        Assert.Equal("nuevo@example.invalid",sent.RootElement.GetProperty("username").GetString());
+        Assert.Equal("nuevo@example.invalid",sent.RootElement.GetProperty("email").GetString());
+        Assert.False(sent.RootElement.GetProperty("emailVerified").GetBoolean());
+        Assert.Equal("Soporte",sent.RootElement.GetProperty("firstName").GetString());
+        Assert.Equal("superuser",sent.RootElement.GetProperty("attributes").GetProperty("pmgm_account_kind")[0].GetString());
+        handler.PutStatus=HttpStatusCode.BadRequest;
+        var failure=await Assert.ThrowsAsync<AccountDeliveryException>(()=>provider.ChangeSuperuserEmailAsync(subject,"otro@example.invalid",TestContext.Current.CancellationToken));
+        Assert.Equal("keycloak_400:error-user-attribute-required",failure.Detail);
+    }
+    private sealed class EmailChangeHandler:HttpMessageHandler
+    {
+        public string? PutBody;public HttpStatusCode PutStatus=HttpStatusCode.NoContent;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)
+        {
+            var path=request.RequestUri!.AbsolutePath;
+            if(path.EndsWith("/protocol/openid-connect/token"))return Json("{\"access_token\":\"t\",\"expires_in\":300}");
+            if(request.Method==HttpMethod.Get&&path.Contains("/users/"))
+                return Json("{\"id\":\"x\",\"username\":\"viejo@example.invalid\",\"email\":\"viejo@example.invalid\",\"firstName\":\"Soporte\",\"lastName\":\"Ficticio\",\"attributes\":{\"pmgm_managed\":[\"active-member-accounts\"],\"pmgm_account_kind\":[\"superuser\"]}}");
+            if(request.Method==HttpMethod.Put){PutBody=await request.Content!.ReadAsStringAsync(ct);return PutStatus==HttpStatusCode.NoContent?new(HttpStatusCode.NoContent):new(PutStatus){Content=new StringContent("{\"errorMessage\":\"error-user-attribute-required\"}")};}
+            return new(HttpStatusCode.NoContent);
+        }
+        private static HttpResponseMessage Json(string body)=>new(HttpStatusCode.OK){Content=new StringContent(body,System.Text.Encoding.UTF8,"application/json")};
+    }
     // Regla del PO (22-10): el rol global Máster jamás se concede desde esta vía; el superusuario no lo recibe.
     [Fact]
     public async Task Master_role_is_never_granted_and_superuser_gets_order_scope_without_global_role()

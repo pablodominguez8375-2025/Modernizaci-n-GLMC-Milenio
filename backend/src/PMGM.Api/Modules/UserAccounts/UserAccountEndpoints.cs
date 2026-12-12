@@ -560,7 +560,7 @@ public static class UserAccountEndpoints
         return at<=1?"***"+(at>=0?email[at..]:""):email[0]+"***"+email[at..];
     }
     private static async Task<IResult> ChangeSuperuserEmail(string subject,ChangeAccountEmailRequest request,HttpContext ctx,PmgmDbContext db,
-        IInstitutionalAccessService access,IAccountIdentityProvider identity,IAuditService audit,CancellationToken ct)
+        IInstitutionalAccessService access,IAccountIdentityProvider identity,IAuditService audit,ILoggerFactory logs,CancellationToken ct)
     {
         ctx.Response.Headers.CacheControl="private, no-store";
         // Solo el Máster; un Superusuario no cambia correos (ni el suyo).
@@ -571,12 +571,12 @@ public static class UserAccountEndpoints
             return Results.BadRequest(new { message="Escriba un correo válido." });
         if(reason.Length<10 || reason.Length>200)
             return Results.BadRequest(new { message="Indique el motivo (10 a 200 caracteres)." });
-        return await ApplyEmailChange(subject,email,reason,false,ctx,db,identity,audit,ct);
+        return await ApplyEmailChange(subject,email,reason,false,ctx,db,identity,audit,logs,ct);
     }
 
     // Un Superusuario cambia su propio correo (inmediato, con su sesión vigente; la app nunca maneja claves).
     private static async Task<IResult> ChangeOwnEmail(ChangeAccountEmailRequest request,HttpContext ctx,PmgmDbContext db,
-        IInstitutionalAccessService access,IAccountIdentityProvider identity,IAuditService audit,CancellationToken ct)
+        IInstitutionalAccessService access,IAccountIdentityProvider identity,IAuditService audit,ILoggerFactory logs,CancellationToken ct)
     {
         ctx.Response.Headers.CacheControl="private, no-store";
         var own=DynamicTreasuryAccess.Subject(ctx.User)??"";
@@ -584,11 +584,11 @@ public static class UserAccountEndpoints
         var email=request.Email?.Trim()??"";
         if(!AccountPassword.ValidEmail(email) || email.Length>254)
             return Results.BadRequest(new { message="Escriba un correo válido." });
-        return await ApplyEmailChange(own,email,"Cambio de correo por el propio Superusuario",true,ctx,db,identity,audit,ct);
+        return await ApplyEmailChange(own,email,"Cambio de correo por el propio Superusuario",true,ctx,db,identity,audit,logs,ct);
     }
 
     private static async Task<IResult> ApplyEmailChange(string subject,string email,string reason,bool self,HttpContext ctx,PmgmDbContext db,
-        IAccountIdentityProvider identity,IAuditService audit,CancellationToken ct)
+        IAccountIdentityProvider identity,IAuditService audit,ILoggerFactory logs,CancellationToken ct)
     {
         var actor=DynamicTreasuryAccess.Subject(ctx.User)??"";
         async Task<IResult> Reject(int status,string message,string why)
@@ -621,7 +621,9 @@ public static class UserAccountEndpoints
         }
         catch(Exception e) when(e is AccountDeliveryException or HttpRequestException or TaskCanceledException)
         {
-            return Failure();
+            var detail=(e as AccountDeliveryException)?.Detail ?? e.GetType().Name;
+            logs.CreateLogger("PMGM.UserAccounts").LogWarning("Cambio de correo de cuenta fallido en el sistema de ingreso: {Detail}",detail);
+            return await Reject(StatusCodes.Status503ServiceUnavailable,$"No se pudo cambiar el correo en el sistema de ingreso (motivo técnico: {detail}). Avise a soporte con este texto.","identity_failure");
         }
     }
     private static async Task<IResult> ResetAccountAccess(string subject,PasswordRecoveryRequest request,HttpContext ctx,PmgmDbContext db,
