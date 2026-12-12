@@ -65,6 +65,21 @@ public static class LodgeManagementCodes
             => value is Present or Excused or Absent;
     }
 
+    public static class AttendanceType
+    {
+        public const string Member = "member";
+        public const string Visitor = "visitor";
+
+        public static bool IsValid(string value) => value is Member or Visitor;
+    }
+
+    public static class AttendanceType
+    {
+        public const string Member = "member";
+        public const string Visitor = "visitor";
+        public static bool IsValid(string value) => value is Member or Visitor;
+    }
+
     public static class MinuteStatus
     {
         public const string Draft = "draft";
