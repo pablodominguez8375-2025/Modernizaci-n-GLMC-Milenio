@@ -63,16 +63,30 @@ public sealed class AccountIdentityProviderTests
         var failure=await Assert.ThrowsAsync<AccountDeliveryException>(()=>provider.ChangeSuperuserEmailAsync(subject,"otro@example.invalid",TestContext.Current.CancellationToken));
         Assert.Equal("keycloak_400:error-user-attribute-required",failure.Detail);
     }
+    [Fact]
+    public async Task Superuser_email_change_keeps_the_login_name_when_the_realm_makes_it_read_only()
+    {
+        var handler=new EmailChangeHandler{UsernameReadOnly=true};
+        var provider=new KeycloakAccountIdentityProvider(new HttpClient(handler),Options.Create(new AccountIdentityOptions{
+            ServerUrl="https://identity.example.invalid",Issuer="https://identity.example.invalid/realms/pmgm",ClientSecret="synthetic-test-only"}));
+        await provider.ChangeSuperuserEmailAsync(Guid.NewGuid().ToString(),"nuevo@example.invalid",TestContext.Current.CancellationToken);
+        Assert.Equal(2,handler.Puts);
+        using var sent=JsonDocument.Parse(handler.PutBody!);
+        Assert.Equal("viejo@example.invalid",sent.RootElement.GetProperty("username").GetString());
+        Assert.Equal("nuevo@example.invalid",sent.RootElement.GetProperty("email").GetString());
+    }
     private sealed class EmailChangeHandler:HttpMessageHandler
     {
-        public string? PutBody;public HttpStatusCode PutStatus=HttpStatusCode.NoContent;
+        public string? PutBody;public HttpStatusCode PutStatus=HttpStatusCode.NoContent;public bool UsernameReadOnly;public int Puts;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct)
         {
             var path=request.RequestUri!.AbsolutePath;
             if(path.EndsWith("/protocol/openid-connect/token"))return Json("{\"access_token\":\"t\",\"expires_in\":300}");
             if(request.Method==HttpMethod.Get&&path.Contains("/users/"))
                 return Json("{\"id\":\"x\",\"username\":\"viejo@example.invalid\",\"email\":\"viejo@example.invalid\",\"firstName\":\"Soporte\",\"lastName\":\"Ficticio\",\"attributes\":{\"pmgm_managed\":[\"active-member-accounts\"],\"pmgm_account_kind\":[\"superuser\"]}}");
-            if(request.Method==HttpMethod.Put){PutBody=await request.Content!.ReadAsStringAsync(ct);return PutStatus==HttpStatusCode.NoContent?new(HttpStatusCode.NoContent):new(PutStatus){Content=new StringContent("{\"errorMessage\":\"error-user-attribute-required\"}")};}
+            if(request.Method==HttpMethod.Put){PutBody=await request.Content!.ReadAsStringAsync(ct);Puts++;
+                if(UsernameReadOnly&&!PutBody.Contains("\"username\":\"viejo@example.invalid\""))return new(HttpStatusCode.BadRequest){Content=new StringContent("{\"errorMessage\":\"error-user-attribute-read-only\"}")};
+                return PutStatus==HttpStatusCode.NoContent?new(HttpStatusCode.NoContent):new(PutStatus){Content=new StringContent("{\"errorMessage\":\"error-user-attribute-required\"}")};}
             return new(HttpStatusCode.NoContent);
         }
         private static HttpResponseMessage Json(string body)=>new(HttpStatusCode.OK){Content=new StringContent(body,System.Text.Encoding.UTF8,"application/json")};

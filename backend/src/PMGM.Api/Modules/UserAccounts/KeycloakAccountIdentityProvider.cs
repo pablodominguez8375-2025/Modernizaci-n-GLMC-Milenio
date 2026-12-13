@@ -365,16 +365,21 @@ public sealed class KeycloakAccountIdentityProvider(HttpClient http, IOptions<Ac
             Success(current);
             representation=System.Text.Json.Nodes.JsonNode.Parse(await current.Content.ReadAsStringAsync(ct)) as System.Text.Json.Nodes.JsonObject ?? throw new AccountDeliveryException{Detail="keycloak_user_unreadable"};
         }
-        representation["username"]=normalized;
-        representation["email"]=normalized;
-        representation["emailVerified"]=false;
-        using var update=await Send(HttpMethod.Put,$"users/{id}",representation,ct);
-        if(update.StatusCode==HttpStatusCode.Conflict) throw new AccountConflictException();
-        if(!update.IsSuccessStatusCode)
+        var originalUsername=representation["username"]?.GetValue<string>();
+        // Si el realm no permite editar el nombre de ingreso (atributo de solo lectura), se cambia solo el correo y el nombre de ingreso
+        // anterior se conserva: Keycloak permite ingresar con el correo cuando "ingreso con correo" está activo.
+        foreach(var changeUsername in new[]{true,false})
         {
+            if(changeUsername) representation["username"]=normalized; else representation["username"]=originalUsername;
+            representation["email"]=normalized;
+            representation["emailVerified"]=false;
+            using var update=await Send(HttpMethod.Put,$"users/{id}",representation,ct);
+            if(update.StatusCode==HttpStatusCode.Conflict) throw new AccountConflictException();
+            if(update.IsSuccessStatusCode) break;
             // Solo el código y el mensaje técnico de Keycloak (p. ej. error-user-attribute-required); nunca datos personales.
             var reason="";
             try { using var doc=JsonDocument.Parse(await update.Content.ReadAsStringAsync(ct)); reason=doc.RootElement.TryGetProperty("errorMessage",out var m)?m.GetString()??"":""; } catch(JsonException) { }
+            if(changeUsername && originalUsername is not null && (int)update.StatusCode==400 && reason=="error-user-attribute-read-only") continue;
             throw new AccountDeliveryException{Detail=$"keycloak_{(int)update.StatusCode}"+(reason.Length is > 0 and <= 80 && reason.All(c=>char.IsLetterOrDigit(c)||c is '-' or '_' or '.' or ' ')?":"+reason:"")};
         }
         await LogoutAsync(subject,ct);
