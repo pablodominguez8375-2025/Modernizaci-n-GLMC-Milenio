@@ -578,3 +578,81 @@ export class LodgeApiClient {
       instruction.status = 'held'
       return { ...instruction }
     }
+    return this.request<LodgeInstruction>(`/api/gestion-logial/instrucciones/${encodeURIComponent(instructionId)}/realizar`, { method: 'POST' })
+  }
+
+  async recordInstructionAttendance(instructionId: string, items: LodgeInstructionAttendanceItem[]): Promise<{ instructionId: string; recorded: number }> {
+    if (this.useMocks) {
+      const instruction = this.mockInstructions.find(item => item.id === instructionId)
+      if (!instruction) throw new Error('La instrucción indicada no existe.')
+      if (instruction.status !== 'held') throw new Error('La asistencia sólo puede registrarse después de realizar la instrucción.')
+      this.mockInstructionAttendance.set(instructionId, items.map(item => ({ ...item })))
+      return { instructionId, recorded: items.length }
+    }
+    return this.postJson<{ instructionId: string; recorded: number }>(`/api/gestion-logial/instrucciones/${encodeURIComponent(instructionId)}/asistencia`, { items })
+  }
+
+  private requireMeeting(id: string): LodgeMeeting {
+    const meeting = this.mockMeetings.find(item => item.id === id)
+    if (!meeting) throw new Error('La tenida indicada no existe.')
+    return meeting
+  }
+
+  async listSpaceRequests(organizationId: string): Promise<SpaceRequestList> {
+    if (this.useMocks) { const items = mockSpaceRequests.list(organizationId); return { total: items.length, items } }
+    return this.request<SpaceRequestList>('/api/secretaria/solicitudes-espacio')
+  }
+  async createSpaceRequest(organizationId: string, payload: CreateSpaceRequestPayload): Promise<SpaceRequest> {
+    if (this.useMocks) return mockSpaceRequests.create(organizationId, payload)
+    return this.postJson<SpaceRequest>('/api/secretaria/solicitudes-espacio', payload)
+  }
+  async cancelSpaceRequest(id: string): Promise<SpaceRequest> {
+    if (this.useMocks) return mockSpaceRequests.decide(id, 'cancelled', null)
+    return this.postJson<SpaceRequest>(`/api/secretaria/solicitudes-espacio/${encodeURIComponent(id)}/cancelar`, {})
+  }
+  async getSpaceOptions(fromUtc: string, toUtc: string): Promise<SpaceOption[]> {
+    if (this.useMocks) return mockSpaceOptions.map(x => ({ ...x }))
+    const query = new URLSearchParams({ fromUtc, toUtc })
+    return (await this.request<{ items: SpaceOption[] }>(`/api/secretaria/espacios/disponibilidad?${query}`)).items
+  }
+
+  private postJson<T>(path: string, payload: unknown): Promise<T> {
+    return this.request<T>(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+  }
+
+  private putJson<T>(path:string,payload:unknown):Promise<T>{ return this.request<T>(path,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}) }
+
+  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const headers = new Headers(init.headers); headers.set('Accept', 'application/json')
+    const token = await this.getAccessToken?.()
+    if (!token) throw new Error('Debe ingresar para operar Gestión Logial.')
+    headers.set('Authorization', `Bearer ${token}`)
+    const response = await fetch(`${this.baseUrl}${path}`, { ...init, credentials: 'omit', redirect: 'error', cache: 'no-store', headers })
+    if (!response.ok) {
+      if (response.status === 401) await this.onUnauthorized?.()
+      let message = ''
+      try { const body = await response.clone().json() as { message?: string }; message = typeof body.message === 'string' ? body.message : '' } catch { /* sin cuerpo JSON */ }
+      if (response.status === 403) message = 'Su cuenta no tiene permiso para operar la Gestión Logial de este Taller.'
+      throw new LodgeApiHttpError(response.status, message || `La API respondió ${response.status} ${response.statusText}.`)
+    }
+    return response.json() as Promise<T>
+  }
+}
+
+export function createDefaultLodgeApiClient(getAccessToken?: LodgeAccessTokenProvider, onUnauthorized?: () => Promise<void>): LodgeApiClient {
+  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
+  const useMocks = import.meta.env.VITE_USE_MOCKS === 'true'
+  const url = new URL(baseUrl || '/', window.location.origin)
+  if (url.origin !== window.location.origin || url.username || url.password || url.search || url.hash) throw new Error('Gestión Logial debe usar el mismo origen mediante el proxy institucional.')
+  return new LodgeApiClient({ baseUrl, useMocks, getAccessToken, onUnauthorized })
+}
+
+function procedureLabel(value: 1 | 2 | 3 | null) { return value === 1 ? 'Primer trámite · ' : value === 2 ? 'Segundo trámite · ' : value === 3 ? 'Tercer trámite · ' : '' }
+
+/** Igual que el servidor: 12345678-5 → 12.345.***-5 (el RUT completo no vuelve del servidor, #609). */
+function maskRutForDisplay(rut: string): string {
+  const clean = rut.replace(/[^0-9kK]/g, '').toUpperCase()
+  if (clean.length < 2) return '***'
+  const visible = clean.slice(0, -1).slice(0, Math.max(0, clean.length - 1 - 3))
+  return `${visible.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}.***-${clean.slice(-1)}`
+}
