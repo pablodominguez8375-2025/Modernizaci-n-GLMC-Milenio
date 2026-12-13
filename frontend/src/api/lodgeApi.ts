@@ -265,9 +265,6 @@ export class LodgeApiClient {
   }
 
   async getVisitorOptions(organizationId: string): Promise<LodgeVisitorOptionsResponse> {
-    if (this.useMocks) {
-      return { total: 1, items: [{ id: demoMembers[2].id, displayName: 'Visitante Demo', originOrganizationId: '1' }] }
-    }
     return this.request<LodgeVisitorOptionsResponse>(`/api/gestion-logial/talleres/${encodeURIComponent(organizationId)}/visitantes/opciones`)
   }
 
