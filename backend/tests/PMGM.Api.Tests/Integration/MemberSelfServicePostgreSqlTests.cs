@@ -432,4 +432,38 @@ public sealed class MemberSelfServicePostgreSqlTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Contains("grado", body, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public async Task Member_loaded_with_only_a_current_degree_and_no_degree_event_can_read_own_profile()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var factory = new PmgmWebApplicationFactory(connectionString);
+        using var client = factory.CreateClient();
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
+            await db.Database.MigrateAsync(cancellationToken);
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"DELETE FROM core.member_identity_links WHERE \"Issuer\" = {TestIssuer} AND \"Subject\" = {TestSubject}",
+                cancellationToken);
+            var person = new Person { FirstNames = "Hermano", LastNames = "Cargado", Rut = "QA-" + Guid.NewGuid().ToString("N")[..12] };
+            // Como deja la Carga inicial: grado en la ficha, sin evento de grado con fecha.
+            var member = new Member { Person = person, PersonId = person.Id, InstitutionalNumber = $"LOAD-{Guid.NewGuid():N}"[..24], CurrentDegree = "2" };
+            db.AddRange(person, member);
+            await db.SaveChangesAsync(cancellationToken);
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO core.member_identity_links
+                    ("Id", "MemberId", "Issuer", "Subject", "CreatedAtUtc", "CreatedBySubject", "RevokedAtUtc")
+                VALUES
+                    ({Guid.NewGuid()}, {member.Id}, {TestIssuer}, {TestSubject}, {DateTimeOffset.UtcNow}, {TestSubject}, NULL)
+                """, cancellationToken);
+        }
+
+        var response = await client.GetAsync("/api/member-self/profile", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
 }
