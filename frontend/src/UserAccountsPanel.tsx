@@ -37,9 +37,9 @@ function ResetAccessForm({api,user,onDone}:{api:PmgmApiClient;user:AccountUser;o
  </form>
 }
 function ChangeEmailForm({api,user,onDone,onChanged}:{api:PmgmApiClient;user:AccountUser;onDone:()=>void;onChanged:()=>void}){
- const [email,setEmail]=useState('');const [reason,setReason]=useState('');const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [done,setDone]=useState<string|null>(null)
- const submit=async()=>{setBusy(true);setError('');try{const r=api.useMocks?{email:email.trim().toLowerCase()}:await api.changeSuperuserAccountEmail(user.subject,{email:email.trim(),reason:reason.trim()});setDone(r.email);onChanged()}catch(e){setError(e instanceof Error?e.message:'No se pudo cambiar el correo.')}finally{setBusy(false)}}
- if(done)return <div role="status"><p><strong>Correo cambiado.</strong> {api.useMocks&&'(Demostración: no se guarda.) '}{user.name} ahora ingresa con <strong>{done}</strong> y la misma clave. Se cerraron sus sesiones activas.</p><button type="button" onClick={onDone}>Listo</button></div>
+ const [email,setEmail]=useState('');const [reason,setReason]=useState('');const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [done,setDone]=useState<string|null>(null);const [kept,setKept]=useState(false)
+ const submit=async()=>{setBusy(true);setError('');try{const r=api.useMocks?{email:email.trim().toLowerCase(),loginNameChanged:true}:await api.changeSuperuserAccountEmail(user.subject,{email:email.trim(),reason:reason.trim()});setDone(r.email);setKept(r.loginNameChanged===false);onChanged()}catch(e){setError(e instanceof Error?e.message:'No se pudo cambiar el correo.')}finally{setBusy(false)}}
+ if(done)return <div role="status"><p><strong>Correo cambiado.</strong> {api.useMocks&&'(Demostración: no se guarda.) '}{kept?<>El correo de {user.name} ahora es <strong>{done}</strong>. El sistema de ingreso no permite cambiar el nombre de ingreso, así que se conserva el anterior: puede entrar con el correo nuevo o con el anterior, con la misma clave, hasta que soporte habilite ese cambio. </>:<>{user.name} ahora ingresa con <strong>{done}</strong> y la misma clave. </>}Se cerraron sus sesiones activas.</p><button type="button" onClick={onDone}>Listo</button></div>
  return <form onSubmit={e=>{e.preventDefault();void submit()}}>
   <p>Cuenta de soporte de <strong>{user.name}</strong>. Su correo es también su nombre de ingreso, así que el cambio vale para ambos. Se cerrarán sus sesiones y la acción queda en la auditoría.</p>
   {error&&<p role="alert">{error}</p>}

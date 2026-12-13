@@ -977,7 +977,7 @@ public sealed class UserAccountWorkflowTests
     private sealed class Identity:IAccountIdentityProvider,IAccountIdentityInventory,IAccountIdentitySecurityReader,IAccountIdentityLifecycleCommands,IUniqueMasterIdentityVerifier,IAccountIdentityEmailCommands
     {
         public int EmailChanges;public string? NewEmail;public bool EmailConflict;public string? EmailFailure;
-        public Task ChangeSuperuserEmailAsync(string subject,string newEmail,CancellationToken ct){if(EmailConflict)throw new AccountConflictException();if(EmailFailure is not null)throw new AccountDeliveryException{Detail=EmailFailure};EmailChanges++;NewEmail=newEmail;Managed[subject]=Managed[subject] with{Email=newEmail};return Task.CompletedTask;}
+        public Task<bool> ChangeSuperuserEmailAsync(string subject,string newEmail,CancellationToken ct){if(EmailConflict)throw new AccountConflictException();if(EmailFailure is not null)throw new AccountDeliveryException{Detail=EmailFailure};EmailChanges++;NewEmail=newEmail;Managed[subject]=Managed[subject] with{Email=newEmail};return Task.FromResult(true);}
         public bool Available=true;public bool Configured=>Available;public string Issuer{get;}=$"https://identity.example.invalid/{Guid.NewGuid():N}";
         public string Subject{get;}=Guid.NewGuid().ToString();public bool Enabled,Removed,EnableFails;public int Prepares;public AccountIdentity? Account;
         public Task<PreparedIdentity> PrepareDisabledAsync(AccountIdentity account,string password,CancellationToken ct)

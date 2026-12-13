@@ -52,7 +52,7 @@ public sealed class AccountIdentityProviderTests
         var provider=new KeycloakAccountIdentityProvider(new HttpClient(handler),Options.Create(new AccountIdentityOptions{
             ServerUrl="https://identity.example.invalid",Issuer="https://identity.example.invalid/realms/pmgm",ClientSecret="synthetic-test-only"}));
         var subject=Guid.NewGuid().ToString();
-        await provider.ChangeSuperuserEmailAsync(subject,"Nuevo@Example.Invalid",TestContext.Current.CancellationToken);
+        Assert.True(await provider.ChangeSuperuserEmailAsync(subject,"Nuevo@Example.Invalid",TestContext.Current.CancellationToken));
         using var sent=JsonDocument.Parse(handler.PutBody!);
         Assert.Equal("nuevo@example.invalid",sent.RootElement.GetProperty("username").GetString());
         Assert.Equal("nuevo@example.invalid",sent.RootElement.GetProperty("email").GetString());
@@ -69,7 +69,7 @@ public sealed class AccountIdentityProviderTests
         var handler=new EmailChangeHandler{UsernameReadOnly=true};
         var provider=new KeycloakAccountIdentityProvider(new HttpClient(handler),Options.Create(new AccountIdentityOptions{
             ServerUrl="https://identity.example.invalid",Issuer="https://identity.example.invalid/realms/pmgm",ClientSecret="synthetic-test-only"}));
-        await provider.ChangeSuperuserEmailAsync(Guid.NewGuid().ToString(),"nuevo@example.invalid",TestContext.Current.CancellationToken);
+        Assert.False(await provider.ChangeSuperuserEmailAsync(Guid.NewGuid().ToString(),"nuevo@example.invalid",TestContext.Current.CancellationToken));
         Assert.Equal(2,handler.Puts);
         using var sent=JsonDocument.Parse(handler.PutBody!);
         Assert.Equal("viejo@example.invalid",sent.RootElement.GetProperty("username").GetString());

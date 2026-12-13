@@ -63,7 +63,8 @@ public interface IAccountIdentityLifecycleCommands
 /// <summary>El Máster corrige el correo de un Superusuario (su nombre de ingreso es ese correo).</summary>
 public interface IAccountIdentityEmailCommands
 {
-    Task ChangeSuperuserEmailAsync(string subject, string newEmail, CancellationToken ct);
+    /// <returns>true si también cambió el nombre de ingreso; false si Keycloak lo tiene de solo lectura y se conservó el anterior.</returns>
+    Task<bool> ChangeSuperuserEmailAsync(string subject, string newEmail, CancellationToken ct);
 }
 public sealed record ChangeAccountEmailRequest(string? Email, string? Reason);
 

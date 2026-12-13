@@ -609,11 +609,11 @@ public static class UserAccountEndpoints
             if(user.Kind!="superuser") return await Reject(StatusCodes.Status403Forbidden,"Solo se puede cambiar el correo de una cuenta de Superusuario. El de un Hermano se corrige en su ficha.","not_superuser");
             if(string.Equals(user.Email,email,StringComparison.OrdinalIgnoreCase))
                 return await Reject(StatusCodes.Status400BadRequest,"El correo nuevo es igual al actual.","same_email");
-            await commands.ChangeSuperuserEmailAsync(subject,email,ct);
+            var loginNameChanged=await commands.ChangeSuperuserEmailAsync(subject,email,ct);
             audit.Add(ctx,"system.users.email_changed","UserAccount",subject,null,AuditResults.Success,
                 new { accountKind="superuser",self,previous=MaskEmail(user.Email),current=MaskEmail(email),reason,sessionsClosed=true });
             await db.SaveChangesAsync(ct);
-            return Results.Ok(new { subject,name=user.Name,email=email.ToLowerInvariant(),loginIdentifier=email.ToLowerInvariant(),sessionsClosed=true });
+            return Results.Ok(new { subject,name=user.Name,email=email.ToLowerInvariant(),loginIdentifier=loginNameChanged?email.ToLowerInvariant():null,loginNameChanged,sessionsClosed=true });
         }
         catch(AccountConflictException)
         {
