@@ -24,6 +24,16 @@ it('uses only the minimized lodge member selector', async () => {
   expect(JSON.stringify(result)).not.toContain('email')
 })
 
+it('loads visitor options without exposing personal contact data', async () => {
+  const response = { total: 1, items: [{ id: 'm2', displayName: 'Hermano Visitante', originOrganizationId: 'o2', originOrganizationName: 'Taller Dos', originOrganizationNumber: 2 }] }
+  const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(response)))
+  vi.stubGlobal('fetch', fetch)
+  const result = await new LodgeApiClient({ getAccessToken: async () => 'token' }).getVisitorOptions('o1')
+  expect(result.items[0].originOrganizationName).toBe('Taller Dos')
+  expect(fetch.mock.calls[0][0]).toBe('/api/gestion-logial/talleres/o1/visitantes/opciones')
+  expect(JSON.stringify(result)).not.toContain('email')
+})
+
 it('routes attendance and minute operations through dedicated lodge endpoints', async () => {
   const responses = [
     new Response(JSON.stringify({ id: 'a1' }), { status: 201 }),
