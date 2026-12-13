@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { editableMemberFields, memberPortalDemoData } from './MemberPortalPage'
 
@@ -45,5 +46,12 @@ describe('MemberPortalPage contract', () => {
     expect(memberPortalDemoData.fullName.toLowerCase()).toContain('demostrativo')
     expect(memberPortalDemoData.memberId).toContain('DEMO')
     expect(memberPortalDemoData.personal.email).toContain('ejemplo.cl')
+  })
+})
+
+describe('MemberPortalPage sin datos de ejemplo en un servidor real', () => {
+  it('solo la demostración parte con datos personales ficticios', () => {
+    const page = readFileSync(new URL('./MemberPortalPage.tsx', import.meta.url), 'utf8')
+    expect(page).toContain("useState<EditablePersonalData>(useMocks ? { ...memberPortalDemoData.personal } : { email: '', phone: '', city: '', address: '' })")
   })
 })
