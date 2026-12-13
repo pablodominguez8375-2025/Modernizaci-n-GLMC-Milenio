@@ -466,4 +466,62 @@ public sealed class MemberSelfServicePostgreSqlTests
         var response = await client.GetAsync("/api/member-self/profile", cancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
+    [Fact]
+    public async Task Loaded_member_sees_active_status_and_edits_own_birth_date_and_profession_but_not_the_institutional_number()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var factory = new PmgmWebApplicationFactory(connectionString);
+        using var client = factory.CreateClient();
+        var number = $"LOAD-{Guid.NewGuid():N}"[..24];
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
+            await db.Database.MigrateAsync(cancellationToken);
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"DELETE FROM core.member_identity_links WHERE \"Issuer\" = {TestIssuer} AND \"Subject\" = {TestSubject}",
+                cancellationToken);
+            var organization = new Organization { Name = $"Taller Cargado {Guid.NewGuid():N}"[..40], Number = Guid.NewGuid().ToString("N")[..8], Type = "workshop" };
+            var person = new Person { FirstNames = "Hermano", LastNames = "Cargado", Rut = "QA-" + Guid.NewGuid().ToString("N")[..12] };
+            // Como deja la Carga inicial: grado en la ficha, membresía vigente, sin eventos de grado ni de estado.
+            var member = new Member { Person = person, PersonId = person.Id, InstitutionalNumber = number, CurrentDegree = "3" };
+            var membership = new Membership
+            {
+                Member = member, MemberId = member.Id, Organization = organization, OrganizationId = organization.Id,
+                MembershipType = "regular", StartDate = new DateOnly(2026, 12, 1), Status = MembershipCodes.MembershipStatus.Active
+            };
+            db.AddRange(organization, person, member, membership);
+            await db.SaveChangesAsync(cancellationToken);
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO core.member_identity_links
+                    ("Id", "MemberId", "Issuer", "Subject", "CreatedAtUtc", "CreatedBySubject", "RevokedAtUtc")
+                VALUES
+                    ({Guid.NewGuid()}, {member.Id}, {TestIssuer}, {TestSubject}, {DateTimeOffset.UtcNow}, {TestSubject}, NULL)
+                """, cancellationToken);
+        }
+
+        using (var before = JsonDocument.Parse(await client.GetStringAsync("/api/member-self/profile", cancellationToken)))
+        {
+            var status = before.RootElement.GetProperty("current").GetProperty("institutionalStatus");
+            Assert.Equal(MembershipCodes.InstitutionalStatus.Active, status.GetProperty("eventType").GetString());
+            Assert.Equal(JsonValueKind.Null, status.GetProperty("effectiveDate").ValueKind);
+            Assert.Equal(JsonValueKind.Null, before.RootElement.GetProperty("contact").GetProperty("birthDate").ValueKind);
+        }
+
+        var bad = await client.PutAsJsonAsync("/api/member-self/contact", new { birthDate = "2999-01-01" }, cancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+
+        var update = await client.PutAsJsonAsync("/api/member-self/contact",
+            new { birthDate = "1980-05-17", profession = "Ingeniero", institutionalNumber = "NO-DEBE-CAMBIAR" }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+
+        using var after = JsonDocument.Parse(await client.GetStringAsync("/api/member-self/profile", cancellationToken));
+        var contact = after.RootElement.GetProperty("contact");
+        Assert.Equal("1980-05-17", contact.GetProperty("birthDate").GetString());
+        Assert.Equal("Ingeniero", contact.GetProperty("profession").GetString());
+        Assert.Equal(number, after.RootElement.GetProperty("member").GetProperty("institutionalNumber").GetString());
+    }
 }

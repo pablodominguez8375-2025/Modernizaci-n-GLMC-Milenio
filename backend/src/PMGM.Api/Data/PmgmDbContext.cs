@@ -187,6 +187,7 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
             entity.Property(x => x.Email).HasMaxLength(320);
             entity.Property(x => x.Phone).HasMaxLength(80);
             entity.Property(x => x.Address).HasMaxLength(500);
+            entity.Property(x => x.Profession).HasMaxLength(160);
             entity.Property(x => x.CreatedAtUtc).IsRequired();
             entity.HasIndex(x => x.Rut).IsUnique();
         });

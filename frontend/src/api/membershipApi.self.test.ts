@@ -39,3 +39,15 @@ describe('member self-service API client', () => {
     expect(result.changedFields).toEqual([])
   })
 })
+
+describe('member self-service birth date and profession', () => {
+  it('lets the brother update birth date and profession in the demo session', async () => {
+    const client = new MembershipApiClient({ useMocks: true })
+    const result = await client.updateSelfContact({ email: 'a@example.test', phone: null, address: null, birthDate: '1990-01-02', profession: 'Docente' })
+    const after = await client.getSelfProfile()
+    expect(result.changedFields).toContain('birthDate')
+    expect(result.changedFields).toContain('profession')
+    expect(after.contact.birthDate).toBe('1990-01-02')
+    expect(after.contact.profession).toBe('Docente')
+  })
+})
