@@ -28,6 +28,7 @@
   "resetPasswordAllowed": true,
   "rememberMe": false,
   "loginWithEmailAllowed": true,
+  "editUsernameAllowed": true,
   "duplicateEmailsAllowed": false,
   "verifyEmail": false,
   "roles": {
