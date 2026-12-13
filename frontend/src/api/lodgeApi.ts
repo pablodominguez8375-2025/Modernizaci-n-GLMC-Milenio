@@ -11,7 +11,7 @@ export type LodgeMinuteStatus = 'draft' | 'approved' | 'superseded'
 
 export interface LodgeMemberOption { id: string; displayName: string }
 export interface LodgeMemberOptionsResponse { total: number; items: LodgeMemberOption[] }
-export interface LodgeVisitorOption extends LodgeMemberOption { originOrganizationId: string; originOrganizationName: string; originOrganizationNumber?: string | null }
+export interface LodgeVisitorOption extends LodgeMemberOption { originOrganizationId: string; originOrganizationName?: string; originOrganizationNumber?: string | null }
 export interface LodgeVisitorOptionsResponse { total: number; items: LodgeVisitorOption[] }
 export interface LodgeMeeting {
   id: string
@@ -266,7 +266,7 @@ export class LodgeApiClient {
 
   async getVisitorOptions(organizationId: string): Promise<LodgeVisitorOptionsResponse> {
     if (this.useMocks) {
-      return { total: 1, items: [{ id: demoMembers[2].id, displayName: demoMembers[2].displayName, originOrganizationId: DEMO_LODGE_1_ID, originOrganizationName: 'Taller Demostrativo Nº 1' }] }
+      return { total: 1, items: [{ id: demoMembers[2].id, displayName: demoMembers[2].displayName, originOrganizationId: DEMO_LODGE_1_ID }] }
     }
     return this.request<LodgeVisitorOptionsResponse>(`/api/gestion-logial/talleres/${encodeURIComponent(organizationId)}/visitantes/opciones`)
   }
