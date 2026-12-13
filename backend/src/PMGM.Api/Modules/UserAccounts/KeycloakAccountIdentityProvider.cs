@@ -344,7 +344,7 @@ public sealed class KeycloakAccountIdentityProvider(HttpClient http, IOptions<Ac
         Success(password);
         await LogoutAsync(subject,ct);
     }
-    public async Task ChangeSuperuserEmailAsync(string subject,string newEmail,CancellationToken ct)
+    public async Task<bool> ChangeSuperuserEmailAsync(string subject,string newEmail,CancellationToken ct)
     {
         if(!Guid.TryParse(subject,out var id)) throw new AccountConflictException();
         // Solo cuentas Superusuario gestionadas por la plataforma; nunca el Máster ni cuentas de Hermanos.
@@ -368,6 +368,7 @@ public sealed class KeycloakAccountIdentityProvider(HttpClient http, IOptions<Ac
         var originalUsername=representation["username"]?.GetValue<string>();
         // Si el realm no permite editar el nombre de ingreso (atributo de solo lectura), se cambia solo el correo y el nombre de ingreso
         // anterior se conserva: Keycloak permite ingresar con el correo cuando "ingreso con correo" está activo.
+        var loginNameChanged=true;
         foreach(var changeUsername in new[]{true,false})
         {
             if(changeUsername) representation["username"]=normalized; else representation["username"]=originalUsername;
@@ -379,10 +380,11 @@ public sealed class KeycloakAccountIdentityProvider(HttpClient http, IOptions<Ac
             // Solo el código y el mensaje técnico de Keycloak (p. ej. error-user-attribute-required); nunca datos personales.
             var reason="";
             try { using var doc=JsonDocument.Parse(await update.Content.ReadAsStringAsync(ct)); reason=doc.RootElement.TryGetProperty("errorMessage",out var m)?m.GetString()??"":""; } catch(JsonException) { }
-            if(changeUsername && originalUsername is not null && (int)update.StatusCode==400 && reason=="error-user-attribute-read-only") continue;
+            if(changeUsername && originalUsername is not null && (int)update.StatusCode==400 && reason=="error-user-attribute-read-only") { loginNameChanged=false; continue; }
             throw new AccountDeliveryException{Detail=$"keycloak_{(int)update.StatusCode}"+(reason.Length is > 0 and <= 80 && reason.All(c=>char.IsLetterOrDigit(c)||c is '-' or '_' or '.' or ' ')?":"+reason:"")};
         }
         await LogoutAsync(subject,ct);
+        return loginNameChanged;
     }
     private async Task LogoutAsync(string subject,CancellationToken ct)
     {
