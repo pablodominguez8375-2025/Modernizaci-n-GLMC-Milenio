@@ -43,6 +43,11 @@ public partial class AddVisitorAttendance : Migration
             principalTable: "organizations",
             principalColumn: "Id",
             onDelete: ReferentialAction.Restrict);
+
+        // La nueva columna pasa a formar parte de la huella de Talleres.
+        // Reinstalar la guardia evita que un Taller retirado pueda recibir
+        // asistencias de visitante mediante INSERT/UPDATE/DELETE.
+        migrationBuilder.Sql("SELECT core.install_workshop_retired_guard();");
     }
 
     protected override void Down(MigrationBuilder migrationBuilder)
