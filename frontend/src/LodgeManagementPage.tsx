@@ -166,15 +166,17 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
     if (!organizationId) { setMeetings([]); setMembers([]); setVisitorOptions([]); setSelectedMeetingId(''); return }
     let active = true
     setWorking(true); setError(null)
-    Promise.allSettled([lodgeApi.getMeetings(organizationId), lodgeApi.getMemberOptions(organizationId), lodgeApi.getVisitorOptions(organizationId), lodgeApi.getInstructions(organizationId)])
+    const visitorOptionsRequest = lodgeApi.useMocks ? Promise.resolve({ total: 0, items: [] as LodgeVisitorOption[] }) : lodgeApi.getVisitorOptions(organizationId)
+    Promise.allSettled([lodgeApi.getMeetings(organizationId), lodgeApi.getMemberOptions(organizationId), visitorOptionsRequest, lodgeApi.getInstructions(organizationId)])
       .then(([meetingResult, memberResult, visitorResult, instructionResult]) => {
         if (!active) return
         const meetingItems = meetingResult.status === 'fulfilled' ? meetingResult.value.items : []
         const memberItems = memberResult.status === 'fulfilled' ? memberResult.value.items : []
         const visitorItems = visitorResult.status === 'fulfilled' ? visitorResult.value.items : []
+        const demoVisitors: LodgeVisitorOption[] = lodgeApi.useMocks && visitorItems.length === 0 && memberItems[2] ? [{ id: memberItems[2].id, displayName: 'Visitante Demo', originOrganizationId: 'demo-origin', originOrganizationName: 'Taller de origen' }] : visitorItems
         setMeetings(meetingItems)
         setMembers(memberItems)
-        setVisitorOptions(visitorItems)
+        setVisitorOptions(demoVisitors)
         setInstructions(instructionResult.status === 'fulfilled' ? instructionResult.value.items : [])
         setMemberId(memberItems[0]?.id ?? '')
         setSelectedMeetingId(current => meetingItems.some(item => item.id === current) ? current : meetingItems[0]?.id ?? '')
@@ -468,4 +470,3 @@ function attendanceClass(value: LodgeAttendanceStatus) { return value === 'prese
 function toMessage(reason: unknown) { return reason instanceof Error ? reason.message : 'No fue posible completar la operación.' }
 function todayInChile() { const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()); const get = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? ''; return `${get('year')}-${get('month')}-${get('day')}` }
 function formatDateOnly(value: string) { return new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`)) }
-function formatChile(value: string) { return new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Santiago' }).format(new Date(value)) }
