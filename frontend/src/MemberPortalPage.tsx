@@ -136,7 +136,8 @@ export const memberPortalDemoData = {
 
 export default function MemberPortalPage({ section = 'datos', profile, useMocks, membershipApi, documentApi }: MemberPortalPageProps) {
   const [editing, setEditing] = useState(false)
-  const [personal, setPersonal] = useState<EditablePersonalData>({ ...memberPortalDemoData.personal })
+  // Solo la demostración parte con datos ficticios; en un servidor real, si la ficha no carga (p. ej. cuenta sin Hermano vinculado) no se muestran datos de ejemplo.
+  const [personal, setPersonal] = useState<EditablePersonalData>(useMocks ? { ...memberPortalDemoData.personal } : { email: '', phone: '', city: '', address: '' })
   const [selfProfile, setSelfProfile] = useState<MemberSelfProfile | null>(null)
   const [loadingSelf, setLoadingSelf] = useState(!useMocks)
   const [selfError, setSelfError] = useState<string | null>(null)
