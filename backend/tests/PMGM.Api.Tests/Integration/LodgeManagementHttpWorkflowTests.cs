@@ -327,7 +327,8 @@ public sealed class LodgeManagementHttpWorkflowTests
         Assert.Contains("lodge.meeting.created", auditActions);
         Assert.Contains("lodge.meeting.held", auditActions);
         Assert.Contains("lodge.meeting.closed", auditActions);
-        Assert.Equal(2, auditActions.Count(x => x == "lodge.attendance.recorded"));
+        // La asistencia del visitante también genera su propio evento de auditoría.
+        Assert.Equal(3, auditActions.Count(x => x == "lodge.attendance.recorded"));
         Assert.Equal(2, auditActions.Count(x => x == "lodge.minute.version_created"));
         Assert.Equal(2, auditActions.Count(x => x == "lodge.minute.approved"));
     }
