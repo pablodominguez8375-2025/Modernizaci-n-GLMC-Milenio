@@ -40,6 +40,8 @@ public sealed class LodgeManagementHttpWorkflowTests
 
         Guid organizationId;
         Guid memberId;
+        Guid visitorMemberId;
+        Guid visitorOriginOrganizationId;
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
@@ -69,10 +71,36 @@ public sealed class LodgeManagementHttpWorkflowTests
                 Status = MembershipCodes.MembershipStatus.Active
             };
 
-            db.AddRange(organization, person, member, membership);
+            var visitorOrigin = new Organization
+            {
+                Name = $"Taller Origen Visitante CI {Guid.NewGuid():N}",
+                Number = "GL-ORIGEN-CI",
+                Type = "workshop"
+            };
+            var visitorPerson = new Person { FirstNames = "Hermano", LastNames = "Visitante CI" };
+            var visitorMember = new Member
+            {
+                Person = visitorPerson,
+                PersonId = visitorPerson.Id,
+                InstitutionalNumber = $"VIS-{Guid.NewGuid():N}"
+            };
+            var visitorMembership = new Membership
+            {
+                Member = visitorMember,
+                MemberId = visitorMember.Id,
+                Organization = visitorOrigin,
+                OrganizationId = visitorOrigin.Id,
+                MembershipType = "regular",
+                StartDate = new DateOnly(2026, 1, 1),
+                Status = MembershipCodes.MembershipStatus.Active
+            };
+
+            db.AddRange(organization, person, member, membership, visitorOrigin, visitorPerson, visitorMember, visitorMembership);
             await db.SaveChangesAsync(cancellationToken);
             organizationId = organization.Id;
             memberId = member.Id;
+            visitorMemberId = visitorMember.Id;
+            visitorOriginOrganizationId = visitorOrigin.Id;
         }
 
         var memberOptions = await client.GetAsync($"/api/gestion-logial/talleres/{organizationId}/miembros/opciones", cancellationToken);
@@ -81,6 +109,14 @@ public sealed class LodgeManagementHttpWorkflowTests
         Assert.Contains("Hermana Gestión Logial", memberOptionsText);
         Assert.DoesNotContain("institutionalNumber", memberOptionsText, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("email", memberOptionsText, StringComparison.OrdinalIgnoreCase);
+
+        var visitorOptions = await client.GetAsync($"/api/gestion-logial/talleres/{organizationId}/visitantes/opciones", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, visitorOptions.StatusCode);
+        var visitorOptionsJson = await visitorOptions.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cancellationToken);
+        var visitorOption = visitorOptionsJson.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("id").GetGuid() == visitorMemberId);
+        Assert.Equal(visitorOriginOrganizationId, visitorOption.GetProperty("originOrganizationId").GetGuid());
+        Assert.DoesNotContain("email", visitorOptionsJson.ToString(), StringComparison.OrdinalIgnoreCase);
 
         // Reproduce exactly the three initial GET requests made by the QA
         // LodgeManagementPage. One failure in Promise.all surfaces as HTTP 500
@@ -152,6 +188,35 @@ public sealed class LodgeManagementHttpWorkflowTests
             cancellationToken);
         Assert.Equal(HttpStatusCode.Created, presentResponse.StatusCode);
 
+        var visitorResponse = await client.PostAsJsonAsync(
+            $"/api/gestion-logial/tenidas/{meetingId}/asistencia",
+            new
+            {
+                memberId = visitorMemberId,
+                status = LodgeManagementCodes.AttendanceStatus.Present,
+                excuseReason = (string?)null,
+                attendanceType = LodgeManagementCodes.AttendanceType.Visitor,
+                originOrganizationId = visitorOriginOrganizationId
+            },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, visitorResponse.StatusCode);
+        var visitorJson = await visitorResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cancellationToken);
+        Assert.Equal("visitor", visitorJson.GetProperty("attendanceType").GetString());
+        Assert.Equal(visitorOriginOrganizationId, visitorJson.GetProperty("originOrganizationId").GetGuid());
+
+        var invalidVisitorOrigin = await client.PostAsJsonAsync(
+            $"/api/gestion-logial/tenidas/{meetingId}/asistencia",
+            new
+            {
+                memberId = visitorMemberId,
+                status = LodgeManagementCodes.AttendanceStatus.Present,
+                excuseReason = (string?)null,
+                attendanceType = LodgeManagementCodes.AttendanceType.Visitor,
+                originOrganizationId = organizationId
+            },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidVisitorOrigin.StatusCode);
+
         var correctedResponse = await client.PostAsJsonAsync(
             $"/api/gestion-logial/tenidas/{meetingId}/asistencia",
             new { memberId, status = LodgeManagementCodes.AttendanceStatus.Excused, excuseReason = "Rectificación CI" },
@@ -161,10 +226,14 @@ public sealed class LodgeManagementHttpWorkflowTests
         var attendanceResponse = await client.GetAsync($"/api/gestion-logial/tenidas/{meetingId}/asistencia", cancellationToken);
         Assert.Equal(HttpStatusCode.OK, attendanceResponse.StatusCode);
         var attendanceJson = await attendanceResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cancellationToken);
-        Assert.Equal(1, attendanceJson.GetProperty("total").GetInt32());
+        Assert.Equal(2, attendanceJson.GetProperty("total").GetInt32());
         var attendanceItem = attendanceJson.GetProperty("items")[0];
         Assert.Equal(LodgeManagementCodes.AttendanceStatus.Excused, attendanceItem.GetProperty("status").GetString());
         Assert.Equal("Rectificación CI", attendanceItem.GetProperty("excuseReason").GetString());
+        var visitorAttendanceItem = attendanceJson.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("memberId").GetGuid() == visitorMemberId);
+        Assert.Equal("visitor", visitorAttendanceItem.GetProperty("attendanceType").GetString());
+        Assert.Equal(visitorOriginOrganizationId, visitorAttendanceItem.GetProperty("originOrganizationId").GetGuid());
 
         var minuteV1Response = await client.PostAsJsonAsync(
             $"/api/gestion-logial/tenidas/{meetingId}/actas",

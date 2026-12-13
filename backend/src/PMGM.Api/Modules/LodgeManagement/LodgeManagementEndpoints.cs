@@ -6,6 +6,7 @@ using PMGM.Api.Modules.Authorization;
 using PMGM.Api.Modules.LodgeManagement.Entities;
 using PMGM.Api.Modules.Membership;
 using PMGM.Api.Modules.SecretariatOperations;
+using PMGM.Api.Modules.SystemConfiguration;
 
 namespace PMGM.Api.Modules.LodgeManagement;
 
@@ -108,6 +109,7 @@ public static class LodgeManagementEndpoints
             .AsNoTracking()
             .Where(x => x.OrganizationId != organizationId &&
                         x.Organization.Type == "workshop" &&
+                        x.Organization.Status == WorkshopRegistryCodes.Active &&
                         x.EndDate == null &&
                         x.Status == MembershipCodes.MembershipStatus.Active &&
                         !institutionalDb.Memberships.Any(host => host.MemberId == x.MemberId &&
