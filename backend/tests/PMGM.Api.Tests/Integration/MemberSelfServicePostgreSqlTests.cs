@@ -397,4 +397,39 @@ public sealed class MemberSelfServicePostgreSqlTests
         Assert.DoesNotContain("nuevo@example.test", audit.MetadataJson ?? string.Empty, StringComparison.Ordinal);
         Assert.DoesNotContain("Domicilio actualizado", audit.MetadataJson ?? string.Empty, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Linked_member_without_a_recorded_degree_gets_a_specific_reason_instead_of_the_generic_unlinked_message()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var factory = new PmgmWebApplicationFactory(connectionString);
+        using var client = factory.CreateClient();
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
+            await db.Database.MigrateAsync(cancellationToken);
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"DELETE FROM core.member_identity_links WHERE \"Issuer\" = {TestIssuer} AND \"Subject\" = {TestSubject}",
+                cancellationToken);
+            var person = new Person { FirstNames = "Hermano", LastNames = "SinGrado", Rut = "QA-" + Guid.NewGuid().ToString("N")[..12] };
+            var member = new Member { Person = person, PersonId = person.Id, InstitutionalNumber = $"NOGR-{Guid.NewGuid():N}"[..24] };
+            db.AddRange(person, member);
+            await db.SaveChangesAsync(cancellationToken);
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO core.member_identity_links
+                    ("Id", "MemberId", "Issuer", "Subject", "CreatedAtUtc", "CreatedBySubject", "RevokedAtUtc")
+                VALUES
+                    ({Guid.NewGuid()}, {member.Id}, {TestIssuer}, {TestSubject}, {DateTimeOffset.UtcNow}, {TestSubject}, NULL)
+                """, cancellationToken);
+        }
+
+        var response = await client.GetAsync("/api/member-self/profile", cancellationToken);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Contains("grado", body, StringComparison.OrdinalIgnoreCase);
+    }
 }

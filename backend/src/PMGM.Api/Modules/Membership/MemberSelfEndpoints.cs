@@ -21,6 +21,32 @@ public static class MemberSelfEndpoints
         return endpoints;
     }
 
+    /// <summary>
+    /// Explica por qué no se pudo resolver la ficha (sin exponer datos personales): sin vínculo, vínculo con otro emisor de identidad,
+    /// o Hermano vinculado pero sin grado registrado (el contexto institucional exige un grado vigente).
+    /// </summary>
+    private static async Task<string> UnlinkedReasonAsync(System.Security.Claims.ClaimsPrincipal user, PmgmDbContext db, CancellationToken ct)
+    {
+        const string generic = "La identidad autenticada no está vinculada a un Hermano institucional activo.";
+        var subject = user.FindFirst("sub")?.Value ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrWhiteSpace(subject)) return generic;
+        try
+        {
+            var memberId = await db.Database.SqlQuery<Guid>(
+                $"SELECT \"MemberId\" AS \"Value\" FROM core.member_identity_links WHERE \"Subject\" = {subject} AND \"RevokedAtUtc\" IS NULL LIMIT 1").FirstOrDefaultAsync(ct);
+            if (memberId == Guid.Empty) return generic + " (motivo: la cuenta no tiene ficha de Hermano asociada)";
+            var hasDegree = await db.Database.SqlQuery<int>(
+                $"SELECT 1 AS \"Value\" FROM core.degree_events WHERE \"MemberId\" = {memberId} LIMIT 1").AnyAsync(ct);
+            return hasDegree
+                ? generic + " (motivo: el vínculo existe con otro emisor de identidad; avise a soporte)"
+                : "Su cuenta está vinculada, pero su ficha todavía no tiene un grado registrado. Pida a Régimen Interior que lo registre.";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return generic;
+        }
+    }
+
     private static async Task<IResult> GetSelfProfileAsync(
         HttpContext httpContext,
         PmgmDbContext db,
@@ -31,7 +57,7 @@ public static class MemberSelfEndpoints
         var context = await resolver.ResolveAsync(httpContext.User, cancellationToken);
         if (context is null)
         {
-            return Results.NotFound(new { message = "La identidad autenticada no está vinculada a un Hermano institucional activo." });
+            return Results.NotFound(new { message = await UnlinkedReasonAsync(httpContext.User, db, cancellationToken) });
         }
 
         var member = await db.Members
