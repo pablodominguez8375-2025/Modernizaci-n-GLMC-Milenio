@@ -107,8 +107,20 @@ public sealed class InstitutionalMemberContextResolver(PmgmDbContext db)
                 return degree;
             }
         }
+        await reader.CloseAsync();
 
-        return null;
+        // La Carga inicial deja el grado en la ficha del Hermano (members.CurrentDegree) sin un evento de grado con fecha.
+        // Sin este respaldo, un Hermano cargado no podría resolver su propio contexto ni ver «Mi ficha» hasta que Régimen Interior
+        // registre un evento. Si existe al menos un evento, manda el evento (arriba); este grado solo cubre la ausencia total.
+        await using var fallback = connection.CreateCommand();
+        fallback.CommandText = """
+            SELECT "CurrentDegree"
+            FROM core.members
+            WHERE "Id" = @memberId;
+            """;
+        AddParameter(fallback, "@memberId", memberId);
+        var current = await fallback.ExecuteScalarAsync(cancellationToken);
+        return current is string text && InstitutionalDegree.TryParse(text, out var currentDegree) ? currentDegree : null;
     }
 
     private static void AddParameter(DbCommand command, string name, object value)
