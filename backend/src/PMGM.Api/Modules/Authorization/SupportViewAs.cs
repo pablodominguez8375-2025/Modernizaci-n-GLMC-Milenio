@@ -50,7 +50,61 @@ public static class SupportViewAsAllowlist
         "/api/calendar", "/api/publicaciones-oficiales",
     };
     public static bool Allows(string? routePattern)
-        => !string.IsNullOrEmpty(routePattern) && Routes.Contains(routePattern.TrimEnd('/'));
+        => !string.IsNullOrEmpty(routePattern) && (Routes.Contains(routePattern.TrimEnd('/')) || AllowsMasked(routePattern));
+
+    /// <summary>
+    /// Decisión del Sponsor (14-dic-2026): «Ver como» muestra al Máster la pantalla del Hermano con sus datos de Taller, grado
+    /// y cargos, pero RUT, correo, teléfono y domicilio van enmascarados en el servidor y no hay pagos ni documentos. Solo
+    /// lectura. Se permiten estas familias de rutas; lo demás sigue denegado por omisión.
+    /// </summary>
+    private static readonly string[] MaskedPrefixes =
+    [
+        "/api/member-self", "/api/membership/me", "/api/members", "/api/gestion-logial", "/api/insinuados", "/api/candidate-publications",
+        "/api/institutional", "/api/inventario", "/api/ceremonias", "/api/admisiones", "/api/secretaria", "/api/gran-secretaria",
+        "/api/regimen-interior", "/api/reporting", "/api/notifications",
+    ];
+    private static readonly string[] BlockedMarkers =
+        ["tesoreria", "treasur", "hospitalaria", "comprobante", "pago", "payment", "aporte", "cuota", "credit", "retiros", "export", "download", "descarg", ".csv", ".pdf", ".docx", "carga-historica", "formularios"];
+
+    public static bool AllowsMasked(string? routePattern)
+        => !string.IsNullOrEmpty(routePattern)
+           && MaskedPrefixes.Any(prefix => routePattern.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+           && !BlockedMarkers.Any(marker => routePattern.Contains(marker, StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>Enmascara en el servidor los datos reservados de las respuestas JSON mientras dura «Ver como» a un Hermano real.</summary>
+public static class SupportViewAsMasking
+{
+    public const string Placeholder = "Reservado";
+    private static readonly HashSet<string> SensitiveKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "rut", "run", "rutCompleto", "fullRut", "documentNumber", "email", "correo", "emailAddress", "personalEmail", "contactEmail",
+        "phone", "telefono", "mobile", "celular", "phoneNumber", "address", "domicilio", "street", "calle", "addressLine",
+    };
+
+    private static readonly string[] SensitiveFragments = ["email", "correo", "phone", "telefono", "celular", "address", "domicilio"];
+
+    public static bool IsSensitiveKey(string key)
+        => SensitiveKeys.Contains(key) || SensitiveFragments.Any(f => key.Contains(f, StringComparison.OrdinalIgnoreCase));
+
+    public static System.Text.Json.Nodes.JsonNode? Mask(System.Text.Json.Nodes.JsonNode? node)
+    {
+        switch (node)
+        {
+            case System.Text.Json.Nodes.JsonObject obj:
+                foreach (var key in obj.Select(x => x.Key).ToList())
+                {
+                    if (IsSensitiveKey(key) && obj[key] is System.Text.Json.Nodes.JsonValue value && value.GetValueKind() == System.Text.Json.JsonValueKind.String)
+                        obj[key] = Placeholder;
+                    else Mask(obj[key]);
+                }
+                break;
+            case System.Text.Json.Nodes.JsonArray array:
+                foreach (var item in array) Mask(item);
+                break;
+        }
+        return node;
+    }
 }
 
 public sealed class SupportViewAsMiddleware(RequestDelegate next)
@@ -143,7 +197,30 @@ public sealed class SupportViewAsMiddleware(RequestDelegate next)
         await db.SaveChangesAsync(ctx.RequestAborted);
         ctx.User = BuildTargetPrincipal(ctx.User, target, operatorSubject, sid);
         ctx.Response.Headers[SupportViewAsClaims.Header] = "active";
-        await next(ctx);
+        if (profile is not null || SupportViewAsAllowlist.Allows(route) && !SupportViewAsAllowlist.AllowsMasked(route)) { await next(ctx); return; }
+
+        // Hermano real: la respuesta se enmascara antes de salir (RUT, correo, teléfono y domicilio).
+        var original = ctx.Response.Body;
+        await using var buffer = new MemoryStream();
+        ctx.Response.Body = buffer;
+        try { await next(ctx); }
+        finally { ctx.Response.Body = original; }
+        buffer.Position = 0;
+        var isJson = ctx.Response.ContentType?.Contains("json", StringComparison.OrdinalIgnoreCase) == true;
+        if (buffer.Length == 0) return;
+        if (!isJson)
+        {
+            // Nada que no sea JSON de datos sale hacia el Máster (p. ej. archivos o fotos): solo se deja pasar un error sin datos.
+            if (ctx.Response.StatusCode < 300) { ctx.Response.StatusCode = StatusCodes.Status403Forbidden; ctx.Response.ContentType = null; ctx.Response.ContentLength = 0; return; }
+            await buffer.CopyToAsync(original, ctx.RequestAborted);
+            return;
+        }
+        System.Text.Json.Nodes.JsonNode? node;
+        try { node = System.Text.Json.Nodes.JsonNode.Parse(buffer); }
+        catch (System.Text.Json.JsonException) { ctx.Response.StatusCode = StatusCodes.Status403Forbidden; ctx.Response.ContentLength = 0; return; }
+        var masked = System.Text.Encoding.UTF8.GetBytes((SupportViewAsMasking.Mask(node)?.ToJsonString()) ?? "null");
+        ctx.Response.ContentLength = masked.Length;
+        await original.WriteAsync(masked, ctx.RequestAborted);
     }
 
     internal static ClaimsPrincipal BuildTargetPrincipal(ClaimsPrincipal original, AccountClaims target, string operatorSubject, string sessionId)

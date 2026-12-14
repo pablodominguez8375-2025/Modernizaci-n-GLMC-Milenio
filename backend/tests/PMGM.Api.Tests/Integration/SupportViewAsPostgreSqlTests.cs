@@ -90,6 +90,13 @@ public sealed class SupportViewAsPostgreSqlTests
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
         Assert.Contains("SUPPORT_VIEW_RESOURCE_DENIED", await denied.Content.ReadAsStringAsync(ct));
 
+        // Pantallas del Hermano: permitidas (con RUT/contacto enmascarados); pagos y tesorería siguen bloqueados.
+        var directory = await Get(client, "/api/members", second, ct);
+        Assert.DoesNotContain("SUPPORT_VIEW_RESOURCE_DENIED", await directory.Content.ReadAsStringAsync(ct));
+        var payments = await Get(client, "/api/gestion-logial/tesoreria/resumen", second, ct);
+        Assert.Equal(HttpStatusCode.Forbidden, payments.StatusCode);
+        Assert.Contains("SUPPORT_VIEW_RESOURCE_DENIED", await payments.Content.ReadAsStringAsync(ct));
+
         // Sesión de otro operador: bloqueada.
         using var other = factory.CreateClient();
         other.DefaultRequestHeaders.Add("X-View-Role", InstitutionalRoles.PlatformSuperAdmin);
