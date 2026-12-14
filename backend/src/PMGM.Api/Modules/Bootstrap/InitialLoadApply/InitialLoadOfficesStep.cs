@@ -37,8 +37,9 @@ public static class InitialLoadOfficesStep
             if (!organizationByWorkshopCode.TryGetValue(row.WorkshopCode, out var orgId))
                 return Result.Deny("OFFICE_WORKSHOP_UNKNOWN");
 
+            var acceptedOfficeCodes = OfficeCodeCatalog.AcceptedCodes(canonicalOfficeCode);
             var defs = await boot.OfficeDefinitions.AsNoTracking()
-                .Where(x => x.Code == canonicalOfficeCode && x.IsActive
+                .Where(x => acceptedOfficeCodes.Contains(x.Code) && x.IsActive
                     && x.OrganizationType == BootstrapCodes.WorkshopType)
                 .Take(2).ToListAsync(ct);
             if (defs.Count != 1) return Result.Deny("OFFICE_CODE_NOT_EXACT");
@@ -48,7 +49,7 @@ public static class InitialLoadOfficesStep
             if (memberId is null) return Result.Deny("OFFICE_MEMBER_MISSING");
 
             var existing = await core.OfficeAssignments.Where(x => x.MemberId == memberId
-                && x.OrganizationId == orgId && x.OfficeType == canonicalOfficeCode && x.Period == row.Period)
+                && x.OrganizationId == orgId && acceptedOfficeCodes.Contains(x.OfficeType) && x.Period == row.Period)
                 .ToListAsync(ct);
             if (existing.Count > 0)
             {

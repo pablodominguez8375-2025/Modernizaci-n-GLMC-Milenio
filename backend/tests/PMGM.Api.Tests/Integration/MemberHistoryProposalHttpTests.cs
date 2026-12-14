@@ -74,7 +74,7 @@ public sealed class MemberHistoryProposalHttpTests
         {
             var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
             var office = await db.OfficeAssignments.SingleAsync(x => x.MemberId == memberId, ct);
-            Assert.Equal("orator", office.OfficeType); Assert.Equal("2019", office.Period); Assert.Equal("Acta N° 12 del Taller", office.EvidenceReference);
+            Assert.Equal("orador", office.OfficeType); Assert.Equal("2019", office.Period); Assert.Equal("Acta N° 12 del Taller", office.EvidenceReference);
             officeId = office.Id;
             var initiation = await db.DegreeEvents.SingleAsync(x => x.MemberId == memberId && x.EventType == MembershipCodes.DegreeEvent.Initiation, ct);
             Assert.Equal(new DateOnly(2008, 3, 10), initiation.EffectiveDate);
