@@ -209,6 +209,9 @@ public static class MemberWorkPaperEndpoints
         var values = await db.DegreeEvents.AsNoTracking().Where(x => x.MemberId == memberId && x.EffectiveDate <= asOf)
             .OrderByDescending(x => x.EffectiveDate).ThenByDescending(x => x.RecordedAtUtc).Select(x => x.Degree).ToListAsync(cancellationToken);
         foreach (var value in values) if (InstitutionalDegree.TryParse(value, out var degree)) return degree;
+        if (values.Count == 0 && !await db.DegreeEvents.AsNoTracking().AnyAsync(x => x.MemberId == memberId, cancellationToken)
+            && (await PMGM.Api.Modules.Membership.LoadedDegreeFallback.LoadAsync(db, [memberId], cancellationToken)).TryGetValue(memberId, out var loaded)
+            && InstitutionalDegree.TryParse(loaded, out var loadedDegree)) return loadedDegree;
         return null;
     }
 

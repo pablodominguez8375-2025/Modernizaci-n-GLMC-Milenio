@@ -81,4 +81,21 @@ public sealed class MemberHistoryValidationTests
         Assert.NotNull(MemberHistoryEndpoints.Validate(Request(Office("replace", "secretary", "2019", Guid.NewGuid())), [office], []));
         Assert.NotNull(MemberHistoryEndpoints.Validate(Request(Office("add", "orator", "2019")), [office], []));
     }
+
+    [Fact]
+    public void Partial_history_cannot_lower_the_degree_loaded_by_the_initial_load()
+    {
+        var initiation = Degree("add", MembershipCodes.DegreeEvent.Initiation, new DateOnly(2010, 5, 1));
+        var wage = Degree("add", MembershipCodes.DegreeEvent.WageIncrease, new DateOnly(2011, 5, 1));
+        var exaltation = Degree("add", MembershipCodes.DegreeEvent.Exaltation, new DateOnly(2012, 5, 1));
+
+        // Cargado como Maestro: un historial que termina en Aprendiz o Compañero rebajaría el grado vigente.
+        Assert.Contains("Maestro", MemberHistoryEndpoints.Validate(Request(initiation), [], [], null, "master"));
+        Assert.NotNull(MemberHistoryEndpoints.Validate(Request(initiation, wage), [], [], null, "master"));
+        Assert.Null(MemberHistoryEndpoints.Validate(Request(initiation, wage, exaltation), [], [], null, "master"));
+        // Cargado como Aprendiz o sin grado cargado: no se exige nada más; solo cargos no se ven afectados.
+        Assert.Null(MemberHistoryEndpoints.Validate(Request(initiation), [], [], null, "apprentice"));
+        Assert.Null(MemberHistoryEndpoints.Validate(Request(initiation), [], [], null, null));
+        Assert.Null(MemberHistoryEndpoints.Validate(Request(Office("add", "orator", "2019")), [], [], null, "master"));
+    }
 }

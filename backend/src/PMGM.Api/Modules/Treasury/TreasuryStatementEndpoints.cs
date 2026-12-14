@@ -100,8 +100,9 @@ public static class TreasuryStatementEndpoints
             .OrderByDescending(x => x.EffectiveFrom)
             .ToListAsync(cancellationToken);
 
+        var loadedDegrees = await PMGM.Api.Modules.Membership.LoadedDegreeFallback.LoadAsync(db, memberIds, cancellationToken);
         var missingDegreeMembers = billableMemberships
-            .Where(x => degreeEvents.All(d => d.MemberId != x.MemberId))
+            .Where(x => degreeEvents.All(d => d.MemberId != x.MemberId) && !loadedDegrees.ContainsKey(x.MemberId))
             .Select(x => x.MemberId).Distinct().ToArray();
         var multipleAdjustmentMembers = adjustments.GroupBy(x => x.MemberId)
             .Where(x => x.Count() > 1).Select(x => x.Key).ToArray();
@@ -116,7 +117,7 @@ public static class TreasuryStatementEndpoints
         foreach (var membership in billableMemberships)
         {
             var charge = monthlyCharges.FirstOrDefault(x => x.MemberId == membership.MemberId);
-            var degree = degreeEvents.First(x => x.MemberId == membership.MemberId).Degree;
+            var degree = degreeEvents.FirstOrDefault(x => x.MemberId == membership.MemberId)?.Degree ?? loadedDegrees[membership.MemberId];
             var contributionType = charge?.FeePlan.FeeType ?? TreasuryCodes.LodgeFeeType.Normal;
             var official = charge is null ? await GrandTreasuryTariff.ResolveAsync(db, contributionType, territory, cutoff, cancellationToken) : null;
             if (charge is null && (official is null || official.Value.Currency != statement.Currency))

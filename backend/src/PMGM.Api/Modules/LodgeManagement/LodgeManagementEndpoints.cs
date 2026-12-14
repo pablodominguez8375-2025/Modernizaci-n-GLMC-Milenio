@@ -86,6 +86,13 @@ public static class LodgeManagementEndpoints
                     group => group.Select(x => InstitutionalDegree.TryParse(x.Degree, out var parsed) ? parsed : (int?)null)
                         .FirstOrDefault(x => x is not null));
 
+            var anyEventMemberIds = await institutionalDb.DegreeEvents.AsNoTracking()
+                .Where(x => memberIds.Contains(x.MemberId)).Select(x => x.MemberId).Distinct().ToListAsync(cancellationToken);
+            var loadedDegrees = await PMGM.Api.Modules.Membership.LoadedDegreeFallback.LoadAsync(
+                institutionalDb, memberIds.Except(anyEventMemberIds), cancellationToken);
+            foreach (var loaded in loadedDegrees)
+                effectiveDegrees[loaded.Key] = InstitutionalDegree.TryParse(loaded.Value, out var loadedParsed) ? loadedParsed : (int?)null;
+
             members = members.Where(member => effectiveDegrees.TryGetValue(member.Id, out var memberDegree) &&
                 memberDegree is not null && (targetDegree == 3
                     ? memberDegree.Value >= 3

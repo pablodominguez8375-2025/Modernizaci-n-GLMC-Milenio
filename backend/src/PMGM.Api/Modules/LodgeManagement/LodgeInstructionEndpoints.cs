@@ -348,6 +348,12 @@ public static class LodgeInstructionEndpoints
                     .Select(x => InstitutionalDegree.TryParse(x.Degree, out var parsed) ? parsed : (int?)null)
                     .FirstOrDefault(x => x is not null));
 
+        var anyEventMemberIds = await institutionalDb.DegreeEvents.AsNoTracking()
+            .Where(x => memberIds.Contains(x.MemberId)).Select(x => x.MemberId).Distinct().ToListAsync(cancellationToken);
+        foreach (var loaded in await PMGM.Api.Modules.Membership.LoadedDegreeFallback.LoadAsync(
+                     institutionalDb, memberIds.Except(anyEventMemberIds), cancellationToken))
+            effectiveDegrees[loaded.Key] = InstitutionalDegree.TryParse(loaded.Value, out var loadedParsed) ? loadedParsed : (int?)null;
+
         var expectedDegree = LodgeManagementCodes.Grade.ToNumeric(instruction.Grade);
         if (expectedDegree is null)
             return Results.Conflict(new { message = "La instrucción no tiene un grado institucional válido." });

@@ -94,6 +94,10 @@ public sealed class ExecutiveReportingService(
                     .ThenByDescending(y => y.RecordedAtUtc)
                     .First().Degree);
 
+        foreach (var loaded in await PMGM.Api.Modules.Membership.LoadedDegreeFallback.LoadAsync(
+                     db, currentMemberIds.Except(latestDegreeByMember.Keys), cancellationToken))
+            latestDegreeByMember[loaded.Key] = loaded.Value;
+
         var pastOfficeholderMemberIds = currentMemberIds.Count == 0
             ? []
             : await db.OfficeAssignments

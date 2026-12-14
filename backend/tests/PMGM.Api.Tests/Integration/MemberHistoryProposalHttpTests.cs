@@ -30,7 +30,7 @@ public sealed class MemberHistoryProposalHttpTests
             var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
             await db.Database.MigrateAsync(ct);
             var organization = new Organization { Name = $"Taller Historia CI {Guid.NewGuid():N}", Number = "HIS-CI", Type = "workshop" };
-            var member = new Member { Person = new Person { FirstNames = "Hermano", LastNames = "Historia CI" }, CurrentDegree = "master" };
+            var member = new Member { Person = new Person { FirstNames = "Hermano", LastNames = "Historia CI" }, CurrentDegree = "fellowcraft" };
             db.Organizations.Add(organization);
             db.Members.Add(member);
             db.Memberships.Add(new MembershipEntity { Member = member, Organization = organization, MembershipType = "regular", Status = MembershipCodes.MembershipStatus.Active });

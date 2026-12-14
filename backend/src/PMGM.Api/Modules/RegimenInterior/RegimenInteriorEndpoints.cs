@@ -172,11 +172,14 @@ public static class RegimenInteriorEndpoints
                 .Select(x => new DegreeRow(x.MemberId, x.Degree, x.EffectiveDate, x.RecordedAtUtc))
                 .ToListAsync(cancellationToken);
 
+        var loadedDegrees = await PMGM.Api.Modules.Membership.LoadedDegreeFallback.LoadAsync(
+            db, currentMemberIds.Except(degreeRows.Select(x => x.MemberId)), cancellationToken);
         var degreeDistribution = degreeRows
             .GroupBy(x => x.MemberId)
             .Select(x => x.OrderByDescending(y => y.EffectiveDate)
                 .ThenByDescending(y => y.RecordedAtUtc)
                 .First().Degree)
+            .Concat(loadedDegrees.Values)
             .GroupBy(x => x)
             .OrderBy(x => x.Key)
             .ToDictionary(x => x.Key, x => x.Count());
