@@ -48,5 +48,7 @@ it('keeps internal views outside the initial static import graph and within the 
   const compressedBytes = [...initial].reduce((total, file) => total + gzipSync(byFile.get(file)!.code).length, 0)
   // The public entry includes the compact visitor-attendance API contract.
   // Keep the budget bounded while allowing its small static route metadata.
-  expect(compressedBytes).toBeLessThan(180_100)
+  // 14-12-2026: +300 bytes por el perfil Gran Orador y la paridad demo = sistema
+  // (demoProfiles.ts y supportViewProfiles.ts están en el grafo inicial).
+  expect(compressedBytes).toBeLessThan(180_400)
 }, 30_000)

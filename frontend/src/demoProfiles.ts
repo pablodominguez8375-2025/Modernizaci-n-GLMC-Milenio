@@ -108,7 +108,7 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
   },
   grandOrator: {
     displayName: 'Gran Orador · Demostración', accessScope: 'order',
-    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: true, canReadLodgeSecretariat: true, canManageDocuments: false, canReadLodgeCouncilSummary: true },
+    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: true, canReadLodgeSecretariat: true, canReadLodgeCouncilSummary: true },
   },
   grandSecondWarden: {
     displayName: 'Gran Segundo Vigilante · Demostración', accessScope: 'order',
