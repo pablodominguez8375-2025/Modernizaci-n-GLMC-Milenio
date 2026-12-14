@@ -166,7 +166,8 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
     if (!organizationId) { setMeetings([]); setMembers([]); setVisitorOptions([]); setSelectedMeetingId(''); return }
     let active = true
     setWorking(true); setError(null)
-    const visitorOptionsRequest = lodgeApi.useMocks ? Promise.resolve({ total: 0, items: [] as LodgeVisitorOption[] }) : lodgeApi.getVisitorOptions(organizationId)
+    // Los visitantes solo se usan para registrar asistencia: quien solo consulta no los necesita.
+    const visitorOptionsRequest = lodgeApi.useMocks || !canManageSecretariat ? Promise.resolve({ total: 0, items: [] as LodgeVisitorOption[] }) : lodgeApi.getVisitorOptions(organizationId)
     Promise.allSettled([lodgeApi.getMeetings(organizationId), lodgeApi.getMemberOptions(organizationId), visitorOptionsRequest, lodgeApi.getInstructions(organizationId)])
       .then(([meetingResult, memberResult, visitorResult, instructionResult]) => {
         if (!active) return
@@ -190,7 +191,7 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
       })
       .finally(() => { if (active) setWorking(false) })
     return () => { active = false }
-  }, [lodgeApi, organizationId])
+  }, [lodgeApi, organizationId, canManageSecretariat])
 
   useEffect(() => {
     if (!instructionGrades.includes(instructionGrade)) setInstructionGrade(instructionGrades[0] ?? 'apprentice')

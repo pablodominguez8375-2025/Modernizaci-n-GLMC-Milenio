@@ -45,7 +45,8 @@ public static class LodgeManagementEndpoints
         IInstitutionalAccessService access,
         CancellationToken cancellationToken)
     {
-        var canManageAll = access.CanManageOrganization(httpContext.User, organizationId);
+        // Lectura del cuadro del Taller: quien opera o consulta la Gestión Logial (Venerable, Orador, Vigilantes, Ex Venerable, Gran Orador).
+        var canManageAll = access.CanManageOrganization(httpContext.User, organizationId) || access.CanReadLodgeOperations(httpContext.User, organizationId);
         var hasFilter = !string.IsNullOrWhiteSpace(grade) || asOf is not null;
         var normalizedGrade = grade?.Trim().ToLowerInvariant();
         var expectedDegree = normalizedGrade is null ? null : LodgeManagementCodes.Grade.ToNumeric(normalizedGrade);
