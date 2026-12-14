@@ -29,7 +29,7 @@ public sealed class SessionProfileTests
     }
 
     [Fact]
-    public void RegimenInterior_CanReviewAndValidateButCannotAuthorizeCeremonies()
+    public void RegimenInterior_CanReviewValidateAndEditWorkshopProfilesButCannotAuthorizeCeremonies()
     {
         var principal = Principal(
             new Claim(ClaimTypes.Name, "Régimen Interior"),
@@ -41,9 +41,9 @@ public sealed class SessionProfileTests
         Assert.True(profile.Capabilities.CanEvaluateCeremonies);
         Assert.True(profile.Capabilities.CanReviewCeremonies);
         Assert.True(profile.Capabilities.CanValidateCeremonyInternalAffairs);
-        // #694: revisión/validación de Régimen Interior no equivale a
-        // permiso para editar datos de un Taller.
-        Assert.False(profile.Capabilities.CanManageAnyWorkshopProfile);
+        // 14-12-2026: el perfil aprobado en la demo (regla demo = sistema) da a Régimen
+        // Interior la edición de la ficha de cualquier Taller. Reemplaza lo dicho en #694.
+        Assert.True(profile.Capabilities.CanManageAnyWorkshopProfile);
         Assert.False(profile.Capabilities.CanAuthorizeCeremonies);
     }
 
@@ -125,7 +125,7 @@ public sealed class SessionProfileTests
     }
 
     [Fact]
-    public void GranTesoreria_DoesNotGainCeremonyReviewCapabilityFromOrderScope()
+    public void GranTesoreria_ReviewsCeremoniesButCannotEvaluateOrAuthorize()
     {
         var principal = Principal(
             new Claim(InstitutionalClaims.Scope, "order"),
@@ -134,7 +134,8 @@ public sealed class SessionProfileTests
         var profile = SessionProfileBuilder.Build(principal, new InstitutionalAccessService());
 
         Assert.True(profile.Capabilities.CanManageTreasuryRegularity);
-        Assert.False(profile.Capabilities.CanReviewCeremonies);
+        // Demo aprobada (regla demo = sistema): Gran Tesorería revisa ceremonias.
+        Assert.True(profile.Capabilities.CanReviewCeremonies);
         Assert.False(profile.Capabilities.CanEvaluateCeremonies);
         Assert.False(profile.Capabilities.CanAuthorizeCeremonies);
     }
