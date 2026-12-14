@@ -16,6 +16,8 @@ public static class InstitutionalRoles
     public const string PlatformSuperAdmin = "platform_superadmin";
     public const string GranLogiaAdmin = "grand_lodge_admin";
     public const string GranMaestria = "grand_master";
+    /// <summary>Gran Orador: consulta (sin escritura) de lo mismo que el Orador del Taller, con ámbito de toda la Orden.</summary>
+    public const string GranOrador = "grand_orator";
     public const string RegimenInterior = "internal_affairs";
     public const string GranSecretaria = "grand_secretariat";
     public const string GranTesoreria = "grand_treasury";
@@ -87,6 +89,7 @@ public interface IInstitutionalAccessService
     bool CanManageGrandArchive(ClaimsPrincipal user);
     bool CanReadInstitutionalRegularity(ClaimsPrincipal user);
     bool CanEvaluateCeremonies(ClaimsPrincipal user);
+    bool CanReviewCeremoniesAsGrandTreasury(ClaimsPrincipal user);
     bool CanReviewCeremonies(ClaimsPrincipal user, Guid organizationId);
     bool CanValidateCeremonyInternalAffairs(ClaimsPrincipal user);
     bool CanProvideGrandMasterApproval(ClaimsPrincipal user);
@@ -176,7 +179,7 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
            (HasOrganizationClaim(user, organizationId) && HasExplicitRole(user, InstitutionalRoles.TallerSecretaria));
 
     public bool CanEditAnyWorkshopProfile(ClaimsPrincipal user)
-        => (HasOrderScope(user) && HasExplicitRole(user, InstitutionalRoles.GranSecretaria)) ||
+        => (HasOrderScope(user) && HasExplicitRole(user, InstitutionalRoles.GranSecretaria, InstitutionalRoles.RegimenInterior)) ||
            (HasExplicitRole(user, InstitutionalRoles.TallerSecretaria) && user.Claims.Any(x =>
                x.Type == InstitutionalClaims.Organization && Guid.TryParse(x.Value, out _)));
 
@@ -201,11 +204,13 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
 
     public bool CanViewLodgeManagement(ClaimsPrincipal user)
         => CanManageLodgeOperations(user) ||
+           (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranOrador)) ||
            (HasRole(user, LodgeOfficerRoles) &&
             user.Claims.Any(x => x.Type == InstitutionalClaims.Organization && Guid.TryParse(x.Value, out _)));
 
     public bool CanReadLodgeOperations(ClaimsPrincipal user, Guid organizationId)
         => CanManageOrganization(user, organizationId) ||
+           (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranOrador)) ||
            (HasOrganizationClaim(user, organizationId) && HasRole(user, LodgeOfficerRoles));
 
     public bool CanManageLodgeSecretariat(ClaimsPrincipal user, Guid organizationId)
@@ -213,7 +218,7 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
            (HasOrganizationClaim(user, organizationId) && HasRole(user, InstitutionalRoles.TallerSecretaria));
 
     public bool CanReadLodgeSecretariat(ClaimsPrincipal user, Guid organizationId)
-        => (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.RegimenInterior)) ||
+        => (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.RegimenInterior, InstitutionalRoles.GranOrador)) ||
            (HasOrganizationClaim(user, organizationId) &&
             HasRole(user, InstitutionalRoles.TallerSecretaria, InstitutionalRoles.TallerVenerable, InstitutionalRoles.TallerOrador));
 
@@ -297,7 +302,8 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
             InstitutionalRoles.TallerHospitalaria);
 
     public bool CanReadLodgeCouncilSummary(ClaimsPrincipal user, Guid organizationId)
-        => CanParticipateInLodgeCouncil(user, organizationId);
+        => CanParticipateInLodgeCouncil(user, organizationId) ||
+           (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranOrador));
 
     public bool CanManageLodgeCouncilSummaryAccess(ClaimsPrincipal user, Guid organizationId)
         => !HasPlatformMasterClaim(user) &&
@@ -351,7 +357,7 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
 
     public bool CanReviewCeremonies(ClaimsPrincipal user, Guid organizationId)
     {
-        if (CanEvaluateCeremonies(user))
+        if (CanEvaluateCeremonies(user) || CanReviewCeremoniesAsGrandTreasury(user))
         {
             return true;
         }
@@ -368,9 +374,14 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
         => HasOrderScope(user) &&
            HasRole(user, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.GranMaestria);
 
+    /// <summary>Demo aprobada: Gran Tesorería y Gran Hospitalaria revisan las ceremonias (regularidad de los Hermanos).</summary>
+    public bool CanReviewCeremoniesAsGrandTreasury(ClaimsPrincipal user)
+        => HasOrderScope(user) &&
+           HasRole(user, InstitutionalRoles.GranTesoreria, InstitutionalRoles.GranHospitalaria);
+
     public bool CanAuthorizeCeremonies(ClaimsPrincipal user)
         => HasOrderScope(user) &&
-           HasRole(user, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.GranSecretaria);
+           HasRole(user, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.GranSecretaria, InstitutionalRoles.GranMaestria);
 
     public bool CanManageCandidatePublications(ClaimsPrincipal user, Guid organizationId)
         => HasOrderScope(user) &&

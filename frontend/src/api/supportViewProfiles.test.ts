@@ -22,7 +22,7 @@ describe('«Ver como un perfil»',()=>{
    expect(DEMO_PROFILE_FOR[key]).toBe(demoKey)
    expect(getDemoProfile(demoKey)).toBeTruthy()
   }
-  expect(SUPPORT_VIEW_PROFILES).toHaveLength(21)
+  expect(SUPPORT_VIEW_PROFILES).toHaveLength(22)
   expect(SUPPORT_VIEW_PROFILES.some(p=>p.key==='platform_superadmin')).toBe(false)
  })
  it('los perfiles de Taller se muestran ligados al Taller 00 y los de Gran Logia no',()=>{

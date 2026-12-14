@@ -23,6 +23,39 @@ public static class OfficeRoleConferral
         ["secretary"] = InstitutionalRoles.TallerSecretaria
     };
 
+    /// <summary>
+    /// Cargos de la Orden. Solo confieren si el cargo está registrado en la organización tipo Gran Logia: un cargo con
+    /// este código registrado en un Taller no concede nada (evita que un Taller se otorgue permisos de toda la Orden).
+    /// Gran Tesorero y Gran Hospitalario no confieren solos (áreas sensibles).
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> OrderRoleByOffice = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["grand_master"] = InstitutionalRoles.GranMaestria,
+        ["immediate_past_grand_master"] = InstitutionalRoles.InmediatoExGranMaestro,
+        ["grand_first_warden"] = InstitutionalRoles.GranPrimerVigilante,
+        ["grand_second_warden"] = InstitutionalRoles.GranSegundoVigilante,
+        ["grand_orator"] = InstitutionalRoles.GranOrador,
+        ["grand_secretary"] = InstitutionalRoles.GranSecretaria,
+        ["grand_archivist"] = InstitutionalRoles.GrandArchivist,
+        ["internal_affairs"] = InstitutionalRoles.RegimenInterior,
+        ["instruction_department_head"] = InstitutionalRoles.JefaturaDepartamentoDocencia
+    };
+
+    private const string WorkshopOrganizationType = "workshop";
+    private const string GrandLodgeOrganizationType = "grand_lodge";
+
+    /// <summary>Rol que confiere un cargo según el tipo de organización donde está registrado (null si no confiere).</summary>
+    public static string? RoleFor(string officeType, string organizationType)
+    {
+        if (string.Equals(organizationType, WorkshopOrganizationType, StringComparison.Ordinal))
+            return RoleByOffice.GetValueOrDefault(officeType);
+        if (string.Equals(organizationType, GrandLodgeOrganizationType, StringComparison.Ordinal))
+            return OrderRoleByOffice.GetValueOrDefault(officeType);
+        return null;
+    }
+
+    public static bool IsOrderRole(string role) => OrderRoleByOffice.Values.Contains(role);
+
     public static bool IsCurrent(DateOnly? start, DateOnly? end, DateOnly today)
         => (start is null || start <= today) && (end is null || end >= today);
 
@@ -35,15 +68,15 @@ public static class OfficeRoleConferral
         if (access.IsPlatformSuperAdmin(user)) return;
         var db = context.RequestServices.GetRequiredService<PmgmDbContext>();
         var ct = context.RequestAborted;
-        List<(string OfficeType, Guid OrganizationId, DateOnly? Start, DateOnly? End)> offices;
+        List<(string OfficeType, Guid OrganizationId, string OrganizationType, DateOnly? Start, DateOnly? End)> offices;
         try
         {
             var memberId = await db.Database.SqlQuery<Guid>(
                 $"SELECT \"MemberId\" AS \"Value\" FROM core.member_identity_links WHERE \"Subject\" = {subject} AND \"RevokedAtUtc\" IS NULL LIMIT 1").FirstOrDefaultAsync(ct);
             if (memberId == Guid.Empty) return;
             var rows = await db.OfficeAssignments.AsNoTracking().Where(x => x.MemberId == memberId)
-                .Select(x => new { x.OfficeType, x.OrganizationId, x.StartDate, x.EndDate }).ToListAsync(ct);
-            offices = rows.Select(x => (x.OfficeType, x.OrganizationId, x.StartDate, x.EndDate)).ToList();
+                .Select(x => new { x.OfficeType, x.OrganizationId, OrganizationType = x.Organization.Type, x.StartDate, x.EndDate }).ToListAsync(ct);
+            offices = rows.Select(x => (x.OfficeType, x.OrganizationId, x.OrganizationType, x.StartDate, x.EndDate)).ToList();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -53,9 +86,17 @@ public static class OfficeRoleConferral
         var claims = new List<Claim>();
         foreach (var o in offices)
         {
-            if (!RoleByOffice.TryGetValue(o.OfficeType, out var role) || !IsCurrent(o.Start, o.End, today)) continue;
+            var role = RoleFor(o.OfficeType, o.OrganizationType);
+            if (role is null || !IsCurrent(o.Start, o.End, today)) continue;
             if (!user.HasClaim(InstitutionalClaims.Role, role) && !claims.Any(c => c.Type == InstitutionalClaims.Role && c.Value == role))
                 claims.Add(new Claim(InstitutionalClaims.Role, role));
+            if (IsOrderRole(role))
+            {
+                // Cargo de la Orden: ámbito de toda la Orden, sin Taller propio.
+                if (!access.HasOrderScope(user) && !claims.Any(c => c.Type == InstitutionalClaims.Scope))
+                    claims.Add(new Claim(InstitutionalClaims.Scope, "order"));
+                continue;
+            }
             var org = o.OrganizationId.ToString();
             if (!user.HasClaim(InstitutionalClaims.Organization, org) && !claims.Any(c => c.Type == InstitutionalClaims.Organization && c.Value == org))
                 claims.Add(new Claim(InstitutionalClaims.Organization, org));
