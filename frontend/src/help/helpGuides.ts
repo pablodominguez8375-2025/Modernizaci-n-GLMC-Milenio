@@ -451,7 +451,7 @@ export const helpGuides: HelpGuide[] = [
       'En «Usuarios configurados» busca al Hermano. El botón solo aparece en cuentas de Hermanos.',
       'Pulsa «Ver como» en su fila.',
       'Escribe el motivo (de 10 a 500 caracteres), por ejemplo «El Hermano no ve su Taller en el menú», y pulsa «Ver como este Hermano».',
-      'Verás la plataforma como la ve él, solo para mirar: no verás su RUT, contacto ni pagos, y no conocerás su clave. Para terminar usa «Salir de “Ver como”».',
+      'Verás la plataforma como la ve él, solo para mirar y guiarlo, con los montos de Tesorería y Hospitalaria visibles: su RUT, correo, teléfono y domicilio aparecen como «Reservado», no puedes modificar nada y no conocerás su clave. Para terminar usa «Salir de “Ver como”».',
     ],
     tip: 'Dura 30 minutos como máximo. El Hermano lo ve después en «Privacidad y mis datos», en la tarjeta «Acceso de soporte».',
     target: { view: 'system', label: 'Abrir Parámetros del sistema' },
