@@ -438,6 +438,9 @@ function attendanceStatusClass(value: string) {
 
 function formatResponsibleOffice(value: string) {
   const labels: Record<string, string> = {
+    segundo_vigilante: 'Segundo Vigilante',
+    primer_vigilante: 'Primer Vigilante',
+    inmediato_ex_venerable_maestro: 'Inmediato Ex Venerable Maestro',
     second_warden: 'Segundo Vigilante',
     first_warden: 'Primer Vigilante',
     immediate_past_master: 'Inmediato Ex Venerable Maestro',

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using PMGM.Api.Data;
+using PMGM.Api.Modules.Bootstrap;
 
 namespace PMGM.Api.Modules.Authorization;
 
@@ -14,6 +15,12 @@ public static class OfficeRoleConferral
 {
     public static readonly IReadOnlyDictionary<string, string> RoleByOffice = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["venerable_maestro"] = InstitutionalRoles.TallerVenerable,
+        ["inmediato_ex_venerable_maestro"] = InstitutionalRoles.TallerInmediatoExVenerable,
+        ["primer_vigilante"] = InstitutionalRoles.TallerPrimerVigilante,
+        ["segundo_vigilante"] = InstitutionalRoles.TallerSegundoVigilante,
+        ["orador"] = InstitutionalRoles.TallerOrador,
+        ["secretario"] = InstitutionalRoles.TallerSecretaria,
         ["worshipful_master"] = InstitutionalRoles.TallerVenerable,
         ["venerable_master"] = InstitutionalRoles.TallerVenerable,
         ["immediate_past_master"] = InstitutionalRoles.TallerInmediatoExVenerable,
@@ -30,15 +37,15 @@ public static class OfficeRoleConferral
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string> OrderRoleByOffice = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["grand_master"] = InstitutionalRoles.GranMaestria,
-        ["immediate_past_grand_master"] = InstitutionalRoles.InmediatoExGranMaestro,
-        ["grand_first_warden"] = InstitutionalRoles.GranPrimerVigilante,
-        ["grand_second_warden"] = InstitutionalRoles.GranSegundoVigilante,
-        ["grand_orator"] = InstitutionalRoles.GranOrador,
-        ["grand_secretary"] = InstitutionalRoles.GranSecretaria,
-        ["grand_archivist"] = InstitutionalRoles.GrandArchivist,
-        ["internal_affairs"] = InstitutionalRoles.RegimenInterior,
-        ["instruction_department_head"] = InstitutionalRoles.JefaturaDepartamentoDocencia
+        ["gran_maestro"] = InstitutionalRoles.GranMaestria,
+        ["inmediato_ex_gran_maestro"] = InstitutionalRoles.InmediatoExGranMaestro,
+        ["gran_primer_vigilante"] = InstitutionalRoles.GranPrimerVigilante,
+        ["gran_segundo_vigilante"] = InstitutionalRoles.GranSegundoVigilante,
+        ["gran_orador"] = InstitutionalRoles.GranOrador,
+        ["gran_secretario"] = InstitutionalRoles.GranSecretaria,
+        ["gran_archivero"] = InstitutionalRoles.GrandArchivist,
+        ["regimen_interior"] = InstitutionalRoles.RegimenInterior,
+        ["jefatura_departamento_docencia"] = InstitutionalRoles.JefaturaDepartamentoDocencia,
     };
 
     private const string WorkshopOrganizationType = "workshop";
@@ -47,6 +54,7 @@ public static class OfficeRoleConferral
     /// <summary>Rol que confiere un cargo según el tipo de organización donde está registrado (null si no confiere).</summary>
     public static string? RoleFor(string officeType, string organizationType)
     {
+        officeType = OfficeCodeCatalog.Canonicalize(officeType);
         if (string.Equals(organizationType, WorkshopOrganizationType, StringComparison.Ordinal))
             return RoleByOffice.GetValueOrDefault(officeType);
         if (string.Equals(organizationType, GrandLodgeOrganizationType, StringComparison.Ordinal))

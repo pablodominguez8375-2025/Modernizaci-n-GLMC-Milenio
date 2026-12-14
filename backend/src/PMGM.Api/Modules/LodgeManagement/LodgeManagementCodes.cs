@@ -113,9 +113,9 @@ public static class LodgeManagementCodes
 
     public static class InstructionOffice
     {
-        public const string SecondWarden = "second_warden";
-        public const string FirstWarden = "first_warden";
-        public const string ImmediatePastMaster = "immediate_past_master";
+        public const string SecondWarden = "segundo_vigilante";
+        public const string FirstWarden = "primer_vigilante";
+        public const string ImmediatePastMaster = "inmediato_ex_venerable_maestro";
 
         public static string? ForGrade(string grade)
             => grade switch

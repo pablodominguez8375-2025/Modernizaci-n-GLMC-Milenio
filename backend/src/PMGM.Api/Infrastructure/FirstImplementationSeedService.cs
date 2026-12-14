@@ -105,7 +105,7 @@ public sealed class FirstImplementationSeedService(
 
         coreDb.OfficeAssignments.Add(new OfficeAssignment
         {
-            Member = m1, Organization = lodge23, OfficeType = "secretary", Period = "2026",
+            Member = m1, Organization = lodge23, OfficeType = "secretario", Period = "2026",
             StartDate = new DateOnly(2026, 1, 1), EndDate = new DateOnly(2026, 12, 31), EvidenceReference = "ELECCION-QA-2026"
         });
 

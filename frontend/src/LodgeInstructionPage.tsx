@@ -13,6 +13,9 @@ const gradeLabels: Record<TeachingGrade, string> = {
 }
 
 const officeLabels: Record<LodgeInstruction['responsibleOffice'], string> = {
+  segundo_vigilante: 'Segundo Vigilante',
+  primer_vigilante: 'Primer Vigilante',
+  inmediato_ex_venerable_maestro: 'Inmediato Ex Venerable Maestro',
   second_warden: 'Segundo Vigilante',
   first_warden: 'Primer Vigilante',
   immediate_past_master: 'Inmediato Ex Venerable Maestro',
@@ -38,8 +41,8 @@ export default function LodgeInstructionPage({ api, lodgeApi, allowedGrades }: {
 
   const allowed = useMemo(() => new Set(allowedGrades), [allowedGrades])
   const selectedInstruction = instructions.find(item => item.id === selectedId)
-  const officeLabel = grade === 'apprentice' ? officeLabels.second_warden
-    : grade === 'fellowcraft' ? officeLabels.first_warden : officeLabels.immediate_past_master
+  const officeLabel = grade === 'apprentice' ? officeLabels.segundo_vigilante
+    : grade === 'fellowcraft' ? officeLabels.primer_vigilante : officeLabels.inmediato_ex_venerable_maestro
 
   const refreshInstructions = async (id: string) => {
     const result = await lodgeApi.getInstructions(id)

@@ -30,6 +30,7 @@ public static class InitialLoadOfficesStep
         var memberByRef = members.ToDictionary(x => x.PersonRef, StringComparer.Ordinal);
         foreach (var row in offices)
         {
+            var canonicalOfficeCode = OfficeCodeCatalog.Canonicalize(row.OfficeCode);
             if (!memberByRef.TryGetValue(row.PersonRef, out var m)) return Result.Deny("OFFICE_PERSON_UNKNOWN");
             if (!string.Equals(m.WorkshopCode, row.WorkshopCode, StringComparison.Ordinal))
                 return Result.Deny("OFFICE_MEMBER_WORKSHOP_MISMATCH");
@@ -37,7 +38,7 @@ public static class InitialLoadOfficesStep
                 return Result.Deny("OFFICE_WORKSHOP_UNKNOWN");
 
             var defs = await boot.OfficeDefinitions.AsNoTracking()
-                .Where(x => x.Code == row.OfficeCode && x.IsActive
+                .Where(x => x.Code == canonicalOfficeCode && x.IsActive
                     && x.OrganizationType == BootstrapCodes.WorkshopType)
                 .Take(2).ToListAsync(ct);
             if (defs.Count != 1) return Result.Deny("OFFICE_CODE_NOT_EXACT");
@@ -47,7 +48,7 @@ public static class InitialLoadOfficesStep
             if (memberId is null) return Result.Deny("OFFICE_MEMBER_MISSING");
 
             var existing = await core.OfficeAssignments.Where(x => x.MemberId == memberId
-                && x.OrganizationId == orgId && x.OfficeType == defs[0].Code && x.Period == row.Period)
+                && x.OrganizationId == orgId && x.OfficeType == canonicalOfficeCode && x.Period == row.Period)
                 .ToListAsync(ct);
             if (existing.Count > 0)
             {
@@ -58,7 +59,7 @@ public static class InitialLoadOfficesStep
 
             core.OfficeAssignments.Add(new OfficeAssignment
             {
-                MemberId = memberId.Value, OrganizationId = orgId, OfficeType = defs[0].Code,
+                MemberId = memberId.Value, OrganizationId = orgId, OfficeType = canonicalOfficeCode,
                 Period = row.Period, StartDate = row.StartDate, EvidenceReference = InitialLoadMembersStep.Evidence
             });
             created++;

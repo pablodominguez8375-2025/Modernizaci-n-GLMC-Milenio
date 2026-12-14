@@ -41,7 +41,7 @@ public static class OfficeCatalogPolicy
     public static string? NormalizeCode(string? code)
     {
         var value = code?.Trim().ToLowerInvariant();
-        return value is not null && CodePattern.IsMatch(value) ? value : null;
+        return value is not null && CodePattern.IsMatch(value) ? OfficeCodeCatalog.Canonicalize(value) : null;
     }
 
     /// <summary>Los cargos base (sembrados como principales) no se desactivan ni cambian de naturaleza.</summary>
@@ -73,7 +73,10 @@ public static class OfficeCatalogReader
             .Where(x => x.OrganizationType == BootstrapCodes.WorkshopType)
             .Select(x => new { x.Code, x.IsActive }).ToListAsync(ct);
         if (rows.Count == 0) return null;
-        return rows.Where(x => x.IsActive).Select(x => x.Code).ToHashSet(StringComparer.Ordinal);
+        var active = rows.Where(x => x.IsActive).Select(x => x.Code).ToHashSet(StringComparer.Ordinal);
+        foreach (var code in active.ToArray())
+            foreach (var accepted in OfficeCodeCatalog.AcceptedCodes(code)) active.Add(accepted);
+        return active;
     }
 }
 
