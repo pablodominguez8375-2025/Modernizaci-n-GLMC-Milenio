@@ -117,6 +117,19 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'ficha foto perfil datos rut cambiar quitar',
   },
   {
+    id: 'editar-mis-datos', novelty: '2026-12-13', topic: 'Mi espacio', needs: 'member',
+    title: 'Editar mis datos personales',
+    summary: 'Cada Hermano actualiza su correo, teléfono, domicilio, fecha de nacimiento y profesión.',
+    steps: [
+      'Abre «Mi ficha» y pulsa «Editar mis datos».',
+      'Corrige correo, teléfono, domicilio, fecha de nacimiento o profesión.',
+      'Pulsa «Guardar cambios». Queda registrado con auditoría.',
+    ],
+    tip: 'Número institucional, grado, Taller, estado y fechas masónicas no se editan aquí: los mantiene la Secretaría o Régimen Interior.',
+    target: { view: 'memberPortal', label: 'Abrir Mi ficha' },
+    keywords: 'editar mis datos fecha nacimiento profesión teléfono domicilio correo ficha',
+  },
+  {
     id: 'pagos', topic: 'Mi espacio', needs: 'member',
     title: 'Ver mis pagos y mi cartola',
     summary: 'Consulta tus cuotas, lo que adeudas y los comprobantes.',

@@ -76,7 +76,7 @@ export interface Regularity { status: string; asOfDate: string; scope?: string; 
 
 export interface MemberSelfProfile {
   member: { id: string; institutionalNumber: string | null; firstNames: string; lastNames: string; rut: string | null }
-  contact: { email: string | null; phone: string | null; address: string | null }
+  contact: { email: string | null; phone: string | null; address: string | null; birthDate?: string | null; profession?: string | null }
   current: {
     membership: { organizationId: string; organization: string; organizationNumber: string | null; organizationType: string; membershipType: string; startDate: string; status: string } | null
     degree: { degree: string; eventType: string; effectiveDate: string; organizationId: string; organization: string } | null
@@ -97,7 +97,7 @@ export interface MemberTreasuryCurrencyBalance { currency:'CLP'|'USD'; totalChar
 export interface MemberTreasuryCredit { id: string; currency: 'CLP' | 'USD'; receiptNumber: string; paymentDate: string; amount: number; reference: string | null }
 export interface MemberTreasuryAccount { currency?:'CLP'|'USD'|null; currencies?:MemberTreasuryCurrencyBalance[]; totalCharged?: number|null; totalPaid?: number|null; balance?: number|null; overdueBalance?: number|null; currentPeriodBalance?: number|null; futurePeriodBalance?: number|null; futurePaidAmount?: number|null; unappliedCredits?: MemberTreasuryCredit[]; items: MemberTreasuryCharge[] }
 
-export interface UpdateMemberSelfContactRequest { email?: string | null; phone?: string | null; address?: string | null }
+export interface UpdateMemberSelfContactRequest { email?: string | null; phone?: string | null; address?: string | null; birthDate?: string | null; profession?: string | null }
 export interface UpdateMemberSelfContactResponse { status: 'updated' | 'unchanged'; changedFields: string[] }
 
 export type MembershipAccessTokenProvider = () => Promise<string | null>
@@ -129,7 +129,7 @@ export function demoAccountCandidates(){return demoMembers.filter(m=>m.membershi
 })}
 const demoSelfProfile: MemberSelfProfile = {
   member: { id: 'demo-self-member', institutionalNumber: 'DEMO-0001', firstNames: 'Hermano', lastNames: 'Demostrativo', rut: '12.345.678-5' },
-  contact: { email: 'hermano.demo@ejemplo.cl', phone: '+56 9 0000 0000', address: 'Dirección ficticia para demostración' },
+  contact: { email: 'hermano.demo@ejemplo.cl', phone: '+56 9 0000 0000', address: 'Dirección ficticia para demostración', birthDate: '1978-03-14', profession: 'Profesional · dato ficticio' },
   current: {
     membership: { organizationId: org23, organization: 'Taller Demostrativo Nº 23', organizationNumber: '23', organizationType: 'workshop', membershipType: 'regular', startDate: '2013-10-12', status: 'active' },
     degree: { degree: '3', eventType: 'exaltation', effectiveDate: '2017-05-21', organizationId: org23, organization: 'Taller Demostrativo Nº 23' },
@@ -364,7 +364,8 @@ export class MembershipApiClient {
   async updateSelfContact(request: UpdateMemberSelfContactRequest): Promise<UpdateMemberSelfContactResponse> {
     if (this.useMocks) {
       const changedFields: string[] = []
-      for (const key of ['email', 'phone', 'address'] as const) {
+      for (const key of ['email', 'phone', 'address', 'birthDate', 'profession'] as const) {
+        if ((key === 'birthDate' || key === 'profession') && request[key] === undefined) continue
         const next = request[key] ?? null
         if (this.mockSelfContact[key] !== next) {
           this.mockSelfContact[key] = next

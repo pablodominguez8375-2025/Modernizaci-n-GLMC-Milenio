@@ -39,6 +39,8 @@ type EditablePersonalData = {
   phone: string
   city: string
   address: string
+  birthDate: string
+  profession: string
 }
 
 type MemberAttendanceActivity = {
@@ -101,6 +103,8 @@ export const memberPortalDemoData = {
     phone: '+56 9 0000 0000',
     city: 'Santiago · demo',
     address: 'Dirección ficticia para demostración',
+    birthDate: '1978-03-14',
+    profession: 'Profesional · dato ficticio',
   },
   institutional: {
     lodge: 'Taller Demostrativo Nº 23',
@@ -137,7 +141,7 @@ export const memberPortalDemoData = {
 export default function MemberPortalPage({ section = 'datos', profile, useMocks, membershipApi, documentApi }: MemberPortalPageProps) {
   const [editing, setEditing] = useState(false)
   // Solo la demostración parte con datos ficticios; en un servidor real, si la ficha no carga (p. ej. cuenta sin Hermano vinculado) no se muestran datos de ejemplo.
-  const [personal, setPersonal] = useState<EditablePersonalData>(useMocks ? { ...memberPortalDemoData.personal } : { email: '', phone: '', city: '', address: '' })
+  const [personal, setPersonal] = useState<EditablePersonalData>(useMocks ? { ...memberPortalDemoData.personal } : { email: '', phone: '', city: '', address: '', birthDate: '', profession: '' })
   const [selfProfile, setSelfProfile] = useState<MemberSelfProfile | null>(null)
   const [loadingSelf, setLoadingSelf] = useState(!useMocks)
   const [selfError, setSelfError] = useState<string | null>(null)
@@ -155,7 +159,7 @@ export default function MemberPortalPage({ section = 'datos', profile, useMocks,
       membershipApi.getSelfProfile().then(result => {
         if (!active) return
         setSelfProfile(result)
-        setPersonal({ email: result.contact.email ?? '', phone: result.contact.phone ?? '', city: memberPortalDemoData.personal.city, address: result.contact.address ?? '' })
+        setPersonal({ email: result.contact.email ?? '', phone: result.contact.phone ?? '', city: memberPortalDemoData.personal.city, address: result.contact.address ?? '', birthDate: result.contact.birthDate ?? '', profession: result.contact.profession ?? '' })
       }).catch(() => undefined)
       return () => { active = false }
     }
@@ -165,7 +169,7 @@ export default function MemberPortalPage({ section = 'datos', profile, useMocks,
       .then(result => {
         if (!active) return
         setSelfProfile(result)
-        setPersonal({ email: result.contact.email ?? '', phone: result.contact.phone ?? '', city: '', address: result.contact.address ?? '' })
+        setPersonal({ email: result.contact.email ?? '', phone: result.contact.phone ?? '', city: '', address: result.contact.address ?? '', birthDate: result.contact.birthDate ?? '', profession: result.contact.profession ?? '' })
       })
       .catch((reason: unknown) => {
         if (active) setSelfError(reason instanceof Error ? reason.message : 'No fue posible cargar tu ficha institucional.')
@@ -179,8 +183,8 @@ export default function MemberPortalPage({ section = 'datos', profile, useMocks,
     setSaveMessage(null)
     setSelfError(null)
     try {
-      const result = await membershipApi.updateSelfContact({ email: personal.email || null, phone: personal.phone || null, address: personal.address || null })
-      setSelfProfile(current => current ? { ...current, contact: { email: personal.email || null, phone: personal.phone || null, address: personal.address || null } } : current)
+      const result = await membershipApi.updateSelfContact({ email: personal.email || null, phone: personal.phone || null, address: personal.address || null, birthDate: personal.birthDate || null, profession: personal.profession || null })
+      setSelfProfile(current => current ? { ...current, contact: { email: personal.email || null, phone: personal.phone || null, address: personal.address || null, birthDate: personal.birthDate || null, profession: personal.profession || null } } : current)
       setSaveMessage(result.status === 'updated' ? 'Tus datos personales fueron actualizados y la modificación quedó auditada.' : 'No había cambios pendientes en tus datos personales.')
       setEditing(false)
     } catch (reason: unknown) {
@@ -259,7 +263,7 @@ export default function MemberPortalPage({ section = 'datos', profile, useMocks,
         <h1>{section === 'datos' ? 'Mi ficha' : SECTION_TITLES[section]}</h1>
         <p>{SECTION_SUBTITLES[section]}</p>
       </div>
-        {section === 'datos' && <ActionDrawer label="Editar mis datos" title="Editar mis datos de contacto" description="Correo, teléfono y domicilio. Los datos masónicos los mantiene la Secretaría." disabled={!canEdit || loadingSelf || saving} keepOpen open={editing} onOpenChange={setEditing}>
+        {section === 'datos' && <ActionDrawer label="Editar mis datos" title="Editar mis datos de contacto" description="Correo, teléfono, domicilio, fecha de nacimiento y profesión. Los datos masónicos los mantiene la Secretaría." disabled={!canEdit || loadingSelf || saving} keepOpen open={editing} onOpenChange={setEditing}>
           <div className="member-edit-card">
       <div className="member-card-title-row"><div><p className="member-card-kicker">Autogestión</p><h2>Datos personales editables</h2><p>Los datos institucionales permanecen protegidos.</p></div><span className="member-demo-chip">{useMocks ? 'Demostración local' : 'Edición auditada'}</span></div>
       <div className="member-edit-grid">
@@ -267,8 +271,10 @@ export default function MemberPortalPage({ section = 'datos', profile, useMocks,
         <MemberInput label="Teléfono" value={personal.phone} onChange={value => setPersonal(current => ({ ...current, phone: value }))} />
         {useMocks && <MemberInput label="Ciudad" value={personal.city} onChange={value => setPersonal(current => ({ ...current, city: value }))} />}
         <MemberInput label="Domicilio" value={personal.address} onChange={value => setPersonal(current => ({ ...current, address: value }))} />
+        <MemberInput label="Fecha de nacimiento" type="date" value={personal.birthDate} onChange={value => setPersonal(current => ({ ...current, birthDate: value }))} />
+        <MemberInput label="Profesión" value={personal.profession} maxLength={160} onChange={value => setPersonal(current => ({ ...current, profession: value }))} />
       </div>
-      <div className="member-edit-actions"><button type="button" disabled={saving} onClick={() => void savePersonalData()}>{saving ? 'Guardando…' : 'Guardar cambios'}</button><small>{useMocks ? 'Los datos de QA son ficticios y permanecen sólo en la sesión demostrativa.' : 'Sólo se modifican tus datos de contacto; grado, Taller, estado y fechas masónicas no pueden editarse aquí.'}</small></div>
+      <div className="member-edit-actions"><button type="button" disabled={saving} onClick={() => void savePersonalData()}>{saving ? 'Guardando…' : 'Guardar cambios'}</button><small>{useMocks ? 'Los datos de QA son ficticios y permanecen sólo en la sesión demostrativa.' : 'Sólo se modifican tus datos personales; número institucional, grado, Taller, estado y fechas masónicas no pueden editarse aquí.'}</small></div>
           </div>
         </ActionDrawer>}
     </section>
@@ -291,10 +297,10 @@ export default function MemberPortalPage({ section = 'datos', profile, useMocks,
           <div className="member-data-grid">
             <MemberDatum label="Identificador" value={memberId} />
             <MemberDatum label="RUT (solo tú lo ves completo)" value={formatChileanRut(selfProfile?.member.rut) ?? (selfProfile?.member.rut ? "RUT registrado requiere revisión" : "Sin registrar")} />
-            <MemberDatum label="Nacimiento" value={useMocks ? memberPortalDemoData.birthDate : 'No expuesto en autoservicio'} />
+            <MemberDatum label="Nacimiento" value={personal.birthDate ? formatDateOnly(personal.birthDate) : 'Sin registrar'} />
             <MemberDatum label="Correo" value={personal.email || 'Sin registrar'} />
             <MemberDatum label="Teléfono" value={personal.phone || 'Sin registrar'} />
-            <MemberDatum label="Profesión" value={useMocks ? memberPortalDemoData.profession : 'No expuesto en autoservicio'} />
+            <MemberDatum label="Profesión" value={personal.profession || 'Sin registrar'} />
             <MemberDatum label={useMocks ? 'Ciudad' : 'Domicilio'} value={useMocks ? personal.city : (personal.address || 'Sin registrar')} />
           </div>
           {useMocks && <p className="member-rut-hint">En otros módulos tu RUT aparece protegido: <strong>{maskRut('12.345.678-5')}</strong></p>}
@@ -376,8 +382,8 @@ function MemberDatum({ label, value, success = false }: { label: string; value: 
   return <div className="member-datum"><small>{label}</small><strong className={success ? 'member-success-text' : undefined}>{value}</strong></div>
 }
 
-function MemberInput({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return <label className="member-input"><span>{label}</span><input value={value} onChange={event => onChange(event.target.value)} /></label>
+function MemberInput({ label, value, onChange, type, maxLength }: { label: string; value: string; onChange: (value: string) => void; type?: string; maxLength?: number }) {
+  return <label className="member-input"><span>{label}</span><input type={type} maxLength={maxLength} value={value} onChange={event => onChange(event.target.value)} /></label>
 }
 
 function PortalPendingData({ text }: { text: string }) {

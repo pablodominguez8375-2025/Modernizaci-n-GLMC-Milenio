@@ -164,6 +164,49 @@ public sealed class InitialLoadApplyEndpointPostgreSqlTests
     }
 
     [Fact]
+    public async Task Member_written_by_the_real_importer_resolves_as_an_institutional_member_once_linked()
+    {
+        // Guarda el recorrido completo que falló en QA: Carga inicial -> Hermano vinculado a una cuenta -> «Mi ficha».
+        // Usa lo que el importador REALMENTE escribe (sin eventos de grado), no datos armados a mano por el test.
+        if (string.IsNullOrWhiteSpace(Conn)) return;
+        var ct = TestContext.Current.CancellationToken;
+        await using var iso = await IsolatedDb.CreateAsync(Conn!, ct);
+        await PrepareAsync(iso.Connection, open: true, ct);
+        var files = Csv();
+        Assert.Equal(200, (await CallAsync(iso.Connection, Body(files, Receipt(files)), ct: ct)).Status);
+
+        await using var core = new PmgmDbContext(new DbContextOptionsBuilder<PmgmDbContext>().UseNpgsql(iso.Connection).Options);
+        var member = await core.Members.SingleAsync(ct);
+        Assert.False(await core.DegreeEvents.AnyAsync(x => x.MemberId == member.Id, ct)); // el importador no los crea
+        // Número institucional automático GLMCH-AAAA-NNNN, correlativo por año.
+        var year = DateTime.UtcNow.Year;
+        Assert.Matches(@"^GLMCH-\d{4}-\d{4}$", member.InstitutionalNumber);
+        var extraPerson = new PMGM.Api.Modules.Core.Entities.Person { FirstNames = "Otro", LastNames = "Hermano", Rut = "QA-" + Guid.NewGuid().ToString("N")[..12] };
+        var extra = new PMGM.Api.Modules.Membership.Entities.Member { Person = extraPerson, PersonId = extraPerson.Id };
+        core.AddRange(extraPerson, extra);
+        await core.SaveChangesAsync(ct);
+        await core.Entry(extra).ReloadAsync(ct);
+        var first = int.Parse(member.InstitutionalNumber![^4..]);
+        Assert.Equal(first + 1, int.Parse(extra.InstitutionalNumber![^4..]));
+        Assert.StartsWith($"GLMCH-{year}-", extra.InstitutionalNumber);
+        await core.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO core.member_identity_links
+                ("Id", "MemberId", "Issuer", "Subject", "CreatedAtUtc", "CreatedBySubject", "RevokedAtUtc")
+            VALUES ({Guid.NewGuid()}, {member.Id}, {"urn:test:issuer"}, {"loaded-brother"}, {DateTimeOffset.UtcNow}, {"test"}, NULL)
+            """, ct);
+
+        var principal = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(new[]
+        {
+            new System.Security.Claims.Claim("sub", "loaded-brother"), new System.Security.Claims.Claim("iss", "urn:test:issuer")
+        }, "test"));
+        var context = await new InstitutionalMemberContextResolver(core).ResolveAsync(principal, ct);
+
+        Assert.NotNull(context);
+        Assert.Equal(member.Id, context!.MemberId);
+        Assert.True(context.EffectiveDegree >= 1);
+    }
+
+    [Fact]
     public async Task Tampered_csv_forged_expired_or_missing_receipt_and_client_fingerprint_are_rejected_with_zero_writes()
     {
         if (string.IsNullOrWhiteSpace(Conn)) return;

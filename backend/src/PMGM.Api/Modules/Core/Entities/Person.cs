@@ -9,5 +9,8 @@ public sealed class Person
     public string? Email { get; set; }
     public string? Phone { get; set; }
     public string? Address { get; set; }
+    /// <summary>Fecha de nacimiento; la edita solo el propio Hermano desde «Mi ficha».</summary>
+    public DateOnly? BirthDate { get; set; }
+    public string? Profession { get; set; }
     public DateTimeOffset CreatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
 }

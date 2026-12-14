@@ -73,7 +73,9 @@ public static class MemberSelfEndpoints
                 x.Person.LastNames,
                 x.Person.Email,
                 x.Person.Phone,
-                x.Person.Address
+                x.Person.Address,
+                x.Person.BirthDate,
+                x.Person.Profession
             })
             .SingleOrDefaultAsync(cancellationToken);
 
@@ -334,14 +336,23 @@ public static class MemberSelfEndpoints
             {
                 member.Email,
                 member.Phone,
-                member.Address
+                member.Address,
+                member.BirthDate,
+                member.Profession
             },
             current = new
             {
                 membership = currentMembership,
                 degree = latestDegree,
                 effectiveDegree = context.EffectiveDegree,
-                institutionalStatus = latestStatus
+                // Los Hermanos de la Carga inicial no tienen evento de estado (el archivo trae el estado
+                // pero el importador no crea el evento): con una membresía vigente se muestra «Activo»
+                // sin fecha, para no inventar una. Si hay evento, manda el evento.
+                institutionalStatus = latestStatus is not null
+                    ? (object)latestStatus
+                    : currentMembership is null
+                        ? null
+                        : new { EventType = MembershipCodes.InstitutionalStatus.Active, EffectiveDate = (DateOnly?)null }
             },
             milestones = new
             {
@@ -433,7 +444,28 @@ public static class MemberSelfEndpoints
             return Results.BadRequest(new { message = "El domicilio supera el máximo permitido." });
         }
 
-        var changedFields = new List<string>(3);
+        DateOnly? birthDate = null;
+        var birthText = Normalize(request.BirthDate);
+        if (birthText is not null)
+        {
+            if (!DateOnly.TryParseExact(birthText, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var parsedBirth))
+            {
+                return Results.BadRequest(new { message = "La fecha de nacimiento no tiene un formato válido." });
+            }
+            if (parsedBirth > DateOnly.FromDateTime(DateTime.UtcNow) || parsedBirth.Year < 1900)
+            {
+                return Results.BadRequest(new { message = "La fecha de nacimiento no es posible." });
+            }
+            birthDate = parsedBirth;
+        }
+        var profession = Normalize(request.Profession);
+        if (profession is { Length: > 160 })
+        {
+            return Results.BadRequest(new { message = "La profesión supera el máximo permitido." });
+        }
+
+        var changedFields = new List<string>(5);
         if (!string.Equals(member.Person.Email, email, StringComparison.Ordinal))
         {
             member.Person.Email = email;
@@ -448,6 +480,17 @@ public static class MemberSelfEndpoints
         {
             member.Person.Address = address;
             changedFields.Add("address");
+        }
+
+        if (member.Person.BirthDate != birthDate)
+        {
+            member.Person.BirthDate = birthDate;
+            changedFields.Add("birthDate");
+        }
+        if (!string.Equals(member.Person.Profession, profession, StringComparison.Ordinal))
+        {
+            member.Person.Profession = profession;
+            changedFields.Add("profession");
         }
 
         if (changedFields.Count == 0)
@@ -495,4 +538,4 @@ public static class MemberSelfEndpoints
     }
 }
 
-public sealed record UpdateSelfContactRequest(string? Email, string? Phone, string? Address);
+public sealed record UpdateSelfContactRequest(string? Email, string? Phone, string? Address, string? BirthDate = null, string? Profession = null);

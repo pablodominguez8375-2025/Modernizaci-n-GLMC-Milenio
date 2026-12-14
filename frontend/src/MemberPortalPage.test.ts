@@ -52,6 +52,6 @@ describe('MemberPortalPage contract', () => {
 describe('MemberPortalPage sin datos de ejemplo en un servidor real', () => {
   it('solo la demostración parte con datos personales ficticios', () => {
     const page = readFileSync(new URL('./MemberPortalPage.tsx', import.meta.url), 'utf8')
-    expect(page).toContain("useState<EditablePersonalData>(useMocks ? { ...memberPortalDemoData.personal } : { email: '', phone: '', city: '', address: '' })")
+    expect(page).toContain("useState<EditablePersonalData>(useMocks ? { ...memberPortalDemoData.personal } : { email: '', phone: '', city: '', address: '', birthDate: '', profession: '' })")
   })
 })
