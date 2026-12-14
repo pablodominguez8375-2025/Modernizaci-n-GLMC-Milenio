@@ -67,6 +67,7 @@ public static class MemberSelfEndpoints
             {
                 x.Id,
                 x.PersonId,
+                x.CurrentDegree,
                 x.InstitutionalNumber,
                 x.Person.Rut,
                 x.Person.FirstNames,
@@ -129,7 +130,10 @@ public static class MemberSelfEndpoints
         var initiation = degreeEvents.FirstOrDefault(x => x.EventType == MembershipCodes.DegreeEvent.Initiation)?.EffectiveDate;
         var wageIncrease = degreeEvents.FirstOrDefault(x => x.EventType == MembershipCodes.DegreeEvent.WageIncrease)?.EffectiveDate;
         var exaltation = degreeEvents.FirstOrDefault(x => x.EventType == MembershipCodes.DegreeEvent.Exaltation)?.EffectiveDate;
-        var latestDegree = degreeEvents.LastOrDefault();
+        var latestDegreeEvent = degreeEvents.LastOrDefault();
+        // La carga inicial deja el grado en la ficha sin eventos: sin eventos, se muestra el grado cargado.
+        object? latestDegree = latestDegreeEvent is not null ? latestDegreeEvent
+            : member.CurrentDegree is null ? null : new { Degree = member.CurrentDegree };
 
         var financial = await db.FinancialRegularitySnapshots
             .AsNoTracking()
