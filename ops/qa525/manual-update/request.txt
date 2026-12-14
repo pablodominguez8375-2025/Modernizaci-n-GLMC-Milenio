@@ -19,3 +19,4 @@ Cambiar este archivo en dev pide imagenes de actualizacion manual (qa-manual-<sh
 2026-12-14 Cargos de la Orden (#1186, migracion SeedOrderOfficeDefinitions), paridad demo de cargos de Taller (#1185), proteccion de pantallas (#1184)
 2026-12-14 Fichas de miembros no se rompe con fechas vacias o con hora (#1188)
 2026-12-14 Grado de la carga inicial en todas las vistas de miembros (#1193)
+2026-12-14 Inventario del Taller (#1195, migracion AddLodgeInventoryItems) y Ver como sobre Hermanos (#1196)
