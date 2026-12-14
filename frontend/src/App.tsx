@@ -37,6 +37,7 @@ import { SupportViewBanner, useSupportViewAs } from './SupportViewBanner'
 import { setSupportViewAs } from './api/supportViewAs'
 import { SupportViewProfileMenu } from './SupportViewProfileMenu'
 import { buildPendingTasks, isOperationalProfile, isSystemAdministrator, navigationBadges, totalPending, type PendingCounts, type PendingTarget, type PendingTaskFlags } from './rolePendingTasks'
+import ViewErrorBoundary from './ViewErrorBoundary'
 
 // Cada módulo se descarga recién cuando se abre (carga inicial más liviana).
 const ReportsHub = lazy(() => import('./ReportsHub'))
@@ -465,6 +466,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
       <main className="content" id="contenido-principal">
         {effectiveProfile?.accessScope === 'retired_workshop' && <p className="panel" role="status"><strong>Taller de baja.</strong> Su Taller está dado de baja: puede consultar su historia personal, pero no realizar operaciones. Si cree que es un error, contacte a la Gran Secretaría.</p>}
         {error && <ErrorBanner message={error} />}
+        <ViewErrorBoundary resetKey={view} onGoHome={() => setView('dashboard')}>
         <Suspense fallback={<p className="panel" role="status">Cargando…</p>}>
          {(systemGate === 'checking' || systemGate === 'denied') && <section className="panel" role={systemGate === 'denied' ? 'alert' : 'status'}>
            <h2>{systemGate === 'checking' ? 'Verificando acceso a Sistema…' : 'Acceso a Sistema no confirmado'}</h2>
@@ -528,6 +530,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
         {view === 'documents' && canDocuments && <DocumentManagementPage api={api} documentApi={documentApi} />}
         </>}
         </Suspense>
+        </ViewErrorBoundary>
       </main>
     </div>
     {effectiveProfile && <MobileTabBar active={activeTab} menuOpen={menuOpen} operational={operational} pendingCount={pendingTotal} unreadCount={unreadCount} onHome={() => setView('dashboard')} onSecond={operational ? openPendingInbox : () => setView('memberPortal')} onCalendar={() => setView('calendar')} onNotifications={() => setView('notifications')} onToggleMenu={() => setMenuOpen(open => !open)} />}
