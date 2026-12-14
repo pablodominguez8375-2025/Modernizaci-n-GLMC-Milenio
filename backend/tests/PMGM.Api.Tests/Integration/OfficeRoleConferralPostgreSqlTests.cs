@@ -26,6 +26,7 @@ public sealed class OfficeRoleConferralPostgreSqlTests
         var orderSubject = "office-" + Guid.NewGuid().ToString("N");
         var abuseSubject = "office-" + Guid.NewGuid().ToString("N");
         Guid organizationId;
+        Guid grandLodgeId;
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
@@ -52,6 +53,7 @@ public sealed class OfficeRoleConferralPostgreSqlTests
                 new OfficeAssignment { Member = treasurer, MemberId = treasurer.Id, Organization = organization, OrganizationId = organization.Id, OfficeType = "treasurer", Period = "2026" });
             await db.SaveChangesAsync(ct);
             organizationId = organization.Id;
+            grandLodgeId = grandLodge.Id;
             var now = DateTimeOffset.UtcNow;
             foreach (var (m, s) in new[] { (master.Id, subject), (treasurer.Id, otherSubject), (orator.Id, orderSubject), (abuser.Id, abuseSubject) })
                 await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -80,6 +82,14 @@ public sealed class OfficeRoleConferralPostgreSqlTests
         var (tesorero, _) = await RunAsync(otherSubject);
         Assert.False(tesorero.HasClaim(InstitutionalClaims.Role, InstitutionalRoles.TallerTesoreria)); // sensible: no se confiere solo
         var (granOrador, orderAccess) = await RunAsync(orderSubject);
+        // La base de pruebas se comparte con InstitutionalBootstrapPostgreSqlTests, que exige a lo más una
+        // Gran Logia: se retira la que creó esta prueba apenas se obtuvieron los permisos (salen del token).
+        await using (var cleanup = factory.Services.CreateAsyncScope())
+        {
+            var cdb = cleanup.ServiceProvider.GetRequiredService<PmgmDbContext>();
+            await cdb.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM core.office_assignments WHERE \"OrganizationId\" = {grandLodgeId}", ct);
+            await cdb.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM core.organizations WHERE \"Id\" = {grandLodgeId}", ct);
+        }
         Assert.True(granOrador.HasClaim(InstitutionalClaims.Role, InstitutionalRoles.GranOrador));
         Assert.True(orderAccess.HasOrderScope(granOrador));
         Assert.True(orderAccess.CanViewLodgeManagement(granOrador));
