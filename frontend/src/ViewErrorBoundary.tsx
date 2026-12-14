@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import './staleBundleReload'
 
 /** Un archivo de pantalla que ya no existe porque la plataforma se actualizó mientras la página estaba abierta. */
 export function isStaleBundleError(error: unknown): boolean {
