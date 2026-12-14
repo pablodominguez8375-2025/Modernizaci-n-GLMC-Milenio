@@ -25,6 +25,11 @@ public sealed class SupportViewAsAllowlistTests
     [InlineData("/api/documentos")]
     [InlineData("/api/biblioteca/mis-planchas")]
     [InlineData("/api/calendar/sources")]
+    [InlineData("/api/tesoreria/estado")]
+    [InlineData("/api/gestion-logial/tesoreria/resumen")]
+    [InlineData("/api/gestion-logial/hospitalaria")]
+    [InlineData("/api/member-self/treasury")]
+    [InlineData("/api/hospitalaria/aportes")]
     [InlineData("/api/session/me")]
     public void Member_screens_are_readable_in_view_as_with_masked_data(string route)
     {
@@ -33,16 +38,12 @@ public sealed class SupportViewAsAllowlistTests
     }
 
     [Theory]
-    [InlineData("/api/tesoreria/estado")]
-    [InlineData("/api/gestion-logial/tesoreria/resumen")]
-    [InlineData("/api/gestion-logial/hospitalaria")]
-    [InlineData("/api/member-self/treasury")]
     [InlineData("/api/members/export")]
     [InlineData("/api/privacy")]
     [InlineData("/api/members/{memberId:guid}/photo")]
     [InlineData("/api/documentos/{id:guid}/download")]
     [InlineData("/api/system/support/corrections")]
-    public void Payments_documents_and_downloads_stay_blocked_in_view_as(string route) => Assert.False(SupportViewAsAllowlist.Allows(route));
+    public void Administration_privacy_and_downloads_stay_blocked_in_view_as(string route) => Assert.False(SupportViewAsAllowlist.Allows(route));
 
     [Fact]
     public void Masking_hides_rut_email_phone_and_address_at_any_depth_and_keeps_the_rest()

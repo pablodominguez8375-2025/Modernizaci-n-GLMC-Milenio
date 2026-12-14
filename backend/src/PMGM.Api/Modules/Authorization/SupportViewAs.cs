@@ -54,12 +54,12 @@ public static class SupportViewAsAllowlist
 
     /// <summary>
     /// Regla del Sponsor (14-dic-2026): soporte ve TODO lo que ve el usuario para poder guiarlo, salvo datos sensibles.
-    /// Bloqueado: administración del sistema, privacidad, pagos y finanzas personales (Tesorería, Hospitalaria, cuotas,
-    /// comprobantes), descargas y archivos. Lo demás se muestra con RUT, correo, teléfono y domicilio enmascarados.
+    /// Bloqueado: administración del sistema, privacidad, descargas y archivos. Los montos de Tesorería y
+    /// Hospitalaria SÍ se ven (para ayudar al usuario); lo que no se puede es modificar nada. Lo demás se muestra con RUT, correo, teléfono y domicilio enmascarados.
     /// </summary>
     private static readonly string[] BlockedPrefixes = ["/api/system", "/api/privacy", "/api/auth", "/api/account"];
     private static readonly string[] BlockedMarkers =
-        ["tesoreria", "treasur", "hospitalaria", "comprobante", "pago", "payment", "aporte", "cuota", "credit", "export", "download", "descarg", "upload", ".csv", ".pdf", ".docx", "carga-historica", "initial-load", "template", "padron-oficial", "/photo", "/foto"];
+        ["export", "download", "descarg", "upload", ".csv", ".pdf", ".docx", "carga-historica", "initial-load", "template", "padron-oficial", "/photo", "/foto"];
 
     public static bool AllowsMasked(string? routePattern)
         => !string.IsNullOrEmpty(routePattern)
