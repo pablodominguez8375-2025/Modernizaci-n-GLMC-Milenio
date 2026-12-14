@@ -20,7 +20,8 @@ public static class OfficeRoleConferral
         ["first_warden"] = InstitutionalRoles.TallerPrimerVigilante,
         ["second_warden"] = InstitutionalRoles.TallerSegundoVigilante,
         ["orator"] = InstitutionalRoles.TallerOrador,
-        ["secretary"] = InstitutionalRoles.TallerSecretaria
+        ["secretary"] = InstitutionalRoles.TallerSecretaria,
+        ["master_of_ceremonies"] = InstitutionalRoles.TallerMaestroCeremonias
     };
 
     /// <summary>

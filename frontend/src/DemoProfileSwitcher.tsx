@@ -28,6 +28,7 @@ export default function DemoProfileSwitcher({ value, onChange }: DemoProfileSwit
       <option value="lodgeSecretary">Secretaría del Taller</option>
       <option value="lodgeHospitalaria">Hospitalaria del Taller</option>
       <option value="lodgeOrator">Orador del Taller</option>
+      <option value="lodgeMasterOfCeremonies">Maestro de Ceremonias</option>
       <option value="lodgeFirstWarden">Primer Vigilante</option>
       <option value="lodgeSecondWarden">Segundo Vigilante</option>
       <option value="lodgePastMaster">Ex Venerable Maestro</option>

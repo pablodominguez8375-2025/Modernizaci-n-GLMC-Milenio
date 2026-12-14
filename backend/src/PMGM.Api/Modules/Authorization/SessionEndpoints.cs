@@ -176,7 +176,9 @@ public sealed record SessionCapabilitiesDto(
     bool CanManageLibrary = false,
     bool CanManageCommunications = false,
     bool CanReadOfficialDocuments = false,
-    bool CanPublishOfficialDocuments = false);
+    bool CanPublishOfficialDocuments = false,
+    bool CanReadLodgeInventory = false,
+    bool CanManageLodgeInventory = false);
 
 public static class SessionProfileBuilder
 {
@@ -250,7 +252,10 @@ public static class SessionProfileBuilder
                 CanManageLibrary: access.CanManageLibrary(user, null),
                 CanManageCommunications: access.CanManageCommunications(user),
                 CanReadOfficialDocuments: user.Identity?.IsAuthenticated == true,
-                CanPublishOfficialDocuments: PMGM.Api.Modules.GrandArchive.GrandArchivePolicy.IsGrandArchivist(user)),
+                CanPublishOfficialDocuments: PMGM.Api.Modules.GrandArchive.GrandArchivePolicy.IsGrandArchivist(user),
+                CanReadLodgeInventory: (organizationId is not null && access.CanReadLodgeInventory(user, organizationId.Value)) ||
+                                       (access.HasOrderScope(user) && access.HasRole(user, InstitutionalRoles.GranOrador)),
+                CanManageLodgeInventory: organizationId is not null && access.CanManageLodgeInventory(user, organizationId.Value)),
             CanChangeOwnEmail: access.IsPlatformSuperUser(user));
     }
 }

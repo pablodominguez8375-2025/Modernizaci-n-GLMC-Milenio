@@ -217,6 +217,12 @@ export const dynamicMethodPolicies: Record<string, Record<string, DynamicMethodP
     getSpaceConflicts: { view: 'calendar', action: 'view' },
     reconcileSources: { view: 'calendar', action: 'write' },
   },
+  lodgeInventoryApi: {
+    list: { view: 'inventory', action: 'view', organizationArg: 0 },
+    create: { view: 'inventory', action: 'create', organizationArg: 0 },
+    update: { view: 'inventory', action: 'edit', organizationArg: 0 },
+    dispose: { view: 'inventory', action: 'create', organizationArg: 0 },
+  },
   notificationApi: {
     getMine: { view: 'notifications', action: 'view' },
     markRead: { view: 'notifications', action: 'write' },

@@ -25,6 +25,7 @@ public static class SupportViewProfiles
         new("secretario", "Secretario", Workshop, [InstitutionalRoles.TallerSecretaria], false),
         new("hospitalario", "Hospitalario", Workshop, [InstitutionalRoles.TallerHospitalaria], false),
         new("orador", "Orador", Workshop, [InstitutionalRoles.TallerOrador], false),
+        new("maestro-de-ceremonias", "Maestro de Ceremonias", Workshop, [InstitutionalRoles.TallerMaestroCeremonias], false),
         new("inmediato-ex-venerable", "Inmediato Ex Venerable Maestro", Workshop, [InstitutionalRoles.TallerInmediatoExVenerable], false),
         new("gran-secretario", "Gran Secretario", GrandLodge, [InstitutionalRoles.GranSecretaria], true),
         new("regimen-interior", "Régimen Interior", GrandLodge, [InstitutionalRoles.RegimenInterior], true),

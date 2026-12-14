@@ -37,6 +37,7 @@ public static class DynamicViewAccess
             route == "/api/institutional/organizations/options" || route.StartsWith("/api/institutional-projections")) return null;
         if (route.StartsWith("/api/member-self") || route.StartsWith("/api/membership/me") || route.StartsWith("/api/gestion-logial/mi-ficha")) return "member";
         if (route.StartsWith("/api/members")) return "members";
+        if (route.StartsWith("/api/inventario")) return "inventory";
         if (route.StartsWith("/api/institutional/organizations")) return "lodgeprofile";
         if (route.StartsWith("/api/gestion-logial") || route.StartsWith("/api/secretaria")) return "lodge";
         if (route.StartsWith("/api/regimen-interior") || route.StartsWith("/api/reporting")) return "regimen";
@@ -135,6 +136,7 @@ public static class DynamicViewAccess
             "lodge" => Local(access.CanReadLodgeSecretariat) || Local(access.CanManageOrganization) ||
                 Local(access.CanParticipateInLodgeCouncil) || Local((u, id) => Enumerable.Range(1,3).Any(degree => access.CanManageLodgeInstruction(u,id,degree))) ||
                 org is null && access.HasOrderScope(user) && access.HasRole(user, InstitutionalRoles.GranLogiaAdmin),
+            "inventory" => Local(access.CanReadLodgeInventory) || org is null && access.HasOrderScope(user) && access.HasRole(user, InstitutionalRoles.GranOrador),
             "members" => Local(access.CanReadOrganization) || org is null && access.HasOrderScope(user) && access.CanReadOrganization(user, Guid.Empty),
             "regimen" => access.CanRunRegimenInteriorReports(user),
             "ceremonies" => access.CanEvaluateCeremonies(user) || Local(access.CanReviewCeremonies),

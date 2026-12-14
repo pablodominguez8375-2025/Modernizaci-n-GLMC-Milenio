@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { helpGuides, type HelpAccess, type HelpGuide } from './helpGuides'
 import { noveltiesFor } from './novelties'
 
-const none: HelpAccess = { everyone: false, member: false, calendar: false, notifications: false, lodgeSecretariat: false, grandSecretariat: false, systemAdmin: false, supportView: false, library: false, regimen: false, calendarPublish: false }
+const none: HelpAccess = { everyone: false, member: false, calendar: false, notifications: false, lodgeSecretariat: false, grandSecretariat: false, systemAdmin: false, supportView: false, library: false, regimen: false, calendarPublish: false, inventory: false }
 const g = (id: string, needs: HelpGuide['needs'], novelty?: string): HelpGuide => ({ id, topic: 'Sistema', title: id, summary: id, needs, steps: ['x'], novelty })
 const guides = [g('a', 'systemAdmin', '2026-12-10'), g('b', 'member', '2026-12-05'), g('c', 'member'), g('d', 'member', '2026-09-01'), g('e', 'member', '2027-01-01')]
 

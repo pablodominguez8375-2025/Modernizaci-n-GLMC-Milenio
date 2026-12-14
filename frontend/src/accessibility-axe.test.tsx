@@ -16,6 +16,7 @@ import { createDefaultLodgeApiClient } from './api/lodgeApi'
 import { createDefaultLodgeCouncilApiClient } from './api/lodgeCouncilApi'
 import { createDefaultMembershipApiClient } from './api/membershipApi'
 import { createDefaultNotificationApiClient } from './api/notificationApi'
+import { createDefaultLodgeInventoryApiClient } from './api/lodgeInventoryApi'
 import { createDefaultOrganizationProfileApiClient } from './api/organizationProfileApi'
 import { createDefaultPmgmApiClient } from './api/pmgmApi'
 import { createDefaultReportingApiClient } from './api/reportingApi'
@@ -39,7 +40,7 @@ async function audit(profile: string) {
   root = createRoot(host)
   await act(async () => {
     root!.render(<LodgeCouncilApiProvider api={createDefaultLodgeCouncilApiClient()}>
-      <App api={createDefaultPmgmApiClient()} bootstrapApi={createDefaultBootstrapApiClient()} lodgeApi={createDefaultLodgeApiClient()} membershipApi={createDefaultMembershipApiClient()} organizationProfileApi={createDefaultOrganizationProfileApiClient()} reportingApi={createDefaultReportingApiClient()} internalAffairsApi={createDefaultInternalAffairsApiClient()} dataQualityCaseApi={createDefaultDataQualityCaseApiClient()} documentApi={createDefaultDocumentApiClient()} grandArchiveApi={createDefaultGrandArchiveApiClient()} calendarApi={createDefaultCalendarApiClient()} notificationApi={createDefaultNotificationApiClient()} candidateIntakeApi={createDefaultCandidateIntakeApiClient()} />
+      <App api={createDefaultPmgmApiClient()} bootstrapApi={createDefaultBootstrapApiClient()} lodgeApi={createDefaultLodgeApiClient()} membershipApi={createDefaultMembershipApiClient()} organizationProfileApi={createDefaultOrganizationProfileApiClient()} reportingApi={createDefaultReportingApiClient()} internalAffairsApi={createDefaultInternalAffairsApiClient()} dataQualityCaseApi={createDefaultDataQualityCaseApiClient()} documentApi={createDefaultDocumentApiClient()} grandArchiveApi={createDefaultGrandArchiveApiClient()} calendarApi={createDefaultCalendarApiClient()} notificationApi={createDefaultNotificationApiClient()} lodgeInventoryApi={createDefaultLodgeInventoryApiClient()} candidateIntakeApi={createDefaultCandidateIntakeApiClient()} />
     </LodgeCouncilApiProvider>)
   })
   const select = host.querySelector<HTMLSelectElement>('select[aria-label="Seleccionar perfil de demostración"]')

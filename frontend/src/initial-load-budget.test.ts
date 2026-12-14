@@ -50,5 +50,6 @@ it('keeps internal views outside the initial static import graph and within the 
   // Keep the budget bounded while allowing its small static route metadata.
   // 14-12-2026: +300 bytes por el perfil Gran Orador y la paridad demo = sistema
   // (demoProfiles.ts y supportViewProfiles.ts están en el grafo inicial).
-  expect(compressedBytes).toBeLessThan(180_400)
+  // 14-12-2026: +1,2 KB por el cliente del Inventario del Taller (demo y real) y el perfil Maestro de Ceremonias.
+  expect(compressedBytes).toBeLessThan(181_800)
 }, 30_000)

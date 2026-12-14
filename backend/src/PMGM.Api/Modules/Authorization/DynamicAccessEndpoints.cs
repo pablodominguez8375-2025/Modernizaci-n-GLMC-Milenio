@@ -281,7 +281,7 @@ public static class DynamicAccessEndpoints
         var menus = new List<DynamicMenu> {
             Menu("personal", "Mi espacio", ("member", "Mi ficha"), ("calendar", "Agenda"), ("notifications", "Avisos")),
             Menu("admissions", "Insinuaciones e Iniciación", ("candidates", "Publicados"), ("candidateProfile", "Carga y revisión"), ("initiationCircuit", "Circuito de Iniciación"), ("admissions", "Afiliación e Incorporación")),
-            Menu("lodge", "Taller", ("lodge", "Gestión Logial"), ("lodgeProfile", "Ficha del Taller"), ("members", "Fichas de miembros")),
+            Menu("lodge", "Taller", ("lodge", "Gestión Logial"), ("lodgeProfile", "Ficha del Taller"), ("members", "Fichas de miembros"), ("inventory", "Inventario del Taller")),
             Menu("treasury", "Tesorería", ("lodgeTreasury", "Tesorería del Taller"), ("treasury", "Gran Tesorería")),
             Menu("hospitalaria", "Hospitalaria", ("hospitalaria", "Hospitalaria")),
             Menu("documents", "Documentos", ("library", "Biblioteca"), ("officialDocuments", "Documentos oficiales"), ("documentManager", "Gestor documental"), ("grandArchive", "Gran Archivo")),
