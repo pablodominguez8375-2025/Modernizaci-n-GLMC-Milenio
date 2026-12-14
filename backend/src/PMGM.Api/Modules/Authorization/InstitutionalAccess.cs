@@ -59,6 +59,10 @@ public interface IInstitutionalAccessService
     bool CanManageWorkshopProfile(ClaimsPrincipal user, Guid organizationId);
     bool CanEditAnyWorkshopProfile(ClaimsPrincipal user);
     bool CanManageLodgeOperations(ClaimsPrincipal user);
+    /// <summary>Abre «Gestión Logial» (demo aprobada): administración y Secretaría, más los cargos de Taller que presiden y consultan las Tenidas.</summary>
+    bool CanViewLodgeManagement(ClaimsPrincipal user);
+    /// <summary>Consulta de Tenidas, asistencia y actas del Taller; la escritura sigue siendo de administración y Secretaría.</summary>
+    bool CanReadLodgeOperations(ClaimsPrincipal user, Guid organizationId);
     bool CanManageLodgeSecretariat(ClaimsPrincipal user, Guid organizationId);
     bool CanReadLodgeSecretariat(ClaimsPrincipal user, Guid organizationId);
     bool CanReadLodgeSecretariatOperations(ClaimsPrincipal user, Guid organizationId);
@@ -188,6 +192,21 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
         => (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranLogiaAdmin)) ||
            (HasRole(user, InstitutionalRoles.TallerAdmin, InstitutionalRoles.TallerSecretaria) &&
             user.Claims.Any(x => x.Type == InstitutionalClaims.Organization && Guid.TryParse(x.Value, out _)));
+
+    private static readonly string[] LodgeOfficerRoles =
+    [
+        InstitutionalRoles.TallerVenerable, InstitutionalRoles.TallerOrador, InstitutionalRoles.TallerPrimerVigilante,
+        InstitutionalRoles.TallerSegundoVigilante, InstitutionalRoles.TallerInmediatoExVenerable
+    ];
+
+    public bool CanViewLodgeManagement(ClaimsPrincipal user)
+        => CanManageLodgeOperations(user) ||
+           (HasRole(user, LodgeOfficerRoles) &&
+            user.Claims.Any(x => x.Type == InstitutionalClaims.Organization && Guid.TryParse(x.Value, out _)));
+
+    public bool CanReadLodgeOperations(ClaimsPrincipal user, Guid organizationId)
+        => CanManageOrganization(user, organizationId) ||
+           (HasOrganizationClaim(user, organizationId) && HasRole(user, LodgeOfficerRoles));
 
     public bool CanManageLodgeSecretariat(ClaimsPrincipal user, Guid organizationId)
         => (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranLogiaAdmin)) ||
@@ -360,14 +379,16 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
     public bool CanManageDocuments(ClaimsPrincipal user, Guid? organizationId)
     {
         if (HasOrderScope(user) &&
-            HasRole(user, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.DocumentManager))
+            HasRole(user, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.DocumentManager, InstitutionalRoles.GranSecretaria))
         {
             return true;
         }
 
         return organizationId is not null &&
                HasOrganizationClaim(user, organizationId.Value) &&
-               HasRole(user, InstitutionalRoles.TallerAdmin, InstitutionalRoles.TallerSecretaria);
+               HasRole(user, InstitutionalRoles.TallerAdmin, InstitutionalRoles.TallerSecretaria,
+                   InstitutionalRoles.TallerHospitalaria, InstitutionalRoles.TallerVenerable, InstitutionalRoles.TallerOrador,
+                   InstitutionalRoles.TallerPrimerVigilante, InstitutionalRoles.TallerSegundoVigilante, InstitutionalRoles.TallerInmediatoExVenerable);
     }
 
     /// <summary>

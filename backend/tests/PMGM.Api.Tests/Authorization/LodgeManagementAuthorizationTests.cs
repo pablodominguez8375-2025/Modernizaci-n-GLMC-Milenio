@@ -42,6 +42,42 @@ public sealed class LodgeManagementAuthorizationTests
         Assert.True(access.CanManageLodgeOperations(principal));
     }
 
+    [Theory]
+    [InlineData(InstitutionalRoles.TallerVenerable)]
+    [InlineData(InstitutionalRoles.TallerOrador)]
+    [InlineData(InstitutionalRoles.TallerPrimerVigilante)]
+    [InlineData(InstitutionalRoles.TallerSegundoVigilante)]
+    [InlineData(InstitutionalRoles.TallerInmediatoExVenerable)]
+    public void Lodge_officers_open_lodge_management_and_read_their_own_workshop_but_do_not_write(string role)
+    {
+        var organizationId = Guid.NewGuid();
+        var principal = Principal(
+            new Claim(InstitutionalClaims.Role, role),
+            new Claim(InstitutionalClaims.Organization, organizationId.ToString()));
+
+        Assert.True(access.CanViewLodgeManagement(principal));
+        Assert.True(access.CanReadLodgeOperations(principal, organizationId));
+        Assert.True(access.CanManageDocuments(principal, organizationId));
+        Assert.False(access.CanReadLodgeOperations(principal, Guid.NewGuid()));
+        Assert.False(access.CanManageOrganization(principal, organizationId));
+        Assert.False(access.CanManageLodgeOperations(principal));
+    }
+
+    [Fact]
+    public void A_plain_brother_or_a_treasurer_does_not_open_lodge_management()
+    {
+        var organizationId = Guid.NewGuid();
+        var brother = Principal(new Claim(InstitutionalClaims.Organization, organizationId.ToString()));
+        var treasurer = Principal(
+            new Claim(InstitutionalClaims.Role, InstitutionalRoles.TallerTesoreria),
+            new Claim(InstitutionalClaims.Organization, organizationId.ToString()));
+
+        Assert.False(access.CanViewLodgeManagement(brother));
+        Assert.False(access.CanReadLodgeOperations(brother, organizationId));
+        Assert.False(access.CanViewLodgeManagement(treasurer));
+        Assert.False(access.CanReadLodgeOperations(treasurer, organizationId));
+    }
+
     private static ClaimsPrincipal Principal(params Claim[] claims)
         => new(new ClaimsIdentity(claims, "test"));
 }
