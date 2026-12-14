@@ -4,10 +4,10 @@ import { expect, it } from 'vitest'
 import { demoProfiles, type DemoProfileKey } from './demoProfiles'
 
 /**
- * La demo aprobada es la definición de lo que cada perfil ve. El mismo archivo lo lee el test del backend
+ * La demo aprobada es la definición de lo que cada perfil ve. El mismo archivo (`frontend/src/demoProfileCapabilities.json`) lo lee el test del backend
  * (`DemoProfileParityTests`): si cambia la demo hay que actualizar el archivo, y el backend debe seguirla.
  */
-const fixturePath = fileURLToPath(new URL('../../backend/tests/PMGM.Api.Tests/Authorization/demo-profile-capabilities.json', import.meta.url))
+const fixturePath = fileURLToPath(new URL('./demoProfileCapabilities.json', import.meta.url))
 
 it('el archivo de paridad coincide con las capacidades de cada perfil de la demo', () => {
   const fixture = JSON.parse(readFileSync(fixturePath, 'utf8')) as Record<string, { supportProfile: string; capabilities: Record<string, boolean> }>

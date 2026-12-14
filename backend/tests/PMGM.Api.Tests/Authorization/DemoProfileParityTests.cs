@@ -8,7 +8,7 @@ namespace PMGM.Api.Tests.Authorization;
 
 /// <summary>
 /// Paridad Demo ↔ QA (decisión del Sponsor, 13-dic-2026): lo aprobado en la demo de GitHub Pages es lo que cada perfil
-/// debe tener en el servidor real. `demo-profile-capabilities.json` lo comparte el test del frontend con la demo.
+/// debe tener en el servidor real. `frontend/src/demoProfileCapabilities.json` lo comparte el test del frontend con la demo.
 /// </summary>
 public sealed class DemoProfileParityTests
 {
@@ -33,7 +33,7 @@ public sealed class DemoProfileParityTests
     [Fact]
     public void Every_demo_profile_gets_the_same_capabilities_from_the_server()
     {
-        var path = Path.Combine(Path.GetDirectoryName(SourceFile())!, "demo-profile-capabilities.json");
+        var path = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(SourceFile())!, "..", "..", "..", "..", "frontend", "src", "demoProfileCapabilities.json"));
         using var document = JsonDocument.Parse(File.ReadAllText(path));
         var access = new InstitutionalAccessService();
         var organization = Guid.NewGuid();

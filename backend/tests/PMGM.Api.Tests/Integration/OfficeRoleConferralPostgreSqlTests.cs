@@ -1,0 +1,76 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using PMGM.Api.Data;
+using PMGM.Api.Modules.Authorization;
+using PMGM.Api.Modules.Core.Entities;
+using PMGM.Api.Modules.Membership.Entities;
+using Xunit;
+
+namespace PMGM.Api.Tests.Integration;
+
+/// <summary>De punta a punta: cuenta vinculada a un Hermano + cargo cargado en office_assignments → rol de Taller y capacidades del menú.</summary>
+[Collection(PostgresIntegrationCollection.Name)]
+public sealed class OfficeRoleConferralPostgreSqlTests
+{
+    [Fact]
+    public async Task Loaded_current_office_confers_lodge_role_and_menu_but_expired_and_sensitive_offices_do_not()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new PmgmWebApplicationFactory(connectionString);
+        var subject = "office-" + Guid.NewGuid().ToString("N");
+        var otherSubject = "office-" + Guid.NewGuid().ToString("N");
+        Guid organizationId;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
+            await db.Database.MigrateAsync(ct);
+            var organization = new Organization { Name = $"Taller Cargo {Guid.NewGuid():N}"[..40], Number = Guid.NewGuid().ToString("N")[..8], Type = "workshop" };
+            Member NewMember(string tag)
+            {
+                var person = new Person { FirstNames = "Hermano", LastNames = tag, Rut = "QA-" + Guid.NewGuid().ToString("N")[..12] };
+                return new Member { Person = person, PersonId = person.Id, InstitutionalNumber = $"OFF-{Guid.NewGuid():N}"[..24] };
+            }
+            var master = NewMember("Venerable");
+            var treasurer = NewMember("Tesorero");
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            db.AddRange(organization, master.Person, master, treasurer.Person, treasurer,
+                new OfficeAssignment { Member = master, MemberId = master.Id, Organization = organization, OrganizationId = organization.Id, OfficeType = "worshipful_master", Period = "2026" },
+                new OfficeAssignment { Member = master, MemberId = master.Id, Organization = organization, OrganizationId = organization.Id, OfficeType = "first_warden", Period = "2020", StartDate = new DateOnly(2020, 1, 1), EndDate = today.AddYears(-3) },
+                new OfficeAssignment { Member = treasurer, MemberId = treasurer.Id, Organization = organization, OrganizationId = organization.Id, OfficeType = "treasurer", Period = "2026" });
+            await db.SaveChangesAsync(ct);
+            organizationId = organization.Id;
+            var now = DateTimeOffset.UtcNow;
+            foreach (var (m, s) in new[] { (master.Id, subject), (treasurer.Id, otherSubject) })
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO core.member_identity_links ("Id","MemberId","Issuer","Subject","CreatedAtUtc","CreatedBySubject","RevokedAtUtc")
+                    VALUES ({Guid.NewGuid()}, {m}, {"urn:pmgm:unspecified-issuer"}, {s}, {now}, {s}, NULL)
+                    """, ct);
+        }
+
+        async Task<(ClaimsPrincipal User, IInstitutionalAccessService Access)> RunAsync(string sub)
+        {
+            var scope = factory.Services.CreateAsyncScope();
+            var user = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim("sub", sub) }, "Test"));
+            var http = new DefaultHttpContext { User = user, RequestServices = scope.ServiceProvider };
+            await OfficeRoleConferral.ApplyAsync(http);
+            return (http.User, scope.ServiceProvider.GetRequiredService<IInstitutionalAccessService>());
+        }
+
+        var (venerable, access) = await RunAsync(subject);
+        Assert.True(venerable.HasClaim(InstitutionalClaims.Role, InstitutionalRoles.TallerVenerable));
+        Assert.True(venerable.HasClaim(InstitutionalClaims.Organization, organizationId.ToString()));
+        Assert.False(venerable.HasClaim(InstitutionalClaims.Role, InstitutionalRoles.TallerPrimerVigilante)); // cargo vencido
+        Assert.True(access.CanViewLodgeManagement(venerable));
+        Assert.True(access.CanReadLodgeOperations(venerable, organizationId));
+        Assert.False(access.CanManageOrganization(venerable, organizationId)); // las escrituras siguen en Secretaría/administración
+
+        var (tesorero, _) = await RunAsync(otherSubject);
+        Assert.False(tesorero.HasClaim(InstitutionalClaims.Role, InstitutionalRoles.TallerTesoreria)); // sensible: no se confiere solo
+        var (sinVinculo, _) = await RunAsync("sin-vinculo-" + Guid.NewGuid().ToString("N"));
+        Assert.Empty(sinVinculo.FindAll(InstitutionalClaims.Role));
+    }
+}
