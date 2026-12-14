@@ -44,9 +44,13 @@ public static class LodgeSummaryAccessEndpoints
                 .ToListAsync(cancellationToken);
         }
 
+        var loadedDegrees = await PMGM.Api.Modules.Membership.LoadedDegreeFallback.LoadAsync(
+            db, activeMemberIds.Except(degreeRows.Select(x => x.MemberId)), cancellationToken);
         var masterIds = degreeRows.GroupBy(x => x.MemberId)
             .Where(group => InstitutionalDegree.TryParse(group.First().Degree, out var degree) && degree == 3)
-            .Select(group => group.Key).ToArray();
+            .Select(group => group.Key)
+            .Concat(loadedDegrees.Where(x => InstitutionalDegree.TryParse(x.Value, out var degree) && degree == 3).Select(x => x.Key))
+            .ToArray();
 
         var activeGrants = await db.LodgeSummaryAccessGrants.AsNoTracking()
             .Where(x => x.OrganizationId == organizationId && x.RevokedAtUtc == null)
@@ -148,6 +152,8 @@ public static class LodgeSummaryAccessEndpoints
         if (!active) return false;
         var degree = await db.DegreeEvents.AsNoTracking().Where(x => x.MemberId == memberId && x.EffectiveDate <= DateOnly.FromDateTime(DateTime.UtcNow))
             .OrderByDescending(x => x.EffectiveDate).ThenByDescending(x => x.RecordedAtUtc).Select(x => x.Degree).FirstOrDefaultAsync(cancellationToken);
+        if (degree is null && !await db.DegreeEvents.AsNoTracking().AnyAsync(x => x.MemberId == memberId, cancellationToken))
+            degree = (await PMGM.Api.Modules.Membership.LoadedDegreeFallback.LoadAsync(db, [memberId], cancellationToken)).GetValueOrDefault(memberId);
         return InstitutionalDegree.TryParse(degree, out var numericDegree) && numericDegree == 3;
     }
 }

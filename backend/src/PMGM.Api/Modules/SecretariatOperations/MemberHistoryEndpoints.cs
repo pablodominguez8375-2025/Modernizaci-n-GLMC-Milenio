@@ -102,7 +102,8 @@ public static class MemberHistoryEndpoints
             .Where(x => x.MemberId == memberId && DegreeEventTypes.Contains(x.EventType)).ToListAsync(ct);
 
         var officeCodes = await LoadActiveOfficeCodesAsync(bootstrapDb, ct);
-        var error = Validate(request, existingOffices, existingDegrees, officeCodes);
+        var loadedDegree = await db.Members.AsNoTracking().Where(x => x.Id == memberId).Select(x => x.CurrentDegree).SingleOrDefaultAsync(ct);
+        var error = Validate(request, existingOffices, existingDegrees, officeCodes, loadedDegree);
         if (error is not null) return Results.BadRequest(new { message = error });
 
         var proposal = new MemberHistoryProposal
@@ -218,7 +219,8 @@ public static class MemberHistoryEndpoints
             .Where(x => x.MemberId == proposal.MemberId && DegreeEventTypes.Contains(x.EventType)).ToListAsync(ct);
 
         var officeCodes = await LoadActiveOfficeCodesAsync(bootstrapDb, ct);
-        var recheck = Validate(ToRequest(proposal), offices, degrees, officeCodes);
+        var loadedDegree = await db.Members.AsNoTracking().Where(x => x.Id == proposal.MemberId).Select(x => x.CurrentDegree).SingleOrDefaultAsync(ct);
+        var recheck = Validate(ToRequest(proposal), offices, degrees, officeCodes, loadedDegree);
         if (recheck is not null)
             return Results.Conflict(new { message = $"El historial cambió desde la propuesta: {recheck} Pida a la Secretaría que la presente de nuevo." });
 
@@ -284,7 +286,8 @@ public static class MemberHistoryEndpoints
         MemberHistoryProposalRequest request,
         IReadOnlyCollection<OfficeAssignment> offices,
         IReadOnlyCollection<DegreeEvent> degrees,
-        IReadOnlySet<string>? officeCodes = null)
+        IReadOnlySet<string>? officeCodes = null,
+        string? loadedDegree = null)
     {
         if (request.Items is null || request.Items.Count == 0) return "Agregue al menos un cambio.";
         if (request.Items.Count > MaxItems) return $"Una propuesta admite hasta {MaxItems} cambios.";
@@ -341,8 +344,22 @@ public static class MemberHistoryEndpoints
         if (!SecretariatOperationsPolicy.HasChronologicalMilestones(
                 resulting[MembershipCodes.DegreeEvent.Initiation], resulting[MembershipCodes.DegreeEvent.WageIncrease], resulting[MembershipCodes.DegreeEvent.Exaltation]))
             return "Las fechas de iniciación, aumento de salario y exaltación no son cronológicamente consistentes.";
+
+        // Historia parcial: el grado de la ficha viene de la carga inicial. Un historial que termina en un grado
+        // menor lo rebajaría (el grado vigente sale de los hitos); hay que registrar también los hitos siguientes.
+        if (InstitutionalDegree.TryParse(loadedDegree, out var loaded) &&
+            resulting.Values.Any(x => x is not null) &&
+            HighestMilestoneDegree(resulting) is var reached && reached < loaded)
+            return $"El grado cargado del hermano es {DegreeName(loaded)}, pero este historial termina en {DegreeName(reached)}. Registre también los hitos siguientes (aumento de salario o exaltación) con su fecha.";
         return null;
     }
+
+    private static int HighestMilestoneDegree(IReadOnlyDictionary<string, DateOnly?> resulting) =>
+        resulting[MembershipCodes.DegreeEvent.Exaltation] is not null ? 3
+        : resulting[MembershipCodes.DegreeEvent.WageIncrease] is not null ? 2
+        : resulting[MembershipCodes.DegreeEvent.Initiation] is not null ? 1 : 0;
+
+    private static string DegreeName(int degree) => degree switch { 3 => "Maestro", 2 => "Compañero", 1 => "Aprendiz", _ => "sin grado" };
 
     private static string DegreeFor(string eventType) => eventType switch
     {
