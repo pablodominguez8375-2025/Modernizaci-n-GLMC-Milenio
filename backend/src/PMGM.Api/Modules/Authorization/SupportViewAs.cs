@@ -53,22 +53,18 @@ public static class SupportViewAsAllowlist
         => !string.IsNullOrEmpty(routePattern) && (Routes.Contains(routePattern.TrimEnd('/')) || AllowsMasked(routePattern));
 
     /// <summary>
-    /// Decisión del Sponsor (14-dic-2026): «Ver como» muestra al Máster la pantalla del Hermano con sus datos de Taller, grado
-    /// y cargos, pero RUT, correo, teléfono y domicilio van enmascarados en el servidor y no hay pagos ni documentos. Solo
-    /// lectura. Se permiten estas familias de rutas; lo demás sigue denegado por omisión.
+    /// Regla del Sponsor (14-dic-2026): soporte ve TODO lo que ve el usuario para poder guiarlo, salvo datos sensibles.
+    /// Bloqueado: administración del sistema, privacidad, pagos y finanzas personales (Tesorería, Hospitalaria, cuotas,
+    /// comprobantes), descargas y archivos. Lo demás se muestra con RUT, correo, teléfono y domicilio enmascarados.
     /// </summary>
-    private static readonly string[] MaskedPrefixes =
-    [
-        "/api/member-self", "/api/membership/me", "/api/members", "/api/gestion-logial", "/api/insinuados", "/api/candidate-publications",
-        "/api/institutional", "/api/inventario", "/api/ceremonias", "/api/admisiones", "/api/secretaria", "/api/gran-secretaria",
-        "/api/regimen-interior", "/api/reporting", "/api/notifications",
-    ];
+    private static readonly string[] BlockedPrefixes = ["/api/system", "/api/privacy", "/api/auth", "/api/account"];
     private static readonly string[] BlockedMarkers =
-        ["tesoreria", "treasur", "hospitalaria", "comprobante", "pago", "payment", "aporte", "cuota", "credit", "retiros", "export", "download", "descarg", ".csv", ".pdf", ".docx", "carga-historica", "formularios"];
+        ["tesoreria", "treasur", "hospitalaria", "comprobante", "pago", "payment", "aporte", "cuota", "credit", "export", "download", "descarg", "upload", ".csv", ".pdf", ".docx", "carga-historica", "initial-load", "template", "padron-oficial", "/photo", "/foto"];
 
     public static bool AllowsMasked(string? routePattern)
         => !string.IsNullOrEmpty(routePattern)
-           && MaskedPrefixes.Any(prefix => routePattern.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+           && routePattern.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
+           && !BlockedPrefixes.Any(prefix => routePattern.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
            && !BlockedMarkers.Any(marker => routePattern.Contains(marker, StringComparison.OrdinalIgnoreCase));
 }
 

@@ -22,6 +22,10 @@ public sealed class SupportViewAsAllowlistTests
     [InlineData("/api/gestion-logial/mi-ficha")]
     [InlineData("/api/institutional/organizations/{organizationId:guid}/profile")]
     [InlineData("/api/inventario/talleres/{organizationId:guid}/bienes")]
+    [InlineData("/api/documentos")]
+    [InlineData("/api/biblioteca/mis-planchas")]
+    [InlineData("/api/calendar/sources")]
+    [InlineData("/api/session/me")]
     public void Member_screens_are_readable_in_view_as_with_masked_data(string route)
     {
         Assert.True(SupportViewAsAllowlist.Allows(route));
@@ -34,8 +38,9 @@ public sealed class SupportViewAsAllowlistTests
     [InlineData("/api/gestion-logial/hospitalaria")]
     [InlineData("/api/member-self/treasury")]
     [InlineData("/api/members/export")]
-    [InlineData("/api/documentos")]
     [InlineData("/api/privacy")]
+    [InlineData("/api/members/{memberId:guid}/photo")]
+    [InlineData("/api/documentos/{id:guid}/download")]
     [InlineData("/api/system/support/corrections")]
     public void Payments_documents_and_downloads_stay_blocked_in_view_as(string route) => Assert.False(SupportViewAsAllowlist.Allows(route));
 
