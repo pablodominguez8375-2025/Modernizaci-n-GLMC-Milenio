@@ -202,7 +202,7 @@ public static class LodgeManagementEndpoints
         IInstitutionalAccessService access,
         CancellationToken cancellationToken)
     {
-        if (!access.CanManageOrganization(httpContext.User, organizationId)) return Results.Forbid();
+        if (!access.CanReadLodgeOperations(httpContext.User, organizationId)) return Results.Forbid();
         if (from is not null && to is not null && to < from)
             return Results.BadRequest(new { message = "La fecha final no puede ser anterior a la fecha inicial." });
 
@@ -395,7 +395,7 @@ public static class LodgeManagementEndpoints
     {
         var meeting = await db.LodgeMeetings.AsNoTracking().SingleOrDefaultAsync(x => x.Id == meetingId, cancellationToken);
         if (meeting is null) return Results.NotFound();
-        if (!access.CanManageOrganization(httpContext.User, meeting.OrganizationId)) return Results.Forbid();
+        if (!access.CanReadLodgeOperations(httpContext.User, meeting.OrganizationId)) return Results.Forbid();
 
         var rows = await db.LodgeAttendanceRecords
             .AsNoTracking()
@@ -508,7 +508,7 @@ public static class LodgeManagementEndpoints
     {
         var meeting = await db.LodgeMeetings.AsNoTracking().SingleOrDefaultAsync(x => x.Id == meetingId, cancellationToken);
         if (meeting is null) return Results.NotFound();
-        if (!access.CanManageOrganization(httpContext.User, meeting.OrganizationId)) return Results.Forbid();
+        if (!access.CanReadLodgeOperations(httpContext.User, meeting.OrganizationId)) return Results.Forbid();
 
         var organization = await institutionalDb.Organizations.AsNoTracking()
             .Where(x => x.Id == meeting.OrganizationId).Select(x => new { x.Name, x.Number }).SingleAsync(cancellationToken);
@@ -606,7 +606,7 @@ public static class LodgeManagementEndpoints
     {
         var meeting = await db.LodgeMeetings.AsNoTracking().SingleOrDefaultAsync(x => x.Id == meetingId, cancellationToken);
         if (meeting is null) return Results.NotFound();
-        if (!access.CanManageOrganization(httpContext.User, meeting.OrganizationId)) return Results.Forbid();
+        if (!access.CanReadLodgeOperations(httpContext.User, meeting.OrganizationId)) return Results.Forbid();
 
         var minutes = await db.LodgeMinutes
             .AsNoTracking()

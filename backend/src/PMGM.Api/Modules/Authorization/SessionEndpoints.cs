@@ -223,7 +223,7 @@ public static class SessionProfileBuilder
                 CanReviewCeremonies: canReviewCeremonies,
                 CanValidateCeremonyInternalAffairs: access.CanValidateCeremonyInternalAffairs(user),
                 CanAuthorizeCeremonies: access.CanAuthorizeCeremonies(user),
-                CanManageLodgeOperations: access.CanManageLodgeOperations(user),
+                CanManageLodgeOperations: access.CanViewLodgeManagement(user),
                 CanReadLodgeSecretariat: organizationId is not null && access.CanReadLodgeSecretariat(user, organizationId.Value),
                 CanManageLodgeSecretariat: organizationId is not null && access.CanManageLodgeSecretariat(user, organizationId.Value),
                 CanManageLodgeTreasury: organizationId is not null && access.CanManageLodgeTreasury(user, organizationId.Value),

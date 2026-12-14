@@ -130,6 +130,19 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'editar mis datos fecha nacimiento profesión teléfono domicilio correo ficha',
   },
   {
+    id: 'mi-menu-por-cargo', novelty: '2026-12-14', topic: 'Mi espacio', needs: 'member',
+    title: 'Mi menú según mi cargo',
+    summary: 'Tu cargo vigente en el Taller (Venerable, Ex Venerable, Vigilantes, Orador, Secretaría) abre solo el menú que le corresponde.',
+    steps: [
+      'Tu Secretaría o Régimen Interior registra tu cargo vigente en «Cargos».',
+      'Al volver a entrar, el menú muestra las vistas de tu cargo, igual que en la demo aprobada.',
+      'Cuando termina tu cargo, el menú vuelve al de Hermano.',
+    ],
+    tip: 'Tesorería y Hospitalaria se habilitan aparte, con motivo y fecha de término.',
+    target: { view: 'memberPortal', label: 'Abrir Mi ficha' },
+    keywords: 'menu cargo venerable vigilante orador secretaria permisos vistas',
+  },
+  {
     id: 'pagos', topic: 'Mi espacio', needs: 'member',
     title: 'Ver mis pagos y mi cartola',
     summary: 'Consulta tus cuotas, lo que adeudas y los comprobantes.',
