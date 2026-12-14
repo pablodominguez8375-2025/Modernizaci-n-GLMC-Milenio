@@ -4,10 +4,11 @@ import { officeLabel } from './officeLabels'
 import { historyMilestones, statusLabel, type HistoryItem, type HistoryProposal, type MemberHistorySnapshot } from './api/memberHistory'
 import type { MemberOffice, MemberProfile, MembershipApiClient } from './api/membershipApi'
 import './memberHistory.css'
+import { safeDate } from './safeDate'
 
 interface DraftOffice { key: number; officeType: string; period: string; startDate: string; endDate: string }
 
-const formatDate = (value: string) => new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`))
+const formatDate = (value: string | null | undefined) => safeDate(value)
 const toMessage = (reason: unknown) => reason instanceof Error ? reason.message : 'No fue posible completar la operación.'
 
 function describe(item: HistoryItem, options: { code: string; name: string }[]) {

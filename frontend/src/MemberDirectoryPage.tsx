@@ -8,6 +8,7 @@ import MemberHistoryPanel from './MemberHistoryPanel'
 import './memberDirectory.css'
 import { organizationDisplayName } from './displayFormat'
 import { exportCsv, ListingToolbar, LoadMore, useListing, type ActiveFilter, type SortOption } from './listing'
+import { safeDate } from './safeDate'
 
 const memberSorts: SortOption<MemberDirectoryItem>[] = [
   { id: 'name', label: 'Nombre (A-Z)', compare: (a, b) => a.displayName.localeCompare(b.displayName, 'es') },
@@ -181,7 +182,7 @@ function Summary({ label, value, detail }: { label: string; value: string; detai
 function Loading() { return <div className="loading-rows"><span /><span /><span /></div> }
 function organizationLabel(item: OrganizationOption) { return `${organizationDisplayName(item.name, item.number)}` }
 export function officePeriod(startDate: string, endDate: string | null) { return `${formatDate(startDate)} → ${endDate ? formatDate(endDate) : 'vigente'}` }
-function formatDate(value: string) { return new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`)) }
+function formatDate(value: string | null | undefined) { return safeDate(value) }
 function degreeLabel(value: string | null | undefined) { return value === 'master' ? 'Maestro/a' : value === 'fellowcraft' ? 'Compañero/a' : value === 'apprentice' ? 'Aprendiz' : value || 'Sin grado registrado' }
 function membershipLabel(value: string) { return value === 'active' ? 'Activo' : value === 'transferred' ? 'Trasladado' : value === 'closed' ? 'Cerrado' : value || 'Sin estado' }
 function institutionalStatusLabel(value?: string | null) { return value === 'active' ? 'Activo' : value === 'inactive' ? 'Inactivo' : value === 'voluntary_withdrawal' ? 'Retiro voluntario' : value === 'forced_withdrawal' ? 'Retiro forzoso' : value === 'reinstated' ? 'Reintegrado' : value === 'deceased' ? 'Fallecido' : value === 'workshop_transfer' ? 'Cambio de Taller' : value || 'Sin evento' }

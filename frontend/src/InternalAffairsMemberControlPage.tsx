@@ -6,6 +6,7 @@ import { ActionDrawer, ConfirmAction } from './actionKit'
 import MemberHistoryReview from './MemberHistoryReview'
 import { organizationDisplayName } from './displayFormat'
 import { institutionalStatusLabel, institutionalStatusOptions } from './institutionalStatus'
+import { safeDate } from './safeDate'
 
 export default function InternalAffairsMemberControlPage({ api, internalAffairsApi }: { api: PmgmApiClient; internalAffairsApi: InternalAffairsApiClient }) {
   const [organizations, setOrganizations] = useState<OrganizationOption[]>([])
@@ -165,7 +166,7 @@ function degreeLabel(value: string | null) { return value === 'apprentice' ? 'Ap
 function financialLabel(value: string | null) { return value === 'up_to_date' ? 'Al día' : value === 'delinquent' ? 'Moroso' : value === 'pending' ? 'Pendiente' : value === 'exempt' ? 'Exento' : 'Sin estado' }
 function withdrawalLabel(value: string | null) { return value === 'forced_withdrawal' ? 'Retiro forzoso' : value === 'voluntary_withdrawal' ? 'Retiro voluntario / En sueño' : 'Retiro' }
 function organizationLabel(item: OrganizationOption) { return `${organizationDisplayName(item.name, item.number)}` }
-function formatDate(value: string) { return new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`)) }
+function formatDate(value: string | null | undefined) { return safeDate(value) }
 function formatDateOptional(value: string | null) { return value ? formatDate(value) : 'sin fecha exacta' }
 function todayInChile() { const parts = new Intl.DateTimeFormat('en', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()); const get = (type: string) => parts.find(item => item.type === type)?.value ?? ''; return `${get('year')}-${get('month')}-${get('day')}` }
 function toMessage(reason: unknown) { return reason instanceof Error ? reason.message : 'Error inesperado al consultar Régimen Interior.' }
