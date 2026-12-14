@@ -53,13 +53,32 @@ public partial class MigrateOfficeCodesToSpanish : Migration
             UPDATE core.member_history_proposal_items a SET "OfficeType" = m.new_code
             FROM _office_code_map m WHERE a."OfficeType" = m.old_code;
 
-            UPDATE core.treasury_monthly_statements t
-            SET "OfficeCodeAtCutoff" = (
-                SELECT string_agg(COALESCE(m.new_code, trim(x)), '|' ORDER BY ord)
-                FROM unnest(string_to_array(t."OfficeCodeAtCutoff", '|')) WITH ORDINALITY AS parts(x, ord)
-                LEFT JOIN _office_code_map m ON m.old_code = trim(parts.x))
-            WHERE t."OfficeCodeAtCutoff" IS NOT NULL
-              AND EXISTS (SELECT 1 FROM _office_code_map m WHERE '|' || t."OfficeCodeAtCutoff" || '|' LIKE '%|' || m.old_code || '|%');
+            -- Algunas instalaciones históricas no tienen todavía esta columna.
+            -- Se ejecuta dinámicamente para que PostgreSQL no analice una referencia
+            -- inexistente y la migración siga siendo compatible con ellas.
+            DO $block$
+            BEGIN
+                IF EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'core'
+                      AND table_name = 'treasury_monthly_statements'
+                      AND column_name = 'OfficeCodeAtCutoff'
+                ) THEN
+                    EXECUTE $sql$
+                    UPDATE core.treasury_monthly_statements t
+                    SET "OfficeCodeAtCutoff" = (
+                        SELECT string_agg(COALESCE(m.new_code, trim(parts.x)), '|' ORDER BY parts.ord)
+                        FROM unnest(string_to_array(t."OfficeCodeAtCutoff", '|')) WITH ORDINALITY AS parts(x, ord)
+                        LEFT JOIN _office_code_map m ON m.old_code = trim(parts.x))
+                    WHERE t."OfficeCodeAtCutoff" IS NOT NULL
+                      AND EXISTS (
+                          SELECT 1 FROM _office_code_map m
+                          WHERE '|' || t."OfficeCodeAtCutoff" || '|' LIKE '%|' || m.old_code || '|%'
+                      )
+                    $sql$;
+                END IF;
+            END
+            $block$;
 
             UPDATE core.office_definitions d SET "Code" = m.new_code
             FROM _office_code_map m
@@ -71,8 +90,8 @@ public partial class MigrateOfficeCodesToSpanish : Migration
               AND EXISTS (SELECT 1 FROM core.office_definitions c WHERE c."Code" = m.new_code);
 
             UPDATE core.office_definitions d
-            SET "AliasesJson" = (
-                SELECT jsonb_agg(m.old_code ORDER BY m.old_code)
+            SET "AliasesJson" = COALESCE(d."AliasesJson", '[]'::jsonb) || (
+                SELECT jsonb_agg(to_jsonb(m.old_code) ORDER BY m.old_code)
                 FROM _office_code_map m WHERE m.new_code = d."Code")
             WHERE EXISTS (SELECT 1 FROM _office_code_map m WHERE m.new_code = d."Code");
             """);
