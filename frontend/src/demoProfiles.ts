@@ -1,6 +1,6 @@
 import type { SessionProfile } from './api/pmgmApi'
 
-export type DemoProfileKey = 'brother' | 'lodge' | 'lodgeTreasurer' | 'lodgeSecretary' | 'lodgeHospitalaria' | 'lodgeOrator' | 'lodgeFirstWarden' | 'lodgeSecondWarden' | 'lodgePastMaster' | 'grandFirstWarden' | 'grandSecondWarden' | 'grandOrator' | 'immediatePastGrandMaster' | 'instructionDepartmentHead' | 'regimen' | 'treasury' | 'hospitalaria' | 'secretariat' | 'grandMaster' | 'grandArchivist' | 'librarian' | 'communications' | 'systemAdmin' | 'supportUser' | 'grandLodge'
+export type DemoProfileKey = 'brother' | 'lodge' | 'lodgeTreasurer' | 'lodgeSecretary' | 'lodgeHospitalaria' | 'lodgeOrator' | 'lodgeMasterOfCeremonies' | 'lodgeFirstWarden' | 'lodgeSecondWarden' | 'lodgePastMaster' | 'grandFirstWarden' | 'grandSecondWarden' | 'grandOrator' | 'immediatePastGrandMaster' | 'instructionDepartmentHead' | 'regimen' | 'treasury' | 'hospitalaria' | 'secretariat' | 'grandMaster' | 'grandArchivist' | 'librarian' | 'communications' | 'systemAdmin' | 'supportUser' | 'grandLodge'
 
 type ExtendedDemoCapabilities = SessionProfile['capabilities'] & {
   canBootstrapInstitutional?: boolean
@@ -19,6 +19,8 @@ type ExtendedDemoCapabilities = SessionProfile['capabilities'] & {
   canReadLodgeCouncilSummary?: boolean
   canManageLodgeCouncilSummaryAccess?: boolean
   canManageAnyWorkshopProfile?: boolean
+  canReadLodgeInventory?: boolean
+  canManageLodgeInventory?: boolean
 }
 
 export type DemoSessionProfile = Omit<SessionProfile, 'capabilities'> & {
@@ -67,6 +69,7 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
       canManageLodgeSecretariat: false,
       canReadLodgeHospitalaria: true,
       canApproveLodgeExpenses: true,
+      canReadLodgeInventory: true,
       canManageDocuments: true,
       canManageGrandArchive: false,
       canBootstrapInstitutional: false,
@@ -76,7 +79,7 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
   },
   lodgeTreasurer: {
     displayName: 'Tesorero del Taller · Demostración', accessScope: 'organization',
-    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: false, canManageLodgeTreasury: true, canManageDocuments: false, canReadLodgeCouncilSummary: true },
+    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: false, canManageLodgeTreasury: true, canManageDocuments: false, canReadLodgeCouncilSummary: true, canReadLodgeInventory: true },
   },
   lodgeSecretary: {
     displayName: 'Secretaría del Taller · Demostración', accessScope: 'organization',
@@ -88,7 +91,11 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
   },
   lodgeOrator: {
     displayName: 'Orador del Taller · Demostración', accessScope: 'organization',
-    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: true, canReadLodgeSecretariat: true, canManageLodgeSecretariat: false, canManageDocuments: true, canReadLodgeCouncilSummary: true },
+    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: true, canReadLodgeSecretariat: true, canManageLodgeSecretariat: false, canManageDocuments: true, canReadLodgeCouncilSummary: true, canReadLodgeInventory: true },
+  },
+  lodgeMasterOfCeremonies: {
+    displayName: 'Maestro de Ceremonias · Demostración', accessScope: 'organization',
+    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canReadLodgeInventory: true, canManageLodgeInventory: true },
   },
   lodgeFirstWarden: {
     displayName: 'Primer Vigilante · Demostración', accessScope: 'organization',
@@ -108,7 +115,7 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
   },
   grandOrator: {
     displayName: 'Gran Orador · Demostración', accessScope: 'order',
-    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: true, canReadLodgeSecretariat: true, canManageDocuments: false, canReadLodgeCouncilSummary: true },
+    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: true, canReadLodgeSecretariat: true, canManageDocuments: false, canReadLodgeCouncilSummary: true, canReadLodgeInventory: true },
   },
   grandSecondWarden: {
     displayName: 'Gran Segundo Vigilante · Demostración', accessScope: 'order',

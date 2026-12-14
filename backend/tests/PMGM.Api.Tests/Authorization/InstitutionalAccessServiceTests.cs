@@ -487,6 +487,51 @@ public sealed class InstitutionalAccessServiceTests
         Assert.False(_service.CanManageLodgeSecretariat(grandSecretariat, organization));
     }
 
+    [Fact]
+    public void Inventario_del_Taller_lo_lleva_el_Maestro_de_Ceremonias_y_lo_consultan_los_demas_segun_la_decision()
+    {
+        var own = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        ClaimsPrincipal Workshop(string role) => CreateUser(
+            new Claim(InstitutionalClaims.Role, role), new Claim(InstitutionalClaims.Organization, own.ToString()));
+
+        var master = Workshop(InstitutionalRoles.TallerMaestroCeremonias);
+        Assert.True(_service.CanManageLodgeInventory(master, own));
+        Assert.True(_service.CanReadLodgeInventory(master, own));
+        Assert.False(_service.CanManageLodgeInventory(master, other));
+        Assert.False(_service.CanReadLodgeInventory(master, other));
+
+        foreach (var reader in new[] { InstitutionalRoles.TallerVenerable, InstitutionalRoles.TallerTesoreria, InstitutionalRoles.TallerOrador })
+        {
+            var user = Workshop(reader);
+            Assert.True(_service.CanReadLodgeInventory(user, own));
+            Assert.False(_service.CanManageLodgeInventory(user, own));
+            Assert.False(_service.CanReadLodgeInventory(user, other));
+        }
+
+        // Los demás cargos del Taller no ven el Inventario.
+        foreach (var denied in new[] { InstitutionalRoles.TallerSecretaria, InstitutionalRoles.TallerHospitalaria,
+                     InstitutionalRoles.TallerPrimerVigilante, InstitutionalRoles.TallerSegundoVigilante, InstitutionalRoles.TallerInmediatoExVenerable })
+        {
+            var user = Workshop(denied);
+            Assert.False(_service.CanReadLodgeInventory(user, own));
+            Assert.False(_service.CanManageLodgeInventory(user, own));
+        }
+
+        // Gran Orador: consulta de todos los Talleres, sin escritura.
+        var grandOrator = CreateUser(new Claim(InstitutionalClaims.Scope, "order"), new Claim(InstitutionalClaims.Role, InstitutionalRoles.GranOrador));
+        Assert.True(_service.CanReadLodgeInventory(grandOrator, own));
+        Assert.True(_service.CanReadLodgeInventory(grandOrator, other));
+        Assert.False(_service.CanManageLodgeInventory(grandOrator, own));
+
+        // Un rol de Taller con ámbito de otro Taller o sin Taller no concede nada; el Máster no actúa en lo institucional.
+        var noWorkshop = CreateUser(new Claim(InstitutionalClaims.Role, InstitutionalRoles.TallerMaestroCeremonias));
+        Assert.False(_service.CanReadLodgeInventory(noWorkshop, own));
+        var platformMaster = CreateUser(new Claim(InstitutionalClaims.Scope, "order"), new Claim(InstitutionalClaims.Role, InstitutionalRoles.PlatformSuperAdmin));
+        Assert.False(_service.CanReadLodgeInventory(platformMaster, own));
+        Assert.False(_service.CanManageLodgeInventory(platformMaster, own));
+    }
+
     private static ClaimsPrincipal CreateUser(params Claim[] claims)
         => new(new ClaimsIdentity(claims, authenticationType: "test"));
 }

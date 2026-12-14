@@ -3,7 +3,7 @@ import { helpGuides, helpTopics, searchGuides, visibleGuides, type HelpAccess } 
 
 const nobody: HelpAccess = {
   everyone: true, member: false, calendar: false, notifications: false, lodgeSecretariat: false, grandSecretariat: false,
-  systemAdmin: false, supportView: false, library: false, regimen: false, calendarPublish: false,
+  systemAdmin: false, supportView: false, library: false, regimen: false, calendarPublish: false, inventory: false,
 }
 
 describe('Centro de ayuda · guías', () => {

@@ -4,13 +4,13 @@
 
 export type HelpAccessKey =
   | 'everyone' | 'member' | 'calendar' | 'notifications' | 'lodgeSecretariat' | 'grandSecretariat'
-  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish'
+  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory'
 
 export type HelpAccess = Record<HelpAccessKey, boolean>
 
 export type HelpTarget =
   | 'dashboard' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'calendar' | 'notifications'
-  | 'privacy' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates'
+  | 'privacy' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory'
 
 export type HelpTopic = 'Primeros pasos' | 'Mi espacio' | 'Mi Taller' | 'Gran Logia' | 'Sistema'
 
@@ -243,6 +243,21 @@ export const helpGuides: HelpGuide[] = [
     ],
     target: { view: 'library', label: 'Abrir la Biblioteca' },
     keywords: 'biblioteca libros planchas revistas boletines leer',
+  },
+  {
+    id: 'inventario-taller', novelty: '2026-12-14', topic: 'Mi Taller', needs: 'inventory',
+    title: 'Inventario del Taller: altas, bajas y estado de los bienes',
+    summary: 'El Maestro de Ceremonias lleva el inventario del Taller. El Venerable Maestro, Tesorería, el Orador y el Gran Orador lo consultan.',
+    steps: [
+      'Abre «Inventario del Taller» en el menú «Mi Taller».',
+      'Para registrar un bien nuevo, pulsa «Registrar alta»: indica nombre, categoría, cantidad, estado y si fue compra, donación o ya existía antes del sistema.',
+      'Para cambiar el estado o corregir un dato, abre el menú de la fila y elige «Editar».',
+      'Cuando un bien deja de estar en el Taller, elige «Registrar baja» e indica el motivo (deterioro, donación a otro Taller o extravío), la fecha y, si fue donación, a qué Taller.',
+      'Usa «Vigentes», «Dados de baja» o «Todos» para ver cada lista.',
+    ],
+    tip: 'Los bienes que ya existían antes del sistema se registran como «Existente» y sin fecha: no se inventa una historia desconocida. Quienes solo consultan no ven los botones de registro.',
+    target: { view: 'inventory', label: 'Abrir Inventario del Taller' },
+    keywords: 'inventario bienes taller maestro de ceremonias alta baja deterioro donacion extravio memoria',
   },
   {
     id: 'pedir-espacio', topic: 'Mi Taller', needs: 'lodgeSecretariat',

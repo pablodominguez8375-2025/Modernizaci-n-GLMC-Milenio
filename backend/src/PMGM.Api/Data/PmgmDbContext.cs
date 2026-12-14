@@ -27,6 +27,7 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
     public DbSet<MemberTransfer> MemberTransfers => Set<MemberTransfer>();
     public DbSet<MemberWithdrawalRequest> MemberWithdrawalRequests => Set<MemberWithdrawalRequest>();
     public DbSet<MemberRegistrationRequest> MemberRegistrationRequests => Set<MemberRegistrationRequest>();
+    public DbSet<PMGM.Api.Modules.LodgeInventory.Entities.LodgeInventoryItem> LodgeInventoryItems => Set<PMGM.Api.Modules.LodgeInventory.Entities.LodgeInventoryItem>();
     public DbSet<LodgeSummaryAccessGrant> LodgeSummaryAccessGrants => Set<LodgeSummaryAccessGrant>();
     public DbSet<InstitutionalStatusEvent> InstitutionalStatusEvents => Set<InstitutionalStatusEvent>();
     public DbSet<DegreeEvent> DegreeEvents => Set<DegreeEvent>();
@@ -337,6 +338,25 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
             entity.HasOne(x => x.OriginOrganization).WithMany().HasForeignKey(x => x.OriginOrganizationId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => new { x.MemberId, x.Status });
             entity.HasIndex(x => new { x.OriginOrganizationId, x.CreatedAtUtc });
+        });
+
+        modelBuilder.Entity<PMGM.Api.Modules.LodgeInventory.Entities.LodgeInventoryItem>(entity =>
+        {
+            entity.ToTable("lodge_inventory_items");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.Property(x => x.Category).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.Condition).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.AcquisitionKind).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.EvidenceReference).HasMaxLength(500);
+            entity.Property(x => x.Status).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.DisposalKind).HasMaxLength(40);
+            entity.Property(x => x.DisposalNote).HasMaxLength(500);
+            entity.Property(x => x.CreatedBySubject).HasMaxLength(320).IsRequired();
+            entity.Property(x => x.UpdatedBySubject).HasMaxLength(320);
+            entity.HasOne(x => x.Organization).WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => new { x.OrganizationId, x.Status });
         });
 
         modelBuilder.Entity<MemberRegistrationRequest>(entity =>

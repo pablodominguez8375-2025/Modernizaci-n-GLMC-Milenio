@@ -39,6 +39,8 @@ public static class InstitutionalRoles
     public const string TallerHospitalaria = "lodge_hospitalaria";
     public const string TallerVenerable = "lodge_venerable";
     public const string TallerOrador = "lodge_orator";
+    /// <summary>Maestro de Ceremonias del Taller: lleva el Inventario del Taller (solo ese menú).</summary>
+    public const string TallerMaestroCeremonias = "lodge_master_of_ceremonies";
     public const string TallerPrimerVigilante = "lodge_first_warden";
     public const string TallerSegundoVigilante = "lodge_second_warden";
 
@@ -74,6 +76,8 @@ public interface IInstitutionalAccessService
     bool CanPrepareTreasuryStatement(ClaimsPrincipal user, Guid organizationId);
     bool CanManageLodgeHospitalaria(ClaimsPrincipal user, Guid organizationId);
     bool CanReadLodgeHospitalaria(ClaimsPrincipal user, Guid organizationId);
+    bool CanManageLodgeInventory(ClaimsPrincipal user, Guid organizationId);
+    bool CanReadLodgeInventory(ClaimsPrincipal user, Guid organizationId);
     bool CanApproveLodgeExpenses(ClaimsPrincipal user, Guid organizationId);
     bool CanSignLodgeDocuments(ClaimsPrincipal user, Guid organizationId);
     bool CanManageLodgeInstruction(ClaimsPrincipal user, Guid organizationId, int degree);
@@ -252,6 +256,18 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
         => (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranLogiaAdmin)) ||
            (HasOrganizationClaim(user, organizationId) &&
             HasRole(user, InstitutionalRoles.TallerAdmin, InstitutionalRoles.TallerHospitalaria, InstitutionalRoles.TallerVenerable));
+
+    // Inventario del Taller: lo lleva el Maestro de Ceremonias; lo consultan el Venerable, Tesorería, el Orador
+    // y el Gran Orador (ámbito Orden). Decisión del Sponsor 2026-12-14.
+    public bool CanManageLodgeInventory(ClaimsPrincipal user, Guid organizationId)
+        // Decisión del Sponsor (14-dic-2026): solo el Maestro de Ceremonias lleva el inventario; ningún permiso técnico lo reemplaza.
+        => HasOrganizationClaim(user, organizationId) && HasRole(user, InstitutionalRoles.TallerMaestroCeremonias);
+
+    public bool CanReadLodgeInventory(ClaimsPrincipal user, Guid organizationId)
+        => CanManageLodgeInventory(user, organizationId) ||
+           (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranOrador)) ||
+           (HasOrganizationClaim(user, organizationId) &&
+            HasRole(user, InstitutionalRoles.TallerVenerable, InstitutionalRoles.TallerTesoreria, InstitutionalRoles.TallerOrador));
 
     public bool CanApproveLodgeExpenses(ClaimsPrincipal user, Guid organizationId)
         => HasOrganizationClaim(user, organizationId) && HasRole(user, InstitutionalRoles.TallerVenerable);

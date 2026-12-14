@@ -1,0 +1,9 @@
+.inventory-toolbar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
+.inventory-field { display: grid; gap: .3rem; font-weight: 600; color: var(--navy, #06148E); min-width: 10rem; }
+.inventory-field.wide { grid-column: 1 / -1; }
+.inventory-field input, .inventory-field select { font: inherit; font-weight: 400; padding: .5rem .6rem; border: 1px solid #aab4cc; border-radius: .4rem; background: #fff; color: #111; }
+.inventory-form { display: grid; gap: 1rem; }
+.inventory-form h2 { margin: 0; }
+.inventory-form .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .9rem; }
+.inventory-form-actions { display: flex; gap: .75rem; flex-wrap: wrap; }
+.inventory-note { display: block; color: #4a5470; font-weight: 400; }

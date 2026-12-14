@@ -13,6 +13,7 @@ public sealed class OfficeRoleConferralTests
     [InlineData("second_warden", InstitutionalRoles.TallerSegundoVigilante)]
     [InlineData("orator", InstitutionalRoles.TallerOrador)]
     [InlineData("secretary", InstitutionalRoles.TallerSecretaria)]
+    [InlineData("master_of_ceremonies", InstitutionalRoles.TallerMaestroCeremonias)]
     public void El_cargo_confiere_su_rol_de_Taller(string office, string role)
         => Assert.Equal(role, OfficeRoleConferral.RoleByOffice[office]);
 
@@ -21,6 +22,7 @@ public sealed class OfficeRoleConferralTests
     [InlineData("hospitalaria")]
     [InlineData("secretary_deputy")]
     [InlineData("first_deacon")]
+    [InlineData("master_of_ceremonies_deputy")]
     public void Tesoreria_Hospitalaria_adjuntos_y_rituales_no_confieren_roles_solos(string office)
         => Assert.False(OfficeRoleConferral.RoleByOffice.ContainsKey(office));
 

@@ -12,6 +12,7 @@ import { createDefaultLodgeApiClient } from '../api/lodgeApi'
 import { createDefaultLodgeCouncilApiClient } from '../api/lodgeCouncilApi'
 import { createDefaultMembershipApiClient } from '../api/membershipApi'
 import { createDefaultNotificationApiClient } from '../api/notificationApi'
+import { createDefaultLodgeInventoryApiClient } from '../api/lodgeInventoryApi'
 import { createDefaultOrganizationProfileApiClient } from '../api/organizationProfileApi'
 import { createDefaultPmgmApiClient } from '../api/pmgmApi'
 import { createDefaultReportingApiClient } from '../api/reportingApi'
@@ -43,22 +44,23 @@ function createRuntime() {
     const grandArchiveApi = createDefaultGrandArchiveApiClient(session?.getAccessToken, session?.invalidate)
     const calendarApi = createDefaultCalendarApiClient(session?.getAccessToken, session?.invalidate)
     const notificationApi = createDefaultNotificationApiClient(session?.getAccessToken, session?.invalidate)
+    const lodgeInventoryApi = createDefaultLodgeInventoryApiClient(session?.getAccessToken, session?.invalidate)
     const candidateIntakeApi = createDefaultCandidateIntakeApiClient(session?.getAccessToken, session?.invalidate)
-    return { session, api, bootstrapApi, lodgeApi, lodgeCouncilApi, membershipApi, organizationProfileApi, reportingApi, internalAffairsApi, dataQualityCaseApi, documentApi, grandArchiveApi, calendarApi, notificationApi, candidateIntakeApi, error: '' }
+    return { session, api, bootstrapApi, lodgeApi, lodgeCouncilApi, membershipApi, organizationProfileApi, reportingApi, internalAffairsApi, dataQualityCaseApi, documentApi, grandArchiveApi, calendarApi, notificationApi, lodgeInventoryApi, candidateIntakeApi, error: '' }
   } catch {
-    return { session: null, api: null, bootstrapApi: null, lodgeApi: null, lodgeCouncilApi: null, membershipApi: null, organizationProfileApi: null, reportingApi: null, internalAffairsApi: null, dataQualityCaseApi: null, documentApi: null, grandArchiveApi: null, calendarApi: null, notificationApi: null, candidateIntakeApi: null, error: 'El acceso institucional no está configurado. Contacte a la administración.' }
+    return { session: null, api: null, bootstrapApi: null, lodgeApi: null, lodgeCouncilApi: null, membershipApi: null, organizationProfileApi: null, reportingApi: null, internalAffairsApi: null, dataQualityCaseApi: null, documentApi: null, grandArchiveApi: null, calendarApi: null, notificationApi: null, lodgeInventoryApi: null, candidateIntakeApi: null, error: 'El acceso institucional no está configurado. Contacte a la administración.' }
   }
 }
 const runtime = createRuntime()
 
 function runtimeReady() {
-  return runtime.api && runtime.bootstrapApi && runtime.lodgeApi && runtime.lodgeCouncilApi && runtime.membershipApi && runtime.organizationProfileApi && runtime.reportingApi && runtime.internalAffairsApi && runtime.dataQualityCaseApi && runtime.documentApi && runtime.grandArchiveApi && runtime.calendarApi && runtime.notificationApi && runtime.candidateIntakeApi
+  return runtime.api && runtime.bootstrapApi && runtime.lodgeApi && runtime.lodgeCouncilApi && runtime.membershipApi && runtime.organizationProfileApi && runtime.reportingApi && runtime.internalAffairsApi && runtime.dataQualityCaseApi && runtime.documentApi && runtime.grandArchiveApi && runtime.calendarApi && runtime.notificationApi && runtime.lodgeInventoryApi && runtime.candidateIntakeApi
 }
 
 function RuntimeApp({ onLogout }: { onLogout?: () => void }) {
   return <LodgeCouncilApiProvider api={runtime.lodgeCouncilApi!}>
     <Suspense fallback={<AccessScreen message="Preparando acceso…" />}>
-      <App api={runtime.api!} bootstrapApi={runtime.bootstrapApi!} lodgeApi={runtime.lodgeApi!} membershipApi={runtime.membershipApi!} organizationProfileApi={runtime.organizationProfileApi!} reportingApi={runtime.reportingApi!} internalAffairsApi={runtime.internalAffairsApi!} dataQualityCaseApi={runtime.dataQualityCaseApi!} documentApi={runtime.documentApi!} grandArchiveApi={runtime.grandArchiveApi!} calendarApi={runtime.calendarApi!} notificationApi={runtime.notificationApi!} candidateIntakeApi={runtime.candidateIntakeApi!} onLogout={onLogout} />
+      <App api={runtime.api!} bootstrapApi={runtime.bootstrapApi!} lodgeApi={runtime.lodgeApi!} membershipApi={runtime.membershipApi!} organizationProfileApi={runtime.organizationProfileApi!} reportingApi={runtime.reportingApi!} internalAffairsApi={runtime.internalAffairsApi!} dataQualityCaseApi={runtime.dataQualityCaseApi!} documentApi={runtime.documentApi!} grandArchiveApi={runtime.grandArchiveApi!} calendarApi={runtime.calendarApi!} notificationApi={runtime.notificationApi!} lodgeInventoryApi={runtime.lodgeInventoryApi!} candidateIntakeApi={runtime.candidateIntakeApi!} onLogout={onLogout} />
     </Suspense>
   </LodgeCouncilApiProvider>
 }

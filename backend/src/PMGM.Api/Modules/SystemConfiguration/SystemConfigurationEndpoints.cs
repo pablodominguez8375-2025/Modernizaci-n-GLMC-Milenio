@@ -33,6 +33,7 @@ public static class SystemConfigurationEndpoints
         ["system.permissions.lodge_treasury"] = new("Perfiles y permisos", "Tesorería del Taller", "list", "Cuotas|Ingresos|Egresos|Morosidad|Estados y rendiciones|Comprobantes"),
         ["system.permissions.lodge_hospitalaria"] = new("Perfiles y permisos", "Hospitalaria del Taller", "list", "Bolso de Hospitalaria|Ayudas y socorros|Reposiciones|Visitas|Estados y rendiciones"),
         ["system.permissions.lodge_orator"] = new("Perfiles y permisos", "Orador del Taller", "list", "Revisión normativa|Actas y extractos|Elecciones, votaciones y escrutinio|Memoria Anual|Retiros y documentos aplicables"),
+        ["system.permissions.lodge_master_of_ceremonies"] = new("Perfiles y permisos", "Maestro de Ceremonias del Taller", "list", "Inventario del Taller (altas, bajas y estado de los bienes)"),
         ["system.permissions.lodge_first_warden"] = new("Perfiles y permisos", "Primer Vigilante", "list", "Docencia de Compañeros|Cámaras de instrucción|Asistencia|Trabajos|Seguimiento formativo"),
         ["system.permissions.lodge_second_warden"] = new("Perfiles y permisos", "Segundo Vigilante", "list", "Docencia de Aprendices|Cámaras de instrucción|Asistencia|Trabajos|Seguimiento formativo"),
         ["system.permissions.lodge_past_master"] = new("Perfiles y permisos", "Inmediato Ex-Venerable Maestro", "list", "Docencia de Maestros|Cámaras de instrucción|Asistencia|Trabajos|Seguimiento formativo|Consejo de Administración|Subrogación cuando corresponda"),

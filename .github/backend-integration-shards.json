@@ -139,7 +139,8 @@
       "MemberRegistrationPostgreSqlTests",
       "CalendarSingleEventPostgreSqlTests",
       "CalendarActivityAnnouncementPostgreSqlTests",
-      "CalendarAnnouncementOutboxPostgreSqlTests"
+      "CalendarAnnouncementOutboxPostgreSqlTests",
+      "LodgeInventoryHttpTests"
     ]
   }
 }
