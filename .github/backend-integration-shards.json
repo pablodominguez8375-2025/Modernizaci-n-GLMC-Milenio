@@ -90,6 +90,7 @@
       "InstitutionalStatusHttpWorkflowTests",
       "HospitalariaMonthlyWorkflowPostgreSqlTests",
       "MemberSelfServicePostgreSqlTests",
+      "OfficeRoleConferralPostgreSqlTests",
       "MemberOwnCeremonyReceiptPostgreSqlTests",
       "PrivacyRequestReadAuditPostgreSqlTests",
       "PrivacyContactEmailHttpTests",
