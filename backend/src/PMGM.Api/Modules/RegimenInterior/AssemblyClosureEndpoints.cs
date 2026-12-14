@@ -131,8 +131,9 @@ public static class AssemblyClosureEndpoints
 
         var now = DateTimeOffset.UtcNow;
         var memberIds = inventory.CandidateFacts.Select(c => c.MemberId).ToArray();
+        var acceptedMasterOfficeCodes = OfficeCodeCatalog.AcceptedCodes(officeCode);
         var offices = await appDb.OfficeAssignments.AsNoTracking()
-            .Where(o => memberIds.Contains(o.MemberId) && o.OfficeType == officeCode).ToArrayAsync(ct);
+            .Where(o => memberIds.Contains(o.MemberId) && acceptedMasterOfficeCodes.Contains(o.OfficeType)).ToArrayAsync(ct);
         var masterActa = attestations[AssemblyAttestationPolicy.MasterPeriods];
         var membershipActa = attestations[AssemblyAttestationPolicy.Membership];
         var cutoff = assembly.CutoffDate;
