@@ -15,3 +15,4 @@ Cambiar este archivo en dev pide imagenes de actualizacion manual (qa-manual-<sh
 2026-12-13 cambio de correo con nombre de ingreso de solo lectura (#1173) y asistencia de visitantes (e0a88876, migracion AddVisitorAttendance)
 2026-12-13 Mi ficha explica la causa si no carga (#1177, #1178), aviso de cambio de correo (#1175), audiencia Keycloak (#1176)
 2026-12-13 Mi ficha resuelve el grado de la ficha para Hermanos de la Carga inicial (#1180)
+2026-12-13 Mi ficha: estado, nacimiento, profesion y numero institucional automatico (#1182, migracion AddPersonBirthDateProfessionAndInstitutionalNumber)
