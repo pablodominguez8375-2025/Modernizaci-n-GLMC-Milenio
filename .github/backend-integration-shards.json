@@ -58,6 +58,7 @@
       "CandidateRecommenderDirectoryHttpTests",
       "OfficialDocumentNoticePostgreSqlTests",
       "MemberRutRevealPostgreSqlTests",
+      "MemberLoadedDegreeFallbackPostgreSqlTests",
       "MemberPhotoPostgreSqlTests",
       "SupportLodgeDataHealthHttpTests",
       "QaSyntheticPlanContractTests",

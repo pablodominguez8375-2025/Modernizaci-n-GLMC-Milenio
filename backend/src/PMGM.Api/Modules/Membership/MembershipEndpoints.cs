@@ -174,7 +174,10 @@ public static class MembershipEndpoints
                     .OrderByDescending(degree => degree.EffectiveDate)
                     .ThenByDescending(degree => degree.RecordedAtUtc)
                     .Select(degree => degree.Degree)
-                    .FirstOrDefault(),
+                    .FirstOrDefault()
+                    // La carga inicial guarda el grado en la ficha sin eventos de grado (no trae fechas):
+                    // sin eventos, se muestra el grado cargado.
+                    ?? x.Member.CurrentDegree,
                 InstitutionalStatus = db.InstitutionalStatusEvents
                     .Where(statusEvent => statusEvent.MemberId == x.MemberId)
                     .OrderByDescending(statusEvent => statusEvent.EffectiveDate)
@@ -221,6 +224,7 @@ public static class MembershipEndpoints
             {
                 x.Id,
                 x.PersonId,
+                x.CurrentDegree,
                 x.InstitutionalNumber,
                 x.Person.Rut,
                 x.Person.FirstNames,
@@ -374,7 +378,10 @@ public static class MembershipEndpoints
         var currentMembership = memberships
             .FirstOrDefault(x => x.Status == MembershipCodes.MembershipStatus.Active && x.EndDate == null)
             ?? memberships.FirstOrDefault();
-        var currentDegree = degreeEvents.FirstOrDefault();
+        // Sin eventos de grado (carga inicial), se usa el grado cargado en la ficha.
+        var latestDegreeEvent = degreeEvents.FirstOrDefault();
+        object? currentDegree = latestDegreeEvent is not null ? latestDegreeEvent
+            : member.CurrentDegree is null ? null : new { Degree = member.CurrentDegree };
         var currentStatus = statusEvents.FirstOrDefault();
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var currentOffices = offices
