@@ -46,7 +46,10 @@ public static class OfficeCatalogPolicy
 
     /// <summary>Los cargos base (sembrados como principales) no se desactivan ni cambian de naturaleza.</summary>
     public static bool IsProtectedBase(string code)
-        => BootstrapCodes.AllOffices.Any(x => x.IsPrimary && string.Equals(x.Code, code, StringComparison.Ordinal));
+    {
+        var canonical = OfficeCodeCatalog.Canonicalize(code);
+        return BootstrapCodes.AllOffices.Any(x => x.IsPrimary && string.Equals(x.Code, canonical, StringComparison.Ordinal));
+    }
 
     /// <summary>Valida los campos presentes. Null = válido; si no, el código estable del primer problema.</summary>
     public static string? ValidateFields(OfficeCatalogRequest request, bool creating)

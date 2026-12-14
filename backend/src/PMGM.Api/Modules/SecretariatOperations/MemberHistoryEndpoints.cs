@@ -30,7 +30,9 @@ public static class MemberHistoryEndpoints
         [MembershipCodes.DegreeEvent.Initiation, MembershipCodes.DegreeEvent.WageIncrease, MembershipCodes.DegreeEvent.Exaltation];
 
     private static readonly HashSet<string> DefaultOfficeCodes =
-        BootstrapCodes.WorkshopOffices.Select(x => x.Code).ToHashSet(StringComparer.Ordinal);
+        BootstrapCodes.WorkshopOffices
+            .SelectMany(x => OfficeCodeCatalog.AcceptedCodes(x.Code))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     private const int MaxItems = 40;
 
@@ -232,10 +234,10 @@ public static class MemberHistoryEndpoints
                     db.OfficeAssignments.Add(new OfficeAssignment
                     {
                         MemberId = proposal.MemberId, OrganizationId = proposal.OrganizationId,
-                        OfficeType = item.OfficeType!, Period = item.Period!, StartDate = item.StartDate, EndDate = item.EndDate,
+                        OfficeType = OfficeCodeCatalog.Canonicalize(item.OfficeType!), Period = item.Period!, StartDate = item.StartDate, EndDate = item.EndDate,
                         EvidenceReference = proposal.EvidenceReference,
                     });
-                    changes.Add(new { kind = "office", action = "add", office = item.OfficeType, item.Period });
+                        changes.Add(new { kind = "office", action = "add", office = OfficeCodeCatalog.Canonicalize(item.OfficeType!), item.Period });
                 }
                 else
                 {
@@ -246,7 +248,7 @@ public static class MemberHistoryEndpoints
                         before = new { office = target.OfficeType, target.Period, target.StartDate, target.EndDate },
                         after = new { office = item.OfficeType, item.Period, item.StartDate, item.EndDate },
                     });
-                    target.OfficeType = item.OfficeType!; target.Period = item.Period!;
+                        target.OfficeType = OfficeCodeCatalog.Canonicalize(item.OfficeType!); target.Period = item.Period!;
                     target.StartDate = item.StartDate; target.EndDate = item.EndDate;
                     target.EvidenceReference = proposal.EvidenceReference;
                 }
@@ -361,9 +363,11 @@ public static class MemberHistoryEndpoints
     {
         try
         {
-            return (await db.OfficeDefinitions.AsNoTracking()
+            var canonical = (await db.OfficeDefinitions.AsNoTracking()
                 .Where(x => x.IsActive && x.OrganizationType == BootstrapCodes.WorkshopType)
-                .Select(x => x.Code).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
+                .Select(x => x.Code).ToListAsync(ct));
+            return canonical.SelectMany(OfficeCodeCatalog.AcceptedCodes)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
         catch (DbException)
         {
