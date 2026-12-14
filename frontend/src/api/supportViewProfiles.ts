@@ -22,6 +22,7 @@ const PROFILE_ROWS: ReadonlyArray<readonly [string,string,SupportViewProfile['gr
  ['gran-hospitalaria','Gran Hospitalaria','Gran Logia','hospitalaria'],
  ['gran-maestro','Gran Maestro','Gran Logia','grandMaster'],
  ['gran-segundo-vigilante','Gran Segundo Vigilante','Gran Logia','grandSecondWarden'],
+ ['gran-orador','Gran Orador','Gran Logia','grandOrator'],
  ['gran-primer-vigilante','Gran Primer Vigilante','Gran Logia','grandFirstWarden'],
  ['inmediato-ex-gran-maestro','Inmediato Ex Gran Maestro','Gran Logia','immediatePastGrandMaster'],
  ['jefatura-docencia','Jefatura de Docencia','Gran Logia','instructionDepartmentHead'],

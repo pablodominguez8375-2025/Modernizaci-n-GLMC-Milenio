@@ -1,6 +1,6 @@
 import type { SessionProfile } from './api/pmgmApi'
 
-export type DemoProfileKey = 'brother' | 'lodge' | 'lodgeTreasurer' | 'lodgeSecretary' | 'lodgeHospitalaria' | 'lodgeOrator' | 'lodgeFirstWarden' | 'lodgeSecondWarden' | 'lodgePastMaster' | 'grandFirstWarden' | 'grandSecondWarden' | 'immediatePastGrandMaster' | 'instructionDepartmentHead' | 'regimen' | 'treasury' | 'hospitalaria' | 'secretariat' | 'grandMaster' | 'grandArchivist' | 'librarian' | 'communications' | 'systemAdmin' | 'supportUser' | 'grandLodge'
+export type DemoProfileKey = 'brother' | 'lodge' | 'lodgeTreasurer' | 'lodgeSecretary' | 'lodgeHospitalaria' | 'lodgeOrator' | 'lodgeFirstWarden' | 'lodgeSecondWarden' | 'lodgePastMaster' | 'grandFirstWarden' | 'grandSecondWarden' | 'grandOrator' | 'immediatePastGrandMaster' | 'instructionDepartmentHead' | 'regimen' | 'treasury' | 'hospitalaria' | 'secretariat' | 'grandMaster' | 'grandArchivist' | 'librarian' | 'communications' | 'systemAdmin' | 'supportUser' | 'grandLodge'
 
 type ExtendedDemoCapabilities = SessionProfile['capabilities'] & {
   canBootstrapInstitutional?: boolean
@@ -80,7 +80,7 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
   },
   lodgeSecretary: {
     displayName: 'Secretaría del Taller · Demostración', accessScope: 'organization',
-    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: true, canReadLodgeSecretariat: true, canManageLodgeSecretariat: true, canManageDocuments: true, canReadLodgeCouncilSummary: true, canManageAnyWorkshopProfile: true },
+    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: true, canReadLodgeSecretariat: true, canManageLodgeSecretariat: true, canReviewCeremonies: true, canManageDocuments: true, canReadLodgeCouncilSummary: true, canManageAnyWorkshopProfile: true },
   },
   lodgeHospitalaria: {
     displayName: 'Hospitalaria del Taller · Demostración', accessScope: 'organization',
@@ -106,6 +106,10 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
     displayName: 'Gran Primer Vigilante · Demostración', accessScope: 'order',
     capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canReadOrderFellowcraftInstructions: true },
   },
+  grandOrator: {
+    displayName: 'Gran Orador · Demostración', accessScope: 'order',
+    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: true, canReadLodgeSecretariat: true, canManageDocuments: false, canReadLodgeCouncilSummary: true },
+  },
   grandSecondWarden: {
     displayName: 'Gran Segundo Vigilante · Demostración', accessScope: 'order',
     capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canReadOrderApprenticeInstructions: true },
@@ -120,7 +124,7 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
   },
   regimen: {
     displayName: 'Régimen Interior · Demostración', accessScope: 'order',
-    capabilities: { ...deniedCoreCapabilities, canRunRegimenInteriorReports: true, canReviewCeremonies: true, canValidateCeremonyInternalAffairs: true, canReadLibrary: true, canManageAnyWorkshopProfile: true },
+    capabilities: { ...deniedCoreCapabilities, canRunRegimenInteriorReports: true, canApproveTransfers: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canValidateCeremonyInternalAffairs: true, canReadLibrary: true, canManageAnyWorkshopProfile: true },
   },
   treasury: {
     displayName: 'Gran Tesorero · Demostración', accessScope: 'order',
@@ -132,11 +136,11 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
   },
   secretariat: {
     displayName: 'Gran Secretaría · Demostración', accessScope: 'order',
-    capabilities: { ...deniedCoreCapabilities, canManageGrandSecretariat: true, canReviewCeremonies: true, canManageDocuments: true, canReadLibrary: true, canManageAnyWorkshopProfile: true },
+    capabilities: { ...deniedCoreCapabilities, canManageGrandSecretariat: true, canAuthorizeCeremonies: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canManageDocuments: true, canReadLibrary: true, canManageAnyWorkshopProfile: true },
   },
   grandMaster: {
     displayName: 'Gran Maestra · Demostración', accessScope: 'order',
-    capabilities: { ...deniedCoreCapabilities, canAuthorizeCeremonies: true, canReviewCeremonies: true, canReadLibrary: true },
+    capabilities: { ...deniedCoreCapabilities, canAuthorizeCeremonies: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canReadLibrary: true },
   },
   systemAdmin: {
     displayName: 'Administrador del Sistema · Demostración', accessScope: 'order',

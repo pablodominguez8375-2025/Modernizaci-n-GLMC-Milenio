@@ -199,7 +199,7 @@ public sealed class InstitutionalBootstrapService(BootstrapDbContext db) : IInst
             institution = institution.Id,
             workshops = workshops.Select(x => x.Id).ToArray(),
             securityProfiles = BootstrapCodes.SecurityProfiles.Count,
-            officeDefinitions = BootstrapCodes.WorkshopOffices.Count
+            officeDefinitions = BootstrapCodes.AllOffices.Count()
         };
 
         db.BootstrapApplications.Add(new InstitutionalBootstrapApplication
@@ -225,7 +225,7 @@ public sealed class InstitutionalBootstrapService(BootstrapDbContext db) : IInst
                 normalized.PackageVersion,
                 WorkshopCount = workshops.Count,
                 SecurityProfileCount = BootstrapCodes.SecurityProfiles.Count,
-                OfficeDefinitionCount = BootstrapCodes.WorkshopOffices.Count
+                OfficeDefinitionCount = BootstrapCodes.AllOffices.Count()
             }));
 
         await db.SaveChangesAsync(cancellationToken);
@@ -331,7 +331,7 @@ public sealed class InstitutionalBootstrapService(BootstrapDbContext db) : IInst
         }
 
         var existingOffices = await db.OfficeDefinitions.AsNoTracking().ToDictionaryAsync(x => x.Code, StringComparer.OrdinalIgnoreCase, cancellationToken);
-        foreach (var seed in BootstrapCodes.WorkshopOffices)
+        foreach (var seed in BootstrapCodes.AllOffices)
         {
             if (!existingOffices.TryGetValue(seed.Code, out var office))
             {
@@ -374,7 +374,7 @@ public sealed class InstitutionalBootstrapService(BootstrapDbContext db) : IInst
         }
 
         var existingOffices = await db.OfficeDefinitions.ToDictionaryAsync(x => x.Code, StringComparer.OrdinalIgnoreCase, cancellationToken);
-        foreach (var seed in BootstrapCodes.WorkshopOffices)
+        foreach (var seed in BootstrapCodes.AllOffices)
         {
             if (existingOffices.ContainsKey(seed.Code)) continue;
             db.OfficeDefinitions.Add(new OfficeDefinition
@@ -382,7 +382,7 @@ public sealed class InstitutionalBootstrapService(BootstrapDbContext db) : IInst
                 Code = seed.Code,
                 Name = seed.Name,
                 Category = seed.Category,
-                OrganizationType = BootstrapCodes.WorkshopType,
+                OrganizationType = seed.OrganizationType,
                 AliasesJson = seed.Aliases is null ? null : JsonSerializer.Serialize(seed.Aliases, JsonOptions),
                 IsPrimary = seed.IsPrimary,
                 IsAdjunct = seed.IsAdjunct,

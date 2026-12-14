@@ -33,4 +33,46 @@ public sealed class OfficeRoleConferralTests
         Assert.False(OfficeRoleConferral.IsCurrent(new DateOnly(2024, 1, 1), new DateOnly(2025, 12, 31), today));
         Assert.False(OfficeRoleConferral.IsCurrent(new DateOnly(2027, 1, 1), null, today));
     }
+
+    [Theory]
+    [InlineData("grand_master", InstitutionalRoles.GranMaestria)]
+    [InlineData("grand_secretary", InstitutionalRoles.GranSecretaria)]
+    [InlineData("internal_affairs", InstitutionalRoles.RegimenInterior)]
+    [InlineData("grand_first_warden", InstitutionalRoles.GranPrimerVigilante)]
+    [InlineData("grand_second_warden", InstitutionalRoles.GranSegundoVigilante)]
+    [InlineData("grand_orator", InstitutionalRoles.GranOrador)]
+    [InlineData("immediate_past_grand_master", InstitutionalRoles.InmediatoExGranMaestro)]
+    [InlineData("grand_archivist", InstitutionalRoles.GrandArchivist)]
+    [InlineData("instruction_department_head", InstitutionalRoles.JefaturaDepartamentoDocencia)]
+    public void Un_cargo_de_la_Orden_confiere_su_rol_solo_en_la_Gran_Logia(string office, string role)
+    {
+        Assert.Equal(role, OfficeRoleConferral.RoleFor(office, "grand_lodge"));
+        Assert.Null(OfficeRoleConferral.RoleFor(office, "workshop")); // registrado en un Taller: no concede nada
+    }
+
+    [Theory]
+    [InlineData("grand_treasurer")]
+    [InlineData("grand_hospitalaria")]
+    [InlineData("grand_secretary_deputy")]
+    [InlineData("grand_treasurer_deputy")]
+    [InlineData("grand_master_of_ceremonies")]
+    [InlineData("regional_delegate")]
+    public void Tesoreria_Hospitalaria_adjuntos_rituales_y_delegados_de_la_Orden_no_confieren_solos(string office)
+        => Assert.Null(OfficeRoleConferral.RoleFor(office, "grand_lodge"));
+
+    [Theory]
+    [InlineData("worshipful_master", "grand_lodge")]
+    [InlineData("secretary", "grand_lodge")]
+    [InlineData("worshipful_master", "support")]
+    public void Un_cargo_de_Taller_no_confiere_fuera_de_un_Taller(string office, string organizationType)
+        => Assert.Null(OfficeRoleConferral.RoleFor(office, organizationType));
+
+    [Fact]
+    public void Todo_cargo_de_la_Orden_sembrado_esta_en_el_catalogo_de_la_Gran_Logia()
+    {
+        Assert.Equal(27, PMGM.Api.Modules.Bootstrap.BootstrapCodes.OrderOffices.Count);
+        Assert.All(PMGM.Api.Modules.Bootstrap.BootstrapCodes.OrderOffices, x => Assert.Equal("grand_lodge", x.OrganizationType));
+        Assert.All(OfficeRoleConferral.OrderRoleByOffice.Keys, code =>
+            Assert.Contains(PMGM.Api.Modules.Bootstrap.BootstrapCodes.OrderOffices, x => x.Code == code));
+    }
 }

@@ -31,6 +31,7 @@ public static class SupportViewProfiles
         new("gran-tesorero", "Gran Tesorero", GrandLodge, [InstitutionalRoles.GranTesoreria], true),
         new("gran-hospitalaria", "Gran Hospitalaria", GrandLodge, [InstitutionalRoles.GranHospitalaria], true),
         new("gran-maestro", "Gran Maestro", GrandLodge, [InstitutionalRoles.GranMaestria], true),
+        new("gran-orador", "Gran Orador", GrandLodge, [InstitutionalRoles.GranOrador], true),
         new("gran-segundo-vigilante", "Gran Segundo Vigilante", GrandLodge, [InstitutionalRoles.GranSegundoVigilante], true),
         new("gran-primer-vigilante", "Gran Primer Vigilante", GrandLodge, [InstitutionalRoles.GranPrimerVigilante], true),
         new("inmediato-ex-gran-maestro", "Inmediato Ex Gran Maestro", GrandLodge, [InstitutionalRoles.InmediatoExGranMaestro], true),

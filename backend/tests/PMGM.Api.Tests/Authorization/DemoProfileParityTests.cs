@@ -17,16 +17,8 @@ public sealed class DemoProfileParityTests
     /// perfil de Taller). Cada una se cierra quitándola de esta lista cuando se decida; una diferencia nueva falla el test.
     /// Resumen del Consejo se calcula con la base de datos al iniciar sesión, por eso no se compara aquí.
     /// </summary>
-    private static readonly Dictionary<string, string[]> KnownDeviations = new()
-    {
-        ["lodgeSecretary"] = ["canReviewCeremonies"],
-        ["regimen"] = ["canApproveTransfers", "canEvaluateCeremonies", "canManageAnyWorkshopProfile"],
-        ["treasury"] = ["canReviewCeremonies"],
-        ["hospitalaria"] = ["canReviewCeremonies"],
-        ["secretariat"] = ["canAuthorizeCeremonies", "canEvaluateCeremonies"],
-        ["grandMaster"] = ["canAuthorizeCeremonies", "canEvaluateCeremonies"],
-        ["grandArchivist"] = ["canReadLibrary"],
-    };
+    /// <summary>Regla permanente del Sponsor (2026-12-13): demo y sistema real deben ser IGUALES. No se permiten desviaciones.</summary>
+    private static readonly Dictionary<string, string[]> KnownDeviations = new();
 
     private static readonly string[] DatabaseComputed = ["canReadLodgeCouncilSummary", "canManageLodgeCouncilSummaryAccess"];
 

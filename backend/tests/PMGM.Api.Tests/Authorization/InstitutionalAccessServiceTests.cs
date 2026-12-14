@@ -171,7 +171,6 @@ public sealed class InstitutionalAccessServiceTests
     }
 
     [Theory]
-    [InlineData(InstitutionalRoles.RegimenInterior, true)]
     [InlineData(InstitutionalRoles.GranTesoreria, true)]
     [InlineData(InstitutionalRoles.TallerTesoreria, false)]
     [InlineData(InstitutionalRoles.TallerVenerable, false)]
@@ -187,6 +186,13 @@ public sealed class InstitutionalAccessServiceTests
 
         Assert.False(_service.CanManageWorkshopProfile(user, organizationId));
         Assert.False(_service.CanEditAnyWorkshopProfile(user));
+    }
+
+    [Fact]
+    public void RegimenInterior_with_order_scope_can_edit_any_workshop_profile_per_approved_demo()
+    {
+        var user = CreateUser(new Claim(InstitutionalClaims.Role, InstitutionalRoles.RegimenInterior), new Claim(InstitutionalClaims.Scope, "order"));
+        Assert.True(_service.CanEditAnyWorkshopProfile(user));
     }
 
     [Fact]

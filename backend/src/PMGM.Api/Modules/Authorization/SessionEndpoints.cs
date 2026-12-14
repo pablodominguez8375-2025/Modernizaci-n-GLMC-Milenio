@@ -117,6 +117,7 @@ public static class SessionEndpoints
             canReadLodgeSummary |= access.HasOrderScope(httpContext.User) && access.CanReadOrganization(httpContext.User, organizationId);
             canManageLodgeSummaryAccess |= access.CanManageLodgeCouncilSummaryAccess(httpContext.User, organizationId);
         }
+        canReadLodgeSummary |= access.HasOrderScope(httpContext.User) && access.HasRole(httpContext.User, InstitutionalRoles.GranOrador);
         profile = profile with
         {
             Capabilities = profile.Capabilities with
@@ -201,7 +202,7 @@ public static class SessionProfileBuilder
                 ? "organization"
                 : "authenticated";
 
-        var canReviewCeremonies = access.CanEvaluateCeremonies(user) ||
+        var canReviewCeremonies = access.CanEvaluateCeremonies(user) || access.CanReviewCeremoniesAsGrandTreasury(user) ||
                                   (access.HasRole(user, InstitutionalRoles.TallerAdmin, InstitutionalRoles.TallerSecretaria) &&
                                    organizationId is not null);
 
@@ -224,7 +225,8 @@ public static class SessionProfileBuilder
                 CanValidateCeremonyInternalAffairs: access.CanValidateCeremonyInternalAffairs(user),
                 CanAuthorizeCeremonies: access.CanAuthorizeCeremonies(user),
                 CanManageLodgeOperations: access.CanViewLodgeManagement(user),
-                CanReadLodgeSecretariat: organizationId is not null && access.CanReadLodgeSecretariat(user, organizationId.Value),
+                CanReadLodgeSecretariat: (organizationId is not null && access.CanReadLodgeSecretariat(user, organizationId.Value)) ||
+                                         (access.HasOrderScope(user) && access.HasRole(user, InstitutionalRoles.GranOrador)),
                 CanManageLodgeSecretariat: organizationId is not null && access.CanManageLodgeSecretariat(user, organizationId.Value),
                 CanManageLodgeTreasury: organizationId is not null && access.CanManageLodgeTreasury(user, organizationId.Value),
                 CanReadLodgeHospitalaria: organizationId is not null && access.CanReadLodgeHospitalaria(user, organizationId.Value),
