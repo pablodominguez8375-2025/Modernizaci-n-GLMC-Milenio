@@ -1573,12 +1573,12 @@ export class PmgmApiClient {
 
   async getOrderOfficeCatalog(): Promise<OrderOfficeCatalog> {
     if (this.useMocks) return { offices: [], officeOptions: [
-      { code: 'grand_master', name: 'Gran Maestro', category: 'administrative', isAdjunct: false },
-      { code: 'grand_orator', name: 'Gran Orador/a', category: 'administrative', isAdjunct: false },
-      { code: 'grand_secretary', name: 'Gran Secretario/a', category: 'administrative', isAdjunct: false },
-      { code: 'grand_treasurer', name: 'Gran Tesorero/a', category: 'administrative', isAdjunct: false },
-      { code: 'grand_hospitalaria', name: 'Gran Hospitalario/a', category: 'administrative', isAdjunct: false },
-      { code: 'internal_affairs', name: 'Régimen Interior', category: 'administrative', isAdjunct: false },
+      { code: 'gran_maestro', name: 'Gran Maestro', category: 'administrative', isAdjunct: false },
+      { code: 'gran_orador', name: 'Gran Orador/a', category: 'administrative', isAdjunct: false },
+      { code: 'gran_secretario', name: 'Gran Secretario/a', category: 'administrative', isAdjunct: false },
+      { code: 'gran_tesorero', name: 'Gran Tesorero/a', category: 'administrative', isAdjunct: false },
+      { code: 'gran_hospitalario', name: 'Gran Hospitalario/a', category: 'administrative', isAdjunct: false },
+      { code: 'regimen_interior', name: 'Régimen Interior', category: 'administrative', isAdjunct: false },
     ] }
     return this.request<OrderOfficeCatalog>('/api/orden/cargos')
   }
