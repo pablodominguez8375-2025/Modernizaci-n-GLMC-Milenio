@@ -6,7 +6,7 @@ export type HelpAccessKey =
   | 'everyone' | 'member' | 'calendar' | 'notifications' | 'lodgeSecretariat' | 'grandSecretariat'
   | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices'
 
-export type HelpAccess = Record<HelpAccessKey, boolean>
+export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices'>, boolean> & { orderOffices?: boolean }
 
 export type HelpTarget =
   | 'dashboard' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'calendar' | 'notifications'
