@@ -41,6 +41,9 @@ public static class MemberHistoryEndpoints
             .RequireAuthorization();
         lodge.MapGet("", GetForLodgeAsync);
         lodge.MapPost("", ProposeAsync);
+        // Cargos del Taller: registro directo por la Secretaría; edición por la Secretaría o el Venerable (sin aprobación).
+        lodge.MapPost("/cargos", RegisterOfficeAsync);
+        lodge.MapPut("/cargos/{officeId:guid}", UpdateOfficeAsync);
 
         var ri = endpoints.MapGroup("/api/regimen-interior/historia-hermanos")
             .WithTags("Régimen Interior")
@@ -56,7 +59,7 @@ public static class MemberHistoryEndpoints
         Guid organizationId, Guid memberId, HttpContext http, PmgmDbContext db,
         BootstrapDbContext bootstrapDb, IInstitutionalAccessService access, CancellationToken ct)
     {
-        if (!access.CanManageLodgeSecretariat(http.User, organizationId)) return Results.Forbid();
+        if (!access.CanEditLodgeOffices(http.User, organizationId)) return Results.Forbid();
         if (!await IsLodgeMemberAsync(db, organizationId, memberId, ct)) return Results.NotFound();
         http.Response.Headers.CacheControl = "private, no-store";
 
@@ -133,6 +136,73 @@ public static class MemberHistoryEndpoints
             new { itemCount = proposal.Items.Count, replacements = proposal.Items.Count(x => x.Action == "replace") }));
         await db.SaveChangesAsync(ct);
         return Results.Created($"/api/secretaria/talleres/{organizationId}/hermanos/{memberId}/historia", ToProposalDto(proposal));
+    }
+
+    public sealed record OfficeRequest(string? OfficeType, string? Period, DateOnly? StartDate, DateOnly? EndDate, string? EvidenceReference);
+
+    private static string? ValidateOffice(OfficeRequest r, IReadOnlySet<string> officeCodes)
+    {
+        var tomorrow = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
+        var minDate = new DateOnly(1900, 1, 1);
+        if (string.IsNullOrWhiteSpace(r.OfficeType) || !officeCodes.Contains(r.OfficeType.Trim())) return "Elija un cargo de la lista.";
+        if (string.IsNullOrWhiteSpace(r.Period) || r.Period.Trim().Length > 80) return "Indique el período del cargo (por ejemplo 2026-2028).";
+        if (r.StartDate is not { } s || s < minDate) return "Indique la fecha de inicio del cargo.";
+        if (r.EndDate is { } e && e < minDate) return "La fecha de término del cargo no es válida.";
+        if (r.EndDate is { } e2 && e2 < s) return "El término del cargo no puede ser anterior a su inicio.";
+        if (s > tomorrow.AddYears(1)) return "La fecha de inicio del cargo no es válida.";
+        if (r.EvidenceReference?.Trim().Length > 500) return "La evidencia admite hasta 500 caracteres.";
+        return null;
+    }
+
+    private static async Task<IResult> RegisterOfficeAsync(
+        Guid organizationId, Guid memberId, OfficeRequest request, HttpContext http, PmgmDbContext db,
+        BootstrapDbContext bootstrapDb, IInstitutionalAccessService access, CancellationToken ct)
+    {
+        if (!access.CanManageLodgeSecretariat(http.User, organizationId)) return Results.Forbid();
+        if (!await IsLodgeMemberAsync(db, organizationId, memberId, ct))
+            return Results.NotFound(new { message = "El hermano no pertenece a este Taller." });
+        var error = ValidateOffice(request, await LoadActiveOfficeCodesAsync(bootstrapDb, ct));
+        if (error is not null) return Results.BadRequest(new { message = error });
+
+        var type = request.OfficeType!.Trim(); var period = request.Period!.Trim();
+        if (await db.OfficeAssignments.AnyAsync(x => x.MemberId == memberId && x.OrganizationId == organizationId && x.OfficeType == type && x.Period == period, ct))
+            return Results.Conflict(new { message = $"Ya existe el cargo «{type}» en el período {period}. Edítelo en lugar de registrarlo de nuevo." });
+
+        var office = new OfficeAssignment
+        {
+            MemberId = memberId, OrganizationId = organizationId, OfficeType = type, Period = period,
+            StartDate = request.StartDate, EndDate = request.EndDate ?? OfficeTerm.DefaultEnd(request.StartDate),
+            EvidenceReference = string.IsNullOrWhiteSpace(request.EvidenceReference) ? null : request.EvidenceReference.Trim(),
+        };
+        db.OfficeAssignments.Add(office);
+        db.AuditEvents.Add(AuditEventFactory.Create(http, "secretariat.office.registered", nameof(OfficeAssignment),
+            office.Id.ToString(), organizationId, AuditResults.Success, new { office = type, period, office.StartDate, office.EndDate }));
+        await db.SaveChangesAsync(ct);
+        return Results.Created($"/api/secretaria/talleres/{organizationId}/hermanos/{memberId}/historia",
+            new OfficeDto(office.Id, office.OfficeType, office.Period, office.StartDate, office.EndDate, office.EvidenceReference));
+    }
+
+    private static async Task<IResult> UpdateOfficeAsync(
+        Guid organizationId, Guid memberId, Guid officeId, OfficeRequest request, HttpContext http, PmgmDbContext db,
+        BootstrapDbContext bootstrapDb, IInstitutionalAccessService access, CancellationToken ct)
+    {
+        if (!access.CanEditLodgeOffices(http.User, organizationId)) return Results.Forbid();
+        var office = await db.OfficeAssignments.SingleOrDefaultAsync(x => x.Id == officeId && x.MemberId == memberId && x.OrganizationId == organizationId, ct);
+        if (office is null) return Results.NotFound(new { message = "El cargo no existe en este Taller." });
+        var error = ValidateOffice(request, await LoadActiveOfficeCodesAsync(bootstrapDb, ct));
+        if (error is not null) return Results.BadRequest(new { message = error });
+
+        var type = request.OfficeType!.Trim(); var period = request.Period!.Trim();
+        if (await db.OfficeAssignments.AnyAsync(x => x.Id != officeId && x.MemberId == memberId && x.OrganizationId == organizationId && x.OfficeType == type && x.Period == period, ct))
+            return Results.Conflict(new { message = $"Ya existe el cargo «{type}» en el período {period}." });
+
+        var before = new { office = office.OfficeType, office.Period, office.StartDate, office.EndDate };
+        office.OfficeType = type; office.Period = period; office.StartDate = request.StartDate; office.EndDate = request.EndDate;
+        if (!string.IsNullOrWhiteSpace(request.EvidenceReference)) office.EvidenceReference = request.EvidenceReference.Trim();
+        db.AuditEvents.Add(AuditEventFactory.Create(http, "secretariat.office.updated", nameof(OfficeAssignment),
+            office.Id.ToString(), organizationId, AuditResults.Success, new { before, after = new { office = type, period, office.StartDate, office.EndDate } }));
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new OfficeDto(office.Id, office.OfficeType, office.Period, office.StartDate, office.EndDate, office.EvidenceReference));
     }
 
     // ---------------------------------------------------------------- Régimen Interior

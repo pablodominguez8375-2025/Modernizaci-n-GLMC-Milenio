@@ -225,6 +225,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
   const canReadAllOrderInstructions = capabilities?.canReadAllOrderInstructions ?? false
   const canReadLodgeSecretariat = (capabilities?.canReadLodgeSecretariat ?? false) && canView('lodge')
   const canManageLodgeSecretariat = (capabilities?.canManageLodgeSecretariat ?? false) && canView('lodge')
+  const canEditOffices = (((capabilities as { canEditLodgeOffices?: boolean } | undefined)?.canEditLodgeOffices ?? false) && canView('lodge')) || canManageLodgeSecretariat
   const canCandidateProfile = (canSecretariat || canLodge) && canView('candidateprofile')
   const initiationEntry: View | null = canCandidates ? 'candidates' : canCandidateProfile ? 'candidateProfile' : canCeremonies && canView('initiationcircuit') ? 'initiationCircuit' : null
   const initiationViews: View[] = ['candidates', 'candidateProfile', 'initiationCircuit']
@@ -509,7 +510,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
         {view === 'initiationCircuit' && (canCandidateProfile || canCeremonies) && <InitiationCircuitPage api={api} demoProfileKey={api.useMocks ? demoProfileKey : undefined} />}
         {view === 'admissions' && (canManageLodgeSecretariat || canSecretariat) && <AdmissionsPage demoProfileKey={api.useMocks ? demoProfileKey : undefined} api={api} membershipApi={membershipApi} documentApi={documentApi} />}
         {view === 'inventory' && canInventory && <Suspense fallback={null}><InventoryPage key={demoProfileKey} api={api} inventoryApi={lodgeInventoryApi} canManage={canManageInventory} /></Suspense>}
-        {view === 'members' && canMembers && <MemberDirectoryPage key={memberQueryRevision} api={api} membershipApi={membershipApi} initialQuery={memberQuery} canExport={canSecretariat || canManageLodgeSecretariat || canConfigureSystem} allowTableView={canSecretariat || canConfigureSystem} canProposeHistory={canManageLodgeSecretariat} />}
+        {view === 'members' && canMembers && <MemberDirectoryPage key={memberQueryRevision} api={api} membershipApi={membershipApi} initialQuery={memberQuery} canExport={canSecretariat || canManageLodgeSecretariat || canConfigureSystem} allowTableView={canSecretariat || canConfigureSystem} canProposeHistory={canManageLodgeSecretariat} canEditOffices={canEditOffices} />}
         {view === 'lodgeProfile' && canLodgeProfile && !canLodge && <LodgeProfilePage api={api} organizationProfileApi={organizationProfileApi} canManageAccess={canManageLodgeSummaryAccess} canEditWorkshopProfile={canManageWorkshopProfile} />}
         {useWorkbench && view !== 'workbench' && workbenchViews.includes(view) && !reportViews.includes(view) && <button type="button" className="secondary reports-back" onClick={() => setView('workbench')}>← Volver a Mi mesa de trabajo</button>}
         {view === 'workbench' && useWorkbench && <WorkbenchPage items={workbenchItems} />}

@@ -21,6 +21,7 @@ type ExtendedDemoCapabilities = SessionProfile['capabilities'] & {
   canManageAnyWorkshopProfile?: boolean
   canReadLodgeInventory?: boolean
   canManageLodgeInventory?: boolean
+  canEditLodgeOffices?: boolean
 }
 
 export type DemoSessionProfile = Omit<SessionProfile, 'capabilities'> & {
@@ -70,6 +71,7 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
       canReadLodgeHospitalaria: true,
       canApproveLodgeExpenses: true,
       canReadLodgeInventory: true,
+      canEditLodgeOffices: true,
       canManageDocuments: true,
       canManageGrandArchive: false,
       canBootstrapInstitutional: false,
@@ -83,7 +85,7 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
   },
   lodgeSecretary: {
     displayName: 'Secretaría del Taller · Demostración', accessScope: 'organization',
-    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: true, canReadLodgeSecretariat: true, canManageLodgeSecretariat: true, canReviewCeremonies: true, canManageDocuments: true, canReadLodgeCouncilSummary: true, canManageAnyWorkshopProfile: true },
+    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: true, canReadLodgeSecretariat: true, canManageLodgeSecretariat: true, canEditLodgeOffices: true, canReviewCeremonies: true, canManageDocuments: true, canReadLodgeCouncilSummary: true, canManageAnyWorkshopProfile: true },
   },
   lodgeHospitalaria: {
     displayName: 'Hospitalaria del Taller · Demostración', accessScope: 'organization',

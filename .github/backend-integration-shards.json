@@ -70,7 +70,8 @@
       "InitialLoadMasterFlowPostgreSqlTests",
       "InitialLoadSecretsContractPostgreSqlTests",
       "WorkshopRegistryHttpTests",
-      "LodgeOperationsReadOnlyOfficersHttpTests"
+      "LodgeOperationsReadOnlyOfficersHttpTests",
+      "LodgeOfficeDirectHttpTests"
     ],
     "b": [
       "LodgeReceiptYearClosureConcurrencyPostgreSqlTests",

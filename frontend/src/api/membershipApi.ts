@@ -1,5 +1,5 @@
-import { demoHistoryApplyToProfile, demoHistoryList, demoHistoryPropose, demoHistorySeed } from './memberHistory'
-import type { HistoryProposal, MemberHistoryRequest, MemberHistorySnapshot } from './memberHistory'
+import { demoHistoryApplyToProfile, demoHistoryList, demoHistoryPropose, demoHistoryRegisterOffice, demoHistorySeed, demoHistoryUpdateOffice } from './memberHistory'
+import type { HistoryProposal, MemberHistoryRequest, MemberHistorySnapshot, OfficeInput } from './memberHistory'
 export interface OwnOffice { id:string; cargo:string; periodo:string; tallerId:string; taller:string; desde:string|null; hasta:string|null }
 export interface OwnAttendance { id:string; fecha:string; tipo:'tenida'|'ceremonia'|'instruccion'; tema:string|null; tallerId:string; taller:string; estado:'presente'|'justificado'|'ausente' }
 export interface OwnAttendanceResponse { desde:string; hasta:string; items:OwnAttendance[]; resumen:{total:number;presente:number;justificado:number;ausente:number} }
@@ -206,6 +206,18 @@ export class MembershipApiClient {
   async getMemberHistory(organizationId: string, memberId: string): Promise<MemberHistorySnapshot> {
     if (this.useMocks) return demoHistoryList(organizationId, memberId)
     return this.request<MemberHistorySnapshot>(`/api/secretaria/talleres/${encodeURIComponent(organizationId)}/hermanos/${encodeURIComponent(memberId)}/historia`)
+  }
+
+  /** Registro directo de un cargo del Taller (Secretaría). */
+  async registerMemberOffice(organizationId: string, memberId: string, input: OfficeInput, existing: { officeType: string; period: string }[] = []): Promise<void> {
+    if (this.useMocks) { demoHistoryRegisterOffice(organizationId, memberId, input, existing); return }
+    await this.request(`/api/secretaria/talleres/${encodeURIComponent(organizationId)}/hermanos/${encodeURIComponent(memberId)}/historia/cargos`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })
+  }
+
+  /** Edición directa de un cargo del Taller (Secretaría o Venerable). */
+  async updateMemberOffice(organizationId: string, memberId: string, officeId: string, input: OfficeInput): Promise<void> {
+    if (this.useMocks) { demoHistoryUpdateOffice(officeId, input); return }
+    await this.request(`/api/secretaria/talleres/${encodeURIComponent(organizationId)}/hermanos/${encodeURIComponent(memberId)}/historia/cargos/${encodeURIComponent(officeId)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })
   }
 
   async proposeMemberHistory(organizationId: string, memberId: string, body: MemberHistoryRequest): Promise<HistoryProposal> {
