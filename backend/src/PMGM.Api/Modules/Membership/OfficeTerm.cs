@@ -1,3 +1,5 @@
+using PMGM.Api.Modules.Bootstrap;
+
 namespace PMGM.Api.Modules.Membership;
 
 /// <summary>Los cargos de Taller duran dos años desde su inicio (decisión del Sponsor, 14-dic-2026).
@@ -10,10 +12,12 @@ public static class OfficeTerm
     /// si vencieran, nadie podría entrar a operar el Taller (Sponsor, 15-dic-2026). Incluir aquí los códigos en español si el catálogo cambia.</summary>
     public static readonly IReadOnlySet<string> NeverAutoExpire = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "worshipful_master", "venerable_master", "secretary",
+        "venerable_maestro", "secretario",
     };
 
-    public static bool AutoExpires(string? officeType) => !string.IsNullOrWhiteSpace(officeType) && !NeverAutoExpire.Contains(officeType.Trim());
+    /// <summary>Acepta código canónico en español o alias inglés de transición (<see cref="OfficeCodeCatalog"/>).</summary>
+    public static bool AutoExpires(string? officeType)
+        => !string.IsNullOrWhiteSpace(officeType) && !NeverAutoExpire.Contains(OfficeCodeCatalog.Canonicalize(officeType));
 
     public static DateOnly? DefaultEnd(DateOnly? start, string? officeType) => AutoExpires(officeType) ? start?.AddYears(WorkshopYears) : null;
 }

@@ -165,8 +165,9 @@ public static class MemberHistoryEndpoints
         var error = ValidateOffice(request, await LoadActiveOfficeCodesAsync(bootstrapDb, ct));
         if (error is not null) return Results.BadRequest(new { message = error });
 
-        var type = request.OfficeType!.Trim(); var period = request.Period!.Trim();
-        if (await db.OfficeAssignments.AnyAsync(x => x.MemberId == memberId && x.OrganizationId == organizationId && x.OfficeType == type && x.Period == period, ct))
+        var type = OfficeCodeCatalog.Canonicalize(request.OfficeType!); var period = request.Period!.Trim();
+        var accepted = OfficeCodeCatalog.AcceptedCodes(type);
+        if (await db.OfficeAssignments.AnyAsync(x => x.MemberId == memberId && x.OrganizationId == organizationId && accepted.Contains(x.OfficeType) && x.Period == period, ct))
             return Results.Conflict(new { message = $"Ya existe el cargo «{type}» en el período {period}. Edítelo en lugar de registrarlo de nuevo." });
 
         var office = new OfficeAssignment
@@ -193,8 +194,9 @@ public static class MemberHistoryEndpoints
         var error = ValidateOffice(request, await LoadActiveOfficeCodesAsync(bootstrapDb, ct));
         if (error is not null) return Results.BadRequest(new { message = error });
 
-        var type = request.OfficeType!.Trim(); var period = request.Period!.Trim();
-        if (await db.OfficeAssignments.AnyAsync(x => x.Id != officeId && x.MemberId == memberId && x.OrganizationId == organizationId && x.OfficeType == type && x.Period == period, ct))
+        var type = OfficeCodeCatalog.Canonicalize(request.OfficeType!); var period = request.Period!.Trim();
+        var accepted = OfficeCodeCatalog.AcceptedCodes(type);
+        if (await db.OfficeAssignments.AnyAsync(x => x.Id != officeId && x.MemberId == memberId && x.OrganizationId == organizationId && accepted.Contains(x.OfficeType) && x.Period == period, ct))
             return Results.Conflict(new { message = $"Ya existe el cargo «{type}» en el período {period}." });
 
         var before = new { office = office.OfficeType, office.Period, office.StartDate, office.EndDate };
