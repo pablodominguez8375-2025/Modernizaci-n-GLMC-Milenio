@@ -7,8 +7,7 @@ namespace PMGM.Api.Modules.Authorization;
 /// <summary>
 /// Perfiles institucionales sin desarrollo: un perfil dinámico puede CONFERIR cargos base (de una lista cerrada
 /// y no sensible) dentro de su alcance. Los permisos concretos (vistas y acciones) siguen siendo los del perfil.
-/// Solo el Máster crea o edita perfiles. Etapa 2 (PO 25-10): Venerable Maestro, Gran Secretaría y Régimen Interior; y, con resguardos (motivo auditado al guardar el perfil
-/// y asignación con término de hasta 12 meses), Tesorería, Hospitalaria y Privacidad. Administración y Gran Maestría siguen fuera.
+/// Solo el Máster crea o edita perfiles. Etapa 2 (PO 25-10): Venerable Maestro, Gran Secretaría y Régimen Interior; y asignación con respaldo documental), Tesorería, Hospitalaria y Privacidad. Todas las designaciones de la Orden se auditan; la fecha de término es opcional.
 /// </summary>
 public static class DynamicRoleConferral
 {
@@ -28,7 +27,7 @@ public static class DynamicRoleConferral
         InstitutionalRoles.GranSecretaria, InstitutionalRoles.RegimenInterior,
         InstitutionalRoles.GranTesoreria, InstitutionalRoles.GranHospitalaria, InstitutionalRoles.PrivacyOfficer
     ];
-    /// <summary>Áreas sensibles (dinero, salud solidaria y datos personales): exigen motivo al guardar el perfil y vigencia con término al asignarlo.</summary>
+    /// <summary>Áreas sensibles exigen motivo al guardar el perfil; toda asignación de la Orden exige respaldo documental. La fecha de término es opcional.</summary>
     public static readonly string[] SensitiveRoles =
     [
         InstitutionalRoles.TallerTesoreria, InstitutionalRoles.TallerHospitalaria,
