@@ -148,7 +148,8 @@ public static class DynamicAccessEndpoints
                 if (request.EffectiveTo < request.EffectiveFrom || (profile.Scope == "lodge" ? request.OrganizationId is null || request.OrganizationId == Guid.Empty : request.OrganizationId is not null)) return Results.BadRequest(new { message = "Alcance o vigencia no válidos." });
                 if (request.OrganizationId is Guid org && !db.Organizations.Any(o => o.Id == org && o.Type == "workshop")) return Results.BadRequest(new { message = "El Taller no existe." });
                 if (catalog.Assignments.Any(a => a.IsActive && a.Subject == request.Subject && Eq(a.ProfileCode, profile.Code) && a.OrganizationId == request.OrganizationId && a.EffectiveFrom <= (request.EffectiveTo ?? DateOnly.MaxValue) && (a.EffectiveTo ?? DateOnly.MaxValue) >= request.EffectiveFrom)) return Conflict("La asignación se superpone con una ya vigente o programada.");
-                var assignment = new DynamicAssignment(Guid.NewGuid(), request.Subject, profile.Code, request.OrganizationId, request.EffectiveFrom, request.EffectiveTo, true,\n                    request.Reason?.Trim(), request.SupportType, request.SupportReference?.Trim(), request.SupportDate, request.SupportAuthority?.Trim());
+                var assignment = new DynamicAssignment(Guid.NewGuid(), request.Subject, profile.Code, request.OrganizationId, request.EffectiveFrom, request.EffectiveTo, true,
+                    request.Reason?.Trim(), request.SupportType, request.SupportReference?.Trim(), request.SupportDate, request.SupportAuthority?.Trim());
                 catalog.Assignments.Add(assignment);
                 return Results.Ok(assignment);
             }, ct);
