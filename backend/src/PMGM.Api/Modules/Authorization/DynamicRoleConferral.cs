@@ -64,7 +64,7 @@ public static class DynamicRoleConferral
         var db = context.RequestServices.GetRequiredService<PmgmDbContext>();
         var catalog = await DynamicAccessEndpoints.LoadRawAsync(db, context.RequestAborted);
         var today = DynamicAccessEndpoints.Today();
-        var conferring = catalog.Profiles.Where(p => p.IsActive && !p.IsSystem && p.BaseRoles is { Length: > 0 }).ToDictionary(p => p.Code);
+        var conferring = catalog.Profiles.Where(p => p.IsActive && (!p.IsSystem || p.IsAssignable) && p.BaseRoles is { Length: > 0 }).ToDictionary(p => p.Code);
         if (conferring.Count == 0) return;
         var mine = catalog.Assignments.Where(a => a.IsActive && a.Subject == subject && conferring.ContainsKey(a.ProfileCode)
             && a.EffectiveFrom <= today && (a.EffectiveTo is null || a.EffectiveTo >= today)).ToList();
