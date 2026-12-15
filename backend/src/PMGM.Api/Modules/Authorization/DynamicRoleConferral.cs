@@ -23,6 +23,7 @@ public static class DynamicRoleConferral
     [
         InstitutionalRoles.Librarian, InstitutionalRoles.Communications, InstitutionalRoles.GrandArchivist,
         InstitutionalRoles.DocumentManager, InstitutionalRoles.JefaturaDepartamentoDocencia,
+        InstitutionalRoles.GranMaestria, InstitutionalRoles.GranOrador,
         InstitutionalRoles.GranPrimerVigilante, InstitutionalRoles.GranSegundoVigilante, InstitutionalRoles.InmediatoExGranMaestro,
         InstitutionalRoles.GranSecretaria, InstitutionalRoles.RegimenInterior,
         InstitutionalRoles.GranTesoreria, InstitutionalRoles.GranHospitalaria, InstitutionalRoles.PrivacyOfficer
@@ -39,7 +40,7 @@ public static class DynamicRoleConferral
         => next.Where(r => IsSensitive(r) && !(previous ?? []).Contains(r)).ToArray();
     public static bool ValidReason(string? reason) => reason is not null && reason.Trim().Length is >= 10 and <= 500;
     public const string ReasonMessage = "Para conceder Tesorería, Hospitalaria o Privacidad indique el motivo (10 a 500 caracteres).";
-    public const string TermMessage = "Un perfil con Tesorería, Hospitalaria o Privacidad se asigna con fecha de término, de hasta 12 meses.";
+    public const string TermMessage = "La fecha de término es opcional; si se informa, no puede ser anterior al inicio.";
 
     public static string? Validate(string[] roles, string scope)
     {
