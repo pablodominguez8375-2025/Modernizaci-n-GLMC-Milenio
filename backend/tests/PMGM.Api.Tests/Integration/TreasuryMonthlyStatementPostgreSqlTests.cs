@@ -115,8 +115,8 @@ public sealed class TreasuryMonthlyStatementPostgreSqlTests
         Assert.Equal(memberId, generatedLine.GetProperty("memberId").GetGuid());
         Assert.Equal(membershipId, generatedLine.GetProperty("membershipId").GetGuid());
         var officeCodes = generatedLine.GetProperty("officeCodeAtCutoff").GetString()!.Split('|');
-        Assert.Contains("treasurer", officeCodes);
-        Assert.Contains("orator", officeCodes);
+        Assert.Contains("tesorero", officeCodes);
+        Assert.Contains("orador", officeCodes);
         Assert.Equal("RUT-DEMO-TEST", generatedLine.GetProperty("rut").GetString());
         Assert.Equal("Hermano", generatedLine.GetProperty("firstNames").GetString());
         Assert.Equal("Tesorería", generatedLine.GetProperty("lastNames").GetString());

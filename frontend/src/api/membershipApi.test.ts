@@ -34,7 +34,7 @@ it('demo mode exposes a populated roster and transfer history without network ca
   expect(profile.memberships).toHaveLength(2)
   expect(profile.offices).toEqual(expect.arrayContaining([
     expect.objectContaining({ officeType: 'secretary', organization: 'Taller Demostrativo Nº 1', evidenceReference: 'ACTA-DEMO-2023-04' }),
-    expect.objectContaining({ officeType: 'master_of_ceremonies', organization: 'Taller Demostrativo Nº 23', evidenceReference: 'ACTA-DEMO-2026-01' })
+    expect.objectContaining({ officeType: 'maestro_de_ceremonias', organization: 'Taller Demostrativo Nº 23', evidenceReference: 'ACTA-DEMO-2026-01' })
   ]))
   expect(fetch).not.toHaveBeenCalled()
 })

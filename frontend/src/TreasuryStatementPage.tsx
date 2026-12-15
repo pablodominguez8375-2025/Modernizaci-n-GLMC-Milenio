@@ -10,6 +10,10 @@ const statusLabel: Record<string, string> = { draft: 'Borrador', submitted: 'Env
 const feeTypeLabel: Record<string,string> = { normal:'Cuota normal', senior:'Tercera edad', student:'Estudiante', spouse:'Cónyuge', past_active:'Past Activo' }
 const degreeOrder = ['master','fellowcraft','apprentice']
 const officeAbbreviations: Record<string,string> = {
+  venerable_maestro:'V∴M∴', inmediato_ex_venerable_maestro:'I∴ ex V∴M∴',
+  primer_vigilante:'P∴V∴', segundo_vigilante:'S∴V∴', hospitalario:'Hosp∴', tesorero:'Tes∴',
+  maestro_de_ceremonias:'M∴ de C∴', primer_diacono:'P∴D∴', segundo_diacono:'S∴D∴',
+  guarda_templo_interno:'G∴T∴I∴', guarda_templo_externo:'G∴T∴E∴',
   venerable_master:'V∴M∴', immediate_past_master:'I∴ ex V∴M∴', past_venerable_master:'I∴ ex V∴M∴',
   first_vigilante:'P∴V∴', first_warden:'P∴V∴', first_watcher:'P∴V∴',
   second_vigilante:'S∴V∴', second_warden:'S∴V∴', second_watcher:'S∴V∴',

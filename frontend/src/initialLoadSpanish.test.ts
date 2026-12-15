@@ -8,7 +8,7 @@ describe('Carga inicial en español', () => {
   it('traduce encabezados, valores y fechas al formato del servidor (separador ;)', () => {
     const labels = initialLoadColumns['CargosVigentes.csv'].map(c => c.label).join(';')
     const out = normalizeInitialLoadCsv('CargosVigentes.csv', `﻿${labels}\r\nH1;T1;Guarda Templo Externo (Retejador);15-03-2026;2026\r\n`)
-    expect(out.text).toBe('personRef,workshopCode,officeCode,startDate,period\r\nH1,T1,outer_guard,2026-03-15,2026\r\n')
+    expect(out.text).toBe('personRef,workshopCode,officeCode,startDate,period\r\nH1,T1,guarda_templo_externo,2026-03-15,2026\r\n')
   })
   it('traduce grado y estado de Hermanos', () => {
     const labels = initialLoadColumns['Hermanos.csv'].map(c => c.label).join(',')

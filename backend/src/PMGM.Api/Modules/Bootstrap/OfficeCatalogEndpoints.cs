@@ -41,12 +41,15 @@ public static class OfficeCatalogPolicy
     public static string? NormalizeCode(string? code)
     {
         var value = code?.Trim().ToLowerInvariant();
-        return value is not null && CodePattern.IsMatch(value) ? value : null;
+        return value is not null && CodePattern.IsMatch(value) ? OfficeCodeCatalog.Canonicalize(value) : null;
     }
 
     /// <summary>Los cargos base (sembrados como principales) no se desactivan ni cambian de naturaleza.</summary>
     public static bool IsProtectedBase(string code)
-        => BootstrapCodes.AllOffices.Any(x => x.IsPrimary && string.Equals(x.Code, code, StringComparison.Ordinal));
+    {
+        var canonical = OfficeCodeCatalog.Canonicalize(code);
+        return BootstrapCodes.AllOffices.Any(x => x.IsPrimary && string.Equals(x.Code, canonical, StringComparison.Ordinal));
+    }
 
     /// <summary>Valida los campos presentes. Null = válido; si no, el código estable del primer problema.</summary>
     public static string? ValidateFields(OfficeCatalogRequest request, bool creating)
@@ -73,7 +76,10 @@ public static class OfficeCatalogReader
             .Where(x => x.OrganizationType == BootstrapCodes.WorkshopType)
             .Select(x => new { x.Code, x.IsActive }).ToListAsync(ct);
         if (rows.Count == 0) return null;
-        return rows.Where(x => x.IsActive).Select(x => x.Code).ToHashSet(StringComparer.Ordinal);
+        var active = rows.Where(x => x.IsActive).Select(x => x.Code).ToHashSet(StringComparer.Ordinal);
+        foreach (var code in active.ToArray())
+            foreach (var accepted in OfficeCodeCatalog.AcceptedCodes(code)) active.Add(accepted);
+        return active;
     }
 }
 

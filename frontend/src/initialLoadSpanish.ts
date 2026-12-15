@@ -1,5 +1,5 @@
-/** Carga inicial amigable: plantillas en español y traducción al contrato del servidor (encabezados y códigos en inglés).
-    El servidor NO cambia: antes de revisar, cada archivo se convierte al formato exacto que él exige. Nada se guarda. */
+/** Carga inicial en español latino. Acepta alias históricos, pero emite siempre
+    códigos canónicos de cargos en español. */
 import { INITIAL_LOAD_FILE_NAMES, type InitialLoadFileName } from './initialLoadPreview'
 
 export interface InitialLoadColumn { key: string; label: string; required: boolean; help: string; example: string }
@@ -48,11 +48,11 @@ export const statusOptions: { code: string; label: string }[] = [
   { code: 'reinstated', label: 'Reincorporado' }, { code: 'deceased', label: 'Fallecido' }, { code: 'workshop_transfer', label: 'Traslado de Taller' },
 ]
 export const officeOptions: { code: string; label: string }[] = [
-  { code: 'worshipful_master', label: 'Venerable Maestro' }, { code: 'immediate_past_master', label: 'Inmediato Ex Venerable Maestro' },
-  { code: 'first_warden', label: 'Primer Vigilante' }, { code: 'second_warden', label: 'Segundo Vigilante' }, { code: 'orator', label: 'Orador' },
-  { code: 'secretary', label: 'Secretario/a' }, { code: 'hospitalaria', label: 'Hospitalaria' }, { code: 'treasurer', label: 'Tesorero/a' },
-  { code: 'first_deacon', label: 'Primer Diácono' }, { code: 'second_deacon', label: 'Segundo Diácono' }, { code: 'master_of_ceremonies', label: 'Maestro de Ceremonias' },
-  { code: 'inner_guard', label: 'Guarda Templo Interno' }, { code: 'outer_guard', label: 'Guarda Templo Externo (Retejador)' }, { code: 'master_of_harmony', label: 'Maestro de Armonía' },
+  { code: 'venerable_maestro', label: 'Venerable Maestro' }, { code: 'inmediato_ex_venerable_maestro', label: 'Inmediato Ex Venerable Maestro' },
+  { code: 'primer_vigilante', label: 'Primer Vigilante' }, { code: 'segundo_vigilante', label: 'Segundo Vigilante' }, { code: 'orador', label: 'Orador' },
+  { code: 'secretario', label: 'Secretario/a' }, { code: 'hospitalario', label: 'Hospitalario/a' }, { code: 'tesorero', label: 'Tesorero/a' },
+  { code: 'primer_diacono', label: 'Primer Diácono' }, { code: 'segundo_diacono', label: 'Segundo Diácono' }, { code: 'maestro_de_ceremonias', label: 'Maestro de Ceremonias' },
+  { code: 'guarda_templo_interno', label: 'Guarda Templo Interno' }, { code: 'guarda_templo_externo', label: 'Guarda Templo Externo (Retejador)' }, { code: 'maestro_de_armonia', label: 'Maestro de Armonía' },
 ]
 
 const norm = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9/ ]+/g, ' ').replace(/\s+/g, ' ').trim()
@@ -66,8 +66,11 @@ function lookup(options: { code: string; label: string }[], extra: Record<string
 const gradeMap = lookup(gradeOptions, { 'aprendiz (1)': '1', 'companero (2)': '2', 'maestro (3)': '3', aprendiza: '1', companera: '2', maestra: '3' })
 const statusMap = lookup(statusOptions, { 'ex activo (past active)': 'past_active', 'retiro forzado': 'forced_withdrawal', traslado: 'workshop_transfer' })
 const officeMap = lookup(officeOptions, {
-  'guarda templo externo': 'outer_guard', retejador: 'outer_guard', secretario: 'secretary', secretaria: 'secretary', tesorero: 'treasurer', tesorera: 'treasurer',
-  oradora: 'orator', hospitalario: 'hospitalaria', 'venerable maestra': 'worshipful_master', 'primer vigilante': 'first_warden', 'segundo vigilante': 'second_warden',
+  'guarda templo externo': 'guarda_templo_externo', retejador: 'guarda_templo_externo', secretario: 'secretario', secretaria: 'secretario', tesorero: 'tesorero', tesorera: 'tesorero',
+  oradora: 'orador', hospitalario: 'hospitalario', 'venerable maestra': 'venerable_maestro', 'primer vigilante': 'primer_vigilante', 'segundo vigilante': 'segundo_vigilante',
+  worshipful_master: 'venerable_maestro', venerable_master: 'venerable_maestro', immediate_past_master: 'inmediato_ex_venerable_maestro', first_warden: 'primer_vigilante', second_warden: 'segundo_vigilante',
+  orator: 'orador', secretary: 'secretario', hospitalaria: 'hospitalario', treasurer: 'tesorero', first_deacon: 'primer_diacono', second_deacon: 'segundo_diacono',
+  master_of_ceremonies: 'maestro_de_ceremonias', inner_guard: 'guarda_templo_interno', outer_guard: 'guarda_templo_externo', master_of_harmony: 'maestro_de_armonia',
 })
 const orienteMap = lookup([{ code: 'santiago', label: 'Santiago' }, { code: 'other_chile', label: 'Otra ciudad de Chile' }, { code: 'peru', label: 'Perú' }], { scl: 'santiago', regiones: 'other_chile', 'otro oriente': 'other_chile', 'regiones de chile': 'other_chile' })
 const membershipMap = lookup([{ code: 'regular', label: 'Regular' }])
