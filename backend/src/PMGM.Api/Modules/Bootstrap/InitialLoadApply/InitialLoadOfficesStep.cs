@@ -1,3 +1,4 @@
+using PMGM.Api.Modules.Membership;
 using Microsoft.EntityFrameworkCore;
 using PMGM.Api.Data;
 using PMGM.Api.Modules.Membership.Entities;
@@ -51,7 +52,7 @@ public static class InitialLoadOfficesStep
                 .ToListAsync(ct);
             if (existing.Count > 0)
             {
-                if (existing.Count == 1 && existing[0].StartDate == row.StartDate && existing[0].EndDate is null)
+                if (existing.Count == 1 && existing[0].StartDate == row.StartDate && (existing[0].EndDate is null || existing[0].EndDate == OfficeTerm.DefaultEnd(row.StartDate)))
                 { skips++; continue; }
                 return Result.Deny("OFFICE_CONFLICT_EXISTING_ASSIGNMENT");
             }
@@ -59,7 +60,7 @@ public static class InitialLoadOfficesStep
             core.OfficeAssignments.Add(new OfficeAssignment
             {
                 MemberId = memberId.Value, OrganizationId = orgId, OfficeType = defs[0].Code,
-                Period = row.Period, StartDate = row.StartDate, EvidenceReference = InitialLoadMembersStep.Evidence
+                Period = row.Period, StartDate = row.StartDate, EndDate = OfficeTerm.DefaultEnd(row.StartDate), EvidenceReference = InitialLoadMembersStep.Evidence
             });
             created++;
         }

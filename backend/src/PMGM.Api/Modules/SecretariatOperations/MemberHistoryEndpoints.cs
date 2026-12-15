@@ -234,7 +234,7 @@ public static class MemberHistoryEndpoints
                     db.OfficeAssignments.Add(new OfficeAssignment
                     {
                         MemberId = proposal.MemberId, OrganizationId = proposal.OrganizationId,
-                        OfficeType = item.OfficeType!, Period = item.Period!, StartDate = item.StartDate, EndDate = item.EndDate,
+                        OfficeType = item.OfficeType!, Period = item.Period!, StartDate = item.StartDate, EndDate = item.EndDate ?? OfficeTerm.DefaultEnd(item.StartDate),
                         EvidenceReference = proposal.EvidenceReference,
                     });
                     changes.Add(new { kind = "office", action = "add", office = item.OfficeType, item.Period });
