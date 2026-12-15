@@ -57,6 +57,8 @@ public sealed class OfficeRoleConferralTests
     [InlineData("grand_first_warden", InstitutionalRoles.GranPrimerVigilante)]
     [InlineData("grand_second_warden", InstitutionalRoles.GranSegundoVigilante)]
     [InlineData("grand_orator", InstitutionalRoles.GranOrador)]
+    [InlineData("grand_treasurer", InstitutionalRoles.GranTesoreria)]
+    [InlineData("grand_hospitalaria", InstitutionalRoles.GranHospitalaria)]
     [InlineData("immediate_past_grand_master", InstitutionalRoles.InmediatoExGranMaestro)]
     [InlineData("grand_archivist", InstitutionalRoles.GrandArchivist)]
     [InlineData("instruction_department_head", InstitutionalRoles.JefaturaDepartamentoDocencia)]
@@ -82,8 +84,6 @@ public sealed class OfficeRoleConferralTests
             OfficeRoleConferral.RoleFor(english, "grand_lodge"));
 
     [Theory]
-    [InlineData("grand_treasurer")]
-    [InlineData("grand_hospitalaria")]
     [InlineData("grand_secretary_deputy")]
     [InlineData("grand_treasurer_deputy")]
     [InlineData("grand_master_of_ceremonies")]
