@@ -22,6 +22,7 @@ type ExtendedDemoCapabilities = SessionProfile['capabilities'] & {
   canReadLodgeInventory?: boolean
   canManageLodgeInventory?: boolean
   canEditLodgeOffices?: boolean
+  canEditOrderOffices?: boolean
 }
 
 export type DemoSessionProfile = Omit<SessionProfile, 'capabilities'> & {
@@ -133,7 +134,7 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
   },
   regimen: {
     displayName: 'Régimen Interior · Demostración', accessScope: 'order',
-    capabilities: { ...deniedCoreCapabilities, canRunRegimenInteriorReports: true, canApproveTransfers: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canValidateCeremonyInternalAffairs: true, canReadLibrary: true, canManageAnyWorkshopProfile: true },
+    capabilities: { ...deniedCoreCapabilities, canRunRegimenInteriorReports: true, canApproveTransfers: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canValidateCeremonyInternalAffairs: true, canReadLibrary: true, canManageAnyWorkshopProfile: true, canEditOrderOffices: true },
   },
   treasury: {
     displayName: 'Gran Tesorero · Demostración', accessScope: 'order',
@@ -145,11 +146,11 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
   },
   secretariat: {
     displayName: 'Gran Secretaría · Demostración', accessScope: 'order',
-    capabilities: { ...deniedCoreCapabilities, canManageGrandSecretariat: true, canAuthorizeCeremonies: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canManageDocuments: true, canReadLibrary: true, canManageAnyWorkshopProfile: true },
+    capabilities: { ...deniedCoreCapabilities, canManageGrandSecretariat: true, canAuthorizeCeremonies: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canManageDocuments: true, canReadLibrary: true, canManageAnyWorkshopProfile: true, canEditOrderOffices: true },
   },
   grandMaster: {
     displayName: 'Gran Maestra · Demostración', accessScope: 'order',
-    capabilities: { ...deniedCoreCapabilities, canAuthorizeCeremonies: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canReadLibrary: true },
+    capabilities: { ...deniedCoreCapabilities, canAuthorizeCeremonies: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canReadLibrary: true, canEditOrderOffices: true },
   },
   systemAdmin: {
     displayName: 'Administrador del Sistema · Demostración', accessScope: 'order',
