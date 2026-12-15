@@ -11,14 +11,14 @@ public partial class AddOrderOfficeSupport : Migration
 {
     protected override void Up(MigrationBuilder m)
     {
-        m.AddColumn<string>("Reason", "core", "office_assignments", maxLength: 500, nullable: true);
-        m.AddColumn<string>("SupportType", "core", "office_assignments", maxLength: 20, nullable: true);
-        m.AddColumn<string>("SupportReference", "core", "office_assignments", maxLength: 160, nullable: true);
-        m.AddColumn<DateOnly>("SupportDate", "core", "office_assignments", nullable: true);
-        m.AddColumn<string>("SupportAuthority", "core", "office_assignments", maxLength: 200, nullable: true);
+        m.AddColumn<string>(name: "Reason", schema: "core", table: "office_assignments", maxLength: 500, nullable: true);
+        m.AddColumn<string>(name: "SupportType", schema: "core", table: "office_assignments", maxLength: 20, nullable: true);
+        m.AddColumn<string>(name: "SupportReference", schema: "core", table: "office_assignments", maxLength: 160, nullable: true);
+        m.AddColumn<DateOnly>(name: "SupportDate", schema: "core", table: "office_assignments", nullable: true);
+        m.AddColumn<string>(name: "SupportAuthority", schema: "core", table: "office_assignments", maxLength: 200, nullable: true);
     }
     protected override void Down(MigrationBuilder m)
     {
-        m.DropColumn("Reason", "core", "office_assignments"); m.DropColumn("SupportType", "core", "office_assignments"); m.DropColumn("SupportReference", "core", "office_assignments"); m.DropColumn("SupportDate", "core", "office_assignments"); m.DropColumn("SupportAuthority", "core", "office_assignments");
+        m.DropColumn(name: "Reason", schema: "core", table: "office_assignments"); m.DropColumn(name: "SupportType", schema: "core", table: "office_assignments"); m.DropColumn(name: "SupportReference", schema: "core", table: "office_assignments"); m.DropColumn(name: "SupportDate", schema: "core", table: "office_assignments"); m.DropColumn(name: "SupportAuthority", schema: "core", table: "office_assignments");
     }
 }
