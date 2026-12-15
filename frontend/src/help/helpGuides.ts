@@ -4,13 +4,13 @@
 
 export type HelpAccessKey =
   | 'everyone' | 'member' | 'calendar' | 'notifications' | 'lodgeSecretariat' | 'grandSecretariat'
-  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory'
+  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices'
 
 export type HelpAccess = Record<HelpAccessKey, boolean>
 
 export type HelpTarget =
   | 'dashboard' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'calendar' | 'notifications'
-  | 'privacy' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory'
+  | 'privacy' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices'
 
 export type HelpTopic = 'Primeros pasos' | 'Mi espacio' | 'Mi Taller' | 'Gran Logia' | 'Sistema'
 
@@ -31,6 +31,15 @@ export type HelpGuide = {
 export const helpTopics: HelpTopic[] = ['Primeros pasos', 'Mi espacio', 'Mi Taller', 'Gran Logia', 'Sistema']
 
 export const helpGuides: HelpGuide[] = [
+  {
+    id: 'cargos-de-la-orden', novelty: '2026-12-15', topic: 'Gran Logia', needs: 'orderOffices',
+    title: 'Registrar un cargo de la Orden',
+    summary: 'Permite registrar Gran Maestro, Gran Secretaría y demás cargos del catálogo con su respaldo normativo.',
+    steps: ['Abre «Cargos de la Orden» en Gran Logia.', 'Selecciona el Hermano, el cargo y la fecha de inicio.', 'Completa motivo, tipo, referencia, fecha y autoridad del respaldo; luego pulsa «Registrar cargo».'],
+    tip: 'Solo Máster, Régimen Interior y Gran Secretaría pueden registrar, editar o cerrar estos cargos. El cargo vigente confiere únicamente los menús de su rol.',
+    target: { view: 'orderOffices', label: 'Abrir Cargos de la Orden' },
+    keywords: 'cargos orden gran maestro tesorero hospitalaria respaldo decreto resolución acta autorización',
+  },
   {
     id: 'novedades', novelty: '2026-12-11', topic: 'Primeros pasos', needs: 'everyone',
     title: 'Ver las novedades de la plataforma',
