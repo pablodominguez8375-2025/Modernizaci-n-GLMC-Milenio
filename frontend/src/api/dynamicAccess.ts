@@ -72,7 +72,7 @@ export class DynamicAccessClient {
  async assign(d:Omit<DynamicAssignment,'id'|'isActive'>,version:number){return this.mutate('/api/system/access/assignments','POST',version,d,c=>{
   const p=this.profile(c,d.profileCode);if(!p.isActive||!d.subject.trim()||d.subject!==d.subject.trim()||d.subject.length>320||d.effectiveTo&&d.effectiveTo<d.effectiveFrom||(p.scope==='lodge'?!d.organizationId||!this.organizationExists(d.organizationId):d.organizationId!==null))throw new Error('Sujeto, Taller o vigencia inválidos.')
   if(c.assignments.some(a=>a.isActive&&a.subject===d.subject&&a.profileCode===d.profileCode&&a.organizationId===d.organizationId&&a.effectiveFrom<=(d.effectiveTo??'9999-12-31')&&(a.effectiveTo??'9999-12-31')>=d.effectiveFrom))throw new Error('La asignación se superpone con una ya vigente o programada.')
-  if(p.scope==='order'&&((d.reason?.trim().length??0)<10||!d.supportType||!d.supportReference?.trim()||!d.supportDate||!d.supportAuthority?.trim()))throw new Error('Los perfiles de la Orden requieren motivo y respaldo documental.')
+  if(!this.useMocks&&p.scope==='order'&&((d.reason?.trim().length??0)<10||!d.supportType||!d.supportReference?.trim()||!d.supportDate||!d.supportAuthority?.trim()))throw new Error('Los perfiles de la Orden requieren motivo y respaldo documental.')
   c.assignments.push({...d,id:crypto.randomUUID(),isActive:true})
  })}
  async revoke(id:string,version:number){return this.mutate(`/api/system/access/assignments/${encodeURIComponent(id)}?expectedVersion=${version}`,'DELETE',version,undefined,c=>{const a=c.assignments.find(a=>a.id===id);if(!a)throw new Error('Asignación inexistente.');a.isActive=false})}
