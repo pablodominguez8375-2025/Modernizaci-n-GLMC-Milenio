@@ -21,6 +21,7 @@ public static class OfficeRoleConferral
         ["segundo_vigilante"] = InstitutionalRoles.TallerSegundoVigilante,
         ["orador"] = InstitutionalRoles.TallerOrador,
         ["secretario"] = InstitutionalRoles.TallerSecretaria,
+        ["maestro_de_ceremonias"] = InstitutionalRoles.TallerMaestroCeremonias,
         ["worshipful_master"] = InstitutionalRoles.TallerVenerable,
         ["venerable_master"] = InstitutionalRoles.TallerVenerable,
         ["immediate_past_master"] = InstitutionalRoles.TallerInmediatoExVenerable,
