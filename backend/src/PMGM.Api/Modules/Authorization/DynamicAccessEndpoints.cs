@@ -133,7 +133,7 @@ public static class DynamicAccessEndpoints
                 if (!access.IsPlatformSuperAdmin(ctx.User) && string.Equals(request.Subject, DynamicTreasuryAccess.Subject(ctx.User), StringComparison.OrdinalIgnoreCase))
                     return Results.Json(new { message = "No puede asignarse un perfil a sí mismo." }, statusCode: StatusCodes.Status403Forbidden);
                 var profile = catalog.Profiles.FirstOrDefault(p => Eq(p.Code, request.ProfileCode) && p.IsActive);
-                if (profile is null || profile.IsSystem) return Results.BadRequest(new { message = "Seleccione un perfil técnico activo; los cargos base se gestionan institucionalmente." });
+                if (profile is null || profile.IsSystem && !profile.IsAssignable) return Results.BadRequest(new { message = "Seleccione un perfil técnico o institucional asignable activo." });
                 if (profile.Scope == "order")
                 {
                     if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length is < 10 or > 500)
@@ -271,10 +271,11 @@ public static class DynamicAccessEndpoints
     /// </summary>
     public static DynamicAccessCatalog WithMissingDefaults(DynamicAccessCatalog stored)
     {
-        var defaults = CreateCatalog().Menus;
+        var defaults = CreateCatalog();
         var menus = stored.Menus.Select(m => m).ToList();
+        var profiles = stored.Profiles.Select(p => p).ToList();
         var changed = false;
-        foreach (var d in defaults)
+        foreach (var d in defaults.Menus)
         {
             var i = menus.FindIndex(m => m.Code == d.Code);
             if (i < 0) { menus.Add(d); changed = true; continue; }
@@ -283,7 +284,69 @@ public static class DynamicAccessEndpoints
             menus[i] = menus[i] with { Views = [.. menus[i].Views, .. missing] };
             changed = true;
         }
-        return changed ? stored with { Menus = menus } : stored;
+        foreach (var d in defaults.Profiles.Where(p => p.IsAssignable))
+        {
+            if (profiles.Any(p => Eq(p.Code, d.Code))) continue;
+            profiles.Add(d);
+            changed = true;
+        }
+        return changed ? stored with { Menus = menus, Profiles = profiles } : stored;
+    }
+
+    private static List<DynamicProfile> CreateDefaultProfiles()
+    {
+        var profiles = new List<DynamicProfile>();
+        var nextId = 1;
+        var systemIndex = 0;
+        var id = () => Guid.Parse($"00000000-0000-0000-0000-{nextId++:000000000000}");
+        DynamicProfile System(string name, string scope)
+            => new(id(), "system-" + systemIndex++, name, scope, true, true, [], []);
+        DynamicProfile Order(string code, string name, string role, params (string menu, string view)[] access)
+        {
+            var menus = access.Select(x => x.menu).Distinct().ToArray();
+            var grants = access.GroupBy(x => x.view).Select(x => new DynamicGrant(x.Key, ["view"])).ToList();
+            return new DynamicProfile(id(), code, name, "order", true, true, menus, grants, [role], true);
+        }
+
+        foreach (var (name, scope) in new[] {
+            ("Venerable Maestro", "lodge"), ("Secretaría del Taller", "lodge"),
+            ("Tesorería del Taller", "lodge"), ("Hospitalaria del Taller", "lodge"),
+            ("Orador del Taller", "lodge"), ("Primer Vigilante", "lodge"),
+            ("Segundo Vigilante", "lodge"), ("Inmediato Ex-Venerable Maestro", "lodge"),
+            ("Administrador del Sistema", "order") })
+            profiles.Add(System(name, scope));
+
+        profiles.Add(Order("order-comunicaciones", "Comunicaciones", InstitutionalRoles.Communications,
+            ("documents", "officialdocuments"), ("order", "ceremonies")));
+        profiles.Add(Order("order-bibliotecario", "Bibliotecario", InstitutionalRoles.Librarian,
+            ("documents", "library")));
+        profiles.Add(Order("order-gran-archivero", "Gran Archivero", InstitutionalRoles.GrandArchivist,
+            ("documents", "grandarchive")));
+        profiles.Add(Order("order-gestion-documental", "Gestión Documental", InstitutionalRoles.DocumentManager,
+            ("documents", "documentmanager")));
+        profiles.Add(Order("order-jefatura-docencia", "Jefatura de Docencia", InstitutionalRoles.JefaturaDepartamentoDocencia,
+            ("order", "ceremonies")));
+        profiles.Add(Order("order-gran-primer-vigilante", "Gran Primer Vigilante", InstitutionalRoles.GranPrimerVigilante,
+            ("order", "ceremonies")));
+        profiles.Add(Order("order-gran-segundo-vigilante", "Gran Segundo Vigilante", InstitutionalRoles.GranSegundoVigilante,
+            ("order", "ceremonies")));
+        profiles.Add(Order("order-inmediato-ex-gran-maestro", "Inmediato Ex Gran Maestro", InstitutionalRoles.InmediatoExGranMaestro,
+            ("order", "ceremonies")));
+        profiles.Add(Order("order-gran-orador", "Gran Orador", InstitutionalRoles.GranOrador,
+            ("order", "ceremonies")));
+        profiles.Add(Order("order-gran-maestro", "Gran Maestro", InstitutionalRoles.GranMaestria,
+            ("order", "secretariat"), ("order", "regimen"), ("order", "ceremonies")));
+        profiles.Add(Order("order-gran-secretaria", "Gran Secretaría", InstitutionalRoles.GranSecretaria,
+            ("order", "secretariat")));
+        profiles.Add(Order("order-regimen-interior", "Régimen Interior", InstitutionalRoles.RegimenInterior,
+            ("order", "regimen")));
+        profiles.Add(Order("order-gran-tesoreria", "Gran Tesorería", InstitutionalRoles.GranTesoreria,
+            ("treasury", "treasury")));
+        profiles.Add(Order("order-gran-hospitalaria", "Gran Hospitalaria", InstitutionalRoles.GranHospitalaria,
+            ("hospitalaria", "hospitalaria")));
+        profiles.Add(Order("order-privacidad", "Privacidad", InstitutionalRoles.PrivacyOfficer,
+            ("system", "access-review")));
+        return profiles;
     }
 
     public static DynamicAccessCatalog CreateCatalog()
@@ -298,8 +361,7 @@ public static class DynamicAccessEndpoints
             Menu("documents", "Documentos", ("library", "Biblioteca"), ("officialDocuments", "Documentos oficiales"), ("documentManager", "Gestor documental"), ("grandArchive", "Gran Archivo")),
             Menu("order", "Gran Logia", ("secretariat", "Gran Secretaría"), ("regimen", "Régimen Interior"), ("ceremonies", "Ceremonias")),
             Menu("system", "Sistema", ("system", "Parámetros"), ("access-review", "Revisión de accesos")) };
-        var names = new[] { "Venerable Maestro", "Secretaría del Taller", "Tesorería del Taller", "Hospitalaria del Taller", "Orador del Taller", "Primer Vigilante", "Segundo Vigilante", "Inmediato Ex-Venerable Maestro", "Administrador del Sistema" };
-        return new DynamicAccessCatalog(0, AllowedActions, menus, names.Select((name, i) => new DynamicProfile(Guid.Parse($"00000000-0000-0000-0000-{i + 1:000000000000}"), "system-" + i, name, i == 8 ? "order" : "lodge", true, true, [], [])).ToList(), []);
+        return new DynamicAccessCatalog(0, AllowedActions, menus, CreateDefaultProfiles(), []);
     }
     public static DateOnly Today() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, "America/Santiago").DateTime);
     private static bool Eq(string? left, string? right) => string.Equals(left?.Trim(), right?.Trim(), StringComparison.OrdinalIgnoreCase);
@@ -311,7 +373,7 @@ public static class DynamicAccessEndpoints
 public sealed record DynamicAccessCatalog(int Version, string[] Actions, List<DynamicMenu> Menus, List<DynamicProfile> Profiles, List<DynamicAssignment> Assignments);
 public sealed record DynamicMenu(string Code, string Name, bool IsActive, List<DynamicView> Views);
 public sealed record DynamicView(string Code, string Name, bool IsActive);
-public sealed record DynamicProfile(Guid Id, string Code, string Name, string Scope, bool IsSystem, bool IsActive, string[] MenuCodes, List<DynamicGrant> Grants, string[]? BaseRoles = null);
+public sealed record DynamicProfile(Guid Id, string Code, string Name, string Scope, bool IsSystem, bool IsActive, string[] MenuCodes, List<DynamicGrant> Grants, string[]? BaseRoles = null, bool IsAssignable = false);
 public sealed record DynamicGrant(string ViewCode, string[] Actions, string[]? Categories = null);
 public sealed record DynamicAssignment(Guid Id, string Subject, string ProfileCode, Guid? OrganizationId, DateOnly EffectiveFrom, DateOnly? EffectiveTo, bool IsActive,
     string? Reason = null, string? SupportType = null, string? SupportReference = null, DateOnly? SupportDate = null, string? SupportAuthority = null);
