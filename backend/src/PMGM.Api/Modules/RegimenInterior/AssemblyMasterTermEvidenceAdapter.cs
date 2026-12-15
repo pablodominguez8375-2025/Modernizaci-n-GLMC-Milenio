@@ -1,4 +1,5 @@
 using PMGM.Api.Modules.Membership.Entities;
+using PMGM.Api.Modules.Bootstrap;
 
 namespace PMGM.Api.Modules.RegimenInterior;
 
@@ -30,9 +31,10 @@ public static class AssemblyMasterTermEvidenceAdapter
         if (reasons.Count != 0)
             return AssemblyMasterTermEvidenceResult.Pending(reasons);
 
+        var acceptedMasterOfficeCodes = OfficeCodeCatalog.AcceptedCodes(canonicalMasterOfficeCode);
         var terms = recordedAssignments
             .Where(x => x.MemberId == memberId &&
-                string.Equals(x.OfficeType, canonicalMasterOfficeCode, StringComparison.Ordinal) &&
+                acceptedMasterOfficeCodes.Contains(x.OfficeType) &&
                 x.StartDate <= cutoff)
             .ToArray();
 

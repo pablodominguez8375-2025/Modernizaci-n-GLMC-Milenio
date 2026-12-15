@@ -217,7 +217,7 @@ public sealed class AssemblyRosterListingHttpTests
             var app = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
             await app.Database.MigrateAsync(ct);
             // Registro canónico del cargo: solo debe existir el de esta prueba.
-            app.OfficeAssignments.RemoveRange(app.OfficeAssignments.Where(o => o.OfficeType == "venerable_master" || o.OfficeType == "worshipful_master"));
+            app.OfficeAssignments.RemoveRange(app.OfficeAssignments.Where(o => o.OfficeType == "venerable_maestro" || o.OfficeType == "venerable_master" || o.OfficeType == "worshipful_master"));
             await app.SaveChangesAsync(ct);
             (string last, Organization org, DateOnly? end)[] people =
             [("Álvarez", workshopX, new DateOnly(2021, 12, 31)), ("Bravo", workshopX, null), ("Castro", workshopY, new DateOnly(2022, 12, 31))];

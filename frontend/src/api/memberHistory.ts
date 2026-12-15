@@ -78,20 +78,20 @@ export interface PendingHistoryProposal {
 }
 
 export const defaultOfficeOptions = [
-  { code: 'worshipful_master', name: 'Venerable Maestro' },
-  { code: 'immediate_past_master', name: 'Inmediato Ex Venerable Maestro' },
-  { code: 'first_warden', name: 'Primer Vigilante' },
-  { code: 'second_warden', name: 'Segundo Vigilante' },
+  { code: 'venerable_maestro', name: 'Venerable Maestro' },
+  { code: 'inmediato_ex_venerable_maestro', name: 'Inmediato Ex Venerable Maestro' },
+  { code: 'primer_vigilante', name: 'Primer Vigilante' },
+  { code: 'segundo_vigilante', name: 'Segundo Vigilante' },
   { code: 'orator', name: 'Orador' },
-  { code: 'secretary', name: 'Secretario/a' },
-  { code: 'hospitalaria', name: 'Hospitalaria' },
-  { code: 'treasurer', name: 'Tesorero/a' },
-  { code: 'first_deacon', name: 'Primer Diácono' },
-  { code: 'second_deacon', name: 'Segundo Diácono' },
-  { code: 'master_of_ceremonies', name: 'Maestro de Ceremonias' },
-  { code: 'inner_guard', name: 'Guarda Templo Interno' },
-  { code: 'outer_guard', name: 'Guarda Templo Externo' },
-  { code: 'master_of_harmony', name: 'Maestro de Armonía' },
+  { code: 'secretario', name: 'Secretario/a' },
+  { code: 'hospitalario', name: 'Hospitalario/a' },
+  { code: 'tesorero', name: 'Tesorero/a' },
+  { code: 'primer_diacono', name: 'Primer Diácono' },
+  { code: 'segundo_diacono', name: 'Segundo Diácono' },
+  { code: 'maestro_de_ceremonias', name: 'Maestro de Ceremonias' },
+  { code: 'guarda_templo_interno', name: 'Guarda Templo Interno' },
+  { code: 'guarda_templo_externo', name: 'Guarda Templo Externo' },
+  { code: 'maestro_de_armonia', name: 'Maestro de Armonía' },
 ]
 
 /* ------------------------------------------------------------------ Demostración (datos ficticios, en memoria) */

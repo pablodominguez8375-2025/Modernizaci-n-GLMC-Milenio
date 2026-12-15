@@ -12,7 +12,7 @@ namespace PMGM.Api.Modules.RegimenInterior;
 public static class AssemblyClosureReadinessEndpoints
 {
     /// <summary>Códigos con que el registro canónico puede nombrar el cargo de Venerable Maestro.</summary>
-    public static readonly string[] MasterOfficeCodes = ["venerable_master", "worshipful_master"];
+    public static readonly string[] MasterOfficeCodes = ["venerable_maestro"];
 
     public static async Task<IResult> GetAsync(
         Guid assemblyId, HttpContext context, RegimenInteriorDbContext db, PmgmDbContext appDb,

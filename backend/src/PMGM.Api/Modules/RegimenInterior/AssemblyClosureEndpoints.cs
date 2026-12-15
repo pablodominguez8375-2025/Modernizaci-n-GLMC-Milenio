@@ -4,6 +4,7 @@ using Npgsql;
 using PMGM.Api.Data;
 using PMGM.Api.Modules.Audit;
 using PMGM.Api.Modules.Authorization;
+using PMGM.Api.Modules.Bootstrap;
 using PMGM.Api.Modules.Membership;
 using PMGM.Api.Modules.Membership.Entities;
 using PMGM.Api.Modules.RegimenInterior.Entities;
@@ -131,8 +132,9 @@ public static class AssemblyClosureEndpoints
 
         var now = DateTimeOffset.UtcNow;
         var memberIds = inventory.CandidateFacts.Select(c => c.MemberId).ToArray();
+        var acceptedMasterOfficeCodes = OfficeCodeCatalog.AcceptedCodes(officeCode);
         var offices = await appDb.OfficeAssignments.AsNoTracking()
-            .Where(o => memberIds.Contains(o.MemberId) && o.OfficeType == officeCode).ToArrayAsync(ct);
+            .Where(o => memberIds.Contains(o.MemberId) && acceptedMasterOfficeCodes.Contains(o.OfficeType)).ToArrayAsync(ct);
         var masterActa = attestations[AssemblyAttestationPolicy.MasterPeriods];
         var membershipActa = attestations[AssemblyAttestationPolicy.Membership];
         var cutoff = assembly.CutoffDate;

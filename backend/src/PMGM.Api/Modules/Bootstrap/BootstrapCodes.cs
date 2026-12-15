@@ -62,23 +62,23 @@ public static class BootstrapCodes
 
     public static readonly IReadOnlyList<OfficeSeed> WorkshopOffices = new[]
     {
-        new OfficeSeed("worshipful_master", "Venerable Maestro", OfficeCategory.Administrative, true, 10),
-        new OfficeSeed("immediate_past_master", "Inmediato Ex Venerable Maestro", OfficeCategory.Administrative, true, 20),
-        new OfficeSeed("first_warden", "Primer Vigilante", OfficeCategory.Administrative, true, 30),
-        new OfficeSeed("second_warden", "Segundo Vigilante", OfficeCategory.Administrative, true, 40),
-        new OfficeSeed("orator", "Orador", OfficeCategory.Administrative, true, 50),
-        new OfficeSeed("secretary", "Secretario/a", OfficeCategory.Administrative, true, 60),
-        new OfficeSeed("hospitalaria", "Hospitalaria", OfficeCategory.Administrative, true, 70),
-        new OfficeSeed("treasurer", "Tesorero/a", OfficeCategory.Administrative, true, 80),
-        new OfficeSeed("first_deacon", "Primer Diácono", OfficeCategory.Ritual, false, 110),
-        new OfficeSeed("second_deacon", "Segundo Diácono", OfficeCategory.Ritual, false, 120),
-        new OfficeSeed("master_of_ceremonies", "Maestro de Ceremonias", OfficeCategory.Ritual, false, 130),
-        new OfficeSeed("inner_guard", "Guarda Templo Interno", OfficeCategory.Ritual, false, 140),
-        new OfficeSeed("outer_guard", "Guarda Templo Externo", OfficeCategory.Ritual, false, 150, new[] { "Retejador" }),
-        new OfficeSeed("master_of_harmony", "Maestro de Armonía", OfficeCategory.Ritual, false, 160)
-        ,new OfficeSeed("treasurer_deputy", "Tesorero Adjunto", OfficeCategory.Administrative, false, 85, null, true)
-        ,new OfficeSeed("secretary_deputy", "Secretario Adjunto", OfficeCategory.Administrative, false, 86, null, true)
-        ,new OfficeSeed("hospitalaria_deputy", "Hospitalario Adjunto", OfficeCategory.Administrative, false, 87, null, true)
+        new OfficeSeed("venerable_maestro", "Venerable Maestro", OfficeCategory.Administrative, true, 10),
+        new OfficeSeed("inmediato_ex_venerable_maestro", "Inmediato Ex Venerable Maestro", OfficeCategory.Administrative, true, 20),
+        new OfficeSeed("primer_vigilante", "Primer Vigilante", OfficeCategory.Administrative, true, 30),
+        new OfficeSeed("segundo_vigilante", "Segundo Vigilante", OfficeCategory.Administrative, true, 40),
+        new OfficeSeed("orador", "Orador", OfficeCategory.Administrative, true, 50),
+        new OfficeSeed("secretario", "Secretario/a", OfficeCategory.Administrative, true, 60),
+        new OfficeSeed("hospitalario", "Hospitalario/a", OfficeCategory.Administrative, true, 70),
+        new OfficeSeed("tesorero", "Tesorero/a", OfficeCategory.Administrative, true, 80),
+        new OfficeSeed("primer_diacono", "Primer Diácono", OfficeCategory.Ritual, false, 110),
+        new OfficeSeed("segundo_diacono", "Segundo Diácono", OfficeCategory.Ritual, false, 120),
+        new OfficeSeed("maestro_de_ceremonias", "Maestro de Ceremonias", OfficeCategory.Ritual, false, 130),
+        new OfficeSeed("guarda_templo_interno", "Guarda Templo Interno", OfficeCategory.Ritual, false, 140),
+        new OfficeSeed("guarda_templo_externo", "Guarda Templo Externo", OfficeCategory.Ritual, false, 150, new[] { "Retejador" }),
+        new OfficeSeed("maestro_de_armonia", "Maestro de Armonía", OfficeCategory.Ritual, false, 160)
+        ,new OfficeSeed("tesorero_adjunto", "Tesorero Adjunto", OfficeCategory.Administrative, false, 85, null, true)
+        ,new OfficeSeed("secretario_adjunto", "Secretario Adjunto", OfficeCategory.Administrative, false, 86, null, true)
+        ,new OfficeSeed("hospitalario_adjunto", "Hospitalario Adjunto", OfficeCategory.Administrative, false, 87, null, true)
     };
 
     /// <summary>
@@ -88,33 +88,33 @@ public static class BootstrapCodes
     /// </summary>
     public static readonly IReadOnlyList<OfficeSeed> OrderOffices = new[]
     {
-        new OfficeSeed("grand_master", "Gran Maestro", OfficeCategory.Administrative, true, 1010, null, false, GrandLodgeType),
-        new OfficeSeed("immediate_past_grand_master", "Inmediato Ex Gran Maestro", OfficeCategory.Administrative, true, 1020, null, false, GrandLodgeType),
-        new OfficeSeed("grand_first_warden", "Gran Primer Vigilante", OfficeCategory.Administrative, true, 1030, null, false, GrandLodgeType),
-        new OfficeSeed("grand_second_warden", "Gran Segundo Vigilante", OfficeCategory.Administrative, true, 1040, null, false, GrandLodgeType),
-        new OfficeSeed("grand_orator", "Gran Orador/a", OfficeCategory.Administrative, true, 1050, null, false, GrandLodgeType),
-        new OfficeSeed("grand_secretary", "Gran Secretario/a", OfficeCategory.Administrative, true, 1060, null, false, GrandLodgeType),
-        new OfficeSeed("grand_secretary_deputy", "Gran Secretario/a Adjunto/a", OfficeCategory.Administrative, false, 1065, null, true, GrandLodgeType),
-        new OfficeSeed("grand_treasurer", "Gran Tesorero/a", OfficeCategory.Administrative, true, 1070, null, false, GrandLodgeType),
-        new OfficeSeed("grand_treasurer_deputy", "Gran Tesorero/a Adjunto/a", OfficeCategory.Administrative, false, 1075, null, true, GrandLodgeType),
-        new OfficeSeed("grand_hospitalaria", "Gran Hospitalario/a", OfficeCategory.Administrative, true, 1080, null, false, GrandLodgeType),
-        new OfficeSeed("grand_hospitalaria_deputy", "Gran Hospitalario/a Adjunto/a", OfficeCategory.Administrative, false, 1085, null, true, GrandLodgeType),
-        new OfficeSeed("grand_archivist", "Gran Archivero/a", OfficeCategory.Administrative, false, 1090, null, false, GrandLodgeType),
-        new OfficeSeed("grand_master_of_ceremonies", "Gran Maestro de Ceremonias", OfficeCategory.Ritual, false, 1130, null, false, GrandLodgeType),
-        new OfficeSeed("grand_master_of_ceremonies_deputy", "Gran Maestro de Ceremonias Adjunto", OfficeCategory.Ritual, false, 1135, null, true, GrandLodgeType),
-        new OfficeSeed("grand_first_deacon", "Gran Primer Diácono", OfficeCategory.Ritual, false, 1140, null, false, GrandLodgeType),
-        new OfficeSeed("grand_second_deacon", "Gran Segundo Diácono", OfficeCategory.Ritual, false, 1150, null, false, GrandLodgeType),
-        new OfficeSeed("grand_inner_guard", "Gran Guarda Templo Interno", OfficeCategory.Ritual, false, 1160, null, false, GrandLodgeType),
-        new OfficeSeed("grand_outer_guard", "Gran Guarda Templo Externo", OfficeCategory.Ritual, false, 1170, null, false, GrandLodgeType),
-        new OfficeSeed("grand_master_of_harmony", "Gran Maestro de la Armonía", OfficeCategory.Ritual, false, 1180, null, false, GrandLodgeType),
-        new OfficeSeed("internal_affairs", "Régimen Interior", OfficeCategory.Administrative, true, 1210, null, false, GrandLodgeType),
-        new OfficeSeed("instruction_department_head", "Jefe/a del Departamento de Docencia Masónica", OfficeCategory.Administrative, false, 1220, null, false, GrandLodgeType),
-        new OfficeSeed("action_department_head", "Jefe/a del Departamento de Acción Masónica", OfficeCategory.Administrative, false, 1230, null, false, GrandLodgeType),
-        new OfficeSeed("publications_department_head", "Jefe/a del Departamento de Publicaciones", OfficeCategory.Administrative, false, 1240, null, false, GrandLodgeType),
-        new OfficeSeed("grand_chancellor", "Gran Canciller (Relaciones Exteriores)", OfficeCategory.Administrative, false, 1250, null, false, GrandLodgeType),
-        new OfficeSeed("public_relations_department_head", "Jefe/a del Departamento de Relaciones Públicas", OfficeCategory.Administrative, false, 1260, null, false, GrandLodgeType),
-        new OfficeSeed("legal_department_head", "Jefe/a del Departamento Jurídico", OfficeCategory.Administrative, false, 1270, null, false, GrandLodgeType),
-        new OfficeSeed("regional_delegate", "Delegado/a Regional o Especial del Gran Maestro", OfficeCategory.Administrative, false, 1280, null, false, GrandLodgeType)
+        new OfficeSeed("gran_maestro", "Gran Maestro", OfficeCategory.Administrative, true, 1010, null, false, GrandLodgeType),
+        new OfficeSeed("inmediato_ex_gran_maestro", "Inmediato Ex Gran Maestro", OfficeCategory.Administrative, true, 1020, null, false, GrandLodgeType),
+        new OfficeSeed("gran_primer_vigilante", "Gran Primer Vigilante", OfficeCategory.Administrative, true, 1030, null, false, GrandLodgeType),
+        new OfficeSeed("gran_segundo_vigilante", "Gran Segundo Vigilante", OfficeCategory.Administrative, true, 1040, null, false, GrandLodgeType),
+        new OfficeSeed("gran_orador", "Gran Orador/a", OfficeCategory.Administrative, true, 1050, null, false, GrandLodgeType),
+        new OfficeSeed("gran_secretario", "Gran Secretario/a", OfficeCategory.Administrative, true, 1060, null, false, GrandLodgeType),
+        new OfficeSeed("gran_secretario_adjunto", "Gran Secretario/a Adjunto/a", OfficeCategory.Administrative, false, 1065, null, true, GrandLodgeType),
+        new OfficeSeed("gran_tesorero", "Gran Tesorero/a", OfficeCategory.Administrative, true, 1070, null, false, GrandLodgeType),
+        new OfficeSeed("gran_tesorero_adjunto", "Gran Tesorero/a Adjunto/a", OfficeCategory.Administrative, false, 1075, null, true, GrandLodgeType),
+        new OfficeSeed("gran_hospitalario", "Gran Hospitalario/a", OfficeCategory.Administrative, true, 1080, null, false, GrandLodgeType),
+        new OfficeSeed("gran_hospitalario_adjunto", "Gran Hospitalario/a Adjunto/a", OfficeCategory.Administrative, false, 1085, null, true, GrandLodgeType),
+        new OfficeSeed("gran_archivero", "Gran Archivero/a", OfficeCategory.Administrative, false, 1090, null, false, GrandLodgeType),
+        new OfficeSeed("gran_maestro_de_ceremonias", "Gran Maestro de Ceremonias", OfficeCategory.Ritual, false, 1130, null, false, GrandLodgeType),
+        new OfficeSeed("gran_maestro_de_ceremonias_adjunto", "Gran Maestro de Ceremonias Adjunto", OfficeCategory.Ritual, false, 1135, null, true, GrandLodgeType),
+        new OfficeSeed("gran_primer_diacono", "Gran Primer Diácono", OfficeCategory.Ritual, false, 1140, null, false, GrandLodgeType),
+        new OfficeSeed("gran_segundo_diacono", "Gran Segundo Diácono", OfficeCategory.Ritual, false, 1150, null, false, GrandLodgeType),
+        new OfficeSeed("gran_guarda_templo_interno", "Gran Guarda Templo Interno", OfficeCategory.Ritual, false, 1160, null, false, GrandLodgeType),
+        new OfficeSeed("gran_guarda_templo_externo", "Gran Guarda Templo Externo", OfficeCategory.Ritual, false, 1170, null, false, GrandLodgeType),
+        new OfficeSeed("gran_maestro_de_armonia", "Gran Maestro de la Armonía", OfficeCategory.Ritual, false, 1180, null, false, GrandLodgeType),
+        new OfficeSeed("regimen_interior", "Régimen Interior", OfficeCategory.Administrative, true, 1210, null, false, GrandLodgeType),
+        new OfficeSeed("jefatura_departamento_docencia", "Jefe/a del Departamento de Docencia Masónica", OfficeCategory.Administrative, false, 1220, null, false, GrandLodgeType),
+        new OfficeSeed("jefatura_departamento_accion", "Jefe/a del Departamento de Acción Masónica", OfficeCategory.Administrative, false, 1230, null, false, GrandLodgeType),
+        new OfficeSeed("jefatura_departamento_publicaciones", "Jefe/a del Departamento de Publicaciones", OfficeCategory.Administrative, false, 1240, null, false, GrandLodgeType),
+        new OfficeSeed("gran_canciller", "Gran Canciller (Relaciones Exteriores)", OfficeCategory.Administrative, false, 1250, null, false, GrandLodgeType),
+        new OfficeSeed("jefatura_departamento_relaciones_publicas", "Jefe/a del Departamento de Relaciones Públicas", OfficeCategory.Administrative, false, 1260, null, false, GrandLodgeType),
+        new OfficeSeed("jefatura_departamento_juridico", "Jefe/a del Departamento Jurídico", OfficeCategory.Administrative, false, 1270, null, false, GrandLodgeType),
+        new OfficeSeed("delegado_regional", "Delegado/a Regional o Especial del Gran Maestro", OfficeCategory.Administrative, false, 1280, null, false, GrandLodgeType)
     };
 
     /// <summary>Todos los cargos sembrados: de Taller y de la Orden.</summary>

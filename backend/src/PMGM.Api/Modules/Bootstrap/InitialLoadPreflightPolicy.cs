@@ -79,8 +79,11 @@ public static class InitialLoadPreflightPolicy
         var workshops = new HashSet<string>(StringComparer.Ordinal);
         var persons = new Dictionary<string, string>(StringComparer.Ordinal);
         var identities = new HashSet<string>(StringComparer.Ordinal);
-        var officeCodes = activeOfficeCodes ?? BootstrapCodes.WorkshopOffices.Select(o => o.Code)
-            .ToHashSet(StringComparer.Ordinal);
+        var officeCodes = (activeOfficeCodes is null
+                ? BootstrapCodes.WorkshopOffices.Select(o => o.Code)
+                : activeOfficeCodes)
+            .SelectMany(OfficeCodeCatalog.AcceptedCodes)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         string Read(IReadOnlyDictionary<string, string> row, string key)
             => row.TryGetValue(key, out var value) ? (value ?? string.Empty).Trim() : string.Empty;

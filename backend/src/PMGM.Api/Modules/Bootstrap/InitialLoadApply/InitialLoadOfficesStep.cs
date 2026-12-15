@@ -31,14 +31,16 @@ public static class InitialLoadOfficesStep
         var memberByRef = members.ToDictionary(x => x.PersonRef, StringComparer.Ordinal);
         foreach (var row in offices)
         {
+            var canonicalOfficeCode = OfficeCodeCatalog.Canonicalize(row.OfficeCode);
             if (!memberByRef.TryGetValue(row.PersonRef, out var m)) return Result.Deny("OFFICE_PERSON_UNKNOWN");
             if (!string.Equals(m.WorkshopCode, row.WorkshopCode, StringComparison.Ordinal))
                 return Result.Deny("OFFICE_MEMBER_WORKSHOP_MISMATCH");
             if (!organizationByWorkshopCode.TryGetValue(row.WorkshopCode, out var orgId))
                 return Result.Deny("OFFICE_WORKSHOP_UNKNOWN");
 
+            var acceptedOfficeCodes = OfficeCodeCatalog.AcceptedCodes(canonicalOfficeCode);
             var defs = await boot.OfficeDefinitions.AsNoTracking()
-                .Where(x => x.Code == row.OfficeCode && x.IsActive
+                .Where(x => acceptedOfficeCodes.Contains(x.Code) && x.IsActive
                     && x.OrganizationType == BootstrapCodes.WorkshopType)
                 .Take(2).ToListAsync(ct);
             if (defs.Count != 1) return Result.Deny("OFFICE_CODE_NOT_EXACT");
@@ -48,19 +50,19 @@ public static class InitialLoadOfficesStep
             if (memberId is null) return Result.Deny("OFFICE_MEMBER_MISSING");
 
             var existing = await core.OfficeAssignments.Where(x => x.MemberId == memberId
-                && x.OrganizationId == orgId && x.OfficeType == defs[0].Code && x.Period == row.Period)
+                && x.OrganizationId == orgId && acceptedOfficeCodes.Contains(x.OfficeType) && x.Period == row.Period)
                 .ToListAsync(ct);
             if (existing.Count > 0)
             {
-                if (existing.Count == 1 && existing[0].StartDate == row.StartDate && (existing[0].EndDate is null || existing[0].EndDate == OfficeTerm.DefaultEnd(row.StartDate, defs[0].Code)))
+                if (existing.Count == 1 && existing[0].StartDate == row.StartDate && (existing[0].EndDate is null || existing[0].EndDate == OfficeTerm.DefaultEnd(row.StartDate, canonicalOfficeCode)))
                 { skips++; continue; }
                 return Result.Deny("OFFICE_CONFLICT_EXISTING_ASSIGNMENT");
             }
 
             core.OfficeAssignments.Add(new OfficeAssignment
             {
-                MemberId = memberId.Value, OrganizationId = orgId, OfficeType = defs[0].Code,
-                Period = row.Period, StartDate = row.StartDate, EndDate = OfficeTerm.DefaultEnd(row.StartDate, defs[0].Code), EvidenceReference = InitialLoadMembersStep.Evidence
+                MemberId = memberId.Value, OrganizationId = orgId, OfficeType = canonicalOfficeCode,
+                Period = row.Period, StartDate = row.StartDate, EndDate = OfficeTerm.DefaultEnd(row.StartDate, canonicalOfficeCode), EvidenceReference = InitialLoadMembersStep.Evidence
             });
             created++;
         }

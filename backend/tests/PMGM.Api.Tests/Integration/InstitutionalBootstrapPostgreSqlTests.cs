@@ -66,8 +66,8 @@ public sealed class InstitutionalBootstrapPostgreSqlTests
         Assert.Contains(appliedResult.Catalog.SecurityProfiles, x => x.Code == InstitutionalRoles.PlatformSuperAdmin);
         Assert.Contains(appliedResult.Catalog.SecurityProfiles, x => x.Code == InstitutionalRoles.GranLogiaAdmin);
         Assert.Contains(appliedResult.Catalog.SecurityProfiles, x => x.Code == InstitutionalRoles.TallerAdmin);
-        Assert.Contains(appliedResult.Catalog.OfficeDefinitions, x => x.Code == "worshipful_master" && x.IsPrimary);
-        Assert.Contains(appliedResult.Catalog.OfficeDefinitions, x => x.Code == "outer_guard" && !x.IsPrimary);
+        Assert.Contains(appliedResult.Catalog.OfficeDefinitions, x => x.Code == "venerable_maestro" && x.IsPrimary);
+        Assert.Contains(appliedResult.Catalog.OfficeDefinitions, x => x.Code == "guarda_templo_externo" && !x.IsPrimary);
 
         var repeated = await service.ApplyAsync(httpContext, package, cancellationToken);
         Assert.True(repeated.Applied);

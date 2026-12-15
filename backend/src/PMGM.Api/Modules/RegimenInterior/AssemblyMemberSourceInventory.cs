@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using PMGM.Api.Data;
 using PMGM.Api.Modules.Core;
+using PMGM.Api.Modules.Bootstrap;
 using PMGM.Api.Modules.Membership.Entities;
 
 namespace PMGM.Api.Modules.RegimenInterior;
@@ -26,8 +27,9 @@ public static class AssemblyMemberSourceInventory
 
         // Consulta acotada y sin filtrar por EndDate; un V.M. que terminó su
         // cargo sigue siendo candidato a la categoría permanente.
+        var acceptedOfficeCodes = OfficeCodeCatalog.AcceptedCodes(canonicalMasterOfficeCode);
         var offices = await db.OfficeAssignments.AsNoTracking()
-            .Where(x => x.OfficeType == canonicalMasterOfficeCode &&
+            .Where(x => acceptedOfficeCodes.Contains(x.OfficeType) &&
                         (x.StartDate == null || x.StartDate <= cutoff))
             .OrderBy(x => x.MemberId).ThenBy(x => x.StartDate)
             .Take(MaxOffices + 1).ToArrayAsync(ct);

@@ -1,5 +1,10 @@
 /** Nombres de cargos en español para mostrar a las personas (los códigos internos vienen en inglés). */
 const labels: Record<string, string> = {
+  venerable_maestro: 'Venerable Maestro', inmediato_ex_venerable_maestro: 'Inmediato Ex Venerable Maestro',
+  primer_vigilante: 'Primer Vigilante', segundo_vigilante: 'Segundo Vigilante', orador: 'Orador',
+  secretario: 'Secretario/a', hospitalario: 'Hospitalario/a', tesorero: 'Tesorero/a',
+  maestro_de_ceremonias: 'Maestro de Ceremonias', guarda_templo_interno: 'Guarda Templo Interno',
+  guarda_templo_externo: 'Guarda Templo Externo', maestro_de_armonia: 'Maestro de Armonía',
   worshipful_master: 'Venerable Maestro',
   venerable_master: 'Venerable Maestro',
   immediate_past_master: 'Inmediato Ex Venerable Maestro',

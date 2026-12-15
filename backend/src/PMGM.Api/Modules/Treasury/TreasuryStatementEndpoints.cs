@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PMGM.Api.Data;
 using PMGM.Api.Modules.Audit;
 using PMGM.Api.Modules.Authorization;
+using PMGM.Api.Modules.Bootstrap;
 using PMGM.Api.Modules.Membership;
 using MemberMembership = PMGM.Api.Modules.Membership.Entities.Membership;
 using PMGM.Api.Modules.Treasury.Entities;
@@ -126,7 +127,8 @@ public static class TreasuryStatementEndpoints
             decimal? baseAmount = charge?.GrandTreasuryAmount ?? official?.Amount;
             if (baseAmount is null) return Results.Conflict(new { message = "No existe una cuota oficial aplicable para esta línea." });
             var memberOffices = offices.Where(x => x.MemberId == membership.MemberId)
-                .Select(x => x.OfficeType).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                .Select(x => OfficeCodeCatalog.Canonicalize(x.OfficeType))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var adjustment = adjustments.FirstOrDefault(x => x.MemberId == membership.MemberId);
             var adjustmentAmount = adjustment?.Amount ?? 0m;
             if ((RequiresAuthorizationReference(contributionType) || adjustmentAmount != 0m) && string.IsNullOrWhiteSpace(adjustment?.AuthorizationReference))

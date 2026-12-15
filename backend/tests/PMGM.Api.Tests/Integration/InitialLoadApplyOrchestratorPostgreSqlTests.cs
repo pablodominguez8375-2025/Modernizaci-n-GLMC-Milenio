@@ -315,7 +315,7 @@ public sealed class InitialLoadApplyOrchestratorPostgreSqlTests
 
         await using var core = Core(iso.Connection);
         var office = await core.OfficeAssignments.SingleAsync(ct);
-        Assert.Equal("worshipful_master", office.OfficeType);
+        Assert.Equal("venerable_maestro", office.OfficeType);
         Assert.Equal("2026", office.Period);
         Assert.Equal(new DateOnly(2026, 3, 1), office.StartDate);
         var member = await core.Members.SingleAsync(ct);

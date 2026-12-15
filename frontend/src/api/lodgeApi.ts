@@ -67,7 +67,7 @@ export interface LodgeInstruction {
   instructionDate: string
   grade: Exclude<LodgeGrade, 'all'>
   topic: string
-  responsibleOffice: 'second_warden' | 'first_warden' | 'immediate_past_master'
+  responsibleOffice: 'segundo_vigilante' | 'primer_vigilante' | 'inmediato_ex_venerable_maestro' | 'second_warden' | 'first_warden' | 'immediate_past_master'
   instructorMemberId: string | null
   status: 'scheduled' | 'held' | 'cancelled'
 }
@@ -213,11 +213,11 @@ export const demoLodgeSeed = {
     },
   ] satisfies LodgeCeremonyAuthorizationOption[],
   instructions: [
-    { id: 'eeeeeeee-0001-0001-0001-000000000001', organizationId: DEMO_LODGE_23_ID, instructionDate: '2026-09-05', grade: 'apprentice' as const, topic: 'Simbología del grado', responsibleOffice: 'second_warden' as const, instructorMemberId: null, status: 'held' as const },
-    { id: 'eeeeeeee-0003-0003-0003-000000000003', organizationId: DEMO_LODGE_1_ID, instructionDate: '2026-09-12', grade: 'apprentice' as const, topic: 'Herramientas del Aprendiz', responsibleOffice: 'second_warden' as const, instructorMemberId: null, status: 'held' as const },
-    { id: 'eeeeeeee-0004-0004-0004-000000000004', organizationId: DEMO_LODGE_1_ID, instructionDate: '2026-09-14', grade: 'fellowcraft' as const, topic: 'Las artes liberales', responsibleOffice: 'first_warden' as const, instructorMemberId: null, status: 'held' as const },
-    { id: 'eeeeeeee-0005-0005-0005-000000000005', organizationId: DEMO_LODGE_23_ID, instructionDate: '2026-09-19', grade: 'master' as const, topic: 'Deberes del Maestro', responsibleOffice: 'immediate_past_master' as const, instructorMemberId: null, status: 'held' as const },
-    { id: 'eeeeeeee-0002-0002-0002-000000000002', organizationId: DEMO_LODGE_23_ID, instructionDate: '2026-09-26', grade: 'fellowcraft' as const, topic: 'Las artes liberales', responsibleOffice: 'first_warden' as const, instructorMemberId: null, status: 'scheduled' as const },
+    { id: 'eeeeeeee-0001-0001-0001-000000000001', organizationId: DEMO_LODGE_23_ID, instructionDate: '2026-09-05', grade: 'apprentice' as const, topic: 'Simbología del grado', responsibleOffice: 'segundo_vigilante' as const, instructorMemberId: null, status: 'held' as const },
+    { id: 'eeeeeeee-0003-0003-0003-000000000003', organizationId: DEMO_LODGE_1_ID, instructionDate: '2026-09-12', grade: 'apprentice' as const, topic: 'Herramientas del Aprendiz', responsibleOffice: 'segundo_vigilante' as const, instructorMemberId: null, status: 'held' as const },
+    { id: 'eeeeeeee-0004-0004-0004-000000000004', organizationId: DEMO_LODGE_1_ID, instructionDate: '2026-09-14', grade: 'fellowcraft' as const, topic: 'Las artes liberales', responsibleOffice: 'primer_vigilante' as const, instructorMemberId: null, status: 'held' as const },
+    { id: 'eeeeeeee-0005-0005-0005-000000000005', organizationId: DEMO_LODGE_23_ID, instructionDate: '2026-09-19', grade: 'master' as const, topic: 'Deberes del Maestro', responsibleOffice: 'inmediato_ex_venerable_maestro' as const, instructorMemberId: null, status: 'held' as const },
+    { id: 'eeeeeeee-0002-0002-0002-000000000002', organizationId: DEMO_LODGE_23_ID, instructionDate: '2026-09-26', grade: 'fellowcraft' as const, topic: 'Las artes liberales', responsibleOffice: 'primer_vigilante' as const, instructorMemberId: null, status: 'scheduled' as const },
   ] satisfies LodgeInstruction[],
 } as const
 
@@ -559,7 +559,7 @@ export class LodgeApiClient {
 
   async createInstruction(organizationId: string, payload: CreateLodgeInstructionRequest): Promise<LodgeInstruction> {
     if (this.useMocks) {
-      const responsibleOffice = payload.grade === 'apprentice' ? 'second_warden' : payload.grade === 'fellowcraft' ? 'first_warden' : 'immediate_past_master'
+      const responsibleOffice = payload.grade === 'apprentice' ? 'segundo_vigilante' : payload.grade === 'fellowcraft' ? 'primer_vigilante' : 'inmediato_ex_venerable_maestro'
       const instruction: LodgeInstruction = { id: crypto.randomUUID(), organizationId, instructionDate: payload.instructionDate, grade: payload.grade, topic: payload.topic.trim(), responsibleOffice, instructorMemberId: payload.instructorMemberId ?? null, status: 'scheduled' }
       this.mockInstructions.unshift(instruction)
       return { ...instruction }
