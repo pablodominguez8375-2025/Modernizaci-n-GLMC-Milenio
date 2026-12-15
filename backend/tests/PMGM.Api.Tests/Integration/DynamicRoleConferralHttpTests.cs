@@ -63,7 +63,7 @@ public sealed class DynamicRoleConferralHttpTests
     }
 
     [Fact]
-    public async Task Sensitive_roles_need_a_reason_and_a_term_and_are_audited()
+    public async Task Order_roles_need_reason_and_support_and_are_audited_without_special_term()
     {
         var cs = Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");
         if (string.IsNullOrWhiteSpace(cs)) return;
@@ -88,12 +88,11 @@ public sealed class DynamicRoleConferralHttpTests
         // Con motivo válido se crea.
         Assert.Equal(HttpStatusCode.OK, (await master.PostAsJsonAsync("/api/system/access/profiles", new { code, name = code, scope = "order", menuCodes = new[] { "treasury" }, baseRoles = roles, sensitiveReason = "Reemplazo temporal del Gran Tesorero", expectedVersion = await Version() }, ct)).StatusCode);
 
-        // Asignación: sin término o a más de 12 meses se rechaza; con término de 6 meses se acepta.
+        // Asignación: todos los perfiles de Orden requieren motivo y respaldo; el término es opcional.
         var subject = "sens-" + Guid.NewGuid().ToString("N");
         var from = DynamicAccessEndpoints.Today();
         Assert.Equal(HttpStatusCode.BadRequest, (await master.PostAsJsonAsync("/api/system/access/assignments", new { subject, profileCode = code, organizationId = (Guid?)null, effectiveFrom = from.ToString("yyyy-MM-dd"), effectiveTo = (string?)null, expectedVersion = await Version() }, ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await master.PostAsJsonAsync("/api/system/access/assignments", new { subject, profileCode = code, organizationId = (Guid?)null, effectiveFrom = from.ToString("yyyy-MM-dd"), effectiveTo = from.AddYears(2).ToString("yyyy-MM-dd"), expectedVersion = await Version() }, ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await master.PostAsJsonAsync("/api/system/access/assignments", new { subject, profileCode = code, organizationId = (Guid?)null, effectiveFrom = from.ToString("yyyy-MM-dd"), effectiveTo = from.AddMonths(6).ToString("yyyy-MM-dd"), expectedVersion = await Version() }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await master.PostAsJsonAsync("/api/system/access/assignments", new { subject, profileCode = code, organizationId = (Guid?)null, effectiveFrom = from.ToString("yyyy-MM-dd"), effectiveTo = (string?)null, reason = "Designación respaldada por decreto institucional", supportType = "decreto", supportReference = "Decreto N.º 15/2026", supportDate = from.ToString("yyyy-MM-dd"), supportAuthority = "Gran Maestría", expectedVersion = await Version() }, ct)).StatusCode);
 
         // Quedó auditado el otorgamiento sensible.
         await using var scope2 = factory.Services.CreateAsyncScope();

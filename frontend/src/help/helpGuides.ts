@@ -479,7 +479,7 @@ export const helpGuides: HelpGuide[] = [
       'Pulsa «Asignar perfil a un usuario».',
       'En «Buscar usuario» escribe parte del nombre o del correo y elige la cuenta en la lista. No necesitas conocer ningún código.',
       'Elige el «Perfil técnico». Si el perfil es de un Taller, elige también el Taller.',
-      'Indica desde cuándo rige y, si quieres, hasta cuándo. Para perfiles sensibles (Tesorería, Hospitalaria, Privacidad) el «Hasta» es obligatorio y de máximo 12 meses.',
+      'Indica desde cuándo rige y, si quieres, hasta cuándo. Todos los perfiles de la Orden requieren motivo, tipo de respaldo, referencia, fecha y autoridad emisora; el «Hasta» es opcional.',
       'Pulsa «Asignar perfil». Queda auditado y puedes retirarlo después con «Revocar».',
     ],
     tip: 'Si el Hermano no aparece en la lista, primero créale el usuario con «Crear usuario». El identificador a mano es solo para casos avanzados.',

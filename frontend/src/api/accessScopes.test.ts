@@ -23,10 +23,10 @@ describe('alcances de perfiles dinámicos', () => {
 
 import { CONFERRABLE_ROLES, isSensitiveRole, rolesForScope } from './dynamicAccess'
 describe('cargos que concede un perfil', () => {
-  it('ofrece cargos de Taller o de Gran Logia según el alcance y nunca administración ni Gran Maestría', () => {
+  it('ofrece cargos de Taller o de Gran Logia según el alcance y reserva solo la administración de plataforma', () => {
     expect(rolesForScope('own-lodge').every(r => r.level === 'lodge')).toBe(true)
     expect(rolesForScope('order').some(r => r.value === 'librarian')).toBe(true)
-    for (const sensitive of ['grand_lodge_admin', 'platform_superadmin', 'grand_master', 'lodge_admin'])
+    for (const sensitive of ['grand_lodge_admin', 'platform_superadmin', 'lodge_admin'])
       expect(CONFERRABLE_ROLES.some(r => r.value === sensitive)).toBe(false)
   })
 })
@@ -37,16 +37,14 @@ describe('etapa 2 entrega 2: áreas sensibles con resguardos', () => {
     for (const r of ['lodge_treasury', 'lodge_hospitalaria']) expect(rolesForScope('own-lodge').find(x => x.value === r)?.sensitive).toBe(true)
     expect(isSensitiveRole('grand_secretariat')).toBe(false)
   })
-  it('exige motivo al guardar y término de hasta 12 meses al asignar', async () => {
+  it('exige motivo al guardar y respaldo al asignar, sin término especial obligatorio', async () => {
     const api = new DynamicAccessClient((async () => { throw new Error('sin red') }) as never, true)
     let v = api.snapshot().version
     const draft = { code: 'tesorero-suplente', name: 'Tesorero suplente', scope: 'order' as const, menuCodes: ['treasury'], baseRoles: ['grand_treasury'] }
     await expect(api.create(draft, v)).rejects.toThrow('motivo')
     await expect(api.create({ ...draft, sensitiveReason: 'corto' }, v)).rejects.toThrow('motivo')
     const c = await api.create({ ...draft, sensitiveReason: 'Reemplazo temporal del Gran Tesorero' }, v); v = c.version
-    const base = { subject: 'sujeto-1', profileCode: 'tesorero-suplente', organizationId: null, effectiveFrom: '2026-10-25' }
-    await expect(api.assign({ ...base, effectiveTo: null }, v)).rejects.toThrow('término')
-    await expect(api.assign({ ...base, effectiveTo: '2028-01-01' }, v)).rejects.toThrow('término')
-    await expect(api.assign({ ...base, effectiveTo: '2027-04-25' }, v)).resolves.toBeTruthy()
+    const base = { subject: 'sujeto-1', profileCode: 'tesorero-suplente', organizationId: null, effectiveFrom: '2026-10-25', reason: 'Designación respaldada por decreto institucional', supportType: 'decreto', supportReference: 'Decreto N.º 15/2026', supportDate: '2026-10-20', supportAuthority: 'Gran Maestría' }
+    await expect(api.assign({ ...base, effectiveTo: null }, v)).resolves.toBeTruthy()
   })
 })

@@ -134,11 +134,22 @@ public static class DynamicAccessEndpoints
                     return Results.Json(new { message = "No puede asignarse un perfil a sí mismo." }, statusCode: StatusCodes.Status403Forbidden);
                 var profile = catalog.Profiles.FirstOrDefault(p => Eq(p.Code, request.ProfileCode) && p.IsActive);
                 if (profile is null || profile.IsSystem) return Results.BadRequest(new { message = "Seleccione un perfil técnico activo; los cargos base se gestionan institucionalmente." });
-                if (DynamicRoleConferral.HasSensitive(profile.BaseRoles) && (request.EffectiveTo is not DateOnly until || until > request.EffectiveFrom.AddYears(1))) return Results.BadRequest(new { message = DynamicRoleConferral.TermMessage });
+                if (profile.Scope == "order")
+                {
+                    if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length is < 10 or > 500)
+                        return Results.BadRequest(new { message = "Indique un motivo de 10 a 500 caracteres para asignar un perfil de la Orden." });
+                    if (request.SupportType is not ("decreto" or "resolucion" or "acta" or "autorizacion"))
+                        return Results.BadRequest(new { message = "Seleccione el tipo de respaldo de la designación." });
+                    if (string.IsNullOrWhiteSpace(request.SupportReference) || request.SupportReference.Trim().Length > 160)
+                        return Results.BadRequest(new { message = "Indique el número o referencia del respaldo." });
+                    if (request.SupportDate is null || string.IsNullOrWhiteSpace(request.SupportAuthority) || request.SupportAuthority.Trim().Length > 200)
+                        return Results.BadRequest(new { message = "Indique fecha y autoridad emisora del respaldo." });
+                }
                 if (request.EffectiveTo < request.EffectiveFrom || (profile.Scope == "lodge" ? request.OrganizationId is null || request.OrganizationId == Guid.Empty : request.OrganizationId is not null)) return Results.BadRequest(new { message = "Alcance o vigencia no válidos." });
                 if (request.OrganizationId is Guid org && !db.Organizations.Any(o => o.Id == org && o.Type == "workshop")) return Results.BadRequest(new { message = "El Taller no existe." });
                 if (catalog.Assignments.Any(a => a.IsActive && a.Subject == request.Subject && Eq(a.ProfileCode, profile.Code) && a.OrganizationId == request.OrganizationId && a.EffectiveFrom <= (request.EffectiveTo ?? DateOnly.MaxValue) && (a.EffectiveTo ?? DateOnly.MaxValue) >= request.EffectiveFrom)) return Conflict("La asignación se superpone con una ya vigente o programada.");
-                var assignment = new DynamicAssignment(Guid.NewGuid(), request.Subject, profile.Code, request.OrganizationId, request.EffectiveFrom, request.EffectiveTo, true);
+                var assignment = new DynamicAssignment(Guid.NewGuid(), request.Subject, profile.Code, request.OrganizationId, request.EffectiveFrom, request.EffectiveTo, true,
+                    request.Reason?.Trim(), request.SupportType, request.SupportReference?.Trim(), request.SupportDate, request.SupportAuthority?.Trim());
                 catalog.Assignments.Add(assignment);
                 return Results.Ok(assignment);
             }, ct);
@@ -302,8 +313,10 @@ public sealed record DynamicMenu(string Code, string Name, bool IsActive, List<D
 public sealed record DynamicView(string Code, string Name, bool IsActive);
 public sealed record DynamicProfile(Guid Id, string Code, string Name, string Scope, bool IsSystem, bool IsActive, string[] MenuCodes, List<DynamicGrant> Grants, string[]? BaseRoles = null);
 public sealed record DynamicGrant(string ViewCode, string[] Actions, string[]? Categories = null);
-public sealed record DynamicAssignment(Guid Id, string Subject, string ProfileCode, Guid? OrganizationId, DateOnly EffectiveFrom, DateOnly? EffectiveTo, bool IsActive);
+public sealed record DynamicAssignment(Guid Id, string Subject, string ProfileCode, Guid? OrganizationId, DateOnly EffectiveFrom, DateOnly? EffectiveTo, bool IsActive,
+    string? Reason = null, string? SupportType = null, string? SupportReference = null, DateOnly? SupportDate = null, string? SupportAuthority = null);
 public sealed record CreateDynamicProfileRequest(string Code, string Name, string Scope, string[]? MenuCodes, int ExpectedVersion, string[]? BaseRoles = null, string? SensitiveReason = null);
 public sealed record UpdateDynamicProfileRequest(string Name, string Scope, string[]? MenuCodes, int ExpectedVersion, string[]? BaseRoles = null, string? SensitiveReason = null);
 public sealed record ReplaceDynamicGrantsRequest(List<DynamicGrant>? Grants, int ExpectedVersion);
-public sealed record AssignDynamicProfileRequest(string Subject, string ProfileCode, Guid? OrganizationId, DateOnly EffectiveFrom, DateOnly? EffectiveTo, int ExpectedVersion);
+public sealed record AssignDynamicProfileRequest(string Subject, string ProfileCode, Guid? OrganizationId, DateOnly EffectiveFrom, DateOnly? EffectiveTo, int ExpectedVersion,
+    string? Reason = null, string? SupportType = null, string? SupportReference = null, DateOnly? SupportDate = null, string? SupportAuthority = null);

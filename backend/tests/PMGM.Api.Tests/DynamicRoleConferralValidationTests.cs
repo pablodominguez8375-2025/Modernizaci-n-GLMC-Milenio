@@ -19,13 +19,12 @@ public sealed class DynamicRoleConferralValidationTests
         => Assert.Null(DynamicRoleConferral.Validate([role], scope));
 
     [Theory]
-    [InlineData("order", InstitutionalRoles.GranMaestria)]
     [InlineData("order", InstitutionalRoles.GranLogiaAdmin)]
     [InlineData("order", InstitutionalRoles.PlatformSuperAdmin)]
     [InlineData("own-lodge", InstitutionalRoles.TallerAdmin)]
     [InlineData("own-lodge", InstitutionalRoles.GranSecretaria)]
     [InlineData("order", InstitutionalRoles.TallerVenerable)]
-    public void Sigue_rechazando_administracion_gran_maestria_o_alcance_incorrecto(string scope, string role)
+    public void Sigue_rechazando_administracion_o_alcance_incorrecto(string scope, string role)
         => Assert.NotNull(DynamicRoleConferral.Validate([role], scope));
 
     [Fact]
