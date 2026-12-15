@@ -43,7 +43,7 @@ public sealed class DynamicGrandHospitalariaAccessHttpTests
         Assert.Equal(HttpStatusCode.OK, (await admin.PostAsJsonAsync("/api/system/access/profiles", new { code, name = "Consulta Hospitalaria QA", scope = "order", menuCodes = new[] { "hospitalaria" }, expectedVersion = version++ }, ct)).StatusCode);
         async Task Grant(string[] actions) => Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync($"/api/system/access/profiles/{code}/grants", new { grants = new[] { new { viewCode = "hospitalaria", actions } }, expectedVersion = version++ }, ct)).StatusCode);
         await Grant(["view"]);
-        var assigned = await admin.PostAsJsonAsync("/api/system/access/assignments", new { subject, profileCode = code, organizationId = (Guid?)null, effectiveFrom = "2020-01-01", effectiveTo = (string?)null, expectedVersion = version++ }, ct);
+        var assigned = await admin.PostAsJsonAsync("/api/system/access/assignments", new { subject, profileCode = code, organizationId = (Guid?)null, effectiveFrom = "2020-01-01", effectiveTo = (string?)null, reason = "Designación respaldada por decreto institucional", supportType = "decreto", supportReference = "Decreto N.º 15/2026", supportDate = "2020-01-01", supportAuthority = "Gran Maestría", expectedVersion = version++ }, ct);
         Assert.Equal(HttpStatusCode.OK, assigned.StatusCode);
         var assignment = (await assigned.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("assignments").EnumerateArray().Single(x => x.GetProperty("profileCode").GetString() == code).GetProperty("id").GetGuid();
         const string prefix = "/api/hospitalaria";

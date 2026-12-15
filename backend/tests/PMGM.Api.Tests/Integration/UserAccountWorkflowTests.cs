@@ -247,7 +247,7 @@ public sealed class UserAccountWorkflowTests
         identity.Managed[otro]=new(otro,"Otro Soporte","o@example.invalid",true,"superuser");
         identity.Managed[maestro]=new(maestro,"Máster","x@example.invalid",true,"platform");
         using var superuser=factory.CreateClient();superuser.DefaultRequestHeaders.Add("X-Account-Kind","superuser");
-        Task<HttpResponseMessage> Assign(HttpClient c,string subject)=>c.PostAsJsonAsync("/api/system/access/assignments",new{subject,profileCode=code,organizationId=(Guid?)null,effectiveFrom="2020-01-01",effectiveTo=(string?)null,expectedVersion=Version(c).GetAwaiter().GetResult()},ct);
+        Task<HttpResponseMessage> Assign(HttpClient c,string subject)=>c.PostAsJsonAsync("/api/system/access/assignments",new{subject,profileCode=code,organizationId=(Guid?)null,effectiveFrom="2020-01-01",effectiveTo=(string?)null,reason="Designación respaldada por decreto institucional",supportType="decreto",supportReference="Decreto N.º 15/2026",supportDate="2020-01-01",supportAuthority="Gran Maestría",expectedVersion=Version(c).GetAwaiter().GetResult()},ct);
         Assert.Equal(HttpStatusCode.Forbidden,(await Assign(superuser,otro)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,(await Assign(superuser,maestro)).StatusCode);
         Assert.Equal(HttpStatusCode.OK,(await Assign(superuser,hermano)).StatusCode);
