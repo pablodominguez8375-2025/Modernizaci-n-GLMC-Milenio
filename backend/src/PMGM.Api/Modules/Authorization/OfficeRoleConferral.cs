@@ -8,7 +8,7 @@ namespace PMGM.Api.Modules.Authorization;
 /// <summary>
 /// El cargo vigente cargado en la tabla de cargos (office_assignments) confiere el rol de Taller que le corresponde,
 /// para que el menú y las vistas sean los de la demo aprobada sin asignar un perfil a mano. Los cargos de Tesorería y
-/// Hospitalaria (áreas sensibles) NO se confieren solos: siguen exigiendo motivo y término por perfil dinámico.
+/// Hospitalaria (áreas sensibles) se confieren cuando el cargo de la Orden tiene respaldo obligatorio y auditoría.
 /// El Máster nunca hereda cargos. Solo agrega roles de cuentas vinculadas a un Hermano (member_identity_links).
 /// </summary>
 public static class OfficeRoleConferral
@@ -35,7 +35,7 @@ public static class OfficeRoleConferral
     /// <summary>
     /// Cargos de la Orden. Solo confieren si el cargo está registrado en la organización tipo Gran Logia: un cargo con
     /// este código registrado en un Taller no concede nada (evita que un Taller se otorgue permisos de toda la Orden).
-    /// Gran Tesorero y Gran Hospitalario no confieren solos (áreas sensibles).
+    /// Gran Tesorero y Gran Hospitalario confieren sus roles; el flujo de registro exige respaldo normativo.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string> OrderRoleByOffice = new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -45,6 +45,8 @@ public static class OfficeRoleConferral
         ["gran_segundo_vigilante"] = InstitutionalRoles.GranSegundoVigilante,
         ["gran_orador"] = InstitutionalRoles.GranOrador,
         ["gran_secretario"] = InstitutionalRoles.GranSecretaria,
+        ["gran_tesorero"] = InstitutionalRoles.GranTesoreria,
+        ["gran_hospitalario"] = InstitutionalRoles.GranHospitalaria,
         ["gran_archivero"] = InstitutionalRoles.GrandArchivist,
         ["regimen_interior"] = InstitutionalRoles.RegimenInterior,
         ["jefatura_departamento_docencia"] = InstitutionalRoles.JefaturaDepartamentoDocencia,
