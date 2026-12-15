@@ -47,5 +47,8 @@ describe('historia del hermano (demo)', () => {
     expect(defaultOfficeEnd('2024-02-29')).toBe('2026-02-28')
     expect(defaultOfficeEnd('2026-03-01', 'secretary')).toBeNull()
     expect(defaultOfficeEnd('2026-03-01', 'worshipful_master')).toBeNull()
+    expect(defaultOfficeEnd('2026-03-01', 'venerable_maestro')).toBeNull()
+    expect(defaultOfficeEnd('2026-03-01', 'secretario')).toBeNull()
+    expect(defaultOfficeEnd('2026-03-01', 'orador')).toBe('2028-03-01')
   })
 })

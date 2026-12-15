@@ -45,7 +45,7 @@ export interface MemberHistorySnapshot {
 export interface OfficeInput { officeType: string; period: string; startDate: string; endDate?: string | null; evidenceReference?: string | null }
 
 /** Venerable y Secretaría no vencen solos: deben entregar el cargo (si vencieran, nadie podría operar el Taller). */
-export const NEVER_AUTO_EXPIRE_OFFICES = ['worshipful_master', 'venerable_master', 'secretary']
+export const NEVER_AUTO_EXPIRE_OFFICES = ['venerable_maestro', 'secretario', 'worshipful_master', 'venerable_master', 'secretary']
 
 export function defaultOfficeEnd(startDate: string, officeType?: string): string | null {
   if (officeType && NEVER_AUTO_EXPIRE_OFFICES.includes(officeType)) return null
