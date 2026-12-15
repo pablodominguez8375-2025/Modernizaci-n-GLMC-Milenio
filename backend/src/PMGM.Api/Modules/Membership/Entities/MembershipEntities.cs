@@ -84,6 +84,11 @@ public sealed class OfficeAssignment
     public DateOnly? StartDate { get; set; }
     public DateOnly? EndDate { get; set; }
     public string? EvidenceReference { get; set; }
+    public string? Reason { get; set; }
+    public string? SupportType { get; set; }
+    public string? SupportReference { get; set; }
+    public DateOnly? SupportDate { get; set; }
+    public string? SupportAuthority { get; set; }
     public DateTimeOffset CreatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
 }
 
