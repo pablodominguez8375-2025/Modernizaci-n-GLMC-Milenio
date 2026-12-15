@@ -29,6 +29,7 @@ logs/
 Thumbs.db
 
 # Node/frontend future
+node_modules
 node_modules/
 dist/
 coverage/
