@@ -15,7 +15,21 @@ public sealed class OfficeRoleConferralTests
     [InlineData("secretary", InstitutionalRoles.TallerSecretaria)]
     [InlineData("master_of_ceremonies", InstitutionalRoles.TallerMaestroCeremonias)]
     public void El_cargo_confiere_su_rol_de_Taller(string office, string role)
-        => Assert.Equal(role, OfficeRoleConferral.RoleByOffice[office]);
+        => Assert.Equal(role, OfficeRoleConferral.RoleFor(office, "workshop"));
+
+    [Theory]
+    [InlineData("worshipful_master", "venerable_maestro")]
+    [InlineData("venerable_master", "venerable_maestro")]
+    [InlineData("immediate_past_master", "inmediato_ex_venerable_maestro")]
+    [InlineData("first_warden", "primer_vigilante")]
+    [InlineData("second_warden", "segundo_vigilante")]
+    [InlineData("orator", "orador")]
+    [InlineData("secretary", "secretario")]
+    [InlineData("master_of_ceremonies", "maestro_de_ceremonias")]
+    public void Alias_ingles_y_codigo_espanol_confieren_el_mismo_rol_en_Taller(string english, string spanish)
+        => Assert.Equal(
+            OfficeRoleConferral.RoleFor(spanish, "workshop"),
+            OfficeRoleConferral.RoleFor(english, "workshop"));
 
     [Theory]
     [InlineData("treasurer")]
@@ -51,6 +65,21 @@ public sealed class OfficeRoleConferralTests
         Assert.Equal(role, OfficeRoleConferral.RoleFor(office, "grand_lodge"));
         Assert.Null(OfficeRoleConferral.RoleFor(office, "workshop")); // registrado en un Taller: no concede nada
     }
+
+    [Theory]
+    [InlineData("grand_master", "gran_maestro")]
+    [InlineData("immediate_past_grand_master", "inmediato_ex_gran_maestro")]
+    [InlineData("grand_first_warden", "gran_primer_vigilante")]
+    [InlineData("grand_second_warden", "gran_segundo_vigilante")]
+    [InlineData("grand_orator", "gran_orador")]
+    [InlineData("grand_secretary", "gran_secretario")]
+    [InlineData("grand_archivist", "gran_archivero")]
+    [InlineData("internal_affairs", "regimen_interior")]
+    [InlineData("instruction_department_head", "jefatura_departamento_docencia")]
+    public void Alias_ingles_y_codigo_espanol_confieren_el_mismo_rol_en_la_Orden(string english, string spanish)
+        => Assert.Equal(
+            OfficeRoleConferral.RoleFor(spanish, "grand_lodge"),
+            OfficeRoleConferral.RoleFor(english, "grand_lodge"));
 
     [Theory]
     [InlineData("grand_treasurer")]
