@@ -312,8 +312,10 @@ public sealed record DynamicMenu(string Code, string Name, bool IsActive, List<D
 public sealed record DynamicView(string Code, string Name, bool IsActive);
 public sealed record DynamicProfile(Guid Id, string Code, string Name, string Scope, bool IsSystem, bool IsActive, string[] MenuCodes, List<DynamicGrant> Grants, string[]? BaseRoles = null);
 public sealed record DynamicGrant(string ViewCode, string[] Actions, string[]? Categories = null);
-public sealed record DynamicAssignment(Guid Id, string Subject, string ProfileCode, Guid? OrganizationId, DateOnly EffectiveFrom, DateOnly? EffectiveTo, bool IsActive,\n    string? Reason = null, string? SupportType = null, string? SupportReference = null, DateOnly? SupportDate = null, string? SupportAuthority = null);
+public sealed record DynamicAssignment(Guid Id, string Subject, string ProfileCode, Guid? OrganizationId, DateOnly EffectiveFrom, DateOnly? EffectiveTo, bool IsActive,
+    string? Reason = null, string? SupportType = null, string? SupportReference = null, DateOnly? SupportDate = null, string? SupportAuthority = null);
 public sealed record CreateDynamicProfileRequest(string Code, string Name, string Scope, string[]? MenuCodes, int ExpectedVersion, string[]? BaseRoles = null, string? SensitiveReason = null);
 public sealed record UpdateDynamicProfileRequest(string Name, string Scope, string[]? MenuCodes, int ExpectedVersion, string[]? BaseRoles = null, string? SensitiveReason = null);
 public sealed record ReplaceDynamicGrantsRequest(List<DynamicGrant>? Grants, int ExpectedVersion);
-public sealed record AssignDynamicProfileRequest(string Subject, string ProfileCode, Guid? OrganizationId, DateOnly EffectiveFrom, DateOnly? EffectiveTo, int ExpectedVersion,\n    string? Reason = null, string? SupportType = null, string? SupportReference = null, DateOnly? SupportDate = null, string? SupportAuthority = null);
+public sealed record AssignDynamicProfileRequest(string Subject, string ProfileCode, Guid? OrganizationId, DateOnly EffectiveFrom, DateOnly? EffectiveTo, int ExpectedVersion,
+    string? Reason = null, string? SupportType = null, string? SupportReference = null, DateOnly? SupportDate = null, string? SupportAuthority = null);
