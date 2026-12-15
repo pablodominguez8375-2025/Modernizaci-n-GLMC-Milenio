@@ -20,3 +20,4 @@ Cambiar este archivo en dev pide imagenes de actualizacion manual (qa-manual-<sh
 2026-12-14 Fichas de miembros no se rompe con fechas vacias o con hora (#1188)
 2026-12-14 Grado de la carga inicial en todas las vistas de miembros (#1193)
 2026-12-14 Inventario del Taller (#1195, migracion AddLodgeInventoryItems) y Ver como sobre Hermanos (#1196)
+2026-12-15 Codigos de cargos en espanol (#1192, migracion MigrateOfficeCodesToSpanish), cargos de Taller (#1200-#1202), Gestion Logial (#1199), perfiles de la Orden asignables
