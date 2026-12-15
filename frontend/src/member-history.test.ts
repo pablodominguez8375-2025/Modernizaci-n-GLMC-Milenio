@@ -45,5 +45,7 @@ describe('historia del hermano (demo)', () => {
     offices = demoHistoryApplyToProfile(profile(), 'Taller').offices
     expect(offices.find(x => x.id === 'o1')?.endDate).toBe('2021-06-30')
     expect(defaultOfficeEnd('2024-02-29')).toBe('2026-02-28')
+    expect(defaultOfficeEnd('2026-03-01', 'secretary')).toBeNull()
+    expect(defaultOfficeEnd('2026-03-01', 'worshipful_master')).toBeNull()
   })
 })
