@@ -44,7 +44,7 @@ public sealed class DynamicGrandTreasuryAccessHttpTests
         Assert.Equal(HttpStatusCode.OK,(await admin.PostAsJsonAsync("/api/system/access/profiles",new{code,name="Consulta Tesorería QA",scope="order",menuCodes=new[]{"treasury"},expectedVersion=version++},ct)).StatusCode);
         async Task Grant(string[] actions)=>Assert.Equal(HttpStatusCode.OK,(await admin.PutAsJsonAsync($"/api/system/access/profiles/{code}/grants",new{grants=new[]{new{viewCode="treasury",actions}},expectedVersion=version++},ct)).StatusCode);
         await Grant(["view"]);
-        var assigned=await admin.PostAsJsonAsync("/api/system/access/assignments",new{subject,profileCode=code,organizationId=(Guid?)null,effectiveFrom="2020-01-01",effectiveTo=(string?)null,expectedVersion=version++},ct);
+        var assigned=await admin.PostAsJsonAsync("/api/system/access/assignments",new{subject,profileCode=code,organizationId=(Guid?)null,effectiveFrom="2020-01-01",effectiveTo=(string?)null,reason="Designación respaldada por decreto institucional",supportType="decreto",supportReference="Decreto N.º 15/2026",supportDate="2020-01-01",supportAuthority="Gran Maestría",expectedVersion=version++},ct);
         Assert.Equal(HttpStatusCode.OK,assigned.StatusCode);
         var assignment=(await assigned.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("assignments").EnumerateArray().Single(x=>x.GetProperty("profileCode").GetString()==code).GetProperty("id").GetGuid();
         var projectionResponse=await client.GetAsync("/api/tesoreria/acceso",ct);

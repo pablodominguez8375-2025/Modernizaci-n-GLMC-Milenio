@@ -29,3 +29,7 @@ psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/qa/verify-office-code
 ```
 
 La evidencia de ejecución debe adjuntarse al comentario de cierre del PR #1192 con fecha, versión, hashes de los respaldos y resultado `PASS`. No se deben incluir credenciales ni datos personales.
+
+## Sin vuelta atrás automática (intencional)
+
+La migración `20261214100000_MigrateOfficeCodesToSpanish` deja `Down` vacío a propósito: tras migrar, los datos nuevos usan códigos en español y una reversión ciega rompería la trazabilidad. En QA la única forma de volver atrás es **restaurar el respaldo** tomado antes de migrar (ver arriba). El script `verify-office-code-migration.sql` es de solo lectura (`BEGIN READ ONLY`), revisa los 45 códigos antiguos del mapa de la migración en tablas operativas, `OfficeCodeAtCutoff` de Tesorería y `office_definitions` (donde los códigos antiguos solo pueden existir como alias), y la prueba `OfficeCodeMigrationVerificationScriptTests` impide que ambas listas se desalineen.
