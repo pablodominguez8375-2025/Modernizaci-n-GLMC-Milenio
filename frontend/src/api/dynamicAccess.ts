@@ -11,7 +11,7 @@ export const ACCESS_SCOPES:{value:AccessScope;label:string;help:string}[]=[
 export const scopeLabel=(scope:string)=>ACCESS_SCOPES.find(x=>x.value===scope)?.label??scope
 export const isLodgeScoped=(scope:string)=>scope!=='order'
 export const isDerivedScope=(scope:string)=>scope==='own-lodge'||scope==='all-lodges'
-export interface DynamicProfile { id:string; code:string; name:string; scope:AccessScope; isSystem:boolean; isActive:boolean; menuCodes:string[]; grants:DynamicGrant[]; baseRoles?:string[] }
+export interface DynamicProfile { id:string; code:string; name:string; scope:AccessScope; isSystem:boolean; isActive:boolean; menuCodes:string[]; grants:DynamicGrant[]; baseRoles?:string[]; isAssignable?:boolean }
 /* Cargos y perfiles institucionales que pueden conferir los perfiles técnicos. */
 export const CONFERRABLE_ROLES:{value:string;label:string;level:'lodge'|'order';hint?:string;sensitive?:boolean}[]=[
  {value:'lodge_secretariat',label:'Secretaría del Taller',level:'lodge'},{value:'lodge_orator',label:'Orador del Taller',level:'lodge'},{value:'lodge_first_warden',label:'Primer Vigilante del Taller',level:'lodge'},{value:'lodge_second_warden',label:'Segundo Vigilante del Taller',level:'lodge'},{value:'lodge_past_master',label:'Inmediato Ex-Venerable Maestro',level:'lodge'},{value:'lodge_venerable',label:'Venerable Maestro del Taller',level:'lodge',hint:'Incluye aprobar gastos y firmar documentos del Taller.'},
@@ -38,7 +38,7 @@ export function initialDynamicCatalog():DynamicCatalog {
 export function technicalGrant(c:DynamicCatalog,subject:string,viewCode:string,action:AccessAction,organizationId:string|null,today:string):boolean {
  const menu=c.menus.find(m=>m.isActive&&m.views.some(v=>v.isActive&&v.code===viewCode))
  if(!menu)return false
- return c.assignments.filter(a=>a.isActive&&a.subject===subject&&a.effectiveFrom<=today&&(!a.effectiveTo||a.effectiveTo>=today)).some(a=>c.profiles.some(p=>p.code===a.profileCode&&p.isActive&&!p.isSystem&&p.menuCodes.includes(menu.code)&&(p.scope==='lodge'?organizationId!==null&&a.organizationId===organizationId:isDerivedScope(p.scope)?organizationId!==null&&a.organizationId===null:organizationId===null&&a.organizationId===null)&&p.grants.some(g=>g.viewCode===viewCode&&g.actions.includes('view')&&g.actions.includes(action))))
+ return c.assignments.filter(a=>a.isActive&&a.subject===subject&&a.effectiveFrom<=today&&(!a.effectiveTo||a.effectiveTo>=today)).some(a=>c.profiles.some(p=>p.code===a.profileCode&&p.isActive&&(!p.isSystem||p.isAssignable)&&p.menuCodes.includes(menu.code)&&(p.scope==='lodge'?organizationId!==null&&a.organizationId===organizationId:isDerivedScope(p.scope)?organizationId!==null&&a.organizationId===null:organizationId===null&&a.organizationId===null)&&p.grants.some(g=>g.viewCode===viewCode&&g.actions.includes('view')&&g.actions.includes(action))))
 }
 type Transport=<T>(path:string,init?:RequestInit)=>Promise<T>
 export type CatalogUpdateReason = 'load' | 'mutation'
@@ -61,7 +61,7 @@ export class DynamicAccessClient {
   const {sensitiveReason:_r,...rest}=d;c.profiles.push({...rest,id:crypto.randomUUID(),isSystem:false,isActive:true,grants:[]})
  })}
  async update(code:string,d:Omit<ProfileDraft,'code'>,version:number){return this.mutate(`/api/system/access/profiles/${encodeURIComponent(code)}`,'PUT',version,d,c=>{
-  const p=this.profile(c,code);if(!p.isActive)throw new Error('El perfil está inactivo.');this.validate({...d,code},c);if(p.scope!==d.scope&&c.assignments.some(a=>a.isActive&&a.profileCode===code))throw new Error('Revoque las asignaciones antes de cambiar el alcance.')
+  const p=this.profile(c,code);if(!p.isActive||p.isSystem)throw new Error('El perfil está protegido o inactivo.');this.validate({...d,code},c);if(p.scope!==d.scope&&c.assignments.some(a=>a.isActive&&a.profileCode===code))throw new Error('Revoque las asignaciones antes de cambiar el alcance.')
   this.requireReason(p.baseRoles,d);const {sensitiveReason:_r,...rest}=d;Object.assign(p,rest);p.grants=p.grants.filter(g=>c.menus.some(m=>d.menuCodes.includes(m.code)&&m.views.some(v=>v.code===g.viewCode)))
  })}
  async grants(code:string,grants:DynamicGrant[],version:number){return this.mutate(`/api/system/access/profiles/${encodeURIComponent(code)}/grants`,'PUT',version,{grants},c=>{
@@ -78,7 +78,7 @@ export class DynamicAccessClient {
  async revoke(id:string,version:number){return this.mutate(`/api/system/access/assignments/${encodeURIComponent(id)}?expectedVersion=${version}`,'DELETE',version,undefined,c=>{const a=c.assignments.find(a=>a.id===id);if(!a)throw new Error('Asignación inexistente.');a.isActive=false})}
  async print(){if(!this.useMocks)await this.transport('/api/system/access/print',{method:'POST'});return {allowed:true}}
  private requireReason(previous:string[]|undefined,d:{baseRoles?:string[];sensitiveReason?:string}){if(newSensitiveRoles(previous,d.baseRoles).length&&(d.sensitiveReason?.trim().length??0)<10)throw new Error(SENSITIVE_REASON_MESSAGE)}
- private profile(c:DynamicCatalog,code:string){const p=c.profiles.find(p=>p.code===code);if(!p||p.isSystem)throw new Error('El perfil no existe o es protegido.');return p}
+ private profile(c:DynamicCatalog,code:string){const p=c.profiles.find(p=>p.code===code);if(!p||p.isSystem&&!p.isAssignable)throw new Error('El perfil no existe o es protegido.');return p}
  private validate(d:ProfileDraft,c:DynamicCatalog){if(!/^[a-z][a-z0-9-]{0,79}$/.test(d.code)||!d.name.trim()||d.name.length>240||!ACCESS_SCOPES.some(x=>x.value===d.scope)||(isLodgeScoped(d.scope)&&d.menuCodes.includes('system'))||(d.baseRoles??[]).some(r=>!rolesForScope(d.scope).some(x=>x.value===r))||d.menuCodes.some(code=>!c.menus.some(m=>m.isActive&&m.code===code)))throw new Error('Código, nombre, alcance o menús inválidos.')}
 }
 
