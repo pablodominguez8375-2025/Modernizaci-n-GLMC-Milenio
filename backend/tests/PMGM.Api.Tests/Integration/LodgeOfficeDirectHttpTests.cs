@@ -67,6 +67,16 @@ public sealed class LodgeOfficeDirectHttpTests
         }
         Assert.Equal(HttpStatusCode.Conflict, (await secretary.PostAsJsonAsync(url + "/cargos", body, ct)).StatusCode);
 
+        // Venerable y Secretaría no vencen solos: sin término quedan abiertos hasta que se entregue el cargo.
+        var warden = await secretary.PostAsJsonAsync(url + "/cargos", new { officeType = "worshipful_master", period = "2026-2028", startDate = new DateOnly(2026, 3, 1) }, ct);
+        Assert.Equal(HttpStatusCode.Created, warden.StatusCode);
+        var wardenId = (await warden.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct)).GetProperty("id").GetGuid();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
+            Assert.Null((await db.OfficeAssignments.SingleAsync(x => x.Id == wardenId, ct)).EndDate);
+        }
+
         // El Venerable edita (sin aprobación); Orador no.
         var edit = new { officeType = "orator", period = "2026-2028", startDate = new DateOnly(2026, 3, 1), endDate = new DateOnly(2027, 12, 31) };
         Assert.Equal(HttpStatusCode.Forbidden, (await orator.PutAsJsonAsync($"{url}/cargos/{officeId}", edit, ct)).StatusCode);

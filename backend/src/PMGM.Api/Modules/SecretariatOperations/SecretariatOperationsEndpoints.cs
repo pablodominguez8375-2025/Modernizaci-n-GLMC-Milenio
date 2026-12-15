@@ -337,7 +337,7 @@ public static class SecretariatOperationsEndpoints
                 OfficeType = office.OfficeType,
                 Period = office.Period,
                 StartDate = office.StartDate,
-                EndDate = office.IsCurrent ? OfficeTerm.DefaultEnd(office.StartDate) : office.EndDate,
+                EndDate = office.IsCurrent ? OfficeTerm.DefaultEnd(office.StartDate, office.OfficeType) : office.EndDate,
                 EvidenceReference = intake.EvidenceReference
             });
         }

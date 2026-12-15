@@ -44,7 +44,11 @@ export interface MemberHistorySnapshot {
 /** Cargo del Taller: lo registra la Secretaría; la Secretaría y el Venerable pueden editarlo (sin aprobación). Sin término, vence a los 2 años. */
 export interface OfficeInput { officeType: string; period: string; startDate: string; endDate?: string | null; evidenceReference?: string | null }
 
-export function defaultOfficeEnd(startDate: string): string | null {
+/** Venerable y Secretaría no vencen solos: deben entregar el cargo (si vencieran, nadie podría operar el Taller). */
+export const NEVER_AUTO_EXPIRE_OFFICES = ['worshipful_master', 'venerable_master', 'secretary']
+
+export function defaultOfficeEnd(startDate: string, officeType?: string): string | null {
+  if (officeType && NEVER_AUTO_EXPIRE_OFFICES.includes(officeType)) return null
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startDate)
   if (!m) return null
   const year = Number(m[1]) + 2
@@ -124,7 +128,7 @@ export function demoHistoryRegisterOffice(organizationId: string, memberId: stri
   if (input.endDate && input.endDate < input.startDate) throw new Error('El término del cargo no puede ser anterior a su inicio.')
   if ([...existing, ...addedOffices.filter(x => x.memberId === memberId)].some(x => x.officeType === input.officeType && x.period === input.period.trim()))
     throw new Error('Ya existe ese cargo en ese período. Edítelo en lugar de registrarlo de nuevo.')
-  addedOffices.push({ id: `demo-office-${sequence++}`, memberId, organizationId, officeType: input.officeType, period: input.period.trim(), startDate: input.startDate, endDate: input.endDate || defaultOfficeEnd(input.startDate), evidenceReference: input.evidenceReference?.trim() || '' })
+  addedOffices.push({ id: `demo-office-${sequence++}`, memberId, organizationId, officeType: input.officeType, period: input.period.trim(), startDate: input.startDate, endDate: input.endDate || defaultOfficeEnd(input.startDate, input.officeType), evidenceReference: input.evidenceReference?.trim() || '' })
 }
 
 export function demoHistoryUpdateOffice(officeId: string, input: OfficeInput) {

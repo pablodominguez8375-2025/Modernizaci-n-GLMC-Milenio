@@ -171,7 +171,7 @@ public static class MemberHistoryEndpoints
         var office = new OfficeAssignment
         {
             MemberId = memberId, OrganizationId = organizationId, OfficeType = type, Period = period,
-            StartDate = request.StartDate, EndDate = request.EndDate ?? OfficeTerm.DefaultEnd(request.StartDate),
+            StartDate = request.StartDate, EndDate = request.EndDate ?? OfficeTerm.DefaultEnd(request.StartDate, type),
             EvidenceReference = string.IsNullOrWhiteSpace(request.EvidenceReference) ? null : request.EvidenceReference.Trim(),
         };
         db.OfficeAssignments.Add(office);
@@ -304,7 +304,7 @@ public static class MemberHistoryEndpoints
                     db.OfficeAssignments.Add(new OfficeAssignment
                     {
                         MemberId = proposal.MemberId, OrganizationId = proposal.OrganizationId,
-                        OfficeType = item.OfficeType!, Period = item.Period!, StartDate = item.StartDate, EndDate = item.EndDate ?? OfficeTerm.DefaultEnd(item.StartDate),
+                        OfficeType = item.OfficeType!, Period = item.Period!, StartDate = item.StartDate, EndDate = item.EndDate ?? OfficeTerm.DefaultEnd(item.StartDate, item.OfficeType),
                         EvidenceReference = proposal.EvidenceReference,
                     });
                     changes.Add(new { kind = "office", action = "add", office = item.OfficeType, item.Period });

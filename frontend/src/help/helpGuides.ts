@@ -312,7 +312,7 @@ export const helpGuides: HelpGuide[] = [
     steps: [
       'Abre «Fichas de miembros» en el menú y elige al hermano.',
       'Baja hasta «Historia del hermano». En «Cargos en este Taller» pulsa «+ Registrar cargo» e indica cargo, período y fecha de inicio.',
-      'Si no pones fecha de término, el cargo vence solo a los 2 años desde su inicio. Para cambiarlo, pulsa «Editar» en el cargo y corrige las fechas.',
+      'Si no pones fecha de término, el cargo vence solo a los 2 años desde su inicio, salvo el de Venerable y el de Secretaría: esos no vencen solos y se cierran al entregar el cargo, poniendo la fecha de término. Para cambiarlo, pulsa «Editar» en el cargo y corrige las fechas.',
       'Para las fechas masónicas pulsa «Completar o corregir fechas masónicas», escribe la fecha, anota la fuente o respaldo y el motivo.',
       'Pulsa «Enviar a Régimen Interior». Esa ficha cambia solo cuando lo aprueban.',
     ],

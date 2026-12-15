@@ -103,7 +103,7 @@ export default function MemberHistoryPanel({ profile, organizationId, membership
     {message?.tone === 'error' && !open && <p role="alert" className="member-history-error">{message.text}</p>}
     {pending && <p className="form-note">Hay una propuesta pendiente en Régimen Interior; no se pueden enviar otros cambios hasta que se resuelva.</p>}
     <div className="member-history-offices" aria-label="Cargos del Taller">
-      <div className="profile-block-heading"><div><h4>Cargos en este Taller</h4><small>Los registra la Secretaría; la Secretaría y el Venerable pueden editarlos. Sin fecha de término, el cargo vence a los 2 años.</small></div>
+      <div className="profile-block-heading"><div><h4>Cargos en este Taller</h4><small>Los registra la Secretaría; la Secretaría y el Venerable pueden editarlos. Sin fecha de término, el cargo vence a los 2 años; el Venerable y la Secretaría no vencen solos: se cierran al entregar el cargo.</small></div>
         {canRegisterOffices && !form && <button type="button" className="action-trigger secondary" onClick={() => startForm()}>+ Registrar cargo</button>}</div>
       {editable.length === 0 && <p className="form-note">Aún no hay cargos registrados en este Taller.</p>}
       {editable.map(o => <div key={o.id} className="member-history-row">
@@ -116,9 +116,11 @@ export default function MemberHistoryPanel({ profile, organizationId, membership
           {officeSelect(form.officeType, v => setForm({ ...form, officeType: v }), 'Cargo')}
           <input aria-label="Período del cargo" placeholder="Ej.: 2026-2028" required maxLength={40} value={form.period} onChange={e => setForm({ ...form, period: e.target.value })} />
           <input aria-label="Desde" type="date" required value={form.startDate} onChange={e => setForm({ ...form, startDate: e.target.value })} />
-          <input aria-label="Hasta" type="date" value={form.endDate} placeholder={defaultOfficeEnd(form.startDate) ?? ''} onChange={e => setForm({ ...form, endDate: e.target.value })} />
+          <input aria-label="Hasta" type="date" value={form.endDate} placeholder={defaultOfficeEnd(form.startDate, form.officeType) ?? ''} onChange={e => setForm({ ...form, endDate: e.target.value })} />
         </div>
-        {!form.endDate && form.startDate && <small>Sin fecha de término vencerá el {formatDate(defaultOfficeEnd(form.startDate))}.</small>}
+        {!form.endDate && form.startDate && (defaultOfficeEnd(form.startDate, form.officeType)
+          ? <small>Sin fecha de término vencerá el {formatDate(defaultOfficeEnd(form.startDate, form.officeType))}.</small>
+          : <small>Este cargo no vence solo: se cierra cuando se entrega, registrando la fecha de término.</small>)}
         <button type="submit" className="action-trigger primary" disabled={busy}>{form.id ? 'Guardar cambios' : 'Registrar cargo'}</button>
         <button type="button" className="action-link" onClick={() => setForm(null)}>Cancelar</button>
       </form>}
