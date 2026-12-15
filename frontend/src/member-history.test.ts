@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { demoHistoryApplyToProfile, demoHistoryPending, demoHistoryPropose, demoHistoryReset, demoHistoryResolve } from './api/memberHistory'
+import { defaultOfficeEnd, demoHistoryApplyToProfile, demoHistoryRegisterOffice, demoHistoryUpdateOffice, demoHistoryPending, demoHistoryPropose, demoHistoryReset, demoHistoryResolve } from './api/memberHistory'
 
 const profile = () => ({
   member: { id: 'm1' },
@@ -34,5 +34,16 @@ describe('historia del hermano (demo)', () => {
     demoHistoryPropose('org', 'Taller', 'm1', 'Hermano', null, request)
     expect(() => demoHistoryPropose('org', 'Taller', 'm1', 'Hermano', null, request)).toThrow(/pendiente/)
     expect(() => demoHistoryResolve(demoHistoryPending().items[0].id, 'observe', '')).toThrow(/motivo/)
+  })
+
+  it('registra un cargo directo que vence a los 2 años y se edita sin aprobación', () => {
+    demoHistoryRegisterOffice('org', 'm1', { officeType: 'orator', period: '2026-2028', startDate: '2026-03-01' }, [])
+    let offices = demoHistoryApplyToProfile(profile(), 'Taller').offices
+    expect(offices.find(x => x.officeType === 'orator')?.endDate).toBe('2028-03-01')
+    expect(() => demoHistoryRegisterOffice('org', 'm1', { officeType: 'orator', period: '2026-2028', startDate: '2026-03-01' }, [])).toThrow(/Ya existe/)
+    demoHistoryUpdateOffice('o1', { officeType: 'secretary', period: '2020', startDate: '2020-01-01', endDate: '2021-06-30' })
+    offices = demoHistoryApplyToProfile(profile(), 'Taller').offices
+    expect(offices.find(x => x.id === 'o1')?.endDate).toBe('2021-06-30')
+    expect(defaultOfficeEnd('2024-02-29')).toBe('2026-02-28')
   })
 })

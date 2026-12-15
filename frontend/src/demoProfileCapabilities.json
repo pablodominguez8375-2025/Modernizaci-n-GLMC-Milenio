@@ -31,6 +31,7 @@
       "canApproveTransfers": false,
       "canAuthorizeCeremonies": false,
       "canBootstrapInstitutional": false,
+      "canEditLodgeOffices": true,
       "canEvaluateCeremonies": false,
       "canManageDocuments": true,
       "canManageGrandArchive": false,
@@ -81,6 +82,7 @@
     "capabilities": {
       "canApproveTransfers": false,
       "canAuthorizeCeremonies": false,
+      "canEditLodgeOffices": true,
       "canEvaluateCeremonies": false,
       "canManageAnyWorkshopProfile": true,
       "canManageDocuments": true,

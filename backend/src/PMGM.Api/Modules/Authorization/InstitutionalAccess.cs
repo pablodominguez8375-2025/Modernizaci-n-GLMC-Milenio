@@ -68,6 +68,7 @@ public interface IInstitutionalAccessService
     /// <summary>Consulta de Tenidas, asistencia y actas del Taller; la escritura sigue siendo de administración y Secretaría.</summary>
     bool CanReadLodgeOperations(ClaimsPrincipal user, Guid organizationId);
     bool CanManageLodgeSecretariat(ClaimsPrincipal user, Guid organizationId);
+    bool CanEditLodgeOffices(ClaimsPrincipal user, Guid organizationId);
     bool CanReadLodgeSecretariat(ClaimsPrincipal user, Guid organizationId);
     bool CanReadLodgeSecretariatOperations(ClaimsPrincipal user, Guid organizationId);
     bool CanReviewHistoricalMemberIntake(ClaimsPrincipal user);
@@ -220,6 +221,11 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
     public bool CanManageLodgeSecretariat(ClaimsPrincipal user, Guid organizationId)
         => (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranLogiaAdmin)) ||
            (HasOrganizationClaim(user, organizationId) && HasRole(user, InstitutionalRoles.TallerSecretaria));
+
+    /// <summary>Cargos del Taller: los registra la Secretaría; la Secretaría y el Venerable del Taller pueden editarlos (Sponsor, 14-dic-2026).</summary>
+    public bool CanEditLodgeOffices(ClaimsPrincipal user, Guid organizationId)
+        => CanManageLodgeSecretariat(user, organizationId) ||
+           (HasOrganizationClaim(user, organizationId) && HasRole(user, InstitutionalRoles.TallerVenerable));
 
     public bool CanReadLodgeSecretariat(ClaimsPrincipal user, Guid organizationId)
         => (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.RegimenInterior, InstitutionalRoles.GranOrador)) ||
