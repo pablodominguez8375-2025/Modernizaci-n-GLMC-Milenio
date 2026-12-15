@@ -143,8 +143,8 @@ public static class OrganizationEndpoints
         var currentDegrees = degreeEvents
             .GroupBy(x => x.MemberId)
             .Select(group => group.First())
-            .GroupBy(x => x.Degree)
-            .OrderBy(group => group.Key)
+            .GroupBy(x => x.Degree ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
 
         var authorities = await db.OfficeAssignments

@@ -69,7 +69,8 @@
       "InitialLoadApplyEndpointPostgreSqlTests",
       "InitialLoadMasterFlowPostgreSqlTests",
       "InitialLoadSecretsContractPostgreSqlTests",
-      "WorkshopRegistryHttpTests"
+      "WorkshopRegistryHttpTests",
+      "LodgeOperationsReadOnlyOfficersHttpTests"
     ],
     "b": [
       "LodgeReceiptYearClosureConcurrencyPostgreSqlTests",

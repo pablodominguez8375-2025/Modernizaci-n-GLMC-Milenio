@@ -242,7 +242,8 @@ public static class LodgeInstructionEndpoints
             return Results.BadRequest(new { message = "El grado de filtro no es válido." });
         }
 
-        var canManageAll = access.CanManageOrganization(httpContext.User, organizationId);
+        // El historial de instrucción lo ve quien consulta la Gestión Logial del Taller (Venerable, Orador, Vigilantes, Ex Venerable, Gran Orador).
+        var canManageAll = access.CanManageOrganization(httpContext.User, organizationId) || access.CanReadLodgeOperations(httpContext.User, organizationId);
         var allowedGrades = new[]
             {
                 (Degree: 1, Grade: LodgeManagementCodes.Grade.Apprentice),
