@@ -47,6 +47,12 @@ class KeycloakRealmHardeningTests(unittest.TestCase):
         self.assertIn("PmgmPrivilegedPasswordPolicyProviderFactory", service.read_text(encoding="utf-8"))
         self.assertIn("kc.sh build", dockerfile.read_text(encoding="utf-8"))
 
+    def test_privileged_policy_cannot_be_configured_below_fourteen_characters(self):
+        provider = ROOT / "infrastructure/keycloak-provider/src/main/java/cl/glmch/keycloak/PmgmPrivilegedPasswordPolicyProvider.java"
+        source = provider.read_text(encoding="utf-8")
+        self.assertIn("minimumLength < 14", source)
+        self.assertIn("PasswordPolicyConfigException", source)
+
     def test_brute_force_protection_has_bounded_temporary_lockout(self):
         for path in REALMS:
             with self.subTest(realm=path.name):
