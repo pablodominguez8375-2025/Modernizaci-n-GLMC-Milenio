@@ -28,6 +28,7 @@
     "supportProfile": "venerable",
     "capabilities": {
       "canApproveLodgeExpenses": true,
+      "canConfirmCeremonyAgreement": true,
       "canApproveTransfers": false,
       "canAuthorizeCeremonies": false,
       "canBootstrapInstitutional": false,
