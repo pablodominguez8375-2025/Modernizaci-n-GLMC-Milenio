@@ -4,6 +4,7 @@ import java.util.Set;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.RoleModel;
 import org.keycloak.models.UserModel;
+import org.keycloak.policy.PasswordPolicyConfigException;
 import org.keycloak.policy.PasswordPolicyProvider;
 import org.keycloak.policy.PolicyError;
 
@@ -56,9 +57,15 @@ public final class PmgmPrivilegedPasswordPolicyProvider implements PasswordPolic
     @Override
     public Object parseConfig(String value) {
         try {
-            return Integer.parseInt(value);
+            int minimumLength = Integer.parseInt(value);
+            if (minimumLength < 14) {
+                throw new PasswordPolicyConfigException(
+                        "pmgm-privileged minimum length must be at least 14");
+            }
+            return minimumLength;
         } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException("pmgm-privileged requires a numeric minimum length", ex);
+            throw new PasswordPolicyConfigException(
+                    "pmgm-privileged requires a numeric minimum length", ex);
         }
     }
 
