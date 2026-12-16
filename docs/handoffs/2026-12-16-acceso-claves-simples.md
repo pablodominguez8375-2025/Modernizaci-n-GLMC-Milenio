@@ -17,14 +17,18 @@ Facilitar el acceso de los hermanos, especialmente adultos mayores, con claves d
 - No se han modificado `main`, QA físico ni el PR #1210.
 - La rama fue creada directamente desde el HEAD vivo de `dev` antes de programar.
 - El siguiente paso será inspeccionar el flujo vigente de alta, cambio, ingreso y recuperación.
+\n## Criterios preliminares\n\n- Mínimo 8 caracteres.\n- Permitir frases fáciles de recordar.\n- Mostrar/ocultar clave en formularios aplicables.\n- Mantener límites de intentos y bloqueo progresivo.\n- Revisar recuperación segura.\n- Protección reforzada para Máster y perfiles sensibles.\n- Demo y sistema real con comportamiento equivalente.\n- Sin claves ni datos personales reales en GitHub, demo, Drive o documentación.\n
+## Implementación realizada
 
-## Criterios preliminares
+- Los realms `pmgm-realm.json`, `pmgm-pilot-realm.json` y `pmgm-qa-public-realm.json` usan:
+  `length(8) and notUsername and notEmail and passwordHistory(5)`.
+- Se conservan `bruteForceProtected`, bloqueo temporal acotado, auditoría de eventos y sesiones limitadas.
+- El tema Keycloak `glmch` ya contiene textos `showPassword/hidePassword` y hereda el control visual de mostrar/ocultar de `keycloak.v2`.
+- Se actualizó `tests/test_keycloak_realm_hardening.py` para validar la nueva política en los dos realms principales.
+- No se incluyeron claves reales, datos personales ni credenciales.
 
-- Mínimo 8 caracteres.
-- Permitir frases fáciles de recordar.
-- Mostrar/ocultar clave en formularios aplicables.
-- Mantener límites de intentos y bloqueo progresivo.
-- Revisar recuperación segura.
-- Protección reforzada para Máster y perfiles sensibles.
-- Demo y sistema real con comportamiento equivalente.
-- Sin claves ni datos personales reales en GitHub, demo, Drive o documentación.
+## Pendientes
+
+- Ejecutar CI del PR #1217 y confirmar que las tres configuraciones se validan.
+- Verificar en QA la experiencia de cambio/recuperación con datos sintéticos.
+- La autenticación multifactor para perfiles sensibles queda como mejora separada; esta entrega conserva controles existentes y no inventa una política de MFA no configurada.
