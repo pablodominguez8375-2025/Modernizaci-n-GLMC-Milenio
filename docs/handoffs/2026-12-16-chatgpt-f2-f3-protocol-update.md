@@ -1,33 +1,33 @@
 # Handoff — Fases 2 y 3: protocolo 2026
 
-## Alcance
+## Estado
 
-Actualización del PR #1226 conforme al Formulario de Solicitud de Ceremonias 2026 y al Protocolo de trámites ante la Gran Secretaría.
+PR #1226 permanece abierto y en borrador. HEAD de esta actualización: `d3c8a86b5636f208ed1f4a7663269d919012981f`.
 
-No se modificaron `CeremonyEndpoints.cs` ni `CeremoniesPage.tsx`.
+La rama se actualizó mediante merge con `dev` después de la fusión de la fase 1 (#1225, `e6f57a0e`). No se hizo rebase. El conflicto de `frontend/src/initial-load-budget.test.ts` conservó ambos aumentos y dejó la nota fechada.
 
 ## Implementado
 
-- Nuevo expediente de protocolo para Aumento de Salario y Exaltación.
-- Checklist visible de anexos: pagos del Taller, derecho de ceremonia, Fondo de Defunción, Hospitalidad, antecedentes/cédula y Decreto n.º 1719 cuando corresponda.
-- Registro de anexos sin migración, usando `CeremonyValidation` existente.
-- Vistos buenos separados de Gran Tesorería y Gran Hospitalaria; Régimen Interior continúa usando su flujo vigente.
-- Resolución de `lodge_dispensation` por Gran Secretaría con estado `exception_approved` u `observed` y reducción máxima de 50 %.
-- La emisión de `PlanchaKind.CeremonyAuthorization` queda bloqueada sin los tres vistos buenos, anexos obligatorios y visto bueno aprobado de Gran Maestría.
-- La Plancha conserva código, auditoría y vínculo al expediente; no se convierte en Decreto.
+- Se eliminó el endpoint duplicado `POST /vistos-buenos`; se reutilizan AuthorizeAsync, las validaciones congeladas y `GET .../matriz-habilitacion`.
+- Se eliminó el endpoint duplicado `POST /dispensa`; la dispensa reglamentaria continúa en `/avance/dispensa`. La validación informativa `lodge_dispensation` de fase 1 no se resuelve aquí.
+- Checklist visible de anexos del protocolo y estado de vistos buenos mediante la matriz existente.
+- Registro de anexos con referencias a documentos del Taller, sin migración; queda bloqueado después de `authorized` o `completed`.
+- Se conserva la emisión de `PlanchaKind.CeremonyAuthorization` como Plancha separada de Decreto, con código, firmantes, auditoría y vínculo al expediente; la compuerta nueva solo agrega anexos y no duplica AuthorizeAsync.
+- Gran Secretaría dispone de Observar, Solicitar antecedentes y Rechazar, con historial privado del expediente.
+- Secretaría del Taller puede corregir y reenviar `observed → under_review`; se registra `ceremony.request.resubmitted` y se conserva el historial.
+- Se agregó UI mínima en `CeremoniesPage.tsx` y contratos en `pmgmApi.ts`, sin alterar Iniciación, Afiliación ni Incorporación.
+- Se agregaron pruebas HTTP de decisiones, permisos, historial y reenvío en `CeremonyReviewDecisionHttpTests`, registradas en `.github/backend-integration-shards.json`.
+- La nacionalidad no existe aún en el modelo: Decreto n.º 1719 queda como limitación documentada para verificación explícita de Gran Secretaría.
+- Fase 3 conserva la validación backend existente de Taller, tipo y fecha; el selector muestra el nombre del hermano. La Tenida no se vincula directamente a un hermano: dos ascensos del mismo tipo y fecha en un Taller siguen siendo indistinguibles sin una migración, que no se agregó.
 
-## Contratos nuevos
+## Privacidad y alcance
 
-- `GET /api/gran-secretaria/ceremonias/{requestId}/protocolo`
-- `POST /api/gran-secretaria/ceremonias/{requestId}/anexos`
-- `POST /api/gran-secretaria/ceremonias/{requestId}/vistos-buenos`
-- `POST /api/gran-secretaria/ceremonias/{requestId}/dispensa`
+Gran Secretaría no recibe plancha de trabajo, acta completa, votaciones ni asistencia detallada. La Tenida remite solo datos básicos y Extracto PDF; el cierre sigue exigiendo Extracto y Plancha vigentes y compatibles.
 
-## Coordinación pendiente
+## CI
 
-Cuando #1225 se fusione en `dev`, actualizar esta rama desde `dev`, resolver únicamente los conflictos de `pmgmApi.ts`, `helpGuides.ts` e `initial-load-budget.test.ts`, y verificar que la UI de la fase 1 consuma los contratos sin tocar los archivos reservados.
+La ejecución asociada al HEAD mostró pruebas unitarias backend verdes. Los jobs de integración, empaquetado frontend y QA no llegaron al código por fallos externos de Docker Hub (429/autenticación al descargar `postgres:17`, `node` y `nginx`) y por el laboratorio QA G4. Se reintentaron los jobs fallidos disponibles; debe confirmarse el estado final sobre el HEAD exacto antes de solicitar fusión.
 
+## Coordinación
 
-## Corrección posterior a revisión Claude
-
-Se retiraron los endpoints duplicados de vistos buenos y dispensa; se reutilizan los flujos institucionales existentes y `/avance/dispensa`. Se habilitó el reenvío `observed → under_review` con auditoría `ceremony.request.resubmitted` y se agregó la UI de revisión e historial. La nacionalidad no existe aún en el modelo, por lo que Decreto n.º 1719 queda condicional para verificación explícita. La Tenida sigue vinculando Plancha por Taller, tipo y fecha, sin vínculo directo a hermano.
+No se fusiona sin la instrucción literal del Sponsor: «fusiona #N».
