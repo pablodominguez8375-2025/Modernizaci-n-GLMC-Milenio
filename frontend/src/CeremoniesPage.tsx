@@ -169,7 +169,9 @@ function CeremonyCard({ item, api, working, execute }: {
       </div>}
     </section>}
 
-    {isAdvancement && !final && <AdvancementReviewActions item={item} api={api} working={working} execute={execute} />}\n\n    {isAdvancement && !final && (item.actions.canSubmitAdvancementEvidence || item.actions.canReviewAdvancementEvidence) &&
+    {isAdvancement && !final && <AdvancementReviewActions item={item} api={api} working={working} execute={execute} />}
+
+    {isAdvancement && !final && (item.actions.canSubmitAdvancementEvidence || item.actions.canReviewAdvancementEvidence) &&
       <AdvancementEvidencePanel item={item} api={api} working={working} onUpdated={() => setLiveEligibility(null)} />}
 
     {item.eligibility.publication && <PublicationProgress item={item} />}
