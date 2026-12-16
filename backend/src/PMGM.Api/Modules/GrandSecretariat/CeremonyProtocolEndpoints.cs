@@ -182,6 +182,7 @@ public static class CeremonyProtocolEndpoints
            latest.TryGetValue(CeremonyCodes.ValidationType.Treasury, out var gt) && Approved(gt.Status) &&
            latest.TryGetValue(CeremonyCodes.ValidationType.Hospitalaria, out var gh) && Approved(gh.Status) &&
            latest.TryGetValue(CeremonyCodes.ValidationType.GrandMaster, out var gm) && gm.Status == CeremonyCodes.ValidationStatus.Approved &&
+           latest.TryGetValue(CeremonyProtocolPolicy.AnnexValidationType, out var annexes) && annexes.Status == CeremonyCodes.ValidationStatus.Approved &&
            annexesComplete;
 
     private static bool Approved(string status) => status is CeremonyCodes.ValidationStatus.Approved or CeremonyCodes.ValidationStatus.ExceptionApproved;
