@@ -5,6 +5,8 @@ import {
   type AdvancementPaperAttestationCandidate,
   type CeremonyInternalAffairsValidationRequest,
   type CeremonyReviewQueueItem,
+  type CeremonyReviewHistoryResponse,
+  type CeremonyProtocolResponse,
   type PmgmApiClient,
 } from './api/pmgmApi'
 import './ceremonies.css'

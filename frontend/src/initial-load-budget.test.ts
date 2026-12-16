@@ -55,5 +55,6 @@ it('keeps internal views outside the initial static import graph and within the 
   // 15-12-2026: +10 bytes de metadatos para la capacidad Cargos de la Orden; la vista se mantiene lazy.
   // 16-12-2026: +0,2 KB por buscar/editar/cerrar cargos de la Orden y su ficha de ayuda; la demo y la pantalla se cargan bajo demanda; +0,1 KB por rótulos de cargos de la Orden en la historia (CI mide ~20 bytes más que local).
   // 16-12-2026 (tarde): +0,3 KB por el cliente de la solicitud de Aumento de Salario/Exaltación y su ficha de ayuda; la demo y el panel se cargan bajo demanda.
-  // 16-12-2026: +0,2 KB por las fichas de ayuda y contratos de revisión de ceremonias de ascenso; las vistas siguen fuera del grafo inicial.\n  expect(compressedBytes).toBeLessThan(183_400)
+  // 16-12-2026: +0,2 KB por las fichas de ayuda y contratos de revisión de ceremonias de ascenso; las vistas siguen fuera del grafo inicial.
+  expect(compressedBytes).toBeLessThan(183_400)
 }, 30_000)
