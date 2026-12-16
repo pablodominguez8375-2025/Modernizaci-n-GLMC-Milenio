@@ -31,11 +31,11 @@ public sealed class CeremonyProtocolPolicyTests
     {
         var latest = new Dictionary<string, CeremonyValidation>
         {
-            [CeremonyCodes.ValidationType.InternalAffairs] = new() { Status = CeremonyCodes.ValidationStatus.Approved },
-            [CeremonyCodes.ValidationType.Treasury] = new() { Status = CeremonyCodes.ValidationStatus.Approved },
-            [CeremonyCodes.ValidationType.Hospitalaria] = new() { Status = CeremonyCodes.ValidationStatus.Approved },
-            [CeremonyCodes.ValidationType.GrandMaster] = new() { Status = CeremonyCodes.ValidationStatus.Approved },
-            [CeremonyProtocolPolicy.AnnexValidationType] = new() { Status = CeremonyCodes.ValidationStatus.Pending }
+            [CeremonyCodes.ValidationType.InternalAffairs] = new() { ValidationType = CeremonyCodes.ValidationType.InternalAffairs, Status = CeremonyCodes.ValidationStatus.Approved },
+            [CeremonyCodes.ValidationType.Treasury] = new() { ValidationType = CeremonyCodes.ValidationType.Treasury, Status = CeremonyCodes.ValidationStatus.Approved },
+            [CeremonyCodes.ValidationType.Hospitalaria] = new() { ValidationType = CeremonyCodes.ValidationType.Hospitalaria, Status = CeremonyCodes.ValidationStatus.Approved },
+            [CeremonyCodes.ValidationType.GrandMaster] = new() { ValidationType = CeremonyCodes.ValidationType.GrandMaster, Status = CeremonyCodes.ValidationStatus.Approved },
+            [CeremonyProtocolPolicy.AnnexValidationType] = new() { ValidationType = CeremonyProtocolPolicy.AnnexValidationType, Status = CeremonyCodes.ValidationStatus.Pending }
         };
 
         Assert.False(CeremonyProtocolEndpoints.CanIssue(latest, true));
