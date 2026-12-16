@@ -224,7 +224,7 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
         => (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranLogiaAdmin)) ||
            (HasOrganizationClaim(user, organizationId) && HasRole(user, InstitutionalRoles.TallerSecretaria));
 
-    /// <summary>Cargos del Taller: los registra la Secretaría; la Secretaría y el Venerable del Taller pueden editarlos (Sponsor, 14-dic-2026).</summary>
+    /// <summary>Cargos del Taller: la Secretaría y el Venerable del Taller los registran y los editan, por la entrega de cargos (Sponsor, 16-dic-2026).</summary>
     public bool CanEditLodgeOffices(ClaimsPrincipal user, Guid organizationId)
         => CanManageLodgeSecretariat(user, organizationId) ||
            (HasOrganizationClaim(user, organizationId) && HasRole(user, InstitutionalRoles.TallerVenerable));

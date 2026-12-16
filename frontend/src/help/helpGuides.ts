@@ -317,7 +317,7 @@ export const helpGuides: HelpGuide[] = [
   {
     id: 'historia-hermano-secretaria', novelty: '2026-12-14', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Registrar cargos y completar la historia de un hermano',
-    summary: 'La Secretaría del Taller registra los cargos de un hermano; la Secretaría y el Venerable pueden editarlos, sin aprobación. Las fechas de iniciación, aumento de salario y exaltación las propone la Secretaría y las aprueba Régimen Interior.',
+    summary: 'La Secretaría y el Venerable del Taller registran y editan los cargos de un hermano, sin aprobación. Las fechas de iniciación, aumento de salario y exaltación las propone la Secretaría y las aprueba Régimen Interior.',
     steps: [
       'Abre «Fichas de miembros» en el menú y elige al hermano.',
       'Baja hasta «Historia del hermano». En «Cargos en este Taller» pulsa «+ Registrar cargo» e indica cargo, período y fecha de inicio.',
@@ -325,7 +325,7 @@ export const helpGuides: HelpGuide[] = [
       'Para las fechas masónicas pulsa «Completar o corregir fechas masónicas», escribe la fecha, anota la fuente o respaldo y el motivo.',
       'Pulsa «Enviar a Régimen Interior». Esa ficha cambia solo cuando lo aprueban.',
     ],
-    tip: 'El Venerable puede corregir los cargos de su Taller desde la misma sección, pero no registrarlos. Los cambios de cargos quedan auditados.',
+    tip: 'El Venerable también registra y corrige los cargos de su Taller desde la misma sección, por la entrega de cargos. Los cambios de cargos quedan auditados.',
     keywords: 'historia hermano cargos registrar editar vence dos años fecha iniciación aumento salario exaltación corregir completar ficha secretaria venerable taller',
   },
   {
