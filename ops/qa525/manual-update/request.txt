@@ -23,3 +23,4 @@ Cambiar este archivo en dev pide imagenes de actualizacion manual (qa-manual-<sh
 2026-12-15 Codigos de cargos en espanol (#1192, migracion MigrateOfficeCodesToSpanish), cargos de Taller (#1200-#1202), Gestion Logial (#1199), perfiles de la Orden asignables
 2026-12-15 Cargos de la Orden completo (#1209, migraciones AddOrderOfficeSupport y AddOrderLibrarianAndCommunicationsOffices) e historia del Hermano (#1210)
 2026-12-16 Venerable audita Tesoreria y Hospitalaria, Orador solo lectura (#1213) y aviso de Asignar perfil (#1212)
+2026-12-16 Tesoreria del Taller solo lectura Venerable/Orador (#1218), Venerable registra cargos (#1219), arreglo 500 summary-access Ficha del Taller (#1220)
