@@ -26,3 +26,8 @@ No se modificaron `CeremonyEndpoints.cs` ni `CeremoniesPage.tsx`.
 ## Coordinación pendiente
 
 Cuando #1225 se fusione en `dev`, actualizar esta rama desde `dev`, resolver únicamente los conflictos de `pmgmApi.ts`, `helpGuides.ts` e `initial-load-budget.test.ts`, y verificar que la UI de la fase 1 consuma los contratos sin tocar los archivos reservados.
+
+
+## Corrección posterior a revisión Claude
+
+Se retiraron los endpoints duplicados de vistos buenos y dispensa; se reutilizan los flujos institucionales existentes y `/avance/dispensa`. Se habilitó el reenvío `observed → under_review` con auditoría `ceremony.request.resubmitted` y se agregó la UI de revisión e historial. La nacionalidad no existe aún en el modelo, por lo que Decreto n.º 1719 queda condicional para verificación explícita. La Tenida sigue vinculando Plancha por Taller, tipo y fecha, sin vínculo directo a hermano.
