@@ -95,6 +95,43 @@ public sealed class InstitutionalAccessServiceTests
     }
 
     [Fact]
+    public void Venerable_approves_and_audits_Treasury_and_Hospitalaria_while_Orador_only_reads()
+    {
+        var workshop = Guid.NewGuid();
+        var otherWorkshop = Guid.NewGuid();
+        ClaimsPrincipal In(string role, Guid org) => CreateUser(
+            new Claim(InstitutionalClaims.Role, role), new Claim(InstitutionalClaims.Organization, org.ToString()));
+        var venerable = In(InstitutionalRoles.TallerVenerable, workshop);
+        var orator = In(InstitutionalRoles.TallerOrador, workshop);
+
+        // Venerable: aprueba gastos y aportes, y ve (sin escribir) Tesorería y Hospitalaria.
+        Assert.True(_service.CanApproveLodgeExpenses(venerable, workshop));
+        Assert.True(_service.CanReadLodgeTreasury(venerable, workshop));
+        Assert.True(_service.CanReadLodgeHospitalaria(venerable, workshop));
+        Assert.False(_service.CanManageLodgeTreasury(venerable, workshop));
+        Assert.False(_service.CanManageLodgeHospitalaria(venerable, workshop));
+
+        // Orador: solo vista de los mismos módulos, sin aprobar ni gestionar nada.
+        Assert.True(_service.CanReadLodgeTreasury(orator, workshop));
+        Assert.True(_service.CanReadLodgeHospitalaria(orator, workshop));
+        Assert.False(_service.CanApproveLodgeExpenses(orator, workshop));
+        Assert.False(_service.CanManageLodgeTreasury(orator, workshop));
+        Assert.False(_service.CanManageLodgeHospitalaria(orator, workshop));
+
+        // Solo en su propio Taller.
+        Assert.False(_service.CanReadLodgeTreasury(venerable, otherWorkshop));
+        Assert.False(_service.CanReadLodgeTreasury(orator, otherWorkshop));
+        Assert.False(_service.CanReadLodgeHospitalaria(orator, otherWorkshop));
+
+        // Otros cargos del Taller no ganan lectura de Tesorería por este cambio.
+        foreach (var role in new[] { InstitutionalRoles.TallerSecretaria, InstitutionalRoles.TallerPrimerVigilante, InstitutionalRoles.TallerSegundoVigilante })
+            Assert.False(_service.CanReadLodgeTreasury(In(role, workshop), workshop));
+
+        // Quien gestiona Tesorería sigue leyéndola.
+        Assert.True(_service.CanReadLodgeTreasury(In(InstitutionalRoles.TallerTesoreria, workshop), workshop));
+    }
+
+    [Fact]
     public void MalformedMasterWithoutOrderScope_CannotFallBackToLodgeOrGrandRoles()
     {
         var workshop = Guid.NewGuid();

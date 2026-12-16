@@ -20,8 +20,9 @@ public static class DynamicTreasuryAccess
         var catalog = await DynamicAccessEndpoints.LoadAsync(db, ct);
         var canManage = access.CanManageLodgeTreasury(user, organizationId);
         var canApprove = access.CanApproveLodgeExpenses(user, organizationId);
+        var canRead = access.CanReadLodgeTreasury(user, organizationId);
         var actions = DynamicAccessEndpoints.AllowedActions.Where(action =>
-            (canManage || (canApprove && (action is "view" or "write" or "print"))) &&
+            (canManage || (canApprove && (action is "view" or "write" or "print")) || (canRead && action is "view" or "print")) &&
             Allows(catalog, Subject(user), action, organizationId, DynamicAccessEndpoints.Today())).ToArray();
         return new(catalog.Version, organizationId, IsManaged(catalog, Subject(user), organizationId), actions);
     }

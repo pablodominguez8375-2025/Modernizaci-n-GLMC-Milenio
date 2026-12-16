@@ -39,6 +39,7 @@ export interface SessionCapabilities {
   canReadLodgeSecretariat?: boolean
   canManageLodgeSecretariat?: boolean
   canManageLodgeTreasury?: boolean
+  canReadLodgeTreasury?: boolean
   canReadLodgeHospitalaria?: boolean
   canManageLodgeHospitalaria?: boolean
   canApproveLodgeExpenses?: boolean

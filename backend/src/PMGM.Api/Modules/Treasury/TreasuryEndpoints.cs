@@ -89,7 +89,7 @@ public static class TreasuryEndpoints
     {
         var institution = access.CanManageTreasuryRegularity(context.User) || access.CanReadInstitutionalRegularity(context.User);
         if (!institution && (organizationId is null ||
-            (!access.CanManageLodgeTreasury(context.User, organizationId.Value) && !access.CanApproveLodgeExpenses(context.User, organizationId.Value)))) return Results.Forbid();
+            !access.CanReadLodgeTreasury(context.User, organizationId.Value))) return Results.Forbid();
         if (!institution && !await DynamicTreasuryAccess.AllowsAsync(db, context.User, organizationId!.Value, "view", cancellationToken)) return Results.Forbid();
         var date = asOf ?? TodayInChile();
         var tariff = GrandTreasuryTariff.At(await GrandTreasuryTariff.LoadAsync(db, cancellationToken), date);
@@ -124,7 +124,7 @@ public static class TreasuryEndpoints
         PmgmDbContext db, IInstitutionalAccessService access, CancellationToken cancellationToken)
     {
         if (!access.CanManageTreasuryRegularity(context.User) &&
-            !access.CanManageLodgeTreasury(context.User, organizationId) && !access.CanApproveLodgeExpenses(context.User, organizationId)) return Results.Forbid();
+            !access.CanReadLodgeTreasury(context.User, organizationId)) return Results.Forbid();
         if (access.CanManageTreasuryRegularity(context.User) && !await DynamicGrandTreasuryAccess.AllowsAsync(db, context.User, "view", cancellationToken)) return Results.Forbid();
         var item = await db.Organizations.AsNoTracking().SingleOrDefaultAsync(x => x.Id == organizationId, cancellationToken);
         return item is null ? Results.NotFound() : Results.Ok(new { organizationId = item.Id,

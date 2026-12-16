@@ -147,7 +147,7 @@ public static class DynamicViewAccess
             "officialdocuments" => user.Identity?.IsAuthenticated == true,
             "grandarchive" => access.CanManageGrandArchive(user),
             "treasury" => access.CanManageTreasuryRegularity(user),
-            "lodgetreasury" => Local(access.CanManageLodgeTreasury) || Local(access.CanApproveLodgeExpenses),
+            "lodgetreasury" => Local(access.CanReadLodgeTreasury) || Local(access.CanApproveLodgeExpenses),
             "hospitalaria" => org is null ? access.CanManageHospitalariaRegularity(user) : Local(access.CanReadLodgeHospitalaria),
             "system" or "access-review" => access.CanConfigureSystem(user),
             _ => false
