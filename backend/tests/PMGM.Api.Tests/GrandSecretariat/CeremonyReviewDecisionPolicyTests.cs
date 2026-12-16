@@ -1,3 +1,4 @@
+using Xunit;
 using PMGM.Api.Modules.Ceremonies;
 using PMGM.Api.Modules.GrandSecretariat;
 
