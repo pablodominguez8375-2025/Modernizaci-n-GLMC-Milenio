@@ -38,6 +38,8 @@ export interface HistoryProposal {
 
 export interface MemberHistorySnapshot {
   officeOptions: { code: string; name: string }[]
+  /** Cargos de la Orden del Hermano (solo lectura; se registran en «Cargos de la Orden»). */
+  orderOffices?: { id: string; officeType: string; period: string; startDate: string | null; endDate: string | null }[]
   proposals: HistoryProposal[]
 }
 

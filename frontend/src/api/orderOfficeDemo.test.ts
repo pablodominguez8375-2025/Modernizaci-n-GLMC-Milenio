@@ -26,3 +26,15 @@ describe('OrderOfficeDemo', () => {
     for (const c of ['comunicaciones', 'bibliotecario', 'jefatura_departamento_docencia', 'gran_archivero']) expect(codes).toContain(c)
   })
 })
+
+describe('historia del Hermano', () => {
+  it('lista los cargos de la Orden de un Hermano sin datos de respaldo', () => {
+    const d = new OrderOfficeDemo()
+    d.register(base)
+    const rows = d.forMember('demo-hermano-2')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ officeType: 'comunicaciones', endDate: null })
+    expect(rows[0]).not.toHaveProperty('supportReference')
+    expect(d.forMember('demo-hermano-3')).toEqual([])
+  })
+})

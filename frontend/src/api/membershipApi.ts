@@ -204,7 +204,7 @@ export class MembershipApiClient {
 
   /** Historia del hermano: propuestas de la Secretaría del Taller (cargos y fechas de iniciación, aumento de salario y exaltación). */
   async getMemberHistory(organizationId: string, memberId: string): Promise<MemberHistorySnapshot> {
-    if (this.useMocks) return demoHistoryList(organizationId, memberId)
+    if (this.useMocks) return { ...demoHistoryList(organizationId, memberId), orderOffices: (await import('./orderOfficeDemo')).sharedOrderOfficeDemo.forMember(memberId) }
     return this.request<MemberHistorySnapshot>(`/api/secretaria/talleres/${encodeURIComponent(organizationId)}/hermanos/${encodeURIComponent(memberId)}/historia`)
   }
 

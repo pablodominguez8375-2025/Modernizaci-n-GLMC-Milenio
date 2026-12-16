@@ -20,6 +20,9 @@ const labels: Record<string, string> = {
   inner_guard: 'Guarda Templo Interno',
   outer_guard: 'Guarda Templo Externo',
   master_of_harmony: 'Maestro de Armonía',
+  // Cargos de la Orden (Gran Logia): solo los que el rótulo automático no resuelve bien (tildes, nombres largos).
+  regimen_interior: 'Régimen Interior', jefatura_departamento_docencia: 'Jefe/a del Departamento de Docencia Masónica',
+  jefatura_departamento_accion: 'Jefe/a del Departamento de Acción Masónica', delegado_regional: 'Delegado/a Regional o Especial',
 }
 
 export function officeLabel(code: string): string {

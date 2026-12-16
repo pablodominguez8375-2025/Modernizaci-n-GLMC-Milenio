@@ -102,6 +102,13 @@ export default function MemberHistoryPanel({ profile, organizationId, membership
     {message?.tone === 'ok' && <p role="status" className="member-history-ok">{message.text}</p>}
     {message?.tone === 'error' && !open && <p role="alert" className="member-history-error">{message.text}</p>}
     {pending && <p className="form-note">Hay una propuesta pendiente en Régimen Interior; no se pueden enviar otros cambios hasta que se resuelva.</p>}
+    {(snapshot?.orderOffices?.length ?? 0) > 0 && <div className="member-history-offices" aria-label="Cargos de la Orden">
+      <div className="profile-block-heading"><div><h4>Cargos de la Orden</h4><small>Solo lectura. Los registra Régimen Interior, la Gran Secretaría o el Máster en «Cargos de la Orden».</small></div></div>
+      {snapshot?.orderOffices?.map(o => <div key={o.id} className="member-history-row">
+        <span>{officeLabel(o.officeType)}</span>
+        <small>{o.startDate ? formatDate(o.startDate) : '—'}{o.endDate ? ` → ${formatDate(o.endDate)}` : ' → vigente'}</small>
+      </div>)}
+    </div>}
     <div className="member-history-offices" aria-label="Cargos del Taller">
       <div className="profile-block-heading"><div><h4>Cargos en este Taller</h4><small>Los registra la Secretaría; la Secretaría y el Venerable pueden editarlos. Sin fecha de término, el cargo vence a los 2 años; el Venerable y la Secretaría no vencen solos: se cierran al entregar el cargo.</small></div>
         {canRegisterOffices && !form && <button type="button" className="action-trigger secondary" onClick={() => startForm()}>+ Registrar cargo</button>}</div>
