@@ -80,7 +80,7 @@ public sealed class CeremonyReviewDecisionHttpTests
             Assert.Equal(CeremonyCodes.RequestStatus.Observed, statuses[requests[1].Id]);
             Assert.Equal(CeremonyCodes.RequestStatus.Rejected, statuses[requests[2].Id]);
             Assert.Equal(3, await db.AuditEvents.AsNoTracking().CountAsync(
-                x => requests.Take(3).Select(y => y.Id).Contains(Guid.Parse(x.EntityId)) &&
+                x => requests.Take(3).Select(y => y.Id.ToString()).Contains(x.EntityId) &&
                      x.Action.StartsWith("grand_secretariat.ceremony."), ct));
         }
 
