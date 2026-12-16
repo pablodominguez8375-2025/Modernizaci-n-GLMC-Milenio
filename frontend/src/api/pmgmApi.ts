@@ -243,6 +243,7 @@ export interface CeremonyReviewHistoryItem { id: string; action: string; occurre
 export interface CeremonyReviewHistoryResponse { total: number; items: CeremonyReviewHistoryItem[] }
 export interface CeremonyProtocolAnnex { code:string; label:string; required:boolean; condition:string|null; present:boolean; reference:string|null }
 export interface CeremonyProtocolResponse { requestId:string; ceremonyType:string; status:string; recipients:string[]; annexes:CeremonyProtocolAnnex[]; missingAnnexes:string[]; approvals:Record<string, unknown>; canIssuePlancha:boolean }
+export interface CeremonyAnnexVerificationResponse { id:string; validationType:string; status:string; complete:boolean }
 export interface CeremonyInternalAffairsValidationRequest { status: Exclude<CeremonyValidationStatus, 'pending' | 'not_applicable'>; sourceReference?: string | null; notes?: string | null }
 export interface InitiationCompletionResponse { id: string; status: string; memberId: string; membershipStatus: string; degree: string; effectiveDate: string; documentCode: string }
 export interface InitialDeliberationRequest { deliberationDate: string; presentVoters: number; votesInFavor: number; minimumWaitingDays?: number; sourceReference: string }
@@ -1175,6 +1176,13 @@ export class PmgmApiClient {
   async getAdvancementCeremonyProtocol(ceremonyRequestId: string): Promise<CeremonyProtocolResponse> {
     if (this.useMocks) return { requestId:ceremonyRequestId, ceremonyType:'wage_increase', status:'under_review', recipients:['regimen_interior','gran_tesoreria','gran_hospitalaria'], annexes:[], missingAnnexes:[], approvals:{}, canIssuePlancha:false }
     return this.request<CeremonyProtocolResponse>(`/api/gran-secretaria/ceremonias/${encodeURIComponent(ceremonyRequestId)}/protocolo`)
+  }
+  async verifyAdvancementCeremonyAnnexes(ceremonyRequestId: string, approved: boolean, notes: string): Promise<CeremonyAnnexVerificationResponse> {
+    if (this.useMocks) {
+      if (!notes.trim()) throw new Error('Debe indicar el resultado de la verificación.')
+      return { id: `mock-annex-verification-${ceremonyRequestId}`, validationType: 'ceremony_protocol_annexes', status: approved ? 'approved' : 'observed', complete: approved }
+    }
+    return this.postJson<CeremonyAnnexVerificationResponse>(`/api/gran-secretaria/ceremonias/${encodeURIComponent(ceremonyRequestId)}/anexos/verificar`, { approved, notes })
   }
   async registerInitiation(ceremonyRequestId: string, ceremonyDate: string, minuteReference: string): Promise<InitiationCompletionResponse> {
     if (this.useMocks) return { id: ceremonyRequestId, status: 'completed', memberId: 'member-demo-2026-001', membershipStatus: 'active', degree: 'apprentice', effectiveDate: ceremonyDate, documentCode: 'AUT-CER-DEMO-2026-001' }
