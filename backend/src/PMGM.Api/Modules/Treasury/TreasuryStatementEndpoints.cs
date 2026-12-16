@@ -201,6 +201,7 @@ public static class TreasuryStatementEndpoints
         CancellationToken cancellationToken)
     {
         if (!access.CanPrepareTreasuryStatement(context.User, organizationId) &&
+            !access.CanReadLodgeTreasury(context.User, organizationId) &&
             !access.CanManageTreasuryRegularity(context.User))
             return Results.Forbid();
         if (access.CanManageTreasuryRegularity(context.User) && !await DynamicGrandTreasuryAccess.AllowsAsync(db, context.User, "view", cancellationToken)) return Results.Forbid();
@@ -373,7 +374,7 @@ public static class TreasuryStatementEndpoints
         if (statement is null) return Results.NotFound();
         var canManageTreasury = access.CanManageTreasuryRegularity(context.User);
         var canPrepareTreasury = access.CanPrepareTreasuryStatement(context.User, statement.OrganizationId);
-        if (!canManageTreasury && !access.CanReadOrganization(context.User, statement.OrganizationId))
+        if (!canManageTreasury && !access.CanReadOrganization(context.User, statement.OrganizationId) && !access.CanReadLodgeTreasury(context.User, statement.OrganizationId))
             return Results.Forbid();
         if (access.CanManageTreasuryRegularity(context.User) && !await DynamicGrandTreasuryAccess.AllowsAsync(db, context.User, "view", cancellationToken)) return Results.Forbid();
         if (!access.CanManageTreasuryRegularity(context.User) && !await DynamicTreasuryAccess.AllowsAsync(db, context.User, statement.OrganizationId, "view", cancellationToken)) return Results.Forbid();
