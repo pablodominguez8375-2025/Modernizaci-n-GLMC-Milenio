@@ -474,18 +474,16 @@ public static class GrandSecretariatEndpoints
                 ? CeremonyProtocolPolicy.Parse(annexValidation.Notes) : new Dictionary<string, ProtocolAnnexState>();
             var missing = annexes.Where(x => x.Required && (!supplied.TryGetValue(x.Code, out var item) || !item.Present))
                 .Select(x => x.Code).ToArray();
-            var approved = (string type) => latest.TryGetValue(type, out var row) &&
-                row.Status is CeremonyCodes.ValidationStatus.Approved or CeremonyCodes.ValidationStatus.ExceptionApproved;
-            if (!approved(CeremonyCodes.ValidationType.InternalAffairs) ||
-                !approved(CeremonyCodes.ValidationType.Treasury) ||
-                !approved(CeremonyCodes.ValidationType.Hospitalaria) ||
-                !latest.TryGetValue(CeremonyCodes.ValidationType.GrandMaster, out var grandMaster) ||
-                grandMaster.Status != CeremonyCodes.ValidationStatus.Approved || missing.Length > 0)
+            // AuthorizeAsync ya congela la matriz institucional y exige los vistos
+            // buenos, incluida la aprobación final de Gran Maestría. La emisión
+            // agrega únicamente la verificación de anexos del protocolo.
+            if (!latest.TryGetValue(CeremonyProtocolPolicy.AnnexValidationType, out var annexValidation) ||
+                annexValidation.Status != CeremonyCodes.ValidationStatus.Approved ||
+                missing.Length > 0)
                 return Results.Conflict(new
                 {
-                    message = "No se puede emitir la Plancha: faltan vistos buenos obligatorios, aprobación final de Gran Maestría o anexos del protocolo.",
-                    missingAnnexes = missing,
-                    requiredApprovals = new[] { "regimen_interior", "gran_tesoreria", "gran_hospitalaria", "gran_maestria" }
+                    message = "No se puede emitir la Plancha: faltan anexos obligatorios o la verificación de Gran Secretaría.",
+                    missingAnnexes = missing
                 });
         }
 
