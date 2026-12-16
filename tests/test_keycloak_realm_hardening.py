@@ -21,15 +21,31 @@ REALMS = (
 
 
 class KeycloakRealmHardeningTests(unittest.TestCase):
-    def test_both_realms_restrict_passwords_and_reuse(self):
+    def test_all_realms_allow_members_eight_character_phrases_and_restrict_reuse(self):
         for path in REALMS:
             with self.subTest(realm=path.name):
                 realm = json.loads(path.read_text(encoding="utf-8"))
                 policies = realm["passwordPolicy"].split(" and ")
                 for policy in (
                     "length(8)", "notUsername", "notEmail", "passwordHistory(5)",
+                    "pmgm-privileged(14)",
                 ):
                     self.assertIn(policy, policies)
+
+    def test_privileged_policy_provider_is_packaged_and_realm_aware(self):
+        provider = ROOT / "infrastructure/keycloak-provider/src/main/java/cl/glmch/keycloak/PmgmPrivilegedPasswordPolicyProvider.java"
+        factory = ROOT / "infrastructure/keycloak-provider/src/main/java/cl/glmch/keycloak/PmgmPrivilegedPasswordPolicyProviderFactory.java"
+        service = ROOT / "infrastructure/keycloak-provider/src/main/resources/META-INF/services/org.keycloak.policy.PasswordPolicyProviderFactory"
+        dockerfile = ROOT / "infrastructure/keycloak/Dockerfile"
+        source = provider.read_text(encoding="utf-8")
+        self.assertIn('"superuser"', source)
+        self.assertIn('"platform_superadmin"', source)
+        self.assertIn('"grand_lodge_admin"', source)
+        self.assertIn("getFirstAttribute(\"pmgm_account_kind\")", source)
+        self.assertIn("PmgmPrivilegedPasswordPolicyProviderFactory.ID", source)
+        self.assertIn("pmgm-privileged", factory.read_text(encoding="utf-8"))
+        self.assertIn("PmgmPrivilegedPasswordPolicyProviderFactory", service.read_text(encoding="utf-8"))
+        self.assertIn("kc.sh build", dockerfile.read_text(encoding="utf-8"))
 
     def test_brute_force_protection_has_bounded_temporary_lockout(self):
         for path in REALMS:

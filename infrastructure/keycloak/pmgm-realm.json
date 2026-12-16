@@ -12,7 +12,7 @@
   "maxDeltaTimeSeconds": 43200,
   "quickLoginCheckMilliSeconds": 1000,
   "minimumQuickLoginWaitSeconds": 60,
-  "passwordPolicy": "length(8) and notUsername and notEmail and passwordHistory(5)",
+  "passwordPolicy": "length(8) and notUsername and notEmail and passwordHistory(5) and pmgm-privileged(14)",
   "eventsEnabled": true,
   "eventsExpiration": 2592000,
   "adminEventsEnabled": true,
