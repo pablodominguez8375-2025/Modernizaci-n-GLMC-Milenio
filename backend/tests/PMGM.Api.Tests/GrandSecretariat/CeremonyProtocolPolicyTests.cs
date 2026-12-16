@@ -1,4 +1,5 @@
 using PMGM.Api.Modules.Ceremonies;
+using PMGM.Api.Modules.Ceremonies.Entities;
 using PMGM.Api.Modules.GrandSecretariat;
 using Xunit;
 
@@ -23,6 +24,23 @@ public sealed class CeremonyProtocolPolicyTests
 
         Assert.False(annexes.Single(x => x.Code == "fondo_defuncion_reposiciones").Required);
         Assert.False(annexes.Single(x => x.Code == "cuota_hospitalidad").Required);
+    }
+
+    [Fact]
+    public void Plancha_requires_grand_secretariat_annex_verification()
+    {
+        var latest = new Dictionary<string, CeremonyValidation>
+        {
+            [CeremonyCodes.ValidationType.InternalAffairs] = new() { Status = CeremonyCodes.ValidationStatus.Approved },
+            [CeremonyCodes.ValidationType.Treasury] = new() { Status = CeremonyCodes.ValidationStatus.Approved },
+            [CeremonyCodes.ValidationType.Hospitalaria] = new() { Status = CeremonyCodes.ValidationStatus.Approved },
+            [CeremonyCodes.ValidationType.GrandMaster] = new() { Status = CeremonyCodes.ValidationStatus.Approved },
+            [CeremonyProtocolPolicy.AnnexValidationType] = new() { Status = CeremonyCodes.ValidationStatus.Pending }
+        };
+
+        Assert.False(CeremonyProtocolEndpoints.CanIssue(latest, true));
+        latest[CeremonyProtocolPolicy.AnnexValidationType].Status = CeremonyCodes.ValidationStatus.Approved;
+        Assert.True(CeremonyProtocolEndpoints.CanIssue(latest, true));
     }
 
     [Fact]
