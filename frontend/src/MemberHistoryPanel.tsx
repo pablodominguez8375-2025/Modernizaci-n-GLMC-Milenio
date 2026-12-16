@@ -18,7 +18,7 @@ function describe(item: HistoryItem, options: { code: string; name: string }[]) 
   return `${item.action === 'replace' ? 'Corrección de cargo' : 'Cargo agregado'}: ${name} · ${item.period ?? ''}`
 }
 
-/** Cargos: los registra la Secretaría del Taller y los editan la Secretaría y el Venerable, sin aprobación. Fechas masónicas: la Secretaría propone y Régimen Interior aprueba. */
+/** Cargos: los registran y editan la Secretaría y el Venerable del Taller, sin aprobación. Fechas masónicas: la Secretaría propone y Régimen Interior aprueba. */
 export default function MemberHistoryPanel({ profile, organizationId, membershipApi, onApproved, canProposeDegrees = true, canRegisterOffices = true, canEditOffices = true }: { profile: MemberProfile; organizationId: string; membershipApi: MembershipApiClient; onApproved?: () => void; canProposeDegrees?: boolean; canRegisterOffices?: boolean; canEditOffices?: boolean }) {
   const memberId = profile.member.id
   const [snapshot, setSnapshot] = useState<MemberHistorySnapshot | null>(null)
@@ -110,7 +110,7 @@ export default function MemberHistoryPanel({ profile, organizationId, membership
       </div>)}
     </div>}
     <div className="member-history-offices" aria-label="Cargos del Taller">
-      <div className="profile-block-heading"><div><h4>Cargos en este Taller</h4><small>Los registra la Secretaría; la Secretaría y el Venerable pueden editarlos. Sin fecha de término, el cargo vence a los 2 años; el Venerable y la Secretaría no vencen solos: se cierran al entregar el cargo.</small></div>
+      <div className="profile-block-heading"><div><h4>Cargos en este Taller</h4><small>Los registran y editan la Secretaría y el Venerable, por la entrega de cargos. Sin fecha de término, el cargo vence a los 2 años; el Venerable y la Secretaría no vencen solos: se cierran al entregar el cargo.</small></div>
         {canRegisterOffices && !form && <button type="button" className="action-trigger secondary" onClick={() => startForm()}>+ Registrar cargo</button>}</div>
       {editable.length === 0 && <p className="form-note">Aún no hay cargos registrados en este Taller.</p>}
       {editable.map(o => <div key={o.id} className="member-history-row">
