@@ -477,8 +477,8 @@ public static class GrandSecretariatEndpoints
             // AuthorizeAsync ya congela la matriz institucional y exige los vistos
             // buenos, incluida la aprobación final de Gran Maestría. La emisión
             // agrega únicamente la verificación de anexos del protocolo.
-            if (!latest.TryGetValue(CeremonyProtocolPolicy.AnnexValidationType, out var annexValidation) ||
-                annexValidation.Status != CeremonyCodes.ValidationStatus.Approved ||
+            if (!latest.TryGetValue(CeremonyProtocolPolicy.AnnexValidationType, out var verifiedAnnexValidation) ||
+                verifiedAnnexValidation.Status != CeremonyCodes.ValidationStatus.Approved ||
                 missing.Length > 0)
                 return Results.Conflict(new
                 {
