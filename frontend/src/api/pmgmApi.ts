@@ -43,6 +43,7 @@ export interface SessionCapabilities {
   canReadLodgeHospitalaria?: boolean
   canManageLodgeHospitalaria?: boolean
   canApproveLodgeExpenses?: boolean
+  canConfirmCeremonyAgreement?: boolean
   canConfigureSystem?: boolean
   canManageAccessProfiles?: boolean
   canReadLodgeCouncilSummary?: boolean
@@ -165,6 +166,8 @@ export type AdmissionProcedureAction = 'decisiones/presentacion-primer-grado' | 
 export interface AdmissionProcedurePayload { status?: 'approved' | 'rejected'; asOfDate?: string; sourceReference: string; notes?: string | null; memberIds?: string[]; appointmentDate?: string; completed?: boolean; approved?: boolean; hasRayamiento?: boolean; hasTribunalForcedWithdrawal?: boolean; originObedienceRecognized?: boolean | null }
 export interface MaterializeAdmissionRequest { effectiveDate: string; evidenceReference: string }
 export interface MaterializeAdmissionResponse { idempotent: boolean; membershipId?: string; admissionCaseId?: string; memberId?: string; effectiveDate?: string | null; membership?: { id: string; memberId: string; organizationId: string; startDate: string | null; status: string } }
+export interface AdvancementRequestItem { id: string; ceremonyType: 'wage_increase' | 'exaltation'; memberId: string | null; memberName: string; proposedDate: string | null; status: string; notes: string | null; createdAtUtc: string; agreementReference: string | null; venerableConfirmed: boolean }
+export interface CreateAdvancementRequestPayload { organizationId: string; ceremonyType: 'wage_increase' | 'exaltation'; memberId: string; proposedDate: string | null; notes: string | null; lodgeAgreementReference: string; /** Solo la demo: el servidor real calcula el grado actual. */ currentDegree?: number }
 export type CeremonyRequestStatus = 'draft' | 'under_review' | 'eligible' | 'observed' | 'rejected' | 'authorized'
 export type CeremonyValidationStatus = 'pending' | 'approved' | 'observed' | 'rejected' | 'not_applicable' | 'exception_approved'
 export interface GrandSecretariatCeremonyQueueItem {
@@ -1018,6 +1021,24 @@ export class PmgmApiClient {
     if(this.useMocks)this.refreshMockCeremonyRights()
     if (this.useMocks) return { total: this.mockReviewCeremonies.length, items: this.mockReviewCeremonies.map(cloneCeremonyQueueItem) }
     return this.request<CeremonyReviewQueueResponse>('/api/institutional/ceremonias/bandeja')
+  }
+  private advancementDemo() { return import('./advancementRequestDemo').then(m => m.sharedAdvancementDemo) }
+  async getAdvancementRequests(organizationId: string): Promise<{ total: number; items: AdvancementRequestItem[] }> {
+    if (this.useMocks) return (await this.advancementDemo()).list()
+    return this.request<{ total: number; items: AdvancementRequestItem[] }>(`/api/ceremonias/talleres/${encodeURIComponent(organizationId)}/solicitudes-ascenso`)
+  }
+  async createAdvancementRequest(payload: CreateAdvancementRequestPayload & { memberName?: string }): Promise<{ id: string }> {
+    if (this.useMocks) return (await this.advancementDemo()).create(payload)
+    const { currentDegree: _ignored, memberName: _name, ...body } = payload
+    return this.postJson<{ id: string }>('/api/ceremonias/solicitudes', { ...body, candidatePersonId: null, draft: true })
+  }
+  async confirmAdvancementAgreement(requestId: string): Promise<unknown> {
+    if (this.useMocks) return (await this.advancementDemo()).confirm(requestId)
+    return this.postJson(`/api/ceremonias/solicitudes/${encodeURIComponent(requestId)}/confirmacion-venerable`, {})
+  }
+  async submitAdvancementRequest(requestId: string): Promise<unknown> {
+    if (this.useMocks) return (await this.advancementDemo()).submit(requestId)
+    return this.postJson(`/api/ceremonias/solicitudes/${encodeURIComponent(requestId)}/enviar`, {})
   }
   async getCeremonyEligibility(ceremonyRequestId: string): Promise<AdvancementLiveEligibility> {
     if (this.useMocks) {

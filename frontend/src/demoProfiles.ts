@@ -17,6 +17,7 @@ type ExtendedDemoCapabilities = SessionProfile['capabilities'] & {
   canReadLodgeHospitalaria?: boolean
   canManageLodgeHospitalaria?: boolean
   canApproveLodgeExpenses?: boolean
+  canConfirmCeremonyAgreement?: boolean
   canReadLodgeCouncilSummary?: boolean
   canManageLodgeCouncilSummaryAccess?: boolean
   canManageAnyWorkshopProfile?: boolean
@@ -73,6 +74,7 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
       canReadLodgeHospitalaria: true,
       canReadLodgeTreasury: true,
       canApproveLodgeExpenses: true,
+      canConfirmCeremonyAgreement: true,
       canReadLodgeInventory: true,
       canEditLodgeOffices: true,
       canManageDocuments: true,

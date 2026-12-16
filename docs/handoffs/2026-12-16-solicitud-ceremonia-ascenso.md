@@ -17,3 +17,10 @@ Solicitud del Sponsor (16-dic-2026 14:33 CLT), redactada con ChatGPT: la Secreta
 
 ## Estado
 Reclamado. Sin código todavía en este commit.
+
+## Estado F1 (16-dic-2026, tarde) — Claude
+- Backend: `POST /api/ceremonias/solicitudes` con `draft=true` + `lodgeAgreementReference`; `…/confirmacion-venerable`; `…/enviar`; `GET /api/ceremonias/talleres/{org}/solicitudes-ascenso` (Secretaría y Venerable). Los borradores no aparecen en la bandeja de Gran Secretaría hasta el envío.
+- Capacidad nueva `canConfirmCeremonyAgreement` (Venerable) en `SessionEndpoints.cs`, `demoProfiles.ts` y `demoProfileCapabilities.json` (paridad demo/real).
+- Frontend: `AdvancementRequestPanel.tsx` (Secretaría en «Ceremonias»; Venerable en «Gestión Logial»), cliente en `pmgmApi.ts`, demo en `api/advancementRequestDemo.ts` (carga bajo demanda), ficha de ayuda `solicitar-ceremonia-ascenso` (novelty 2026-12-16), presupuesto inicial +0,3 KB.
+- Pendiente para ChatGPT (F2/F3): acciones de Gran Secretaría (observar/rechazar/pedir antecedentes), reenvío de observadas con historial, emisión de Plancha de Autorización, selección de la Plancha al registrar la Tenida. Ganchos: estado `draft`, validación `lodge_agreement`.
+- Nota: el envío exige Venerable confirmado + requisito `AdvancementEligibility` (asistencia, instrucciones, planchas). Gran Tesorería/Hospitalaria/derecho ceremonial quedan como validaciones institucionales posteriores al envío.
