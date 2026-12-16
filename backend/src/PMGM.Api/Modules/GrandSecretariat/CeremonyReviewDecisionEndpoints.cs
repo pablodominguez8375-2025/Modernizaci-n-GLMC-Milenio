@@ -47,6 +47,8 @@ public static class CeremonyReviewDecisionEndpoints
             return Results.BadRequest(new { message = "Esta revisión sólo aplica a Aumento de Salario y Exaltación." });
         if (ceremony.Status is CeremonyCodes.RequestStatus.Authorized or CeremonyCodes.RequestStatus.Completed)
             return Results.Conflict(new { message = "La solicitud ya fue autorizada o realizada y no admite una nueva observación." });
+        if (ceremony.Status is not (CeremonyCodes.RequestStatus.UnderReview or CeremonyCodes.RequestStatus.Eligible or CeremonyCodes.RequestStatus.Observed))
+            return Results.Conflict(new { message = "La revisión de Gran Secretaría sólo admite solicitudes en revisión, elegibles u observadas." });
         if (ceremony.Status == CeremonyCodes.RequestStatus.Rejected)
             return Results.Conflict(new { message = "La solicitud ya fue rechazada y no puede reabrirse desde esta revisión." });
 

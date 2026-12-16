@@ -1144,7 +1144,11 @@ export class PmgmApiClient {
     return this.postJson(`/api/gran-secretaria/ceremonias/${encodeURIComponent(ceremonyRequestId)}/revision`, { decision, notes })
   }
   async getAdvancementCeremonyReviewHistory(ceremonyRequestId: string): Promise<CeremonyReviewHistoryResponse> {
-    if (this.useMocks) return { total: 0, items: [] }
+    if (this.useMocks) {
+      const item = this.requireMockReviewCeremony(ceremonyRequestId)
+      if (item.status !== 'observed' && item.status !== 'rejected') return { total: 0, items: [] }
+      return { total: 1, items: [{ id: `mock-review-${item.id}`, action: item.status === 'rejected' ? 'grand_secretariat.ceremony.rejected' : 'grand_secretariat.ceremony.observed', occurredAtUtc: new Date().toISOString(), actorDisplayName: 'Gran Secretaría Demo', result: item.status === 'rejected' ? 'rejected' : 'observed', metadataJson: null }] }
+    }
     return this.request<CeremonyReviewHistoryResponse>(`/api/gran-secretaria/ceremonias/${encodeURIComponent(ceremonyRequestId)}/historial-revision`)
   }
   async registerInitiation(ceremonyRequestId: string, ceremonyDate: string, minuteReference: string): Promise<InitiationCompletionResponse> {
