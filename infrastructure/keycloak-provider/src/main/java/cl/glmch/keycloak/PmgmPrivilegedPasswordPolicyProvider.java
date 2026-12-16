@@ -65,7 +65,7 @@ public final class PmgmPrivilegedPasswordPolicyProvider implements PasswordPolic
             return minimumLength;
         } catch (NumberFormatException ex) {
             throw new PasswordPolicyConfigException(
-                    "pmgm-privileged requires a numeric minimum length", ex);
+                    "pmgm-privileged requires a numeric minimum length");
         }
     }
 
