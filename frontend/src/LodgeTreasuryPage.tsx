@@ -32,6 +32,8 @@ export default function LodgeTreasuryPage({api,canManage,canApproveExpenses,canR
     {id:'summary',label:'Resumen',description:'Estado del mes y cuotas vigentes',icon:'report' as const},
     {id:'collection',label:'Cuotas y Cobranzas',description:'Saldos individuales y pagos (solo lectura)',icon:'members' as const},
     {id:'movements',label:canApproveExpenses?'Ingresos y Egresos (autorizar)':'Ingresos y Egresos',description:canApproveExpenses?'Caja local y autorización de egresos':'Caja local (solo lectura)',icon:'treasury' as const},
+    {id:'statement',label:'Cuadro mensual',description:'Pago y envío a Gran Tesorería (solo lectura)',icon:'documents' as const},
+    {id:'settings',label:'Configuraciones',description:'Cuotas, categorías y parámetros (solo lectura)',icon:'settings' as const},
     {id:'reports',label:'Reportes',description:'Libro de movimientos y cuadratura',icon:'dataQuality' as const},
    ]
   : [{id:'movements',label:'Egresos por autorizar',description:'Revisión exclusiva del Venerable Maestro',icon:'check' as const}]
@@ -41,5 +43,5 @@ export default function LodgeTreasuryPage({api,canManage,canApproveExpenses,canR
  {organizationId&&!access&&!error&&<p role="status">Comprobando acceso…</p>}
  {access&&!allowed.includes('view')&&<p role="alert">No tiene acceso a Tesorería en este Taller.</p>}
  {allowed.includes('view')&&organizationId&&section!=='statement'&&<LodgeTreasuryPanel api={api} organizationId={organizationId} treasuryTerritory={territories[organizationId]??null} canManage={canManage} readOnly={readOnly} canApproveExpenses={canApproveExpenses} actions={allowed} section={section}/>}
- {allowed.includes('view')&&canManage&&section==='statement'&&<TreasuryStatementPage api={api} canPrepare actions={allowed} canReview={false} organizationId={organizationId}/>}</div>
+ {allowed.includes('view')&&(canManage||readOnly)&&section==='statement'&&<TreasuryStatementPage api={api} canPrepare={canManage} actions={readOnly?['view','print'] as typeof allowed:allowed} canReview={false} organizationId={organizationId}/>}</div>
 }
