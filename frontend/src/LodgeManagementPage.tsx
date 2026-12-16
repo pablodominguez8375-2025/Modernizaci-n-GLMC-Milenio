@@ -153,7 +153,7 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
     api.getOrganizationOptions()
       .then(response => {
         if (!active) return
-        const workshops = response.items.filter(item => item.type.toLowerCase() !== 'order')
+        const workshops = response.items.filter(item => item.type.toLowerCase() === 'workshop')
         setOrganizations(workshops)
         setOrganizationId(workshops[0]?.id ?? '')
       })

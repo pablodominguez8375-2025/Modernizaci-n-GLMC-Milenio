@@ -70,6 +70,9 @@ public static class OrganizationEndpoints
 
         var items = rows
             .Where(x => access.CanReadOrganization(httpContext.User, x.Id) || grantedOrganizationIds.Contains(x.Id))
+            // El Taller propio va primero: quien tiene un cargo de Taller y otro de la Orden (p. ej. Venerable y Gran Tesorero)
+            // lee todas las organizaciones y las pantallas parten por la primera de la lista (16-dic-2026).
+            .OrderByDescending(x => httpContext.User.Claims.Any(c => c.Type == InstitutionalClaims.Organization && string.Equals(c.Value, x.Id.ToString(), StringComparison.OrdinalIgnoreCase)))
             .ToList();
 
         httpContext.Response.Headers.CacheControl = "private, no-store";

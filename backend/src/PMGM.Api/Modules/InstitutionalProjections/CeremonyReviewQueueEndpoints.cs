@@ -27,7 +27,8 @@ public static class CeremonyReviewQueueEndpoints
         CancellationToken cancellationToken)
     {
         var user = httpContext.User;
-        var orderReviewer = access.CanEvaluateCeremonies(user);
+        // El Gran Tesorero revisa ceremonias (la sesión le abre el menú «Ceremonias»); la bandeja debe aceptarlo igual (16-dic-2026).
+        var orderReviewer = access.CanEvaluateCeremonies(user) || access.CanReviewCeremoniesAsGrandTreasury(user);
         var workshopReviewer = access.HasRole(user, InstitutionalRoles.TallerAdmin, InstitutionalRoles.TallerSecretaria);
 
         if (!orderReviewer && !workshopReviewer)
