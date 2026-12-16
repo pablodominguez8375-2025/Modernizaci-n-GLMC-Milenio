@@ -18,6 +18,7 @@ public static class CeremonyProtocolEndpoints
 
         group.MapGet("/{requestId:guid}/protocolo", GetProtocolAsync);
         group.MapPost("/{requestId:guid}/anexos", RegisterAnnexesAsync);
+        group.MapPost("/{requestId:guid}/anexos/verificar", VerifyAnnexesAsync);
         return endpoints;
     }
 
@@ -82,6 +83,52 @@ public static class CeremonyProtocolEndpoints
         });
     }
 
+    private static async Task<IResult> VerifyAnnexesAsync(
+        Guid requestId, ProtocolAnnexVerificationRequest request, HttpContext http,
+        PmgmDbContext db, IInstitutionalAccessService access, IAuditService audit, CancellationToken ct)
+    {
+        if (!access.HasOrderScope(http.User) ||
+            !access.HasRole(http.User, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.GranSecretaria))
+            return Results.Forbid();
+
+        var ceremony = await db.CeremonyRequests.AsNoTracking()
+            .Include(x => x.Organization).SingleOrDefaultAsync(x => x.Id == requestId, ct);
+        if (ceremony is null) return Results.NotFound();
+        if (!CeremonyProtocolPolicy.Applies(ceremony.CeremonyType))
+            return Results.BadRequest(new { message = "El protocolo aplica sólo a Aumento de Salario y Exaltación." });
+        if (ceremony.Status is CeremonyCodes.RequestStatus.Authorized or CeremonyCodes.RequestStatus.Completed)
+            return Results.Conflict(new { message = "Los anexos no se pueden verificar después de autorizar o realizar la ceremonia." });
+
+        var latest = await db.CeremonyValidations.AsNoTracking()
+            .Where(x => x.CeremonyRequestId == requestId &&
+                        x.ValidationType == CeremonyProtocolPolicy.AnnexValidationType)
+            .OrderByDescending(x => x.RecordedAtUtc).FirstOrDefaultAsync(ct);
+        if (latest is null)
+            return Results.Conflict(new { message = "La Secretaría del Taller aún no ha registrado los anexos." });
+
+        var annexes = CeremonyProtocolPolicy.Parse(latest.Notes);
+        var required = CeremonyProtocolPolicy.RequiredAnnexes(ceremony.Organization.Country, ceremony.Organization.OrienteCode);
+        var complete = required.All(x => !x.Required || (annexes.TryGetValue(x.Code, out var state) && state.Present));
+        if (request.Approved && !complete)
+            return Results.Conflict(new { message = "No se puede aprobar el protocolo mientras existan anexos obligatorios faltantes." });
+
+        var verification = new CeremonyValidation
+        {
+            CeremonyRequestId = requestId,
+            ValidationType = CeremonyProtocolPolicy.AnnexValidationType,
+            Status = request.Approved ? CeremonyCodes.ValidationStatus.Approved : CeremonyCodes.ValidationStatus.Observed,
+            AsOfDate = ChileToday(),
+            SourceReference = "gran-secretaria-protocolo-2026",
+            Notes = latest.Notes
+        };
+        db.CeremonyValidations.Add(verification);
+        audit.Add(http, "ceremony.protocol.annexes.verified", nameof(CeremonyValidation),
+            verification.Id.ToString(), ceremony.OrganizationId, request.Approved ? AuditResults.Success : AuditResults.Observed,
+            new { requestId, approved = request.Approved, notes = request.Notes?.Trim(), complete });
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new { verification.Id, verification.ValidationType, verification.Status, complete });
+    }
+
     private static async Task<IResult> RegisterAnnexesAsync(
         Guid requestId, ProtocolAnnexSubmission request, HttpContext http, PmgmDbContext db,
         IInstitutionalAccessService access, IAuditService audit, CancellationToken ct)
@@ -142,3 +189,4 @@ public static class CeremonyProtocolEndpoints
 }
 
 public sealed record ProtocolAnnexSubmission(IReadOnlyList<ProtocolAnnexState> Annexes);
+public sealed record ProtocolAnnexVerificationRequest(bool Approved, string? Notes);
