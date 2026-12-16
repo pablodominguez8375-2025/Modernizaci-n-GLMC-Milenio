@@ -89,6 +89,17 @@ public sealed class AdvancementCeremonyRequestHttpTests
         var blocked = await secretary.PostAsync($"{url}/{id}/enviar", null, ct);
         Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
         Assert.Equal("advancement_requirements_pending", (await blocked.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct)).GetProperty("code").GetString());
+        // La Secretaría y el Venerable ven el borrador en su Taller; Tesorería no; Gran Secretaría no lo ve hasta el envío.
+        var listUrl = $"/api/ceremonias/talleres/{organizationId}/solicitudes-ascenso";
+        var mine = await secretary.GetFromJsonAsync<JsonElement>(listUrl, ct);
+        var item = mine.GetProperty("items").EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == id);
+        Assert.Equal("draft", item.GetProperty("status").GetString());
+        Assert.True(item.GetProperty("venerableConfirmed").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await venerable.GetAsync(listUrl, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await treasurer.GetAsync(listUrl, ct)).StatusCode);
+        using var grand = factory.CreateClient();
+        var queue = await grand.GetFromJsonAsync<JsonElement>("/api/institutional/ceremonias/bandeja", ct);
+        Assert.DoesNotContain(queue.GetProperty("items").EnumerateArray(), x => x.GetProperty("id").GetGuid() == id);
         await using var verify = factory.Services.CreateAsyncScope();
         Assert.Equal("draft", (await verify.ServiceProvider.GetRequiredService<PmgmDbContext>().CeremonyRequests.AsNoTracking().SingleAsync(x => x.Id == id, ct)).Status);
     }

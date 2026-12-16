@@ -48,7 +48,9 @@ public static class CeremonyReviewQueueEndpoints
             return Results.Forbid();
         }
 
-        var ceremonyQuery = db.CeremonyRequests.AsNoTracking();
+        // Los borradores de la Secretaría del Taller no llegan a Gran Secretaría hasta que se envían.
+        var ceremonyQuery = db.CeremonyRequests.AsNoTracking()
+            .Where(x => x.Status != CeremonyCodes.RequestStatus.Draft || scopedOrganizationIds.Contains(x.OrganizationId));
         if (!orderReviewer)
         {
             ceremonyQuery = ceremonyQuery.Where(x => scopedOrganizationIds.Contains(x.OrganizationId));

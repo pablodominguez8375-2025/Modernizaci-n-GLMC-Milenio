@@ -29,6 +29,7 @@ public static class CeremonyEndpoints
         group.MapPost("/solicitudes", CreateRequestAsync);
         group.MapPost("/solicitudes/{requestId:guid}/confirmacion-venerable", ConfirmLodgeAgreementAsync);
         group.MapPost("/solicitudes/{requestId:guid}/enviar", SubmitAdvancementRequestAsync);
+        group.MapGet("/talleres/{organizationId:guid}/solicitudes-ascenso", ListAdvancementRequestsAsync);
         group.MapPost("/solicitudes/{requestId:guid}/validaciones/regimen-interior", SetInternalAffairsValidationAsync);
         group.MapPost("/solicitudes/{requestId:guid}/revision-publicacion-insinuado", ReviewCandidatePublicationAsync);
         group.MapPost("/solicitudes/{requestId:guid}/aprobar-publicacion-insinuado", PublishCandidateAsync);
@@ -105,6 +106,40 @@ public static class CeremonyEndpoints
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Results.Ok(new { ceremony.Id, ceremony.Status, memberId = member.Id, membershipStatus = "active", degree = "apprentice", effectiveDate = request.CeremonyDate, authorization.DocumentCode });
+    }
+
+    /// <summary>Solicitudes de Aumento de Salario y Exaltación del Taller (borradores incluidos) para la Secretaría y el Venerable.</summary>
+    private static async Task<IResult> ListAdvancementRequestsAsync(
+        Guid organizationId, HttpContext httpContext, PmgmDbContext db, IInstitutionalAccessService access,
+        CancellationToken cancellationToken)
+    {
+        if (!access.CanManageLodgeSecretariat(httpContext.User, organizationId) &&
+            !access.CanConfirmLodgeCeremonyAgreement(httpContext.User, organizationId)) return Results.Forbid();
+        var rows = await db.CeremonyRequests.AsNoTracking()
+            .Where(x => x.OrganizationId == organizationId &&
+                        (x.CeremonyType == CeremonyCodes.Type.WageIncrease || x.CeremonyType == CeremonyCodes.Type.Exaltation))
+            .OrderByDescending(x => x.CreatedAtUtc).Take(200)
+            .Select(x => new
+            {
+                x.Id, x.CeremonyType, x.MemberId, x.ProposedDate, x.Status, x.Notes, x.CreatedAtUtc,
+                MemberName = x.Member != null ? (x.Member.Person.FirstNames + " " + x.Member.Person.LastNames).Trim() : "Hermano no asociado"
+            }).ToListAsync(cancellationToken);
+        var ids = rows.Select(x => x.Id).ToArray();
+        var agreements = await db.CeremonyValidations.AsNoTracking()
+            .Where(x => ids.Contains(x.CeremonyRequestId) && x.ValidationType == CeremonyCodes.ValidationType.LodgeAgreement)
+            .Select(x => new { x.CeremonyRequestId, x.Status, x.SourceReference, x.RecordedAtUtc }).ToListAsync(cancellationToken);
+        var items = rows.Select(x =>
+        {
+            var mine = agreements.Where(a => a.CeremonyRequestId == x.Id).OrderByDescending(a => a.RecordedAtUtc).ToList();
+            return new
+            {
+                x.Id, x.CeremonyType, x.MemberId, x.MemberName, x.ProposedDate, x.Status, x.Notes, x.CreatedAtUtc,
+                agreementReference = mine.FirstOrDefault()?.SourceReference,
+                venerableConfirmed = mine.Any(a => a.Status == CeremonyCodes.ValidationStatus.Approved)
+            };
+        }).ToList();
+        httpContext.Response.Headers.CacheControl = "private, no-store";
+        return Results.Ok(new { total = items.Count, items });
     }
 
     private static async Task<int> CurrentDegreeAsync(PmgmDbContext db, Guid memberId, CancellationToken ct)
