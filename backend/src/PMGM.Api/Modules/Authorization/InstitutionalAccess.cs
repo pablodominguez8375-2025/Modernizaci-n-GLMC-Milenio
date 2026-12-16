@@ -231,7 +231,6 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
     /// <summary>Registro de cargos de la Orden: solo Máster, Régimen Interior y Gran Secretaría.</summary>
     public bool CanEditOrderOffices(ClaimsPrincipal user)
         => HasOrderScope(user) && (IsPlatformSuperAdmin(user) || HasExplicitRole(user,
-            InstitutionalRoles.GranMaestria,
             InstitutionalRoles.RegimenInterior,
             InstitutionalRoles.GranSecretaria));
 

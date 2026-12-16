@@ -406,7 +406,6 @@
     "supportProfile": "gran-maestro",
     "capabilities": {
       "canApproveTransfers": false,
-      "canEditOrderOffices": true,
       "canAuthorizeCeremonies": true,
       "canEvaluateCeremonies": true,
       "canManageGrandSecretariat": false,

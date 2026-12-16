@@ -150,7 +150,7 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
   },
   grandMaster: {
     displayName: 'Gran Maestra · Demostración', accessScope: 'order',
-    capabilities: { ...deniedCoreCapabilities, canAuthorizeCeremonies: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canReadLibrary: true, canEditOrderOffices: true },
+    capabilities: { ...deniedCoreCapabilities, canAuthorizeCeremonies: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canReadLibrary: true },
   },
   systemAdmin: {
     displayName: 'Administrador del Sistema · Demostración', accessScope: 'order',

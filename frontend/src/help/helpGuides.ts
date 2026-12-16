@@ -34,9 +34,9 @@ export const helpGuides: HelpGuide[] = [
   {
     id: 'cargos-de-la-orden', novelty: '2026-12-15', topic: 'Gran Logia', needs: 'orderOffices',
     title: 'Registrar un cargo de la Orden',
-    summary: 'Permite registrar Gran Maestro, Gran Secretaría y demás cargos del catálogo con su respaldo normativo.',
-    steps: ['Abre «Cargos de la Orden» en Gran Logia.', 'Selecciona el Hermano, el cargo y la fecha de inicio.', 'Completa motivo, tipo, referencia, fecha y autoridad del respaldo; luego pulsa «Registrar cargo».'],
-    tip: 'Solo Máster, Régimen Interior y Gran Secretaría pueden registrar, editar o cerrar estos cargos. El cargo vigente confiere únicamente los menús de su rol.',
+    summary: 'Permite registrar, editar y cerrar los cargos de toda la Orden (Gran Maestro, Comunicaciones, Bibliotecario, Docencia, Gran Archivero y demás) con su respaldo normativo.',
+    steps: ['Abre «Cargos de la Orden» en Gran Logia.', 'Busca al Hermano por nombre, elígelo y selecciona el cargo y la fecha de inicio.', 'Completa motivo, tipo, referencia, fecha y autoridad del respaldo; luego pulsa «Registrar cargo». Para corregir usa «Editar»; para terminar el cargo usa «Cerrar».'],
+    tip: 'Solo Máster, Régimen Interior y Gran Secretaría pueden registrar, editar o cerrar estos cargos. El cargo vigente confiere únicamente los menús de su rol y se suma a los cargos de Taller del mismo Hermano; un cargo de la Orden no da poderes en otros Talleres.',
     target: { view: 'orderOffices', label: 'Abrir Cargos de la Orden' },
     keywords: 'cargos orden gran maestro tesorero hospitalaria respaldo decreto resolución acta autorización',
   },

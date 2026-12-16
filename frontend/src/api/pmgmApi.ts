@@ -67,7 +67,8 @@ export interface SessionCapabilities {
 /** `retired_workshop` (#1035 T2c): todos sus ámbitos de Taller están dados de baja; sin ámbito operativo, solo consulta histórica propia. */
 export interface SessionProfile { displayName: string; accessScope: 'order' | 'organization' | 'authenticated' | 'retired_workshop'; capabilities: SessionCapabilities; canChangeOwnEmail?: boolean }
 export interface OrderOffice { id:string; memberId:string; officeType:string; period:string; startDate:string|null; endDate:string|null; reason?:string|null; supportType?:string|null; supportReference?:string|null; supportDate?:string|null; supportAuthority?:string|null; member?:string }
-export interface OrderOfficeCatalog { offices:OrderOffice[]; officeOptions:{code:string;name:string;category:string;isAdjunct:boolean}[] }
+export interface OrderOfficeCatalog { offices:OrderOffice[]; officeOptions:{code:string;name:string;category:string;isAdjunct:boolean;multiHolder?:boolean}[] }
+export interface OrderOfficeMember { id:string; name:string; institutionalNumber?:string|null; degree?:string|null }
 export type TreasuryTerritory = 'santiago' | 'other_oriente' | 'peru'
 export interface OrganizationOption { id: string; name: string; number: string | null; type: string }
 export interface TreasuryTerritoryOption extends OrganizationOption { treasuryTerritory: TreasuryTerritory | null; city?:string|null; country?:string|null; orienteCode?:string|null }
@@ -1571,22 +1572,19 @@ export class PmgmApiClient {
     return this.postJson<WithdrawalDateCorrectionResponse>(`/api/admisiones/expedientes/${encodeURIComponent(caseId)}/carta-retiro/correccion-fecha`, payload)
   }
 
-  async getOrderOfficeCatalog(): Promise<OrderOfficeCatalog> {
-    if (this.useMocks) return { offices: [], officeOptions: [
-      { code: 'gran_maestro', name: 'Gran Maestro', category: 'administrative', isAdjunct: false },
-      { code: 'gran_orador', name: 'Gran Orador/a', category: 'administrative', isAdjunct: false },
-      { code: 'gran_secretario', name: 'Gran Secretario/a', category: 'administrative', isAdjunct: false },
-      { code: 'gran_tesorero', name: 'Gran Tesorero/a', category: 'administrative', isAdjunct: false },
-      { code: 'gran_hospitalario', name: 'Gran Hospitalario/a', category: 'administrative', isAdjunct: false },
-      { code: 'regimen_interior', name: 'Régimen Interior', category: 'administrative', isAdjunct: false },
-    ] }
-    return this.request<OrderOfficeCatalog>('/api/orden/cargos')
+  // La demo de cargos de la Orden se carga solo al usarla (no engorda la carga inicial).
+  private orderOfficeDemoStore?: import('./orderOfficeDemo').OrderOfficeDemo
+  private orderOffice<T>(path: string, init: RequestInit | undefined, demo: (d: import('./orderOfficeDemo').OrderOfficeDemo) => T): Promise<T> {
+    if (!this.useMocks) return this.request<T>(`/api/orden/cargos${path}`, init)
+    return import('./orderOfficeDemo').then(m => demo(this.orderOfficeDemoStore ??= new m.OrderOfficeDemo()))
   }
-
-  async registerOrderOffice(payload: Record<string, unknown>): Promise<OrderOffice> {
-    if (this.useMocks) return { id: crypto.randomUUID(), memberId: String(payload.memberId ?? 'demo-member'), officeType: String(payload.officeCode), period: String(payload.period ?? 'Orden'), startDate: String(payload.startDate), endDate: payload.endDate ? String(payload.endDate) : null }
-    return this.request<OrderOffice>('/api/orden/cargos', { method: 'POST', body: JSON.stringify(payload) })
+  getOrderOfficeCatalog(): Promise<OrderOfficeCatalog> { return this.orderOffice('', undefined, d => d.catalog()) }
+  async searchOrderOfficeMembers(q: string): Promise<OrderOfficeMember[]> {
+    return this.useMocks ? this.orderOffice('', undefined, d => d.searchMembers(q)) : (await this.request<{ items: OrderOfficeMember[] }>(`/api/orden/cargos/hermanos?q=${encodeURIComponent(q)}`)).items
   }
+  registerOrderOffice(p: Record<string, unknown>): Promise<OrderOffice> { return this.orderOffice('', { method: 'POST', body: JSON.stringify(p) }, d => d.register(p)) }
+  updateOrderOffice(id: string, p: Record<string, unknown>): Promise<OrderOffice> { return this.orderOffice(`/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(p) }, d => d.update(id, p)) }
+  closeOrderOffice(id: string, p: { endDate?: string | null; reason?: string | null } = {}): Promise<OrderOffice> { return this.orderOffice(`/${encodeURIComponent(id)}/cerrar`, { method: 'POST', body: JSON.stringify(p) }, d => d.close(id, p)) }
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers); headers.set('Accept', 'application/json')
