@@ -2,7 +2,7 @@
 
 ## Estado
 
-PR #1226 permanece abierto y en borrador. HEAD de esta actualización: `d3c8a86b5636f208ed1f4a7663269d919012981f`.
+PR #1226 permanece abierto y en borrador. HEAD de esta actualización: `0af6c5c644aa6e96469cc93eea6b06aec7c9b57d`.
 
 La rama se actualizó mediante merge con `dev` después de la fusión de la fase 1 (#1225, `e6f57a0e`). No se hizo rebase. El conflicto de `frontend/src/initial-load-budget.test.ts` conservó ambos aumentos y dejó la nota fechada.
 
