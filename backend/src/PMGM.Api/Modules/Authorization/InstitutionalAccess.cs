@@ -75,6 +75,7 @@ public interface IInstitutionalAccessService
     bool CanReviewHistoricalMemberIntake(ClaimsPrincipal user);
     bool CanReviewSecretariatSubmissions(ClaimsPrincipal user);
     bool CanManageLodgeTreasury(ClaimsPrincipal user, Guid organizationId);
+    bool CanReadLodgeTreasury(ClaimsPrincipal user, Guid organizationId);
     bool CanPrepareTreasuryStatement(ClaimsPrincipal user, Guid organizationId);
     bool CanManageLodgeHospitalaria(ClaimsPrincipal user, Guid organizationId);
     bool CanReadLodgeHospitalaria(ClaimsPrincipal user, Guid organizationId);
@@ -256,6 +257,14 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
         => (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranLogiaAdmin)) ||
            (HasOrganizationClaim(user, organizationId) && HasRole(user, InstitutionalRoles.TallerAdmin, InstitutionalRoles.TallerTesoreria));
 
+    /// <summary>
+    /// Lectura (solo vista) de Tesorería del Taller para auditar: quien la gestiona, el Venerable (que además aprueba los gastos)
+    /// y el Orador (que prepara la memoria). Sponsor, 16-dic-2026.
+    /// </summary>
+    public bool CanReadLodgeTreasury(ClaimsPrincipal user, Guid organizationId)
+        => CanManageLodgeTreasury(user, organizationId) ||
+           (HasOrganizationClaim(user, organizationId) && HasRole(user, InstitutionalRoles.TallerVenerable, InstitutionalRoles.TallerOrador));
+
     public bool CanPrepareTreasuryStatement(ClaimsPrincipal user, Guid organizationId)
         => (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranLogiaAdmin)) ||
            (HasOrganizationClaim(user, organizationId) &&
@@ -268,7 +277,7 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
     public bool CanReadLodgeHospitalaria(ClaimsPrincipal user, Guid organizationId)
         => (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranLogiaAdmin)) ||
            (HasOrganizationClaim(user, organizationId) &&
-            HasRole(user, InstitutionalRoles.TallerAdmin, InstitutionalRoles.TallerHospitalaria, InstitutionalRoles.TallerVenerable));
+            HasRole(user, InstitutionalRoles.TallerAdmin, InstitutionalRoles.TallerHospitalaria, InstitutionalRoles.TallerVenerable, InstitutionalRoles.TallerOrador));
 
     // Inventario del Taller: lo lleva el Maestro de Ceremonias; lo consultan el Venerable, Tesorería, el Orador
     // y el Gran Orador (ámbito Orden). Decisión del Sponsor 2026-12-14.

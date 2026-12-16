@@ -179,7 +179,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
   const canNotifications = (effectiveProfile !== null) && canView('notifications')
   const canLodgeOperations = (capabilities?.canManageLodgeOperations ?? false) && canView('lodge')
   const canLodgeTreasury = capabilities?.canManageLodgeTreasury ?? false
-  const canOpenLodgeTreasury=useTreasuryNavigationAccess(api,canLodgeTreasury||(capabilities?.canApproveLodgeExpenses??false),demoProfileKey)
+  const canOpenLodgeTreasury=useTreasuryNavigationAccess(api,canLodgeTreasury||(capabilities?.canApproveLodgeExpenses??false)||(capabilities?.canReadLodgeTreasury??false),demoProfileKey)
   const isLodgeTreasurerWorkspace = canLodgeTreasury && !canLodgeOperations
   const canMembers = (hasInstitutionalScope && !isLodgeTreasurerWorkspace) && canView('members')
   const canManageWorkshopProfile = capabilities?.canManageAnyWorkshopProfile ?? false

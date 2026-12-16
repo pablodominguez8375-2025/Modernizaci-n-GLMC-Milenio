@@ -43,7 +43,7 @@ public static partial class LodgeTreasuryEndpoints
         group.MapGet("/hermanos/{memberId:guid}/cartola", GetMemberStatementAsync);
         group.MapPost("/talleres/{organizationId:guid}/imprimir", async (Guid organizationId, HttpContext context, PmgmDbContext db, IInstitutionalAccessService access, IAuditService audit, CancellationToken ct) =>
         {
-            if (!access.CanManageLodgeTreasury(context.User, organizationId) && !access.CanApproveLodgeExpenses(context.User, organizationId)) return Results.Forbid();
+            if (!access.CanReadLodgeTreasury(context.User, organizationId)) return Results.Forbid();
             if (!await DynamicTreasuryAccess.AllowsAsync(db, context.User, organizationId, "print", ct)) return Results.Forbid();
             audit.Add(context, "lodge.treasury.print_requested", "LodgeTreasury", organizationId.ToString(), organizationId, AuditResults.Success);
             await db.SaveChangesAsync(ct);
@@ -100,7 +100,7 @@ public static partial class LodgeTreasuryEndpoints
     private static async Task<IResult> GetFeePlansAsync(Guid organizationId, DateOnly? asOf, HttpContext context,
         PmgmDbContext db, IInstitutionalAccessService access, CancellationToken cancellationToken)
     {
-        if (!access.CanManageLodgeTreasury(context.User, organizationId)) return Results.Forbid();
+        if (!access.CanReadLodgeTreasury(context.User, organizationId)) return Results.Forbid();
         if (!await DynamicTreasuryAccess.AllowsAsync(db, context.User, organizationId, "view", cancellationToken)) return Results.Forbid();
         var date = asOf ?? GrandTreasuryTariff.Today();
         var rows = await db.LodgeFeePlans.AsNoTracking().Where(x => x.OrganizationId == organizationId && x.IsActive &&
@@ -358,7 +358,7 @@ public static partial class LodgeTreasuryEndpoints
     private static async Task<IResult> GetMemberReceiptsAsync(Guid organizationId, bool unappliedOnly, HttpContext context,
         PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
     {
-        if (!access.CanManageLodgeTreasury(context.User, organizationId)) return Results.Forbid();
+        if (!access.CanReadLodgeTreasury(context.User, organizationId)) return Results.Forbid();
         if (!await DynamicTreasuryAccess.AllowsAsync(db, context.User, organizationId, "view", ct)) return Results.Forbid();
         var receipts = await db.LodgeMemberReceipts.AsNoTracking().Include(x => x.Member).ThenInclude(x => x.Person)
             .Include(x => x.Allocations).ThenInclude(x => x.Charge).Include(x => x.Adjustments)
@@ -378,7 +378,7 @@ public static partial class LodgeTreasuryEndpoints
     private static async Task<IResult> GetSummaryAsync(Guid organizationId, int year, int month, string? currencyCode, HttpContext context,
         PmgmDbContext db, IInstitutionalAccessService access, CancellationToken cancellationToken)
     {
-        if (!access.CanManageLodgeTreasury(context.User, organizationId)) return Results.Forbid();
+        if (!access.CanReadLodgeTreasury(context.User, organizationId)) return Results.Forbid();
         if (!await DynamicTreasuryAccess.AllowsAsync(db, context.User, organizationId, "view", cancellationToken)) return Results.Forbid();
         var activeCurrency = await TreasuryCurrency.ForOrganizationAsync(db, organizationId, cancellationToken);
         var currency = TreasuryCurrency.Select(currencyCode, activeCurrency);
@@ -389,7 +389,7 @@ public static partial class LodgeTreasuryEndpoints
     private static async Task<IResult> GetChargesAsync(Guid organizationId, int year, int month, string? currencyCode, HttpContext context,
         PmgmDbContext db, IInstitutionalAccessService access, CancellationToken cancellationToken)
     {
-        if (!access.CanManageLodgeTreasury(context.User, organizationId)) return Results.Forbid();
+        if (!access.CanReadLodgeTreasury(context.User, organizationId)) return Results.Forbid();
         if (!await DynamicTreasuryAccess.AllowsAsync(db, context.User, organizationId, "view", cancellationToken)) return Results.Forbid();
         if (month is < 1 or > 12 || year is < 2000 or > 2200)
             return Results.BadRequest(new { message = "El período indicado no es válido." });
@@ -446,7 +446,7 @@ public static partial class LodgeTreasuryEndpoints
     private static async Task<IResult> GetMemberStatementAsync(Guid memberId, Guid organizationId, HttpContext context,
         PmgmDbContext db, IInstitutionalAccessService access, CancellationToken cancellationToken)
     {
-        if (!access.CanManageLodgeTreasury(context.User, organizationId)) return Results.Forbid();
+        if (!access.CanReadLodgeTreasury(context.User, organizationId)) return Results.Forbid();
         if (!await DynamicTreasuryAccess.AllowsAsync(db, context.User, organizationId, "view", cancellationToken)) return Results.Forbid();
         var charges = await db.LodgeMemberCharges.AsNoTracking().Include(x => x.Payments).Include(x => x.Allocations).ThenInclude(a => a.Receipt)
             .Where(x => x.OrganizationId == organizationId && x.MemberId == memberId)
@@ -505,7 +505,7 @@ public static partial class LodgeTreasuryEndpoints
     private static async Task<IResult> GetCashSummaryAsync(Guid organizationId, DateOnly? asOf, string? currencyCode, HttpContext context,
         PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
     {
-        if (!access.CanManageLodgeTreasury(context.User, organizationId)) return Results.Forbid();
+        if (!access.CanReadLodgeTreasury(context.User, organizationId)) return Results.Forbid();
         if (!await DynamicTreasuryAccess.AllowsAsync(db, context.User, organizationId, "view", ct)) return Results.Forbid();
         var cutoff = asOf ?? DateOnly.FromDateTime(DateTime.UtcNow);
         var monthStart = new DateOnly(cutoff.Year, cutoff.Month, 1);
@@ -535,7 +535,7 @@ public static partial class LodgeTreasuryEndpoints
     private static async Task<IResult> GetCashReportAsync(Guid organizationId, DateOnly from, DateOnly to, decimal? observedBalance, string? currencyCode, HttpContext context,
         PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
     {
-        if (!access.CanManageLodgeTreasury(context.User, organizationId)) return Results.Forbid();
+        if (!access.CanReadLodgeTreasury(context.User, organizationId)) return Results.Forbid();
         if (!await DynamicTreasuryAccess.AllowsAsync(db, context.User, organizationId, "view", ct)) return Results.Forbid();
         if (to < from) return Results.BadRequest(new { message = "El rango de fechas no es válido." });
         var activeCurrency = await TreasuryCurrency.ForOrganizationAsync(db, organizationId, ct);
@@ -661,7 +661,7 @@ public static partial class LodgeTreasuryEndpoints
     private static async Task<IResult> GetConfigurationAsync(Guid organizationId, string? currencyCode, HttpContext context, PmgmDbContext db,
         IInstitutionalAccessService access, CancellationToken ct)
     {
-        if (!access.CanManageLodgeTreasury(context.User, organizationId)) return Results.Forbid();
+        if (!access.CanReadLodgeTreasury(context.User, organizationId)) return Results.Forbid();
         if (!await DynamicTreasuryAccess.AllowsAsync(db, context.User, organizationId, "view", ct)) return Results.Forbid();
         var activeCurrency = await TreasuryCurrency.ForOrganizationAsync(db, organizationId, ct);
         var currency = TreasuryCurrency.Select(currencyCode, activeCurrency);
@@ -728,8 +728,7 @@ public static partial class LodgeTreasuryEndpoints
     private static async Task<IResult> GetExpensesAsync(Guid organizationId, DateOnly? from, DateOnly? to, string? currencyCode,
         HttpContext context, PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
     {
-        if (!access.CanManageLodgeTreasury(context.User, organizationId) &&
-            !access.CanApproveLodgeExpenses(context.User, organizationId)) return Results.Forbid();
+        if (!access.CanReadLodgeTreasury(context.User, organizationId)) return Results.Forbid();
         if (!await DynamicTreasuryAccess.AllowsAsync(db, context.User, organizationId, "view", ct)) return Results.Forbid();
         var start = from ?? new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
         var end = to ?? start.AddMonths(1).AddDays(-1);
@@ -758,7 +757,7 @@ public static partial class LodgeTreasuryEndpoints
     private static async Task<IResult> GetAnnualClosuresAsync(Guid organizationId, HttpContext context, PmgmDbContext db,
         IInstitutionalAccessService access, CancellationToken ct)
     {
-        if (!access.CanManageLodgeTreasury(context.User, organizationId)) return Results.Forbid();
+        if (!access.CanReadLodgeTreasury(context.User, organizationId)) return Results.Forbid();
         if (!await DynamicTreasuryAccess.AllowsAsync(db, context.User, organizationId, "view", ct)) return Results.Forbid();
         var items = await db.LodgeTreasuryYearClosures.AsNoTracking().Where(x => x.OrganizationId == organizationId)
             .OrderByDescending(x => x.AccountingYear).ToListAsync(ct);
