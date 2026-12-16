@@ -299,6 +299,20 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'alta hermano nuevo registrar afiliar secretaria taller rut grado pertenencia solicitud regimen',
   },
   {
+    id: 'solicitar-ceremonia-ascenso', novelty: '2026-12-16', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Solicitar autorización de Aumento de Salario o Exaltación',
+    summary: 'La Secretaría prepara la solicitud, el Venerable Maestro confirma el acuerdo del Taller y luego se envía a Gran Secretaría.',
+    steps: [
+      'Abre «Ceremonias» y pulsa «Solicitar autorización de ceremonia».',
+      'Elige «Aumento de Salario» (Aprendiz) o «Exaltación» (Compañero), selecciona al Hermano e indica la referencia del acta o acuerdo del Taller.',
+      'Pulsa «Guardar borrador». La solicitud queda en «Borrador».',
+      'El Venerable Maestro la confirma desde «Gestión Logial» con «Confirmar acuerdo del Taller».',
+      'Cuando está confirmada, pulsa «Enviar a Gran Secretaría». Si faltan asistencias, instrucciones o planchas, el envío se detiene y te indica qué falta.',
+    ],
+    tip: 'Para la Exaltación el Hermano debe tener primero el Aumento de Salario. Solo la Secretaría crea y envía; solo el Venerable confirma el acuerdo.',
+    keywords: 'aumento salario exaltacion ascenso compañero maestro solicitud ceremonia autorizacion secretaria venerable acta acuerdo',
+  },
+  {
     id: 'imprimir-ficha-insinuado', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Imprimir la ficha de un insinuado',
     summary: 'La Secretaría del Taller imprime la ficha del candidato en una hoja, con su foto y su firma.',

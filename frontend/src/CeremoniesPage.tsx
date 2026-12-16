@@ -10,9 +10,11 @@ import {
 import './ceremonies.css'
 import { ActionDrawer } from './actionKit'
 import { ceremonyTypeLabel } from './ceremonyTypes'
+import AdvancementRequestPanel from './AdvancementRequestPanel'
+import { type MembershipApiClient } from './api/membershipApi'
 import { organizationDisplayName } from './displayFormat'
 
-export default function CeremoniesPage({ api }: { api: PmgmApiClient }) {
+export default function CeremoniesPage({ api, membershipApi, canRequestAdvancement = false }: { api: PmgmApiClient; membershipApi?: MembershipApiClient; canRequestAdvancement?: boolean }) {
   const [items, setItems] = useState<CeremonyReviewQueueItem[]>([])
   const [loading, setLoading] = useState(true)
   const [working, setWorking] = useState(false)
@@ -66,6 +68,8 @@ export default function CeremoniesPage({ api }: { api: PmgmApiClient }) {
 
     {error && <div className="error-banner" role="alert"><strong>Operación no completada.</strong><span>{error}</span></div>}
     {message && <div className="success-banner" role="status">{message}</div>}
+
+    {canRequestAdvancement && membershipApi && <AdvancementRequestPanel api={api} membershipApi={membershipApi} mode="secretary" />}
 
     <section className="panel ceremony-filters">
       <label className="search-field"><span>Buscar persona o Taller</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Ej.: Libertad 23" /></label>
