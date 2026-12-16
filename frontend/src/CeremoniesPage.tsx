@@ -185,7 +185,22 @@ function CeremonyCard({ item, api, working, execute }: {
   </article>
 }
 
-function AdvancementEvidencePanel({ item, api, working, onUpdated }: {
+function AdvancementReviewActions({ item, api, working, execute }: { item: CeremonyReviewQueueItem; api: PmgmApiClient; working: boolean; execute: (action: () => Promise<unknown>, success: string) => Promise<unknown | null> }) {
+  const [notes, setNotes] = useState('')
+  const [history, setHistory] = useState<CeremonyReviewHistoryResponse | null>(null)
+  const [protocol, setProtocol] = useState<CeremonyProtocolResponse | null>(null)
+  const [busy, setBusy] = useState(false)
+  const load = async () => { setBusy(true); try { const [h,p] = await Promise.all([api.getAdvancementCeremonyReviewHistory(item.id), api.getAdvancementCeremonyProtocol(item.id)]); setHistory(h); setProtocol(p) } finally { setBusy(false) } }
+  const review = (decision: 'observe'|'request_antecedents'|'reject') => void execute(() => api.reviewAdvancementCeremony(item.id, decision, notes), decision === 'reject' ? 'Solicitud rechazada.' : 'Solicitud observada y devuelta al Taller.')
+  return <section className="panel" aria-label="Revisión de Gran Secretaría">
+    <div className="ceremony-actions"><strong>Revisión de Gran Secretaría</strong><button className="secondary-action" type="button" disabled={busy || working} onClick={() => void load()}>{busy ? 'Consultando…' : 'Ver protocolo e historial'}</button></div>
+    <textarea aria-label="Motivo de revisión" value={notes} onChange={e => setNotes(e.target.value)} placeholder="Observación o antecedentes solicitados" maxLength={2000} />
+    <div className="ceremony-actions"><button className="secondary-action" type="button" disabled={working || !notes.trim()} onClick={() => review('observe')}>Observar solicitud</button><button className="secondary-action" type="button" disabled={working || !notes.trim()} onClick={() => review('request_antecedents')}>Solicitar antecedentes</button><button className="secondary-action" type="button" disabled={working || !notes.trim()} onClick={() => review('reject')}>Rechazar solicitud</button></div>
+    {protocol && <div className="requirement-grid">{protocol.annexes.map(a => <div className="requirement-card" key={a.code}><strong>{a.label}</strong><span className={a.present ? 'requirement-ok' : a.required ? 'requirement-blocked' : 'requirement-observed'}>{a.present ? 'Presentado' : a.required ? 'Faltante' : 'Condicional'}</span><p>{a.condition ?? a.reference ?? 'Protocolo 2026'}</p></div>)}</div>}
+    {history && <div aria-label="Historial de revisión">{history.items.length === 0 ? <p>No hay observaciones registradas.</p> : history.items.map(h => <p key={h.id}>{h.action} · {h.occurredAtUtc}</p>)}</div>}
+  </section>
+}
+\nfunction AdvancementEvidencePanel({ item, api, working, onUpdated }: {
   item: CeremonyReviewQueueItem
   api: PmgmApiClient
   working: boolean

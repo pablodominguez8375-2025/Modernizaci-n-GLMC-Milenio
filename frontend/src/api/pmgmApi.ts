@@ -238,6 +238,8 @@ export interface CeremonyReviewQueueResponse { total: number; items: CeremonyRev
 export type CeremonyReviewDecision = 'observe' | 'request_antecedents' | 'reject'
 export interface CeremonyReviewHistoryItem { id: string; action: string; occurredAtUtc: string; actorDisplayName: string | null; result: string; metadataJson: string | null }
 export interface CeremonyReviewHistoryResponse { total: number; items: CeremonyReviewHistoryItem[] }
+export interface CeremonyProtocolAnnex { code:string; label:string; required:boolean; condition:string|null; present:boolean; reference:string|null }
+export interface CeremonyProtocolResponse { requestId:string; ceremonyType:string; status:string; recipients:string[]; annexes:CeremonyProtocolAnnex[]; missingAnnexes:string[]; approvals:Record<string, unknown>; canIssuePlancha:boolean }
 export interface CeremonyInternalAffairsValidationRequest { status: Exclude<CeremonyValidationStatus, 'pending' | 'not_applicable'>; sourceReference?: string | null; notes?: string | null }
 export interface InitiationCompletionResponse { id: string; status: string; memberId: string; membershipStatus: string; degree: string; effectiveDate: string; documentCode: string }
 export interface InitialDeliberationRequest { deliberationDate: string; presentVoters: number; votesInFavor: number; minimumWaitingDays?: number; sourceReference: string }
