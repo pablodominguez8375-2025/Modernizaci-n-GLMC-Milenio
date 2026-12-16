@@ -235,6 +235,9 @@ export interface CeremonyReviewQueueItem {
   createdAtUtc: string
 }
 export interface CeremonyReviewQueueResponse { total: number; items: CeremonyReviewQueueItem[] }
+export type CeremonyReviewDecision = 'observe' | 'request_antecedents' | 'reject'
+export interface CeremonyReviewHistoryItem { id: string; action: string; occurredAtUtc: string; actorDisplayName: string | null; result: string; metadataJson: string | null }
+export interface CeremonyReviewHistoryResponse { total: number; items: CeremonyReviewHistoryItem[] }
 export interface CeremonyInternalAffairsValidationRequest { status: Exclude<CeremonyValidationStatus, 'pending' | 'not_applicable'>; sourceReference?: string | null; notes?: string | null }
 export interface InitiationCompletionResponse { id: string; status: string; memberId: string; membershipStatus: string; degree: string; effectiveDate: string; documentCode: string }
 export interface InitialDeliberationRequest { deliberationDate: string; presentVoters: number; votesInFavor: number; minimumWaitingDays?: number; sourceReference: string }
@@ -1126,6 +1129,21 @@ export class PmgmApiClient {
       return { id: item.id, status: item.status }
     }
     return this.request<{ id?: string; status: string }>(`/api/ceremonias/solicitudes/${encodeURIComponent(ceremonyRequestId)}/autorizar`, { method: 'POST' })
+  }
+  async reviewAdvancementCeremony(ceremonyRequestId: string, decision: CeremonyReviewDecision, notes: string): Promise<{ id: string; ceremonyType: string; status: string; decision: string; notes: string }> {
+    if (this.useMocks) {
+      const item = this.requireMockReviewCeremony(ceremonyRequestId)
+      if (item.ceremonyType !== 'wage_increase' && item.ceremonyType !== 'exaltation') throw new Error('Esta revisión solo aplica a Aumento de Salario y Exaltación.')
+      if (!notes.trim()) throw new Error('Debe indicar el motivo o los antecedentes solicitados.')
+      if (item.status === 'authorized' || item.status === 'completed' || item.status === 'rejected') throw new Error('La solicitud ya no admite esta revisión.')
+      item.status = decision === 'reject' ? 'rejected' : 'observed'
+      return { id: item.id, ceremonyType: item.ceremonyType, status: item.status, decision, notes: notes.trim() }
+    }
+    return this.postJson(`/api/gran-secretaria/ceremonias/${encodeURIComponent(ceremonyRequestId)}/revision`, { decision, notes })
+  }
+  async getAdvancementCeremonyReviewHistory(ceremonyRequestId: string): Promise<CeremonyReviewHistoryResponse> {
+    if (this.useMocks) return { total: 0, items: [] }
+    return this.request<CeremonyReviewHistoryResponse>(`/api/gran-secretaria/ceremonias/${encodeURIComponent(ceremonyRequestId)}/historial-revision`)
   }
   async registerInitiation(ceremonyRequestId: string, ceremonyDate: string, minuteReference: string): Promise<InitiationCompletionResponse> {
     if (this.useMocks) return { id: ceremonyRequestId, status: 'completed', memberId: 'member-demo-2026-001', membershipStatus: 'active', degree: 'apprentice', effectiveDate: ceremonyDate, documentCode: 'AUT-CER-DEMO-2026-001' }

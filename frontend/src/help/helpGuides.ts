@@ -509,6 +509,38 @@ export const helpGuides: HelpGuide[] = [
     target: { view: 'system', label: 'Abrir Parámetros del sistema' },
     keywords: 'permiso corregir datos superusuario master vigencia retirar soporte',
   },
+  {
+    id: 'revisar-ascensos-gran-secretaria', novelty: '2026-12-16', topic: 'Gran Logia', needs: 'grandSecretariat',
+    title: 'Revisar una solicitud de Aumento de Salario o Exaltación',
+    summary: 'Gran Secretaría puede observar, solicitar antecedentes o rechazar una solicitud, manteniendo el historial del expediente.',
+    steps: [
+      'Abre «Ceremonias» y busca la solicitud por Taller, hermano o tipo de ceremonia.',
+      'Revisa los requisitos vigentes y las constancias de antigüedad, asistencias, instrucciones, planchas y regularidad.',
+      'Si falta un antecedente, usa «Solicitar antecedentes» y escribe exactamente qué debe complementar la Secretaría del Taller.',
+      'Para una observación general usa «Observar solicitud». Para una decisión terminal usa «Rechazar solicitud». Ambas acciones requieren motivo y quedan auditadas.',
+      'Cuando la Secretaría reenvíe el expediente, revisa el historial anterior antes de continuar.',
+      'Con todos los requisitos aprobados, autoriza la ceremonia y emite la Plancha de Autorización de Ceremonia. La Plancha no es un Decreto.',
+    ],
+    tip: 'La bandeja de Gran Secretaría aplica minimización: no muestra la plancha de trabajo, el acta completa, votaciones ni asistencia detallada.',
+    target: { view: 'secretariat', label: 'Abrir Gran Secretaría' },
+    keywords: 'ceremonias aumento salario exaltacion observar rechazar antecedentes plancha autorizacion gran secretaria',
+  },
+  {
+    id: 'vincular-plancha-tenida-ascenso', novelty: '2026-12-16', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Vincular la Plancha a una Tenida de ascenso',
+    summary: 'Antes de cerrar una Tenida de Aumento de Salario o Exaltación, selecciona la Plancha vigente del hermano y carga el Extracto PDF.',
+    steps: [
+      'En «Secretaría del Taller» abre «Documentos de Tenidas» y selecciona la Tenida ceremonial realizada.',
+      'En «Plancha de Autorización» elige la autorización emitida por Gran Secretaría. La lista solo muestra autorizaciones vigentes del mismo Taller, tipo y fecha.',
+      'Confirma que el nombre del hermano mostrado en la Plancha corresponde a la ceremonia registrada.',
+      'Carga el Extracto PDF y cierra la Tenida.',
+      'Si falta la Plancha o el Extracto PDF, el sistema impedirá el cierre.',
+      'Al remitir la Tenida, Gran Secretaría recibe solo los datos básicos y el Extracto PDF; la plancha de trabajo y el acta completa permanecen privadas del Taller.',
+    ],
+    tip: 'La Plancha de Autorización es emitida por Gran Secretaría; Secretaría del Taller solo la selecciona y la vincula al registro de la Tenida.',
+    target: { view: 'secretariat', label: 'Abrir Secretaría del Taller' },
+    keywords: 'tenida aumento salario exaltacion plancha extracto pdf cerrar remitir gran secretaria hermano',
+  },
 ]
 
 function normalize(value: string): string {

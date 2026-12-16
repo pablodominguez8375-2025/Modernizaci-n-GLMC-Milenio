@@ -462,7 +462,15 @@ public static class SecretariatOperationsEndpoints
             ? new Dictionary<Guid, CeremonyAuthorizationCeremonyRef>()
             : await db.CeremonyRequests.AsNoTracking()
                 .Where(x => requestIds.Contains(x.Id) && x.OrganizationId == organizationId)
-                .Select(x => new CeremonyAuthorizationCeremonyRef(x.Id, x.CeremonyType, x.ProposedDate))
+                .Select(x => new CeremonyAuthorizationCeremonyRef(
+                    x.Id,
+                    x.CeremonyType,
+                    x.ProposedDate,
+                    x.Member != null
+                        ? (x.Member.Person.FirstNames + " " + x.Member.Person.LastNames).Trim()
+                        : x.CandidatePerson != null
+                            ? (x.CandidatePerson.FirstNames + " " + x.CandidatePerson.LastNames).Trim()
+                            : "Hermano no identificado"))
                 .ToDictionaryAsync(x => x.Id, cancellationToken);
 
         var items = documents
@@ -478,6 +486,7 @@ public static class SecretariatOperationsEndpoints
                     ceremonyRequestId = ceremony.Id,
                     ceremonyType = ceremony.CeremonyType,
                     proposedDate = ceremony.ProposedDate,
+                    subjectDisplayName = ceremony.SubjectDisplayName,
                     issuedAtUtc = x.IssuedAtUtc
                 };
             })
@@ -981,7 +990,8 @@ public sealed record UpsertLodgeSecretariatRecordRequest(
 public sealed record CeremonyAuthorizationCeremonyRef(
     Guid Id,
     string CeremonyType,
-    DateOnly? ProposedDate);
+    DateOnly? ProposedDate,
+    string SubjectDisplayName);
 
 public sealed record CreateCorrespondenceRequest(string Direction, string Folio, DateOnly CorrespondenceDate, string Subject, string Counterparty, string Channel, string? Reference);
 public sealed record CreateTaskRequest(string Title, string? Detail, DateOnly? DueDate, string Priority, string? Responsible);

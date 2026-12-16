@@ -285,6 +285,7 @@ api.MapGrandMasterCeremonyEndpoints();
 api.MapCandidatePublicationEndpoints();
 api.MapCeremonyReviewQueueEndpoints();
 api.MapGrandSecretariatEndpoints();
+api.MapCeremonyReviewDecisionEndpoints();
     api.MapSpaceRequestEndpoints();
 api.MapGrandSecretariatQueryEndpoints();
 api.MapGrandSecretariatCeremonyQueueEndpoints();
