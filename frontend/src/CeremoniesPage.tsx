@@ -200,7 +200,8 @@ function AdvancementReviewActions({ item, api, working, execute }: { item: Cerem
     {history && <div aria-label="Historial de revisión">{history.items.length === 0 ? <p>No hay observaciones registradas.</p> : history.items.map(h => <p key={h.id}>{h.action} · {h.occurredAtUtc}</p>)}</div>}
   </section>
 }
-\nfunction AdvancementEvidencePanel({ item, api, working, onUpdated }: {
+
+function AdvancementEvidencePanel({ item, api, working, onUpdated }: {
   item: CeremonyReviewQueueItem
   api: PmgmApiClient
   working: boolean
