@@ -28,6 +28,9 @@ export type OrderOfficePayload = Record<string, unknown>
 export class OrderOfficeDemo {
   private offices: OrderOffice[] = []
 
+  /** Cargos de la Orden de un Hermano para su historia (sin respaldo). */
+  forMember(memberId: string) { return this.offices.filter(o => o.memberId === memberId).map(o => ({ id: o.id, officeType: o.officeType, period: o.period, startDate: o.startDate, endDate: o.endDate })) }
+
   catalog(): OrderOfficeCatalog { return { offices: this.offices.map(o => ({ ...o })), officeOptions: options } }
 
   searchMembers(q: string) {
@@ -87,3 +90,6 @@ export class OrderOfficeDemo {
     return { ...target }
   }
 }
+
+/** Instancia única: la pantalla «Cargos de la Orden» y la historia del Hermano muestran lo mismo en la demo. */
+export const sharedOrderOfficeDemo = new OrderOfficeDemo()

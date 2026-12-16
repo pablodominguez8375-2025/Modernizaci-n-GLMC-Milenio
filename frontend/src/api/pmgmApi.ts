@@ -1573,10 +1573,9 @@ export class PmgmApiClient {
   }
 
   // La demo de cargos de la Orden se carga solo al usarla (no engorda la carga inicial).
-  private orderOfficeDemoStore?: import('./orderOfficeDemo').OrderOfficeDemo
   private orderOffice<T>(path: string, init: RequestInit | undefined, demo: (d: import('./orderOfficeDemo').OrderOfficeDemo) => T): Promise<T> {
     if (!this.useMocks) return this.request<T>(`/api/orden/cargos${path}`, init)
-    return import('./orderOfficeDemo').then(m => demo(this.orderOfficeDemoStore ??= new m.OrderOfficeDemo()))
+    return import('./orderOfficeDemo').then(m => demo(m.sharedOrderOfficeDemo))
   }
   getOrderOfficeCatalog(): Promise<OrderOfficeCatalog> { return this.orderOffice('', undefined, d => d.catalog()) }
   async searchOrderOfficeMembers(q: string): Promise<OrderOfficeMember[]> {
