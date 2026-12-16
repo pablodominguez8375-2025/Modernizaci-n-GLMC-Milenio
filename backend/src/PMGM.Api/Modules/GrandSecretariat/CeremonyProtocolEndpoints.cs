@@ -17,9 +17,7 @@ public static class CeremonyProtocolEndpoints
             .RequireAuthorization();
 
         group.MapGet("/{requestId:guid}/protocolo", GetProtocolAsync);
-        group.MapPost("/{requestId:guid}/vistos-buenos", RecordInstitutionalReviewAsync);
         group.MapPost("/{requestId:guid}/anexos", RegisterAnnexesAsync);
-        group.MapPost("/{requestId:guid}/dispensa", ResolveDispensationAsync);
         return endpoints;
     }
 
@@ -84,47 +82,6 @@ public static class CeremonyProtocolEndpoints
         });
     }
 
-    private static async Task<IResult> RecordInstitutionalReviewAsync(
-        Guid requestId, InstitutionalReviewRequest request, HttpContext http, PmgmDbContext db,
-        IInstitutionalAccessService access, IAuditService audit, CancellationToken ct)
-    {
-        var ceremony = await db.CeremonyRequests.AsNoTracking().SingleOrDefaultAsync(x => x.Id == requestId, ct);
-        if (ceremony is null) return Results.NotFound();
-        if (!CeremonyProtocolPolicy.Applies(ceremony.CeremonyType))
-            return Results.BadRequest(new { message = "El protocolo aplica sólo a Aumento de Salario y Exaltación." });
-
-        var area = request.Area?.Trim().ToLowerInvariant();
-        var allowed = area switch
-        {
-            "gran_tesoreria" => access.HasOrderScope(http.User) && access.HasRole(http.User, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.GranTesoreria),
-            "gran_hospitalaria" => access.HasOrderScope(http.User) && access.HasRole(http.User, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.GranHospitalaria),
-            _ => false
-        };
-        if (!allowed) return Results.Forbid();
-        if (request.Status is not (CeremonyCodes.ValidationStatus.Approved or CeremonyCodes.ValidationStatus.Observed or CeremonyCodes.ValidationStatus.Rejected))
-            return Results.BadRequest(new { message = "El visto bueno debe ser aprobado, observado o rechazado." });
-        if (string.IsNullOrWhiteSpace(request.SourceReference) || request.SourceReference.Trim().Length > 500)
-            return Results.BadRequest(new { message = "El protocolo exige referencia documental." });
-        if (request.Notes is { Length: > 2000 }) return Results.BadRequest(new { message = "Las observaciones no pueden superar 2.000 caracteres." });
-
-        var validationType = area == "gran_tesoreria" ? CeremonyCodes.ValidationType.Treasury : CeremonyCodes.ValidationType.Hospitalaria;
-        var validation = new CeremonyValidation
-        {
-            CeremonyRequestId = requestId,
-            ValidationType = validationType,
-            Status = request.Status,
-            AsOfDate = ChileToday(),
-            SourceReference = request.SourceReference.Trim(),
-            Notes = request.Notes?.Trim()
-        };
-        db.CeremonyValidations.Add(validation);
-        audit.Add(http, "ceremony.protocol.institutional_review.recorded", nameof(CeremonyValidation),
-            validation.Id.ToString(), ceremony.OrganizationId, AuditResults.Success,
-            new { requestId, area, validation.Status, recipients = new[] { "gran_secretaria", "regimen_interior", "gran_tesoreria", "gran_hospitalaria" } });
-        await db.SaveChangesAsync(ct);
-        return Results.Ok(new { validation.Id, validation.ValidationType, validation.Status, validation.SourceReference });
-    }
-
     private static async Task<IResult> RegisterAnnexesAsync(
         Guid requestId, ProtocolAnnexSubmission request, HttpContext http, PmgmDbContext db,
         IInstitutionalAccessService access, IAuditService audit, CancellationToken ct)
@@ -168,39 +125,6 @@ public static class CeremonyProtocolEndpoints
         return Results.Ok(new { validation.Id, validation.ValidationType, annexes });
     }
 
-    private static async Task<IResult> ResolveDispensationAsync(
-        Guid requestId, DispensationProtocolResolution request, HttpContext http, PmgmDbContext db,
-        IInstitutionalAccessService access, IAuditService audit, CancellationToken ct)
-    {
-        if (!access.HasOrderScope(http.User) ||
-            !access.HasRole(http.User, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.GranSecretaria))
-            return Results.Forbid();
-        var ceremony = await db.CeremonyRequests.AsNoTracking().SingleOrDefaultAsync(x => x.Id == requestId, ct);
-        if (ceremony is null) return Results.NotFound();
-        if (!CeremonyProtocolPolicy.Applies(ceremony.CeremonyType))
-            return Results.BadRequest(new { message = "La dispensa sólo aplica a Aumento de Salario y Exaltación." });
-        var validation = await db.CeremonyValidations
-            .Where(x => x.CeremonyRequestId == requestId && x.ValidationType == "lodge_dispensation")
-            .OrderByDescending(x => x.RecordedAtUtc).FirstOrDefaultAsync(ct);
-        if (validation is null) return Results.Conflict(new { message = "No existe una dispensa declarada por el Taller." });
-        if (validation.Status != CeremonyCodes.ValidationStatus.Pending)
-            return Results.Conflict(new { message = "La resolución de la dispensa ya fue registrada." });
-        if (request.ReductionPercent is < 0 or > 50)
-            return Results.BadRequest(new { message = "La reducción de la dispensa no puede superar el 50 %." });
-        if (string.IsNullOrWhiteSpace(request.Reference) || request.Reference.Trim().Length > 500)
-            return Results.BadRequest(new { message = "La resolución requiere referencia formal." });
-        if (request.Notes is { Length: > 2000 }) return Results.BadRequest(new { message = "Las observaciones no pueden superar 2.000 caracteres." });
-
-        validation.Status = request.Approved ? CeremonyCodes.ValidationStatus.ExceptionApproved : CeremonyCodes.ValidationStatus.Observed;
-        validation.SourceReference = request.Reference.Trim();
-        validation.Notes = $"Reducción autorizada: {request.ReductionPercent} %. {request.Notes?.Trim()}".Trim();
-        audit.Add(http, "ceremony.protocol.dispensation.resolved", nameof(CeremonyValidation), validation.Id.ToString(),
-            ceremony.OrganizationId, AuditResults.Success,
-            new { requestId, validation.Status, request.ReductionPercent, validation.SourceReference });
-        await db.SaveChangesAsync(ct);
-        return Results.Ok(new { validation.Id, validation.Status, validation.SourceReference, validation.Notes });
-    }
-
     private static object? ValidationDto(Dictionary<string, CeremonyValidation> latest, string type)
         => latest.TryGetValue(type, out var x)
             ? new { x.Status, x.AsOfDate, x.SourceReference, x.Notes, x.RecordedAtUtc }
@@ -217,6 +141,4 @@ public static class CeremonyProtocolEndpoints
     private static DateOnly ChileToday() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, "America/Santiago").DateTime);
 }
 
-public sealed record InstitutionalReviewRequest(string? Area, string Status, string SourceReference, string? Notes);
 public sealed record ProtocolAnnexSubmission(IReadOnlyList<ProtocolAnnexState> Annexes);
-public sealed record DispensationProtocolResolution(bool Approved, int ReductionPercent, string Reference, string? Notes);

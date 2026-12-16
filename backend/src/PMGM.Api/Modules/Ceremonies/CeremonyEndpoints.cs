@@ -202,8 +202,9 @@ public static class CeremonyEndpoints
         if (ceremony.CeremonyType is not (CeremonyCodes.Type.WageIncrease or CeremonyCodes.Type.Exaltation))
             return Results.BadRequest(new { message = "Solo aplica a Aumento de Salario y Exaltación." });
         if (!access.CanManageLodgeSecretariat(httpContext.User, ceremony.OrganizationId)) return Results.Forbid();
-        if (ceremony.Status != CeremonyCodes.RequestStatus.Draft)
-            return Results.Conflict(new { message = "Solo se envía una solicitud en borrador." });
+        var resubmitting = ceremony.Status == CeremonyCodes.RequestStatus.Observed;
+        if (ceremony.Status != CeremonyCodes.RequestStatus.Draft && !resubmitting)
+            return Results.Conflict(new { message = "Solo se envía una solicitud en borrador u observada." });
 
         var confirmed = await db.CeremonyValidations.AnyAsync(x =>
             x.CeremonyRequestId == requestId && x.ValidationType == CeremonyCodes.ValidationType.LodgeAgreement &&
@@ -222,8 +223,8 @@ public static class CeremonyEndpoints
                 requirement = advancement });
 
         ceremony.Status = CeremonyCodes.RequestStatus.UnderReview;
-        audit.Add(httpContext, "ceremony.request.submitted", nameof(CeremonyRequest), requestId.ToString(),
-            ceremony.OrganizationId, AuditResults.Success, new { ceremony.CeremonyType, ceremony.ProposedDate });
+        audit.Add(httpContext, resubmitting ? "ceremony.request.resubmitted" : "ceremony.request.submitted", nameof(CeremonyRequest), requestId.ToString(),
+            ceremony.OrganizationId, AuditResults.Success, new { ceremony.CeremonyType, ceremony.ProposedDate, previousStatus = resubmitting ? CeremonyCodes.RequestStatus.Observed : CeremonyCodes.RequestStatus.Draft });
         await db.SaveChangesAsync(cancellationToken);
         return Results.Ok(new { ceremony.Id, ceremony.Status });
     }
