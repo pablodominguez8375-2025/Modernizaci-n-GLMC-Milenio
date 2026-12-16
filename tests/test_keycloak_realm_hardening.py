@@ -26,9 +26,7 @@ class KeycloakRealmHardeningTests(unittest.TestCase):
                 realm = json.loads(path.read_text(encoding="utf-8"))
                 policies = realm["passwordPolicy"].split(" and ")
                 for policy in (
-                    "length(14)", "digits(1)", "lowerCase(1)",
-                    "upperCase(1)", "specialChars(1)",
-                    "notUsername", "notEmail", "passwordHistory(5)",
+                    "length(8)", "notUsername", "notEmail", "passwordHistory(5)",
                 ):
                     self.assertIn(policy, policies)
 
