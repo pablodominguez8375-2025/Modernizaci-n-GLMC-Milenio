@@ -22,7 +22,10 @@ export function restrictClient<T extends object>(client: T, kind: string, api: P
   return new Proxy(client, { get(target, property, receiver) {
     const value = Reflect.get(target, property, receiver)
     if (typeof value !== 'function') return value
-    const policy = dynamicMethodPolicies[kind]?.[String(property)]
+    // Solo métodos con política propia: `hasOwnProperty`, `toString`, etc. heredados de Object
+    // no deben tratarse como política (React los invoca al describir props en avisos de desarrollo).
+    const methods = dynamicMethodPolicies[kind]
+    const policy = methods && Object.hasOwn(methods, String(property)) ? methods[String(property)] : undefined
     if (!policy) return value.bind(target)
     return async (...args: unknown[]) => {
       let permitted = false
