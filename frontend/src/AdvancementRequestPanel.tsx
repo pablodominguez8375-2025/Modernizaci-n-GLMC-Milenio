@@ -35,6 +35,10 @@ export default function AdvancementRequestPanel({ api, membershipApi, mode }: { 
   const [type, setType] = useState<AdvancementType>('wage_increase')
   const [memberId, setMemberId] = useState('')
   const [agreement, setAgreement] = useState('')
+  const [chamberDate, setChamberDate] = useState('')
+  const [dispensed, setDispensed] = useState(false)
+  const [dispRequirement, setDispRequirement] = useState('')
+  const [dispReduction, setDispReduction] = useState('')
   const [proposedDate, setProposedDate] = useState('')
   const [notes, setNotes] = useState('')
 
@@ -80,10 +84,11 @@ export default function AdvancementRequestPanel({ api, membershipApi, mode }: { 
     void run(async () => {
       await api.createAdvancementRequest({
         organizationId, ceremonyType: type, memberId: selected.memberId, memberName: selected.displayName,
-        proposedDate: proposedDate || null, notes: notes.trim() || null, lodgeAgreementReference: agreement.trim(),
+        proposedDate: proposedDate || null, notes: notes.trim() || null, lodgeAgreementReference: agreement.trim(), chamberApprovalDate: chamberDate,
+        dispensationRequirement: dispensed ? dispRequirement.trim() : null, dispensationReduction: dispensed ? dispReduction.trim() : null,
         currentDegree: DEGREE_NUMBER[type],
       })
-      setMemberId(''); setAgreement(''); setProposedDate(''); setNotes('')
+      setMemberId(''); setAgreement(''); setChamberDate(''); setDispensed(false); setDispRequirement(''); setDispReduction(''); setProposedDate(''); setNotes('')
     }, 'Solicitud guardada como borrador. Falta la confirmación del Venerable Maestro para poder enviarla.')
   }
 
@@ -112,13 +117,22 @@ export default function AdvancementRequestPanel({ api, membershipApi, mode }: { 
               {eligibleMembers.map(member => <option key={member.memberId} value={member.memberId}>{member.displayName}</option>)}
             </select></label>
           <p className="muted">Grado actual: {type === 'wage_increase' ? 'Aprendiz' : 'Compañero'} · grado solicitado: {type === 'wage_increase' ? 'Compañero' : 'Maestro'}.</p>
-          <label className="field"><span>Referencia del acta o acuerdo del Taller</span>
+          <label className="field"><span>Fecha de aprobación en Cámara del Medio</span>
+            <input required type="date" value={chamberDate} onChange={event => setChamberDate(event.target.value)} /></label>
+          <label className="field"><span>Acta n.° / referencia del acuerdo del Taller</span>
             <input required minLength={3} maxLength={500} value={agreement} onChange={event => setAgreement(event.target.value)} placeholder="Ej.: Acta de tenida regular del 12 de diciembre" /></label>
+          <label className="field checkbox-field"><input type="checkbox" checked={dispensed} onChange={event => setDispensed(event.target.checked)} /><span>La Cámara del Medio otorgó una dispensa (artículo 3.4 del Reglamento General)</span></label>
+          {dispensed && <>
+            <label className="field"><span>Requisito objeto de la dispensa</span>
+              <input required maxLength={300} value={dispRequirement} onChange={event => setDispRequirement(event.target.value)} placeholder="Ej.: asistencia a tenidas de 1.er grado" /></label>
+            <label className="field"><span>Reducción autorizada (hasta 50 %)</span>
+              <input required maxLength={300} value={dispReduction} onChange={event => setDispReduction(event.target.value)} placeholder="Ej.: 40 % del requisito" /></label>
+          </>}
           <label className="field"><span>Fecha propuesta (opcional)</span>
             <input type="date" value={proposedDate} onChange={event => setProposedDate(event.target.value)} /></label>
           <label className="field"><span>Observaciones (opcional)</span>
             <textarea rows={3} maxLength={500} value={notes} onChange={event => setNotes(event.target.value)} /></label>
-          <p className="muted">Asistencias, instrucciones y planchas se revisan automáticamente antes de enviar. Si falta algo, la solicitud queda en borrador.</p>
+          <p className="muted">Asistencias, instrucciones y planchas se revisan automáticamente antes de enviar. Si falta algo, la solicitud queda en borrador, salvo que la Cámara del Medio haya otorgado una dispensa: en ese caso Gran Secretaría la resuelve. Los comprobantes y anexos del protocolo se agregan en la etapa de revisión.</p>
           <button className="primary-button" type="submit" disabled={working || !selected}>Guardar borrador</button>
         </form>
       </ActionDrawer>}
@@ -131,7 +145,7 @@ export default function AdvancementRequestPanel({ api, membershipApi, mode }: { 
         {visible.map(item => <li key={item.id}>
           <div>
             <strong>{item.memberName}</strong> · {ceremonyTypeLabel(item.ceremonyType)}
-            <div className="muted">{advancementStatusLabel(item.status)}{item.agreementReference ? ` · ${item.agreementReference}` : ''}{item.status === 'draft' ? (item.venerableConfirmed ? ' · acuerdo confirmado por el Venerable' : ' · falta confirmación del Venerable') : ''}</div>
+            <div className="muted">{advancementStatusLabel(item.status)}{item.agreementReference ? ` · ${item.agreementReference}` : ''}{item.chamberApprovalDate ? ` · Cámara del Medio ${item.chamberApprovalDate}` : ''}{item.dispensation ? ' · con dispensa (art. 3.4)' : ''}{item.status === 'draft' ? (item.venerableConfirmed ? ' · acuerdo confirmado por el Venerable' : ' · falta confirmación del Venerable') : ''}</div>
           </div>
           <div className="row-actions">
             {mode === 'venerable' && item.status === 'draft' && !item.venerableConfirmed &&

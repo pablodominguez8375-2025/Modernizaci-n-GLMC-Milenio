@@ -127,7 +127,10 @@ public static class CeremonyEndpoints
         var ids = rows.Select(x => x.Id).ToArray();
         var agreements = await db.CeremonyValidations.AsNoTracking()
             .Where(x => ids.Contains(x.CeremonyRequestId) && x.ValidationType == CeremonyCodes.ValidationType.LodgeAgreement)
-            .Select(x => new { x.CeremonyRequestId, x.Status, x.SourceReference, x.RecordedAtUtc }).ToListAsync(cancellationToken);
+            .Select(x => new { x.CeremonyRequestId, x.Status, x.SourceReference, x.RecordedAtUtc, x.AsOfDate }).ToListAsync(cancellationToken);
+        var dispensations = await db.CeremonyValidations.AsNoTracking()
+            .Where(x => ids.Contains(x.CeremonyRequestId) && x.ValidationType == CeremonyCodes.ValidationType.LodgeDispensation)
+            .Select(x => new { x.CeremonyRequestId, x.Notes }).ToListAsync(cancellationToken);
         var items = rows.Select(x =>
         {
             var mine = agreements.Where(a => a.CeremonyRequestId == x.Id).OrderByDescending(a => a.RecordedAtUtc).ToList();
@@ -135,6 +138,8 @@ public static class CeremonyEndpoints
             {
                 x.Id, x.CeremonyType, x.MemberId, x.MemberName, x.ProposedDate, x.Status, x.Notes, x.CreatedAtUtc,
                 agreementReference = mine.FirstOrDefault()?.SourceReference,
+                chamberApprovalDate = mine.OrderBy(a => a.RecordedAtUtc).FirstOrDefault()?.AsOfDate,
+                dispensation = dispensations.FirstOrDefault(d => d.CeremonyRequestId == x.Id)?.Notes,
                 venerableConfirmed = mine.Any(a => a.Status == CeremonyCodes.ValidationStatus.Approved)
             };
         }).ToList();
@@ -208,7 +213,10 @@ public static class CeremonyEndpoints
 
         var context = await BuildEligibilityContextAsync(requestId, db, lodgeDb, documentsDb, cancellationToken);
         var advancement = context?.Decision.Requirements.FirstOrDefault(x => x.Code == CeremonyCodes.ValidationType.AdvancementEligibility);
-        if (advancement is null || advancement.Status != CeremonyCodes.ValidationStatus.Approved)
+        // Con dispensa del artículo 3.4 declarada, el Taller puede enviar: Gran Secretaría y Régimen Interior resuelven la dispensa.
+        var hasDispensation = await db.CeremonyValidations.AnyAsync(x =>
+            x.CeremonyRequestId == requestId && x.ValidationType == CeremonyCodes.ValidationType.LodgeDispensation, cancellationToken);
+        if (!hasDispensation && (advancement is null || advancement.Status != CeremonyCodes.ValidationStatus.Approved))
             return Results.Conflict(new { code = "advancement_requirements_pending",
                 message = "Faltan requisitos del Taller (asistencia, instrucciones o planchas). Puede conservar el borrador y completarlos.",
                 requirement = advancement });
@@ -299,6 +307,12 @@ public static class CeremonyEndpoints
                 var agreement = request.LodgeAgreementReference?.Trim();
                 if (string.IsNullOrWhiteSpace(agreement) || agreement.Length is < 3 or > 500)
                     return Results.BadRequest(new { message = "Indique la referencia del acta o acuerdo del Taller (3 a 500 caracteres)." });
+                if (request.ChamberApprovalDate is null || request.ChamberApprovalDate > DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3)))
+                    return Results.BadRequest(new { message = "Indique la fecha de aprobación en Cámara del Medio (no puede ser futura)." });
+                var hasDispensation = !string.IsNullOrWhiteSpace(request.DispensationRequirement) || !string.IsNullOrWhiteSpace(request.DispensationReduction);
+                if (hasDispensation && (string.IsNullOrWhiteSpace(request.DispensationRequirement) || string.IsNullOrWhiteSpace(request.DispensationReduction) ||
+                                        request.DispensationRequirement!.Trim().Length > 300 || request.DispensationReduction!.Trim().Length > 300))
+                    return Results.BadRequest(new { message = "La dispensa del artículo 3.4 requiere indicar el requisito y la reducción autorizada (hasta 300 caracteres cada uno)." });
                 var degree = await CurrentDegreeAsync(db, request.MemberId.Value, cancellationToken);
                 var required = request.CeremonyType == CeremonyCodes.Type.WageIncrease ? 1 : 2;
                 if (degree != required)
@@ -331,9 +345,18 @@ public static class CeremonyEndpoints
             db.CeremonyValidations.Add(new CeremonyValidation
             {
                 CeremonyRequestId = entity.Id, ValidationType = CeremonyCodes.ValidationType.LodgeAgreement,
-                Status = CeremonyCodes.ValidationStatus.Pending, AsOfDate = presentationDate,
+                Status = CeremonyCodes.ValidationStatus.Pending, AsOfDate = request.ChamberApprovalDate ?? presentationDate,
                 SourceReference = request.LodgeAgreementReference!.Trim(),
                 Notes = "Pendiente de confirmación del Venerable Maestro."
+            });
+        if (request.Draft && request.CeremonyType != CeremonyCodes.Type.Initiation &&
+            !string.IsNullOrWhiteSpace(request.DispensationRequirement))
+            db.CeremonyValidations.Add(new CeremonyValidation
+            {
+                CeremonyRequestId = entity.Id, ValidationType = CeremonyCodes.ValidationType.LodgeDispensation,
+                Status = CeremonyCodes.ValidationStatus.Pending, AsOfDate = request.ChamberApprovalDate ?? presentationDate,
+                SourceReference = request.LodgeAgreementReference!.Trim(),
+                Notes = $"Dispensa art. 3.4 · requisito: {request.DispensationRequirement!.Trim()} · reducción: {request.DispensationReduction!.Trim()}"
             });
         if (rePresentation is not null)
         {
@@ -1491,7 +1514,10 @@ public sealed record CreateCeremonyRequest(
     bool RejectionCausesRemedied = false,
     string? RePresentationSourceReference = null,
     bool Draft = false,
-    string? LodgeAgreementReference = null);
+    string? LodgeAgreementReference = null,
+    DateOnly? ChamberApprovalDate = null,
+    string? DispensationRequirement = null,
+    string? DispensationReduction = null);
 
 public sealed record RecordCeremonyRightPaymentRequest(
     decimal Amount,

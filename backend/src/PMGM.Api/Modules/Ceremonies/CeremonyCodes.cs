@@ -41,6 +41,7 @@ public static class CeremonyCodes
         public const string CeremonyRightPayment = "ceremony_right_payment";
         public const string AdvancementEligibility = "advancement_eligibility";
         public const string LodgeAgreement = "lodge_agreement";
+        public const string LodgeDispensation = "lodge_dispensation";
     }
 
     public static class ValidationStatus
