@@ -72,7 +72,8 @@
       "WorkshopRegistryHttpTests",
       "LodgeOperationsReadOnlyOfficersHttpTests",
       "LodgeOfficeDirectHttpTests",
-      "LodgeSummaryAccessHttpTests"
+      "LodgeSummaryAccessHttpTests",
+      "AdvancementCeremonyRequestHttpTests"
     ],
     "b": [
       "LodgeReceiptYearClosureConcurrencyPostgreSqlTests",

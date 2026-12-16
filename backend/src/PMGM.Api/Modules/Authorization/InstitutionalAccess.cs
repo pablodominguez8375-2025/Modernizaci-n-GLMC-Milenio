@@ -88,6 +88,8 @@ public interface IInstitutionalAccessService
     bool CanParticipateInLodgeCouncil(ClaimsPrincipal user, Guid organizationId);
     bool CanReadLodgeCouncilSummary(ClaimsPrincipal user, Guid organizationId);
     bool CanManageLodgeCouncilSummaryAccess(ClaimsPrincipal user, Guid organizationId);
+    /// <summary>Solo el Venerable Maestro del Taller confirma el acuerdo para solicitar una ceremonia de ascenso.</summary>
+    bool CanConfirmLodgeCeremonyAgreement(ClaimsPrincipal user, Guid organizationId);
     bool CanApproveTransfers(ClaimsPrincipal user);
     bool CanRunRegimenInteriorReports(ClaimsPrincipal user);
     bool CanManageGrandSecretariat(ClaimsPrincipal user);
@@ -342,6 +344,9 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
     public bool CanReadLodgeCouncilSummary(ClaimsPrincipal user, Guid organizationId)
         => CanParticipateInLodgeCouncil(user, organizationId) ||
            (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranOrador));
+
+    public bool CanConfirmLodgeCeremonyAgreement(ClaimsPrincipal user, Guid organizationId)
+        => HasOrganizationClaim(user, organizationId) && HasRole(user, InstitutionalRoles.TallerVenerable);
 
     public bool CanManageLodgeCouncilSummaryAccess(ClaimsPrincipal user, Guid organizationId)
         => !HasPlatformMasterClaim(user) &&
