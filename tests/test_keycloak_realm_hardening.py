@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REALMS = (
     ROOT / "infrastructure/keycloak/pmgm-pilot-realm.json",
     ROOT / "infrastructure/keycloak/pmgm-realm.json",
+    ROOT / "infrastructure/keycloak/pmgm-qa-public-realm.json",
 )
 
 
