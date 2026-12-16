@@ -37,14 +37,24 @@ public sealed class CeremonyReviewDecisionHttpTests
             await db.Database.MigrateAsync(ct);
             db.Organizations.Add(organization);
             db.CeremonyRequests.AddRange(requests);
-            db.CeremonyValidations.Add(new CeremonyValidation
-            {
-                CeremonyRequestId = requests[3].Id,
-                ValidationType = CeremonyCodes.ValidationType.LodgeAgreement,
-                Status = CeremonyCodes.ValidationStatus.Approved,
-                AsOfDate = new DateOnly(2026, 12, 16),
-                SourceReference = "ACTA-CI-REENVIO"
-            });
+            db.CeremonyValidations.AddRange(
+                new CeremonyValidation
+                {
+                    CeremonyRequestId = requests[3].Id,
+                    ValidationType = CeremonyCodes.ValidationType.LodgeAgreement,
+                    Status = CeremonyCodes.ValidationStatus.Approved,
+                    AsOfDate = new DateOnly(2026, 12, 16),
+                    SourceReference = "ACTA-CI-REENVIO"
+                },
+                new CeremonyValidation
+                {
+                    CeremonyRequestId = requests[3].Id,
+                    ValidationType = CeremonyCodes.ValidationType.LodgeDispensation,
+                    Status = CeremonyCodes.ValidationStatus.Pending,
+                    AsOfDate = new DateOnly(2026, 12, 16),
+                    SourceReference = "DISPENSA-CI-INFORMATIVA",
+                    Notes = "Asistencia; reducción pendiente de resolución institucional"
+                });
             await db.SaveChangesAsync(ct);
         }
 
