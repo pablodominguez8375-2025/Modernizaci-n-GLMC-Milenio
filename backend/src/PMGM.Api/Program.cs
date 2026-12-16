@@ -290,6 +290,7 @@ api.MapGrandSecretariatQueryEndpoints();
 api.MapGrandSecretariatCeremonyQueueEndpoints();
 api.MapLodgeManagementEndpoints();
 api.MapSecretariatOperationsEndpoints();
+api.MapOrderOfficeEndpoints();
 api.MapLodgeCouncilEndpoints();
 api.MapLodgeInstructionEndpoints();
 api.MapLodgeInventoryEndpoints();

@@ -94,6 +94,8 @@
       "HospitalariaMonthlyWorkflowPostgreSqlTests",
       "MemberSelfServicePostgreSqlTests",
       "OfficeRoleConferralPostgreSqlTests",
+      "OrderOfficeHttpTests",
+      "OrderOfficePolicyTests",
       "MemberOwnCeremonyReceiptPostgreSqlTests",
       "PrivacyRequestReadAuditPostgreSqlTests",
       "PrivacyContactEmailHttpTests",

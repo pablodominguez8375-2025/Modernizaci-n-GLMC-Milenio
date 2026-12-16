@@ -325,6 +325,7 @@
     "supportProfile": "regimen-interior",
     "capabilities": {
       "canApproveTransfers": true,
+      "canEditOrderOffices": true,
       "canAuthorizeCeremonies": false,
       "canEvaluateCeremonies": true,
       "canManageAnyWorkshopProfile": true,
@@ -383,6 +384,7 @@
     "supportProfile": "gran-secretario",
     "capabilities": {
       "canApproveTransfers": false,
+      "canEditOrderOffices": true,
       "canAuthorizeCeremonies": true,
       "canEvaluateCeremonies": true,
       "canManageAnyWorkshopProfile": true,

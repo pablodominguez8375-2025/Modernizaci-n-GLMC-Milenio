@@ -428,6 +428,10 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
             entity.Property(x => x.OfficeType).HasMaxLength(120).IsRequired();
             entity.Property(x => x.Period).HasMaxLength(80).IsRequired();
             entity.Property(x => x.EvidenceReference).HasMaxLength(500);
+            entity.Property(x => x.Reason).HasMaxLength(500);
+            entity.Property(x => x.SupportType).HasMaxLength(20);
+            entity.Property(x => x.SupportReference).HasMaxLength(160);
+            entity.Property(x => x.SupportAuthority).HasMaxLength(200);
             entity.Property(x => x.CreatedAtUtc).IsRequired();
             entity.HasOne(x => x.Member).WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.Organization).WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict);

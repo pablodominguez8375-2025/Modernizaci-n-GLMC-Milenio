@@ -8,7 +8,8 @@ namespace PMGM.Api.Modules.Authorization;
 /// <summary>
 /// El cargo vigente cargado en la tabla de cargos (office_assignments) confiere el rol de Taller que le corresponde,
 /// para que el menú y las vistas sean los de la demo aprobada sin asignar un perfil a mano. Los cargos de Tesorería y
-/// Hospitalaria (áreas sensibles) NO se confieren solos: siguen exigiendo motivo y término por perfil dinámico.
+/// Hospitalaria se confieren como el resto de los cargos: los de Taller los registra la Secretaría de forma directa y
+/// auditada; los de la Orden exigen respaldo obligatorio.
 /// El Máster nunca hereda cargos. Solo agrega roles de cuentas vinculadas a un Hermano (member_identity_links).
 /// </summary>
 public static class OfficeRoleConferral
@@ -22,6 +23,10 @@ public static class OfficeRoleConferral
         ["orador"] = InstitutionalRoles.TallerOrador,
         ["secretario"] = InstitutionalRoles.TallerSecretaria,
         ["maestro_de_ceremonias"] = InstitutionalRoles.TallerMaestroCeremonias,
+        // Tesorería y Hospitalaria del Taller confieren su rol al registrarse como cargo (Sponsor 15-12-2026): los registra la
+        // Secretaría del Taller, directo y auditado. Los adjuntos no confieren. Un Hermano suma los roles de todos sus cargos.
+        ["tesorero"] = InstitutionalRoles.TallerTesoreria,
+        ["hospitalario"] = InstitutionalRoles.TallerHospitalaria,
         ["worshipful_master"] = InstitutionalRoles.TallerVenerable,
         ["venerable_master"] = InstitutionalRoles.TallerVenerable,
         ["immediate_past_master"] = InstitutionalRoles.TallerInmediatoExVenerable,
@@ -29,13 +34,15 @@ public static class OfficeRoleConferral
         ["second_warden"] = InstitutionalRoles.TallerSegundoVigilante,
         ["orator"] = InstitutionalRoles.TallerOrador,
         ["secretary"] = InstitutionalRoles.TallerSecretaria,
-        ["master_of_ceremonies"] = InstitutionalRoles.TallerMaestroCeremonias
+        ["master_of_ceremonies"] = InstitutionalRoles.TallerMaestroCeremonias,
+        ["treasurer"] = InstitutionalRoles.TallerTesoreria,
+        ["hospitalaria"] = InstitutionalRoles.TallerHospitalaria
     };
 
     /// <summary>
     /// Cargos de la Orden. Solo confieren si el cargo está registrado en la organización tipo Gran Logia: un cargo con
     /// este código registrado en un Taller no concede nada (evita que un Taller se otorgue permisos de toda la Orden).
-    /// Gran Tesorero y Gran Hospitalario no confieren solos (áreas sensibles).
+    /// Gran Tesorero y Gran Hospitalario confieren sus roles; el flujo de registro exige respaldo normativo.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string> OrderRoleByOffice = new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -45,7 +52,11 @@ public static class OfficeRoleConferral
         ["gran_segundo_vigilante"] = InstitutionalRoles.GranSegundoVigilante,
         ["gran_orador"] = InstitutionalRoles.GranOrador,
         ["gran_secretario"] = InstitutionalRoles.GranSecretaria,
+        ["gran_tesorero"] = InstitutionalRoles.GranTesoreria,
+        ["gran_hospitalario"] = InstitutionalRoles.GranHospitalaria,
         ["gran_archivero"] = InstitutionalRoles.GrandArchivist,
+        ["bibliotecario"] = InstitutionalRoles.Librarian,
+        ["comunicaciones"] = InstitutionalRoles.Communications,
         ["regimen_interior"] = InstitutionalRoles.RegimenInterior,
         ["jefatura_departamento_docencia"] = InstitutionalRoles.JefaturaDepartamentoDocencia,
     };

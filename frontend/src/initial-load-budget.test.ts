@@ -52,5 +52,7 @@ it('keeps internal views outside the initial static import graph and within the 
   // (demoProfiles.ts y supportViewProfiles.ts están en el grafo inicial).
   // 14-12-2026: +1,2 KB por el cliente del Inventario del Taller (demo y real) y el perfil Maestro de Ceremonias.
   // 14-12-2026: +0,3 KB por el registro/edición directa de cargos del Taller (cliente de membresía y demo).
-  expect(compressedBytes).toBeLessThan(182_300)
+  // 15-12-2026: +10 bytes de metadatos para la capacidad Cargos de la Orden; la vista se mantiene lazy.
+  // 16-12-2026: +0,2 KB por buscar/editar/cerrar cargos de la Orden y su ficha de ayuda; la demo y la pantalla se cargan bajo demanda.
+  expect(compressedBytes).toBeLessThan(182_700)
 }, 30_000)

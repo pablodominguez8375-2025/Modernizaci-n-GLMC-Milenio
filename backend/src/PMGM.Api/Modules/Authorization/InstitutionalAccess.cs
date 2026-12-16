@@ -69,6 +69,7 @@ public interface IInstitutionalAccessService
     bool CanReadLodgeOperations(ClaimsPrincipal user, Guid organizationId);
     bool CanManageLodgeSecretariat(ClaimsPrincipal user, Guid organizationId);
     bool CanEditLodgeOffices(ClaimsPrincipal user, Guid organizationId);
+    bool CanEditOrderOffices(ClaimsPrincipal user);
     bool CanReadLodgeSecretariat(ClaimsPrincipal user, Guid organizationId);
     bool CanReadLodgeSecretariatOperations(ClaimsPrincipal user, Guid organizationId);
     bool CanReviewHistoricalMemberIntake(ClaimsPrincipal user);
@@ -226,6 +227,12 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
     public bool CanEditLodgeOffices(ClaimsPrincipal user, Guid organizationId)
         => CanManageLodgeSecretariat(user, organizationId) ||
            (HasOrganizationClaim(user, organizationId) && HasRole(user, InstitutionalRoles.TallerVenerable));
+
+    /// <summary>Registro de cargos de la Orden: solo Máster, Régimen Interior y Gran Secretaría.</summary>
+    public bool CanEditOrderOffices(ClaimsPrincipal user)
+        => HasOrderScope(user) && (IsPlatformSuperAdmin(user) || HasExplicitRole(user,
+            InstitutionalRoles.RegimenInterior,
+            InstitutionalRoles.GranSecretaria));
 
     public bool CanReadLodgeSecretariat(ClaimsPrincipal user, Guid organizationId)
         => (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.RegimenInterior, InstitutionalRoles.GranOrador)) ||

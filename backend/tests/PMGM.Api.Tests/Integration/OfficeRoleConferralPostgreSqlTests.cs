@@ -80,7 +80,7 @@ public sealed class OfficeRoleConferralPostgreSqlTests
         Assert.False(access.CanManageOrganization(venerable, organizationId)); // las escrituras siguen en Secretaría/administración
 
         var (tesorero, _) = await RunAsync(otherSubject);
-        Assert.False(tesorero.HasClaim(InstitutionalClaims.Role, InstitutionalRoles.TallerTesoreria)); // sensible: no se confiere solo
+        Assert.True(tesorero.HasClaim(InstitutionalClaims.Role, InstitutionalRoles.TallerTesoreria)); // Tesorería de Taller confiere su rol al registrarse como cargo (Sponsor 15-12-2026)
         var (granOrador, orderAccess) = await RunAsync(orderSubject);
         // La base de pruebas se comparte con InstitutionalBootstrapPostgreSqlTests, que exige a lo más una
         // Gran Logia: se retira la que creó esta prueba apenas se obtuvieron los permisos (salen del token).

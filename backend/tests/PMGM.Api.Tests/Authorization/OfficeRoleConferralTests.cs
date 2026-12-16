@@ -32,13 +32,23 @@ public sealed class OfficeRoleConferralTests
             OfficeRoleConferral.RoleFor(english, "workshop"));
 
     [Theory]
-    [InlineData("treasurer")]
-    [InlineData("hospitalaria")]
+    [InlineData("treasurer", "tesorero", InstitutionalRoles.TallerTesoreria)]
+    [InlineData("hospitalaria", "hospitalario", InstitutionalRoles.TallerHospitalaria)]
+    public void Tesoreria_y_Hospitalaria_de_Taller_confieren_su_rol_al_registrarse_como_cargo(string english, string spanish, string role)
+    {
+        Assert.Equal(role, OfficeRoleConferral.RoleFor(spanish, "workshop"));
+        Assert.Equal(role, OfficeRoleConferral.RoleFor(english, "workshop"));
+        Assert.Null(OfficeRoleConferral.RoleFor(spanish, "grand_lodge"));
+    }
+
+    [Theory]
     [InlineData("secretary_deputy")]
+    [InlineData("treasurer_deputy")]
+    [InlineData("hospitalaria_deputy")]
     [InlineData("first_deacon")]
     [InlineData("master_of_ceremonies_deputy")]
-    public void Tesoreria_Hospitalaria_adjuntos_y_rituales_no_confieren_roles_solos(string office)
-        => Assert.False(OfficeRoleConferral.RoleByOffice.ContainsKey(office));
+    public void Adjuntos_y_rituales_de_Taller_no_confieren_roles_solos(string office)
+        => Assert.Null(OfficeRoleConferral.RoleFor(office, "workshop"));
 
     [Fact]
     public void Solo_el_cargo_vigente_confiere()
@@ -57,6 +67,10 @@ public sealed class OfficeRoleConferralTests
     [InlineData("grand_first_warden", InstitutionalRoles.GranPrimerVigilante)]
     [InlineData("grand_second_warden", InstitutionalRoles.GranSegundoVigilante)]
     [InlineData("grand_orator", InstitutionalRoles.GranOrador)]
+    [InlineData("bibliotecario", InstitutionalRoles.Librarian)]
+    [InlineData("comunicaciones", InstitutionalRoles.Communications)]
+    [InlineData("grand_treasurer", InstitutionalRoles.GranTesoreria)]
+    [InlineData("grand_hospitalaria", InstitutionalRoles.GranHospitalaria)]
     [InlineData("immediate_past_grand_master", InstitutionalRoles.InmediatoExGranMaestro)]
     [InlineData("grand_archivist", InstitutionalRoles.GrandArchivist)]
     [InlineData("instruction_department_head", InstitutionalRoles.JefaturaDepartamentoDocencia)]
@@ -82,8 +96,6 @@ public sealed class OfficeRoleConferralTests
             OfficeRoleConferral.RoleFor(english, "grand_lodge"));
 
     [Theory]
-    [InlineData("grand_treasurer")]
-    [InlineData("grand_hospitalaria")]
     [InlineData("grand_secretary_deputy")]
     [InlineData("grand_treasurer_deputy")]
     [InlineData("grand_master_of_ceremonies")]
@@ -101,7 +113,7 @@ public sealed class OfficeRoleConferralTests
     [Fact]
     public void Todo_cargo_de_la_Orden_sembrado_esta_en_el_catalogo_de_la_Gran_Logia()
     {
-        Assert.Equal(27, PMGM.Api.Modules.Bootstrap.BootstrapCodes.OrderOffices.Count);
+        Assert.Equal(29, PMGM.Api.Modules.Bootstrap.BootstrapCodes.OrderOffices.Count);
         Assert.All(PMGM.Api.Modules.Bootstrap.BootstrapCodes.OrderOffices, x => Assert.Equal("grand_lodge", x.OrganizationType));
         Assert.All(OfficeRoleConferral.OrderRoleByOffice.Keys, code =>
             Assert.Contains(PMGM.Api.Modules.Bootstrap.BootstrapCodes.OrderOffices, x => x.Code == code));

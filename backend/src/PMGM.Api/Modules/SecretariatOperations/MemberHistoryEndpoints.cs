@@ -69,6 +69,12 @@ public static class MemberHistoryEndpoints
             .OrderByDescending(x => x.StartDate).ThenByDescending(x => x.CreatedAtUtc)
             .Select(x => new OfficeDto(x.Id, x.OfficeType, x.Period, x.StartDate, x.EndDate, x.EvidenceReference))
             .ToListAsync(ct);
+        // Cargos de la Orden del Hermano (Gran Logia): solo lectura aquí; se registran en «Cargos de la Orden».
+        var orderOffices = await db.OfficeAssignments.AsNoTracking()
+            .Where(x => x.MemberId == memberId && x.Organization.Type == BootstrapCodes.GrandLodgeType)
+            .OrderByDescending(x => x.StartDate).ThenByDescending(x => x.CreatedAtUtc)
+            .Select(x => new OfficeDto(x.Id, x.OfficeType, x.Period, x.StartDate, x.EndDate, null))
+            .ToListAsync(ct);
         var degrees = await db.DegreeEvents.AsNoTracking()
             .Where(x => x.MemberId == memberId && DegreeEventTypes.Contains(x.EventType))
             .OrderBy(x => x.EffectiveDate)
@@ -83,6 +89,7 @@ public static class MemberHistoryEndpoints
         return Results.Ok(new
         {
             offices,
+            orderOffices,
             degreeEvents = degrees,
             officeOptions,
             proposals = proposals.Select(ToProposalDto),
