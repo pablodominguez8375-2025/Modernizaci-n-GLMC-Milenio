@@ -2,7 +2,7 @@
 
 ## Estado
 
-PR #1226 permanece abierto y en borrador. HEAD de esta actualización: `0af6c5c644aa6e96469cc93eea6b06aec7c9b57d`.
+PR #1226 permanece abierto y en borrador. HEAD de esta actualización: `80844d59f7811cdb04e0f7f323d2b87302172676`.
 
 La rama se actualizó mediante merge con `dev` después de la fusión de la fase 1 (#1225, `e6f57a0e`). No se hizo rebase. El conflicto de `frontend/src/initial-load-budget.test.ts` conservó ambos aumentos y dejó la nota fechada.
 
@@ -12,6 +12,7 @@ La rama se actualizó mediante merge con `dev` después de la fusión de la fase
 - Se eliminó el endpoint duplicado `POST /dispensa`; la dispensa reglamentaria continúa en `/avance/dispensa`. La validación informativa `lodge_dispensation` de fase 1 no se resuelve aquí.
 - Checklist visible de anexos del protocolo y estado de vistos buenos mediante la matriz existente.
 - Registro de anexos con referencias a documentos del Taller, sin migración; queda bloqueado después de `authorized` o `completed`.
+- Gran Secretaría puede verificar u observar los anexos mediante `POST .../anexos/verificar`; la emisión de la Plancha exige verificación aprobada, además de anexos completos.
 - Se conserva la emisión de `PlanchaKind.CeremonyAuthorization` como Plancha separada de Decreto, con código, firmantes, auditoría y vínculo al expediente; la compuerta nueva solo agrega anexos y no duplica AuthorizeAsync.
 - Gran Secretaría dispone de Observar, Solicitar antecedentes y Rechazar, con historial privado del expediente.
 - Secretaría del Taller puede corregir y reenviar `observed → under_review`; se registra `ceremony.request.resubmitted` y se conserva el historial.
