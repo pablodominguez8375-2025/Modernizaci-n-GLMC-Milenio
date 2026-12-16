@@ -61,8 +61,9 @@ public static class LodgeSummaryAccessEndpoints
         var names = lookupIds.Length == 0
             ? new List<LodgeSummaryMemberName>()
             : await db.Members.AsNoTracking().Where(x => lookupIds.Contains(x.Id))
+                .OrderBy(x => x.Person.FirstNames).ThenBy(x => x.Person.LastNames)
                 .Select(x => new LodgeSummaryMemberName(x.Id, x.Person.FirstNames + " " + x.Person.LastNames))
-                .OrderBy(x => x.DisplayName).ToListAsync(cancellationToken);
+                .ToListAsync(cancellationToken);
         var nameById = names.ToDictionary(x => x.Id, x => x.DisplayName);
         var eligibleIds = masterIds.ToHashSet();
         var eligible = names.Where(x => eligibleIds.Contains(x.Id)).Select(x => new LodgeSummaryMasterDto(x.Id, x.DisplayName)).ToArray();

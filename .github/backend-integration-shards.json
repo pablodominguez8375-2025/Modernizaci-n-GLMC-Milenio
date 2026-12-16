@@ -71,7 +71,8 @@
       "InitialLoadSecretsContractPostgreSqlTests",
       "WorkshopRegistryHttpTests",
       "LodgeOperationsReadOnlyOfficersHttpTests",
-      "LodgeOfficeDirectHttpTests"
+      "LodgeOfficeDirectHttpTests",
+      "LodgeSummaryAccessHttpTests"
     ],
     "b": [
       "LodgeReceiptYearClosureConcurrencyPostgreSqlTests",
