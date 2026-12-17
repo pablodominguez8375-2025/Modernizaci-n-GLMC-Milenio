@@ -90,7 +90,7 @@ public static partial class LodgeTreasuryEndpoints
             OrganizationId = organizationId, WithdrawalRequestId = withdrawal.Id, Charge = x, ChargeId = x.Id,
             RecognitionDate = request.RecognitionDate, Currency = currency, ChargedAmount = x.MemberAmount,
             PaidAmount = TotalPaid(x), Amount = x.MemberAmount - TotalPaid(x), EvidenceReference = evidence,
-            RecordedBySubject = context.User.FindFirstValue("sub") ?? "unknown"
+            RecordedBySubject = DynamicTreasuryAccess.Subject(context.User) ?? "unknown"
         }).ToList();
         if (rows.Count == 0) return Results.Conflict(new { message = "No existen cuotas impagas sin pérdida previa hasta el retiro." });
         db.LodgeUnrecoveredDues.AddRange(rows);

@@ -169,7 +169,7 @@ public static class NotificationEndpoints
         ICalendarGradeVisibilityService gradeVisibility,
         CancellationToken cancellationToken)
     {
-        var subject = httpContext.User.FindFirstValue("sub");
+        var subject = DynamicTreasuryAccess.Subject(httpContext.User);
         if (string.IsNullOrWhiteSpace(subject))
         {
             return Results.Forbid();
@@ -237,7 +237,7 @@ public static class NotificationEndpoints
         IAuditService audit,
         CancellationToken cancellationToken)
     {
-        var subject = httpContext.User.FindFirstValue("sub");
+        var subject = DynamicTreasuryAccess.Subject(httpContext.User);
         if (string.IsNullOrWhiteSpace(subject))
         {
             return Results.Forbid();
