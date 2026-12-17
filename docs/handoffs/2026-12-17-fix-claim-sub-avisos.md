@@ -11,3 +11,11 @@ Prueba nueva con un principal que solo tiene `NameIdentifier`.
 
 ## Estado
 Sin migraciones ni cambios de infraestructura. Pendiente: CI exact-head, «fusiona #N» del Sponsor y actualización manual de QA por el Actualizador.
+
+## Hecho
+- `DynamicTreasuryAccess.Subject` (sub ?? NameIdentifier) en NotificationEndpoints (2), LodgeTreasuryEndpoints (9), LodgeReceiptAdjustments, LodgeUnrecoveredDues, LodgeCouncilEndpoints.
+- Prueba `NotificationInboxSubjectClaimHttpTests` (principal con solo NameIdentifier): sin la corrección da 403, con ella 200 en la bandeja y 404 al marcar leído un aviso inexistente. Registrada en `.github/backend-integration-shards.json`.
+- Local: Notification* 41/41, LodgeTreasury* 3/3.
+
+## Pendiente
+CI exact-head, «fusiona #1234» del Sponsor; luego solicitud de actualización manual de QA al Actualizador (backend, sin migraciones).

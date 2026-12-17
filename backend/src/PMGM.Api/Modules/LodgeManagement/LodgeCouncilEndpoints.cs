@@ -462,7 +462,7 @@ public static class LodgeCouncilEndpoints
            access.HasRole(user, InstitutionalRoles.TallerVenerable, InstitutionalRoles.TallerSecretaria);
 
     private static string GetSubject(ClaimsPrincipal user)
-        => user.FindFirstValue("sub") ?? user.Identity?.Name ?? "unknown";
+        => DynamicTreasuryAccess.Subject(user) ?? user.Identity?.Name ?? "unknown";
 
     private static string? NormalizeOptional(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

@@ -61,7 +61,7 @@ public static partial class LodgeTreasuryEndpoints
         var adjustment = new LodgeReceiptAdjustment { ReceiptId = receipt.Id, Receipt = receipt, Kind = request.Kind,
             EffectiveDate = request.EffectiveDate, CashAmount = request.Kind == "void" ? -receipt.Amount : 0,
             Reason = reason, IdempotencyKey = key, RequestPayload = payload,
-            RecordedBySubject = context.User.FindFirstValue("sub") ?? "unknown" };
+            RecordedBySubject = DynamicTreasuryAccess.Subject(context.User) ?? "unknown" };
         var entries = new List<LodgeMemberPaymentAllocation>();
         decimal Remaining(LodgeMemberPaymentAllocation source) => source.Amount + receipt.Allocations.Where(x => x.ReversesAllocationId == source.Id).Sum(x => x.Amount);
         void Reverse(LodgeMemberPaymentAllocation source, decimal amount) => entries.Add(new LodgeMemberPaymentAllocation {
