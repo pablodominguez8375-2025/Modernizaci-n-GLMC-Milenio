@@ -113,7 +113,7 @@ export default function AdvancementRequestPanel({ api, membershipApi, mode }: { 
       await api.createAdvancementRequest({
         organizationId, ceremonyType: type, memberId: selected.memberId, memberName: selected.displayName,
         proposedDate: proposedDate || null, notes: notes.trim() || null, lodgeAgreementReference: agreement.trim(), chamberApprovalDate: chamberDate,
-        currentDegree: DEGREE_NUMBER[type],
+        currentDegree: DEGREE_NUMBER[type], memberStartDate: selected.startDate,
       })
       setMemberId(''); setAgreement(''); setChamberDate(''); setProposedDate(''); setNotes('')
     }, 'Solicitud guardada como borrador. Falta la confirmación del Venerable Maestro para poder enviarla.')

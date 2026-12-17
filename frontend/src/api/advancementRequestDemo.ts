@@ -1,5 +1,8 @@
 import type { AdvancementAnnexSubmission, AdvancementRequestAnnex, AdvancementRequestItem, CreateAdvancementRequestPayload } from './pmgmApi'
 
+/** Simulación de la demo: el servidor real evalúa asistencias, instrucciones y planchas; aquí se usa la antigüedad de membresía. */
+const DEMO_MIN_MEMBERSHIP_MONTHS = 12
+
 const DEMO_ANNEXES: Omit<AdvancementRequestAnnex, 'present' | 'reference'>[] = [
   { code: 'taller_ultimo_pago_cuota', label: 'Cuadro del Taller del último pago y comprobante de la cuota mensual', required: true, condition: null },
   { code: 'derecho_ceremonia_beneficiario', label: 'Comprobante del derecho de la ceremonia con nombre del beneficiario', required: true, condition: null },
@@ -10,6 +13,14 @@ const DEMO_ANNEXES: Omit<AdvancementRequestAnnex, 'present' | 'reference'>[] = [
 ]
 
 /** Demo de las solicitudes de Aumento de Salario y Exaltación; sigue las mismas reglas que el servidor real. */
+function demoRequirementsPending(startDate?: string | null) {
+  if (!startDate) return false
+  const start = new Date(`${startDate}T00:00:00`)
+  if (Number.isNaN(start.getTime())) return false
+  const months = (Date.now() - start.getTime()) / (1000 * 60 * 60 * 24 * 30.44)
+  return months < DEMO_MIN_MEMBERSHIP_MONTHS
+}
+
 export class AdvancementRequestDemo {
   private items: AdvancementRequestItem[] = []
   list() { const items = this.items.map(item => ({ ...item })); return { total: items.length, items } }
@@ -21,7 +32,7 @@ export class AdvancementRequestDemo {
     if ((payload.currentDegree ?? expected) !== expected) throw new Error(expected === 1 ? 'El Aumento de Salario corresponde a un Aprendiz (grado 1).' : 'La Exaltación corresponde a un Compañero (grado 2): primero debe tener el Aumento de Salario.')
     if (this.items.some(item => item.memberId === payload.memberId && item.ceremonyType === payload.ceremonyType && item.status !== 'rejected' && item.status !== 'completed')) throw new Error('Ya existe una solicitud activa de este tipo para el Hermano.')
     const id = `adv-demo-${this.items.length + 1}`
-    this.items.unshift({ id, ceremonyType: payload.ceremonyType, memberId: payload.memberId, memberName: payload.memberName ?? 'Hermano', proposedDate: payload.proposedDate, status: 'draft', notes: payload.notes, annexesStatus: 'not_registered', annexes: DEMO_ANNEXES.map(a => ({ ...a, present: false, reference: null })), reviewNote: null, reviewAction: null, createdAtUtc: new Date().toISOString(), agreementReference: reference, venerableConfirmed: false, chamberApprovalDate: payload.chamberApprovalDate, dispensationStatus: 'not_requested' })
+    this.items.unshift({ id, ceremonyType: payload.ceremonyType, memberId: payload.memberId, memberName: payload.memberName ?? 'Hermano', proposedDate: payload.proposedDate, status: 'draft', notes: payload.notes, annexesStatus: 'not_registered', annexes: DEMO_ANNEXES.map(a => ({ ...a, present: false, reference: null })), reviewNote: null, reviewAction: null, requirementsPending: demoRequirementsPending(payload.memberStartDate), createdAtUtc: new Date().toISOString(), agreementReference: reference, venerableConfirmed: false, chamberApprovalDate: payload.chamberApprovalDate, dispensationStatus: 'not_requested' })
     return { id }
   }
   private draft(id: string) {
@@ -55,6 +66,8 @@ export class AdvancementRequestDemo {
     const found = this.items.find(x => x.id === id)
     const item = found?.status === 'observed' ? found : this.draft(id)
     if (!item.venerableConfirmed) throw new Error('Falta la confirmación del Venerable Maestro del acuerdo del Taller.')
+    if (item.requirementsPending && (item.dispensationStatus ?? 'not_requested') === 'not_requested' || (item.requirementsPending && item.dispensationStatus === 'rejected'))
+      throw new Error('Faltan requisitos del Taller (asistencias, instrucciones o planchas). La solicitud queda en borrador, salvo que exista una dispensa del artículo 3.4 tramitada. (Simulación de la demo)')
     item.status = 'under_review'; item.reviewNote = null; item.reviewAction = null
     return { status: 'under_review' }
   }

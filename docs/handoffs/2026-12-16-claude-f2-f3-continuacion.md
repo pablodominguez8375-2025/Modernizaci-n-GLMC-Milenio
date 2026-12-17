@@ -11,6 +11,11 @@ Rama `claude/f2-f3-ceremonias`, desde `claude/f1-dispensa-flujo-real` (PR #1229)
 - Ficha de ayuda de F1 restaurada (se había perdido en el merge) con los pasos de anexos y reenvío.
 - Pruebas HTTP: anexos (403/400/200), observación visible al Taller y reenvío; demo equivalente (`AdvancementRequestPanel.test.ts`).
 
+## Paridad demo (revisión de coordinación en #1230)
+- Checklist de anexos de la demo incluye `cuota_hospitalidad` (condicional, solo Santiago).
+- La verificación de anexos conserva su motivo en un registro propio (el auditor descarta `Notes`).
+- **Simulación declarada:** la demo simula la compuerta de envío (requisitos del Taller pendientes si el hermano lleva menos de 12 meses de membresía; la dispensa real no rechazada permite enviar). El servidor real evalúa asistencias, instrucciones y planchas con reglas versionadas; la cifra de 12 meses es solo de la demo.
+
 ## Pendiente
 - Interfaz para crear el caso de dispensa (Cámara de Maestros) — solo existe la API.
 - Anexos aún autodeclarados (referencia de texto, sin vínculo a documento).
