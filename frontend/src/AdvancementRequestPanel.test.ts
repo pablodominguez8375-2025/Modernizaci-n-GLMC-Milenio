@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { PmgmApiClient } from './api/pmgmApi'
-import { advancementStatusLabel } from './AdvancementRequestPanel'
+import { advancementStatusLabel, dispensationLabel } from './AdvancementRequestPanel'
 
 const base = { organizationId: 'org', ceremonyType: 'wage_increase' as const, memberId: 'm1', memberName: 'Hermano Demo', proposedDate: null, notes: null, lodgeAgreementReference: 'Acta tenida regular', chamberApprovalDate: '2026-12-01', currentDegree: 1 }
 
@@ -9,7 +9,6 @@ it('la demo exige acta, secuencia de grados y evita duplicados activos', async (
   await expect(api.createAdvancementRequest({ ...base, lodgeAgreementReference: ' x ' })).rejects.toThrow(/acta/i)
   await expect(api.createAdvancementRequest({ ...base, ceremonyType: 'exaltation', currentDegree: 1 })).rejects.toThrow(/Compañero/)
   await expect(api.createAdvancementRequest({ ...base, chamberApprovalDate: '' })).rejects.toThrow(/Cámara del Medio/)
-  await expect(api.createAdvancementRequest({ ...base, dispensationRequirement: 'Asistencia' })).rejects.toThrow(/dispensa/)
   await api.createAdvancementRequest({ ...base, memberId: 'm-dup' })
   await expect(api.createAdvancementRequest({ ...base, memberId: 'm-dup' })).rejects.toThrow(/activa/)
 })
@@ -23,5 +22,7 @@ it('la demo no envía sin confirmación del Venerable y la confirma una sola vez
   await api.submitAdvancementRequest(id)
   const list = await api.getAdvancementRequests('org')
   expect(list.items.find(x => x.id === id)?.status).toBe('under_review')
+  expect(dispensationLabel('council_approved')).toMatch(/Régimen Interior/)
+  expect(dispensationLabel('not_requested')).toBe('')
   expect(advancementStatusLabel('under_review')).toBe('Enviada a Gran Secretaría')
 })

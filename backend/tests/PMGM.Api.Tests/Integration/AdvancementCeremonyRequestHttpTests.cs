@@ -4,8 +4,9 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PMGM.Api.Data;
-using PMGM.Api.Modules.Authorization;
 using PMGM.Api.Modules.Ceremonies;
+using PMGM.Api.Modules.Ceremonies.Entities;
+using PMGM.Api.Modules.Authorization;
 using PMGM.Api.Modules.Core.Entities;
 using PMGM.Api.Modules.Membership;
 using PMGM.Api.Modules.Membership.Entities;
@@ -69,9 +70,8 @@ public sealed class AdvancementCeremonyRequestHttpTests
         Assert.Equal(HttpStatusCode.BadRequest, (await secretary.PostAsJsonAsync(url, Body(apprenticeId, "exaltation"), ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await secretary.PostAsJsonAsync(url, Body(fellowId, "wage_increase"), ct)).StatusCode);
 
-        // Sin fecha de Cámara del Medio, o con dispensa incompleta, se rechaza.
+        // Sin fecha de Cámara del Medio se rechaza.
         Assert.Equal(HttpStatusCode.BadRequest, (await secretary.PostAsJsonAsync(url, new { organizationId, ceremonyType = "wage_increase", memberId = apprenticeId, draft = true, lodgeAgreementReference = "Acta CI" }, ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await secretary.PostAsJsonAsync(url, new { organizationId, ceremonyType = "wage_increase", memberId = apprenticeId, draft = true, lodgeAgreementReference = "Acta CI", chamberApprovalDate = new DateOnly(2026, 12, 1), dispensationRequirement = "Asistencia" }, ct)).StatusCode);
         var created = await secretary.PostAsJsonAsync(url, Body(apprenticeId, "wage_increase"), ct);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var json = await created.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
@@ -104,6 +104,22 @@ public sealed class AdvancementCeremonyRequestHttpTests
         var queue = await grand.GetFromJsonAsync<JsonElement>("/api/institutional/ceremonias/bandeja", ct);
         Assert.DoesNotContain(queue.GetProperty("items").EnumerateArray(), x => x.GetProperty("id").GetGuid() == id);
         await using var verify = factory.Services.CreateAsyncScope();
-        Assert.Equal("draft", (await verify.ServiceProvider.GetRequiredService<PmgmDbContext>().CeremonyRequests.AsNoTracking().SingleAsync(x => x.Id == id, ct)).Status);
+        var verifyDb = verify.ServiceProvider.GetRequiredService<PmgmDbContext>();
+        Assert.Equal("draft", (await verifyDb.CeremonyRequests.AsNoTracking().SingleAsync(x => x.Id == id, ct)).Status);
+        Assert.Equal("not_requested", item.GetProperty("dispensationStatus").GetString());
+
+        // Una declaración libre no habilita el envío; un expediente de dispensa real (Cámara de Maestros) sí.
+        verifyDb.AdvancementDispensationCases.Add(new AdvancementDispensationCase
+        {
+            CeremonyRequestId = id, OrganizationId = organizationId, MemberId = apprenticeId,
+            Foundation = "Dispensa de prueba con fundamento suficiente", EligibleMasterIdsJson = "[]", ReductionsJson = "[]",
+            Status = AdvancementDispensationCaseStatuses.CouncilApproved, SubmittedBySubject = "test"
+        });
+        await verifyDb.SaveChangesAsync(ct);
+        var withCase = (await secretary.GetFromJsonAsync<JsonElement>(listUrl, ct)).GetProperty("items").EnumerateArray()
+            .Single(x => x.GetProperty("id").GetGuid() == id);
+        Assert.Equal("council_approved", withCase.GetProperty("dispensationStatus").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await secretary.PostAsync($"{url}/{id}/enviar", null, ct)).StatusCode);
+        Assert.Equal("under_review", (await verifyDb.CeremonyRequests.AsNoTracking().SingleAsync(x => x.Id == id, ct)).Status);
     }
 }
