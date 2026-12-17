@@ -4,6 +4,7 @@ const DEMO_ANNEXES: Omit<AdvancementRequestAnnex, 'present' | 'reference'>[] = [
   { code: 'taller_ultimo_pago_cuota', label: 'Cuadro del Taller del último pago y comprobante de la cuota mensual', required: true, condition: null },
   { code: 'derecho_ceremonia_beneficiario', label: 'Comprobante del derecho de la ceremonia con nombre del beneficiario', required: true, condition: null },
   { code: 'fondo_defuncion_reposiciones', label: 'Reposiciones del Fondo de Defunción', required: true, condition: null },
+  { code: 'cuota_hospitalidad', label: 'Cuota de Hospitalidad', required: false, condition: 'Sólo logias de Santiago' },
   { code: 'antecedentes_cedula', label: 'Certificado de antecedentes y cédula de identidad', required: true, condition: null },
   { code: 'decreto_1719_extranjero', label: 'Decreto n.º 1719', required: false, condition: 'Sólo si la persona es extranjera' }
 ]

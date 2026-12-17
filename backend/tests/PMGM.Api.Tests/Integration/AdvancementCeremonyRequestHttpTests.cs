@@ -134,6 +134,15 @@ public sealed class AdvancementCeremonyRequestHttpTests
         Assert.Contains(afterAnnex.GetProperty("annexes").EnumerateArray(), a =>
             a.GetProperty("code").GetString() == "taller_ultimo_pago_cuota" && a.GetProperty("present").GetBoolean());
 
+        // La verificación de anexos conserva su motivo (el auditor descarta «Notes») y aparece en el historial de revisión.
+        using var verifier = factory.CreateClient();
+        verifier.DefaultRequestHeaders.Add("X-Test-Role", InstitutionalRoles.GranSecretaria);
+        Assert.Equal(HttpStatusCode.OK, (await verifier.PostAsJsonAsync(
+            $"/api/gran-secretaria/ceremonias/{id}/anexos/verificar", new { approved = false, notes = "Revisar la referencia del comprobante de cuota" }, ct)).StatusCode);
+        var verificationHistory = await verifier.GetFromJsonAsync<JsonElement>($"/api/gran-secretaria/ceremonias/{id}/historial-revision", ct);
+        Assert.Contains(verificationHistory.GetProperty("notes").EnumerateArray(), n =>
+            n.GetProperty("notes").GetString() == "Revisar la referencia del comprobante de cuota");
+
         // Gran Secretaría observa: el Taller ve el motivo y puede corregir y reenviar la misma solicitud.
         using var grandSecretary = factory.CreateClient();
         grandSecretary.DefaultRequestHeaders.Add("X-Test-Role", InstitutionalRoles.GranSecretaria);

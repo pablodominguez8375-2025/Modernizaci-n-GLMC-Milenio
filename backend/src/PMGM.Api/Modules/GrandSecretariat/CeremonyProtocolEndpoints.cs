@@ -129,6 +129,17 @@ public static class CeremonyProtocolEndpoints
             Notes = latest.Notes
         };
         db.CeremonyValidations.Add(verification);
+        // El auditor descarta «Notes»: el motivo de la verificación se conserva en un registro propio (visible en el historial de revisión).
+        if (!string.IsNullOrWhiteSpace(request.Notes))
+            db.CeremonyValidations.Add(new CeremonyValidation
+            {
+                CeremonyRequestId = requestId,
+                ValidationType = CeremonyReviewDecisionPolicy.ReviewNoteValidationType,
+                Status = request.Approved ? CeremonyCodes.ValidationStatus.Approved : CeremonyCodes.ValidationStatus.Observed,
+                AsOfDate = ChileToday(),
+                SourceReference = request.Approved ? "annexes_verified" : "annexes_observed",
+                Notes = request.Notes.Trim()
+            });
         audit.Add(http, "ceremony.protocol.annexes.verified", nameof(CeremonyValidation),
             verification.Id.ToString(), ceremony.OrganizationId, request.Approved ? AuditResults.Success : AuditResults.Observed,
             new { requestId, approved = request.Approved, notes = request.Notes?.Trim(), complete });
