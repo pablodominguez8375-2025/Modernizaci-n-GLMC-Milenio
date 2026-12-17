@@ -19,6 +19,12 @@ export function dispensationLabel(status?: string | null) {
   return ` · dispensa art. 3.4 ${label[status] ?? status}`
 }
 
+/** El Venerable ve todas las solicitudes del Taller en solo lectura; las que esperan su confirmación van primero. */
+export function venerableRequestList(items: AdvancementRequestItem[]) {
+  const pending = (item: AdvancementRequestItem) => item.status === 'draft' && !item.venerableConfirmed
+  return [...items.filter(pending), ...items.filter(item => !pending(item))]
+}
+
 export function advancementStatusLabel(status: string) { return STATUS_LABEL[status] ?? status }
 
 const ANNEX_STATUS_LABEL: Record<string, string> = { not_registered: 'sin registrar', pending: 'pendiente de verificación de Gran Secretaría', approved: 'verificados por Gran Secretaría', observed: 'observados por Gran Secretaría' }
@@ -121,15 +127,15 @@ export default function AdvancementRequestPanel({ api, membershipApi, mode }: { 
 
   if (loading) return null
   if (!organizationId && !error) return null
-  const visible = mode === 'venerable' ? items.filter(item => item.status === 'draft' && !item.venerableConfirmed) : items
+  const visible = mode === 'venerable' ? venerableRequestList(items) : items
 
   return <section className="panel advancement-requests" aria-label="Solicitudes de Aumento de Salario y Exaltación">
     <div className="panel-heading">
       <div>
-        <h2>{mode === 'secretary' ? 'Solicitar autorización de ceremonia' : 'Acuerdos de ascenso por confirmar'}</h2>
+        <h2>{mode === 'secretary' ? 'Solicitar autorización de ceremonia' : 'Solicitudes de ascenso del Taller'}</h2>
         <p>{mode === 'secretary'
           ? 'Aumento de Salario y Exaltación. La solicitud se guarda como borrador, el Venerable Maestro confirma el acuerdo del Taller y recién entonces se envía a Gran Secretaría.'
-          : 'Confirma que el acuerdo del Taller consta en acta. Sin tu confirmación la Secretaría no puede enviar la solicitud.'}</p>
+          : 'Confirma que el acuerdo del Taller consta en acta; sin tu confirmación la Secretaría no puede enviar la solicitud. Abajo sigues, en solo lectura, las solicitudes ya enviadas, observadas o resueltas.'}</p>
       </div>
       {mode === 'secretary' && <ActionDrawer label="Solicitar autorización de ceremonia" title="Solicitar autorización de ceremonia" description="Aumento de Salario o Exaltación de un Hermano del Taller." wide>
         <form className="stack" onSubmit={create}>
@@ -160,7 +166,7 @@ export default function AdvancementRequestPanel({ api, membershipApi, mode }: { 
     {error && <div className="error-banner" role="alert"><strong>Operación no completada.</strong><span>{error}</span></div>}
     {message && <div className="success-banner" role="status">{message}</div>}
     {visible.length === 0
-      ? <p className="muted">{mode === 'secretary' ? 'Aún no hay solicitudes de ascenso en este Taller.' : 'No hay acuerdos pendientes de tu confirmación.'}</p>
+      ? <p className="muted">{mode === 'secretary' ? 'Aún no hay solicitudes de ascenso en este Taller.' : 'Aún no hay solicitudes de ascenso en este Taller.'}</p>
       : <ul className="advancement-request-list">
         {visible.map(item => <li key={item.id}>
           <div>

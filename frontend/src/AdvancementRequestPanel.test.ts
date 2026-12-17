@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { PmgmApiClient } from './api/pmgmApi'
-import { advancementStatusLabel, dispensationLabel } from './AdvancementRequestPanel'
+import { advancementStatusLabel, dispensationLabel, venerableRequestList } from './AdvancementRequestPanel'
 
 const base = { organizationId: 'org', ceremonyType: 'wage_increase' as const, memberId: 'm1', memberName: 'Hermano Demo', proposedDate: null, notes: null, lodgeAgreementReference: 'Acta tenida regular', chamberApprovalDate: '2026-12-01', currentDegree: 1 }
 
@@ -56,4 +56,12 @@ it('la demo simula la compuerta de requisitos del Taller antes de enviar', async
   const { id: veteran } = await api.createAdvancementRequest({ ...base, memberId: 'm-veteran', memberStartDate: '2015-01-01' })
   await api.confirmAdvancementAgreement(veteran)
   await api.submitAdvancementRequest(veteran)
+})
+
+it('el Venerable ve todas las solicitudes del Taller con las pendientes de confirmar primero', () => {
+  const base = { id: '', ceremonyType: 'wage_increase', memberName: 'x', venerableConfirmed: false } as never
+  const list = venerableRequestList([
+    { ...(base as object), id: 'a', status: 'observed' }, { ...(base as object), id: 'b', status: 'draft' }, { ...(base as object), id: 'c', status: 'authorized' },
+  ] as never)
+  expect(list.map(item => item.id)).toEqual(['b', 'a', 'c'])
 })

@@ -517,7 +517,7 @@ export const helpGuides: HelpGuide[] = [
       'Abre «Ceremonias» y pulsa «Solicitar autorización de ceremonia».',
       'Elige «Aumento de Salario» (Aprendiz) o «Exaltación» (Compañero), selecciona al Hermano e indica la referencia del acta o acuerdo del Taller.',
       'Pulsa «Guardar borrador». La solicitud queda en «Borrador».',
-      'El Venerable Maestro la confirma desde «Gestión Logial» con «Confirmar acuerdo del Taller».',
+      'El Venerable Maestro la confirma desde «Gestión Logial» con «Confirmar acuerdo del Taller». Ahí mismo ve, en solo lectura, el avance de las demás solicitudes del Taller y el motivo de cualquier observación.',
       'Cuando está confirmada, pulsa «Enviar a Gran Secretaría». Si faltan asistencias, instrucciones o planchas, el envío se detiene y te indica qué falta.',
       'En cada solicitud marca los anexos del protocolo que adjuntas (comprobante de cuota, derecho de ceremonia, Fondo de Defunción, antecedentes y cédula) con su referencia, y pulsa «Guardar anexos». Gran Secretaría los verifica.',
       'Si Gran Secretaría observa la solicitud o pide antecedentes, verás el motivo en la misma tarjeta: corrige y pulsa «Reenviar a Gran Secretaría».',
