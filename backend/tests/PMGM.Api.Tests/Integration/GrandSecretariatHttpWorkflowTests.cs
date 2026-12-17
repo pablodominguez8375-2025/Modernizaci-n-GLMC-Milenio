@@ -64,6 +64,24 @@ public sealed class GrandSecretariatHttpWorkflowTests
             };
 
             db.AddRange(organization, ceremony);
+            db.CeremonyValidations.Add(new CeremonyValidation
+            {
+                CeremonyRequestId = ceremony.Id,
+                ValidationType = CeremonyProtocolPolicy.AnnexValidationType,
+                Status = CeremonyCodes.ValidationStatus.Approved,
+                AsOfDate = new DateOnly(2026, 10, 11),
+                SourceReference = "gran-secretaria-protocolo-ci",
+                Notes = JsonSerializer.Serialize(new[]
+                {
+                    new ProtocolAnnexState("taller_ultimo_pago_cuota", true, "DOC-CI-1"),
+                    new ProtocolAnnexState("derecho_ceremonia_beneficiario", true, "DOC-CI-2"),
+                    new ProtocolAnnexState("fondo_defuncion_reposiciones", true, "DOC-CI-3"),
+                    new ProtocolAnnexState("cuota_hospitalidad", true, "DOC-CI-4"),
+                    new ProtocolAnnexState("antecedentes_cedula", true, "DOC-CI-5"),
+                    new ProtocolAnnexState("decreto_1719_extranjero", true, "DOC-CI-6")
+                })
+            });
+
             db.AuditEvents.Add(new AuditEvent
             {
                 Action = "ceremony.authorization.approved",

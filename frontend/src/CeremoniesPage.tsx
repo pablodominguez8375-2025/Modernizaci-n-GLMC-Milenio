@@ -5,6 +5,8 @@ import {
   type AdvancementPaperAttestationCandidate,
   type CeremonyInternalAffairsValidationRequest,
   type CeremonyReviewQueueItem,
+  type CeremonyReviewHistoryResponse,
+  type CeremonyProtocolResponse,
   type PmgmApiClient,
 } from './api/pmgmApi'
 import './ceremonies.css'
@@ -167,6 +169,8 @@ function CeremonyCard({ item, api, working, execute }: {
       </div>}
     </section>}
 
+    {isAdvancement && !final && <AdvancementReviewActions item={item} api={api} working={working} execute={execute} />}
+
     {isAdvancement && !final && (item.actions.canSubmitAdvancementEvidence || item.actions.canReviewAdvancementEvidence) &&
       <AdvancementEvidencePanel item={item} api={api} working={working} onUpdated={() => setLiveEligibility(null)} />}
 
@@ -183,6 +187,23 @@ function CeremonyCard({ item, api, working, execute }: {
       {canAuthorize && <button className="primary-action" type="button" disabled={working || !eligibility.canAuthorize} title={eligibility.canAuthorize ? 'Autorizar ceremonia' : 'Todos los requisitos deben estar cumplidos antes de autorizar.'} onClick={() => void execute(() => api.authorizeCeremony(item.id), 'Ceremonia autorizada. Gran Secretaría ya puede continuar con la reserva y el documento formal.')}>Autorizar ceremonia</button>}
     </div>}
   </article>
+}
+
+function AdvancementReviewActions({ item, api, working, execute }: { item: CeremonyReviewQueueItem; api: PmgmApiClient; working: boolean; execute: (action: () => Promise<unknown>, success: string) => Promise<unknown | null> }) {
+  const [notes, setNotes] = useState('')
+  const [history, setHistory] = useState<CeremonyReviewHistoryResponse | null>(null)
+  const [protocol, setProtocol] = useState<CeremonyProtocolResponse | null>(null)
+  const [busy, setBusy] = useState(false)
+  const load = async () => { setBusy(true); try { const [h,p] = await Promise.all([api.getAdvancementCeremonyReviewHistory(item.id), api.getAdvancementCeremonyProtocol(item.id)]); setHistory(h); setProtocol(p) } finally { setBusy(false) } }
+  const review = (decision: 'observe'|'request_antecedents'|'reject') => void execute(() => api.reviewAdvancementCeremony(item.id, decision, notes), decision === 'reject' ? 'Solicitud rechazada.' : 'Solicitud observada y devuelta al Taller.')
+  return <section className="panel" aria-label="Revisión de Gran Secretaría">
+    <div className="ceremony-actions"><strong>Revisión de Gran Secretaría</strong><button className="secondary-action" type="button" disabled={busy || working} onClick={() => void load()}>{busy ? 'Consultando…' : 'Ver protocolo e historial'}</button></div>
+    <textarea aria-label="Motivo de revisión" value={notes} onChange={e => setNotes(e.target.value)} placeholder="Observación o antecedentes solicitados" maxLength={2000} />
+    <div className="ceremony-actions"><button className="secondary-action" type="button" disabled={working || !notes.trim()} onClick={() => review('observe')}>Observar solicitud</button><button className="secondary-action" type="button" disabled={working || !notes.trim()} onClick={() => review('request_antecedents')}>Solicitar antecedentes</button><button className="secondary-action" type="button" disabled={working || !notes.trim()} onClick={() => review('reject')}>Rechazar solicitud</button></div>
+    {protocol && <div className="ceremony-actions"><button className="secondary-action" type="button" disabled={working || !notes.trim() || protocol.missingAnnexes.length > 0} onClick={() => void execute(() => api.verifyAdvancementCeremonyAnnexes(item.id, true, notes), 'Anexos verificados por Gran Secretaría.')}>Verificar anexos</button><button className="secondary-action" type="button" disabled={working || !notes.trim()} onClick={() => void execute(() => api.verifyAdvancementCeremonyAnnexes(item.id, false, notes), 'Anexos observados y devueltos para corrección.')}>Observar anexos</button></div>}
+    {protocol && <div className="requirement-grid">{protocol.annexes.map(a => <div className="requirement-card" key={a.code}><strong>{a.label}</strong><span className={a.present ? 'requirement-ok' : a.required ? 'requirement-blocked' : 'requirement-observed'}>{a.present ? 'Presentado' : a.required ? 'Faltante' : 'Condicional'}</span><p>{a.condition ?? a.reference ?? 'Protocolo 2026'}</p></div>)}</div>}
+    {history && <div aria-label="Historial de revisión">{history.items.length === 0 ? <p>No hay observaciones registradas.</p> : history.items.map(h => <p key={h.id}>{h.action} · {h.occurredAtUtc}</p>)}</div>}
+  </section>
 }
 
 function AdvancementEvidencePanel({ item, api, working, onUpdated }: {

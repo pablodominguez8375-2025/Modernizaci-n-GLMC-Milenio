@@ -135,7 +135,7 @@ export interface UpsertLodgeSecretariatRecordRequest {
 }
 export interface LodgeCeremonyAuthorizationOption {
   id: string; documentCode: string; title: string; ceremonyRequestId: string; ceremonyType: LodgeCeremonyType
-  proposedDate: string | null; issuedAtUtc: string
+  proposedDate: string | null; subjectDisplayName: string; issuedAtUtc: string
 }
 export interface LodgeCeremonyAuthorizationOptionsResponse { total: number; items: LodgeCeremonyAuthorizationOption[] }
 export interface LodgeCorrespondence { id:string; organizationId:string; direction:'received'|'sent'; folio:string; correspondenceDate:string; subject:string; counterparty:string; channel:'email'|'letter'|'hand_delivery'|'other'; reference:string|null; status:'registered'|'closed'; createdAtUtc:string; closedAtUtc:string|null }
@@ -186,6 +186,10 @@ export const demoLodgeSeed = {
       grade: 'apprentice' as const, ceremonyType: 'initiation' as const, modality: 'in_person' as const, locationReference: 'Templo Demostrativo', virtualAccessReference: null, title: 'Tenida de Iniciación · demo', status: 'held' as const, createdAtUtc: '2026-09-10T15:00:00Z', heldAtUtc: '2026-09-19T00:30:00Z', closedAtUtc: null,
     },
     {
+      id: 'bbbbbbbb-2309-0020-0000-000000000006', organizationId: DEMO_LODGE_23_ID, meetingDate: '2026-09-20', meetingType: 'solemn' as const,
+      grade: 'fellowcraft' as const, ceremonyType: 'wage_increase' as const, modality: 'in_person' as const, locationReference: 'Templo Demostrativo', virtualAccessReference: null, title: 'Tenida de Aumento de Salario · demo', status: 'held' as const, createdAtUtc: '2026-09-11T15:00:00Z', heldAtUtc: '2026-09-21T00:30:00Z', closedAtUtc: null,
+    },
+    {
       id: 'bbbbbbbb-0109-0019-0000-000000000004', organizationId: DEMO_LODGE_1_ID, meetingDate: '2026-09-19', meetingType: 'solemn' as const,
       grade: 'all' as const, ceremonyType: null, modality: 'in_person' as const, locationReference: 'Templo Demostrativo', virtualAccessReference: null, title: 'Tenida Solemne · demo', status: 'scheduled' as const, createdAtUtc: '2026-09-03T15:00:00Z', heldAtUtc: null, closedAtUtc: null,
     },
@@ -209,7 +213,18 @@ export const demoLodgeSeed = {
       ceremonyRequestId: 'cdcdcdcd-1111-2222-3333-444444444444',
       ceremonyType: 'initiation' as const,
       proposedDate: '2026-09-18',
+      subjectDisplayName: 'Persona Demostrativa',
       issuedAtUtc: '2026-09-16T18:00:00Z',
+    },
+    {
+      id: 'abababab-2222-3333-4444-555555555555',
+      documentCode: 'PLA-AUT-CER-2026-DEMO0002',
+      title: 'Plancha de Autorización de Ceremonia — wage_increase',
+      ceremonyRequestId: 'cdcdcdcd-2222-3333-4444-555555555555',
+      ceremonyType: 'wage_increase' as const,
+      proposedDate: '2026-09-20',
+      subjectDisplayName: 'Hermano Demostrativo Dos',
+      issuedAtUtc: '2026-09-17T18:00:00Z',
     },
   ] satisfies LodgeCeremonyAuthorizationOption[],
   instructions: [
