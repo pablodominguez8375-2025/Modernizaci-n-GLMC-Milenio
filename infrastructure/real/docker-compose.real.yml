@@ -33,9 +33,10 @@ services:
     <<: *real-network
 
   # Silo (fork AGPL-3.0 de MinIO, licencia aceptada por el Sponsor 2026-12-11, #1155).
+  # RELEASE.2026-12-16T00-00-00Z (índice multiarquitectura), escaneado con Trivy en el e2e.
   # Alias de red «minio» conservado por compatibilidad con los scripts QA existentes.
   minio:
-    image: docker.io/pgsty/silo@sha256:aaac6bce13eb99316b3c88bd20143fc3c38ab607585256a411a095c44ee57f62
+    image: docker.io/pgsty/silo@sha256:e4c99e238f95c277084ff4ea3d1767cda5cd53739d1405d86f5bb6cfa5022d8f
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
@@ -52,7 +53,7 @@ services:
 
   # Única pieza que usa la cuenta raíz de Silo: crea bucket privado y usuarios acotados.
   minio-init:
-    image: docker.io/pgsty/silo@sha256:aaac6bce13eb99316b3c88bd20143fc3c38ab607585256a411a095c44ee57f62
+    image: docker.io/pgsty/silo@sha256:e4c99e238f95c277084ff4ea3d1767cda5cd53739d1405d86f5bb6cfa5022d8f
     restart: "no"
     depends_on:
       minio:

@@ -28,6 +28,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  silo-scan:
+    name: Escanear Silo del servidor real (Trivy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+      - name: Trivy fijado por sha256 (misma versión que verify-silo-supply.py)
+        run: |
+          curl -fsSL -o /tmp/trivy.tgz https://github.com/aquasecurity/trivy/releases/download/v0.76.0/trivy_0.76.0_Linux-64bit.tar.gz
+          echo "e24b1c51293c1b15e4ba8d45bbc7891ba053f90278ec2698f3562c993e145fe7  /tmp/trivy.tgz" | sha256sum -c -
+          tar -xzf /tmp/trivy.tgz -C /tmp trivy
+      - name: Escanear la imagen exacta del perfil real
+        run: |
+          image="$(grep -m1 -oE 'docker\.io/pgsty/silo@sha256:[0-9a-f]{64}' infrastructure/real/docker-compose.real.yml)"
+          [ -n "$image" ] || { echo "SILO_SIN_DIGEST"; exit 1; }
+          [ "$(grep -cE 'pgsty/silo@sha256:' infrastructure/real/docker-compose.real.yml)" = "$(grep -c "$image" infrastructure/real/docker-compose.real.yml)" ] \
+            || { echo "SILO_DIGESTS_DISTINTOS"; exit 1; }
+          echo "Imagen: $image"
+          docker pull -q "$image"
+          mkdir -p out
+          /tmp/trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --format json -o out/silo-trivy.json "$image"
+          /tmp/trivy convert --format table out/silo-trivy.json
+          python3 - <<'PY'
+          import json, sys
+          data = json.load(open("out/silo-trivy.json"))
+          rows = [(v["VulnerabilityID"], v["PkgName"], v.get("InstalledVersion"), v.get("FixedVersion") or "", r["Target"])
+                  for r in data.get("Results", []) for v in r.get("Vulnerabilities") or []]
+          fixable = [r for r in rows if r[3]]
+          print("SILO_HIGH_CRITICAL total=%d con_corrección=%d sin_corrección=%d" % (len(rows), len(fixable), len(rows) - len(fixable)))
+          for r in rows:
+              print("  %s %s %s -> %s (%s)" % r)
+          sys.exit(1 if fixable else 0)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: silo-trivy-servidor-real
+          path: out/silo-trivy.json
+          retention-days: 30
+
   install:
     name: Instalar y probar en Ubuntu 24.04 limpio
     runs-on: ubuntu-24.04
