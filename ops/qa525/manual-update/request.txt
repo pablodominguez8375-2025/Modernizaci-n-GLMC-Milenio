@@ -26,3 +26,4 @@ Cambiar este archivo en dev pide imagenes de actualizacion manual (qa-manual-<sh
 2026-12-16 Tesoreria del Taller solo lectura Venerable/Orador (#1218), Venerable registra cargos (#1219), arreglo 500 summary-access Ficha del Taller (#1220)
 2026-12-17 Perfiles mixtos (#1222), Gestion Logial resumen (#1223), solicitud de Aumento de Salario y Exaltacion F1 (#1225), demo/CI (#1227, #1228), dispensa art. 3.4 (#1229), ceremonias F2/F3 (#1230)
 2026-12-17 Venerable ve las solicitudes de ceremonia en curso en Gestion Logial, solo lectura (#1232), sobre #1222-#1230
+2026-12-17 Avisos 403 para todos: sujeto con respaldo NameIdentifier en Notificaciones, Tesoreria del Taller, Ajustes de recibos, Cuotas no recuperadas y Consejo del Taller (#1234)
