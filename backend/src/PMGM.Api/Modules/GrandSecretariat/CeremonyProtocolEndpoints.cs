@@ -45,7 +45,6 @@ public static class CeremonyProtocolEndpoints
                  x.ValidationType == CeremonyCodes.ValidationType.Treasury ||
                  x.ValidationType == CeremonyCodes.ValidationType.Hospitalaria ||
                  x.ValidationType == CeremonyCodes.ValidationType.GrandMaster ||
-                 x.ValidationType == "lodge_dispensation" ||
                  x.ValidationType == CeremonyProtocolPolicy.AnnexValidationType))
             .OrderByDescending(x => x.RecordedAtUtc)
             .ToListAsync(ct);
@@ -62,6 +61,10 @@ public static class CeremonyProtocolEndpoints
             reference = supplied.TryGetValue(x.Code, out item) ? item.Reference : null
         }).ToList();
 
+        var dispensationStatus = await db.AdvancementDispensationCases.AsNoTracking()
+            .Where(x => x.CeremonyRequestId == requestId).OrderByDescending(x => x.SubmittedAtUtc)
+            .Select(x => x.Status).FirstOrDefaultAsync(ct) ?? "not_requested";
+
         http.Response.Headers.CacheControl = "private, no-store";
         return Results.Ok(new
         {
@@ -76,8 +79,12 @@ public static class CeremonyProtocolEndpoints
                 regimenInterior = ValidationDto(latest, CeremonyCodes.ValidationType.InternalAffairs),
                 granTesoreria = ValidationDto(latest, CeremonyCodes.ValidationType.Treasury),
                 granHospitalaria = ValidationDto(latest, CeremonyCodes.ValidationType.Hospitalaria),
-                granMaestria = ValidationDto(latest, CeremonyCodes.ValidationType.GrandMaster),
-                lodgeDispensation = ValidationDto(latest, "lodge_dispensation")
+                granMaestria = ValidationDto(latest, CeremonyCodes.ValidationType.GrandMaster)
+            },
+            dispensation = new
+            {
+                status = dispensationStatus,
+                note = "La dispensa del art. 3.4 se tramita en el flujo avance/dispensa (Cámara de Maestros y Régimen Interior)."
             },
             canIssuePlancha = CanIssue(latest, annexResult.All(x => !x.Required || x.present))
         });
@@ -139,6 +146,8 @@ public static class CeremonyProtocolEndpoints
         if (!CeremonyProtocolPolicy.Applies(ceremony.CeremonyType))
             return Results.BadRequest(new { message = "El protocolo aplica sólo a Aumento de Salario y Exaltación." });
         if (!access.CanManageLodgeSecretariat(http.User, ceremony.OrganizationId)) return Results.Forbid();
+        if (ceremony.Status is CeremonyCodes.RequestStatus.Authorized or CeremonyCodes.RequestStatus.Completed or CeremonyCodes.RequestStatus.Rejected)
+            return Results.Conflict(new { message = "Los anexos no se pueden modificar después de autorizar, realizar o rechazar la solicitud." });
         if (request.Annexes is null || request.Annexes.Count == 0)
             return Results.BadRequest(new { message = "Debe informar el estado de los anexos del protocolo." });
 

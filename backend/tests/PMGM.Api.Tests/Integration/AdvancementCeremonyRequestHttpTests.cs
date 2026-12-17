@@ -121,5 +121,31 @@ public sealed class AdvancementCeremonyRequestHttpTests
         Assert.Equal("council_approved", withCase.GetProperty("dispensationStatus").GetString());
         Assert.Equal(HttpStatusCode.OK, (await secretary.PostAsync($"{url}/{id}/enviar", null, ct)).StatusCode);
         Assert.Equal("under_review", (await verifyDb.CeremonyRequests.AsNoTracking().SingleAsync(x => x.Id == id, ct)).Status);
+
+        // Anexos del protocolo: solo la Secretaría del Taller los registra; códigos desconocidos se rechazan.
+        var annexUrl = $"/api/gran-secretaria/ceremonias/{id}/anexos";
+        object Annexes(string code) => new { annexes = new[] { new { code, present = true, reference = "Comprobante CI" } } };
+        Assert.Equal(HttpStatusCode.Forbidden, (await treasurer.PostAsJsonAsync(annexUrl, Annexes("taller_ultimo_pago_cuota"), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await secretary.PostAsJsonAsync(annexUrl, Annexes("anexo_inventado"), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await secretary.PostAsJsonAsync(annexUrl, Annexes("taller_ultimo_pago_cuota"), ct)).StatusCode);
+        var afterAnnex = (await secretary.GetFromJsonAsync<JsonElement>(listUrl, ct)).GetProperty("items").EnumerateArray()
+            .Single(x => x.GetProperty("id").GetGuid() == id);
+        Assert.Equal("pending", afterAnnex.GetProperty("annexesStatus").GetString());
+        Assert.Contains(afterAnnex.GetProperty("annexes").EnumerateArray(), a =>
+            a.GetProperty("code").GetString() == "taller_ultimo_pago_cuota" && a.GetProperty("present").GetBoolean());
+
+        // Gran Secretaría observa: el Taller ve el motivo y puede corregir y reenviar la misma solicitud.
+        using var grandSecretary = factory.CreateClient();
+        grandSecretary.DefaultRequestHeaders.Add("X-Test-Role", InstitutionalRoles.GranSecretaria);
+        Assert.Equal(HttpStatusCode.OK, (await grandSecretary.PostAsJsonAsync(
+            $"/api/gran-secretaria/ceremonias/{id}/revision", new { decision = "observe", notes = "Falta el comprobante del derecho de ceremonia" }, ct)).StatusCode);
+        var observed = (await secretary.GetFromJsonAsync<JsonElement>(listUrl, ct)).GetProperty("items").EnumerateArray()
+            .Single(x => x.GetProperty("id").GetGuid() == id);
+        Assert.Equal("observed", observed.GetProperty("status").GetString());
+        Assert.Equal("Falta el comprobante del derecho de ceremonia", observed.GetProperty("reviewNote").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await secretary.PostAsJsonAsync(annexUrl, Annexes("derecho_ceremonia_beneficiario"), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await secretary.PostAsync($"{url}/{id}/enviar", null, ct)).StatusCode);
+        verifyDb.ChangeTracker.Clear();
+        Assert.Equal("under_review", (await verifyDb.CeremonyRequests.AsNoTracking().SingleAsync(x => x.Id == id, ct)).Status);
     }
 }

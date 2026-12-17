@@ -7,6 +7,8 @@ public static class CeremonyReviewDecisionPolicy
     public const string Observe = "observe";
     public const string RequestAntecedents = "request_antecedents";
     public const string Reject = "reject";
+    /// <summary>El auditor descarta por diseño el campo «Notes»; el motivo de la revisión se guarda en CeremonyValidation.</summary>
+    public const string ReviewNoteValidationType = "grand_secretariat_review";
 
     public static bool IsSupportedCeremony(string ceremonyType)
         => ceremonyType is CeremonyCodes.Type.WageIncrease or CeremonyCodes.Type.Exaltation;

@@ -1,4 +1,12 @@
-import type { AdvancementRequestItem, CreateAdvancementRequestPayload } from './pmgmApi'
+import type { AdvancementAnnexSubmission, AdvancementRequestAnnex, AdvancementRequestItem, CreateAdvancementRequestPayload } from './pmgmApi'
+
+const DEMO_ANNEXES: Omit<AdvancementRequestAnnex, 'present' | 'reference'>[] = [
+  { code: 'taller_ultimo_pago_cuota', label: 'Cuadro del Taller del último pago y comprobante de la cuota mensual', required: true, condition: null },
+  { code: 'derecho_ceremonia_beneficiario', label: 'Comprobante del derecho de la ceremonia con nombre del beneficiario', required: true, condition: null },
+  { code: 'fondo_defuncion_reposiciones', label: 'Reposiciones del Fondo de Defunción', required: true, condition: null },
+  { code: 'antecedentes_cedula', label: 'Certificado de antecedentes y cédula de identidad', required: true, condition: null },
+  { code: 'decreto_1719_extranjero', label: 'Decreto n.º 1719', required: false, condition: 'Sólo si la persona es extranjera' }
+]
 
 /** Demo de las solicitudes de Aumento de Salario y Exaltación; sigue las mismas reglas que el servidor real. */
 export class AdvancementRequestDemo {
@@ -12,7 +20,7 @@ export class AdvancementRequestDemo {
     if ((payload.currentDegree ?? expected) !== expected) throw new Error(expected === 1 ? 'El Aumento de Salario corresponde a un Aprendiz (grado 1).' : 'La Exaltación corresponde a un Compañero (grado 2): primero debe tener el Aumento de Salario.')
     if (this.items.some(item => item.memberId === payload.memberId && item.ceremonyType === payload.ceremonyType && item.status !== 'rejected' && item.status !== 'completed')) throw new Error('Ya existe una solicitud activa de este tipo para el Hermano.')
     const id = `adv-demo-${this.items.length + 1}`
-    this.items.unshift({ id, ceremonyType: payload.ceremonyType, memberId: payload.memberId, memberName: payload.memberName ?? 'Hermano', proposedDate: payload.proposedDate, status: 'draft', notes: payload.notes, createdAtUtc: new Date().toISOString(), agreementReference: reference, venerableConfirmed: false, chamberApprovalDate: payload.chamberApprovalDate, dispensationStatus: 'not_requested' })
+    this.items.unshift({ id, ceremonyType: payload.ceremonyType, memberId: payload.memberId, memberName: payload.memberName ?? 'Hermano', proposedDate: payload.proposedDate, status: 'draft', notes: payload.notes, annexesStatus: 'not_registered', annexes: DEMO_ANNEXES.map(a => ({ ...a, present: false, reference: null })), reviewNote: null, reviewAction: null, createdAtUtc: new Date().toISOString(), agreementReference: reference, venerableConfirmed: false, chamberApprovalDate: payload.chamberApprovalDate, dispensationStatus: 'not_requested' })
     return { id }
   }
   private draft(id: string) {
@@ -26,10 +34,27 @@ export class AdvancementRequestDemo {
     item.venerableConfirmed = true
     return { confirmed: true }
   }
+  registerAnnexes(id: string, annexes: AdvancementAnnexSubmission[]) {
+    const item = this.items.find(x => x.id === id)
+    if (!item) throw new Error('La solicitud no existe.')
+    if (['authorized', 'completed', 'rejected'].includes(item.status)) throw new Error('Los anexos no se pueden modificar después de autorizar, realizar o rechazar la solicitud.')
+    const known = new Set(DEMO_ANNEXES.map(a => a.code))
+    if (new Set(annexes.map(a => a.code)).size !== annexes.length || annexes.some(a => !known.has(a.code))) throw new Error('La lista de anexos contiene códigos repetidos, desconocidos o referencias inválidas.')
+    item.annexes = DEMO_ANNEXES.map(a => { const given = annexes.find(x => x.code === a.code); return { ...a, present: given?.present ?? false, reference: given?.reference?.trim() || null } })
+    item.annexesStatus = 'pending'
+    return { annexes: item.annexes }
+  }
+  recordReview(id: string, decision: string, notes: string) {
+    const item = this.items.find(x => x.id === id)
+    if (!item) return
+    item.status = decision === 'reject' ? 'rejected' : 'observed'
+    item.reviewNote = notes; item.reviewAction = decision
+  }
   submit(id: string) {
-    const item = this.draft(id)
+    const found = this.items.find(x => x.id === id)
+    const item = found?.status === 'observed' ? found : this.draft(id)
     if (!item.venerableConfirmed) throw new Error('Falta la confirmación del Venerable Maestro del acuerdo del Taller.')
-    item.status = 'under_review'
+    item.status = 'under_review'; item.reviewNote = null; item.reviewAction = null
     return { status: 'under_review' }
   }
 }

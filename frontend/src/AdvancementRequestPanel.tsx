@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
-import { type AdvancementRequestItem, type PmgmApiClient } from './api/pmgmApi'
+import { type AdvancementAnnexSubmission, type AdvancementRequestItem, type PmgmApiClient } from './api/pmgmApi'
 import { type MemberDirectoryItem, type MembershipApiClient } from './api/membershipApi'
 import { ActionDrawer } from './actionKit'
 import { ceremonyTypeLabel } from './ceremonyTypes'
@@ -20,6 +20,31 @@ export function dispensationLabel(status?: string | null) {
 }
 
 export function advancementStatusLabel(status: string) { return STATUS_LABEL[status] ?? status }
+
+const ANNEX_STATUS_LABEL: Record<string, string> = { not_registered: 'sin registrar', pending: 'pendiente de verificación de Gran Secretaría', approved: 'verificados por Gran Secretaría', observed: 'observados por Gran Secretaría' }
+export function annexesStatusLabel(status?: string | null) { return ANNEX_STATUS_LABEL[status ?? 'not_registered'] ?? status ?? '' }
+
+/** Anexos del protocolo de ceremonias 2026: la Secretaría del Taller informa qué comprobantes adjunta; Gran Secretaría los verifica. */
+function AnnexChecklist({ item, working, onSave }: { item: AdvancementRequestItem; working: boolean; onSave: (annexes: AdvancementAnnexSubmission[]) => void }) {
+  const annexes = item.annexes ?? []
+  const [draft, setDraft] = useState<Record<string, { present: boolean; reference: string }>>(() =>
+    Object.fromEntries(annexes.map(a => [a.code, { present: a.present, reference: a.reference ?? '' }])))
+  if (annexes.length === 0) return null
+  const missing = annexes.filter(a => a.required && !draft[a.code]?.present).length
+  return <fieldset className="advancement-annexes">
+    <legend>Anexos del protocolo · {annexesStatusLabel(item.annexesStatus)}</legend>
+    {annexes.map(a => <div className="field" key={a.code}>
+      <label className="checkbox-field"><input type="checkbox" checked={draft[a.code]?.present ?? false}
+        onChange={event => setDraft(current => ({ ...current, [a.code]: { present: event.target.checked, reference: current[a.code]?.reference ?? '' } }))} />
+        <span>{a.label}{a.required ? '' : ` (${a.condition ?? 'condicional'})`}</span></label>
+      {draft[a.code]?.present && <input aria-label={`Referencia: ${a.label}`} maxLength={500} placeholder="N.º de comprobante o referencia del documento"
+        value={draft[a.code]?.reference ?? ''} onChange={event => setDraft(current => ({ ...current, [a.code]: { present: true, reference: event.target.value } }))} />}
+    </div>)}
+    <p className="muted">{missing === 0 ? 'Todos los anexos obligatorios están informados.' : `Faltan ${missing} anexo(s) obligatorio(s).`} La Plancha de Autorización se emite solo con los anexos verificados por Gran Secretaría.</p>
+    <button className="secondary-action" type="button" disabled={working}
+      onClick={() => onSave(annexes.map(a => ({ code: a.code, present: draft[a.code]?.present ?? false, reference: draft[a.code]?.present ? (draft[a.code]?.reference.trim() || null) : null })))}>Guardar anexos</button>
+  </fieldset>
+}
 
 function toMessage(reason: unknown) {
   if (reason instanceof Error) return reason.message
@@ -145,9 +170,15 @@ export default function AdvancementRequestPanel({ api, membershipApi, mode }: { 
           <div className="row-actions">
             {mode === 'venerable' && item.status === 'draft' && !item.venerableConfirmed &&
               <button className="primary-button" type="button" disabled={working} onClick={() => void run(() => api.confirmAdvancementAgreement(item.id), 'Acuerdo confirmado. La Secretaría ya puede enviar la solicitud.')}>Confirmar acuerdo del Taller</button>}
+            {mode === 'secretary' && item.status === 'observed' &&
+              <button className="primary-button" type="button" disabled={working} onClick={() => void run(() => api.submitAdvancementRequest(item.id), 'Solicitud corregida y reenviada a Gran Secretaría.')}>Reenviar a Gran Secretaría</button>}
             {mode === 'secretary' && item.status === 'draft' &&
               <button className="primary-button" type="button" disabled={working || !item.venerableConfirmed} onClick={() => void run(() => api.submitAdvancementRequest(item.id), 'Solicitud enviada a Gran Secretaría.')}>Enviar a Gran Secretaría</button>}
           </div>
+          {item.status === 'observed' && item.reviewNote && <p role="alert" className="advancement-observation"><strong>{item.reviewAction === 'request_antecedents' ? 'Gran Secretaría solicita antecedentes:' : 'Gran Secretaría observó la solicitud:'}</strong> {item.reviewNote}</p>}
+          {mode === 'secretary' && !['rejected', 'authorized', 'completed'].includes(item.status) &&
+            <AnnexChecklist key={`${item.id}-${item.annexesStatus}`} item={item} working={working}
+              onSave={annexes => void run(() => api.registerAdvancementAnnexes(item.id, annexes), 'Anexos guardados.')} />}
         </li>)}
       </ul>}
   </section>

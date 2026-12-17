@@ -510,6 +510,22 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'permiso corregir datos superusuario master vigencia retirar soporte',
   },
   {
+    id: 'solicitar-ceremonia-ascenso', novelty: '2026-12-16', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Solicitar autorización de Aumento de Salario o Exaltación',
+    summary: 'La Secretaría prepara la solicitud, el Venerable Maestro confirma el acuerdo del Taller y luego se envía a Gran Secretaría.',
+    steps: [
+      'Abre «Ceremonias» y pulsa «Solicitar autorización de ceremonia».',
+      'Elige «Aumento de Salario» (Aprendiz) o «Exaltación» (Compañero), selecciona al Hermano e indica la referencia del acta o acuerdo del Taller.',
+      'Pulsa «Guardar borrador». La solicitud queda en «Borrador».',
+      'El Venerable Maestro la confirma desde «Gestión Logial» con «Confirmar acuerdo del Taller».',
+      'Cuando está confirmada, pulsa «Enviar a Gran Secretaría». Si faltan asistencias, instrucciones o planchas, el envío se detiene y te indica qué falta.',
+      'En cada solicitud marca los anexos del protocolo que adjuntas (comprobante de cuota, derecho de ceremonia, Fondo de Defunción, antecedentes y cédula) con su referencia, y pulsa «Guardar anexos». Gran Secretaría los verifica.',
+      'Si Gran Secretaría observa la solicitud o pide antecedentes, verás el motivo en la misma tarjeta: corrige y pulsa «Reenviar a Gran Secretaría».',
+    ],
+    tip: 'Para la Exaltación el Hermano debe tener primero el Aumento de Salario. Solo la Secretaría crea y envía; solo el Venerable confirma el acuerdo.',
+    keywords: 'aumento salario exaltacion ascenso compañero maestro solicitud ceremonia autorizacion secretaria venerable acta acuerdo',
+  },
+  {
     id: 'revisar-ascensos-gran-secretaria', novelty: '2026-12-16', topic: 'Gran Logia', needs: 'grandSecretariat',
     title: 'Revisar una solicitud de Aumento de Salario o Exaltación',
     summary: 'Gran Secretaría puede observar, solicitar antecedentes o rechazar una solicitud, manteniendo el historial del expediente.',

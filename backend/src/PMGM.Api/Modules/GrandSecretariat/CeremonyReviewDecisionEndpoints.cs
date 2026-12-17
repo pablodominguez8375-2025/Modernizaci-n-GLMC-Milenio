@@ -55,6 +55,15 @@ public static class CeremonyReviewDecisionEndpoints
         var previousStatus = ceremony.Status;
         ceremony.Status = CeremonyReviewDecisionPolicy.ResultingStatus(decision);
         var action = CeremonyReviewDecisionPolicy.AuditAction(decision);
+        db.CeremonyValidations.Add(new CeremonyValidation
+        {
+            CeremonyRequestId = ceremony.Id,
+            ValidationType = CeremonyReviewDecisionPolicy.ReviewNoteValidationType,
+            Status = decision == CeremonyReviewDecisionPolicy.Reject ? CeremonyCodes.ValidationStatus.Rejected : CeremonyCodes.ValidationStatus.Observed,
+            AsOfDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, "America/Santiago").DateTime),
+            SourceReference = decision,
+            Notes = notes
+        });
         db.AuditEvents.Add(AuditEventFactory.Create(
             httpContext,
             action,
@@ -65,7 +74,7 @@ public static class CeremonyReviewDecisionEndpoints
             new
             {
                 decision,
-                notes,
+                noteRecorded = true,
                 previousStatus,
                 resultingStatus = ceremony.Status,
                 ceremony.CeremonyType
@@ -115,8 +124,12 @@ public static class CeremonyReviewDecisionEndpoints
             })
             .ToListAsync(cancellationToken);
 
+        var notes = await db.CeremonyValidations.AsNoTracking()
+            .Where(x => x.CeremonyRequestId == requestId && x.ValidationType == CeremonyReviewDecisionPolicy.ReviewNoteValidationType)
+            .OrderByDescending(x => x.RecordedAtUtc)
+            .Select(x => new { x.SourceReference, x.Status, x.Notes, x.RecordedAtUtc }).ToListAsync(cancellationToken);
         httpContext.Response.Headers.CacheControl = "private, no-store";
-        return Results.Ok(new { total = history.Count, items = history });
+        return Results.Ok(new { total = history.Count, items = history, notes });
     }
 }
 

@@ -45,16 +45,13 @@ public sealed class CeremonyReviewDecisionHttpTests
                     Status = CeremonyCodes.ValidationStatus.Approved,
                     AsOfDate = new DateOnly(2026, 12, 16),
                     SourceReference = "ACTA-CI-REENVIO"
-                },
-                new CeremonyValidation
-                {
-                    CeremonyRequestId = requests[3].Id,
-                    ValidationType = CeremonyCodes.ValidationType.LodgeDispensation,
-                    Status = CeremonyCodes.ValidationStatus.Pending,
-                    AsOfDate = new DateOnly(2026, 12, 16),
-                    SourceReference = "DISPENSA-CI-INFORMATIVA",
-                    Notes = "Asistencia; reducción pendiente de resolución institucional"
                 });
+            db.AdvancementDispensationCases.Add(new AdvancementDispensationCase
+            {
+                CeremonyRequestId = requests[3].Id, OrganizationId = organization.Id, MemberId = requests[3].MemberId ?? Guid.Empty,
+                Foundation = "Dispensa de prueba con fundamento suficiente", EligibleMasterIdsJson = "[]", ReductionsJson = "[]",
+                Status = AdvancementDispensationCaseStatuses.CouncilApproved, SubmittedBySubject = "test"
+            });
             await db.SaveChangesAsync(ct);
         }
 

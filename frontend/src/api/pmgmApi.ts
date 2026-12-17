@@ -166,7 +166,9 @@ export type AdmissionProcedureAction = 'decisiones/presentacion-primer-grado' | 
 export interface AdmissionProcedurePayload { status?: 'approved' | 'rejected'; asOfDate?: string; sourceReference: string; notes?: string | null; memberIds?: string[]; appointmentDate?: string; completed?: boolean; approved?: boolean; hasRayamiento?: boolean; hasTribunalForcedWithdrawal?: boolean; originObedienceRecognized?: boolean | null }
 export interface MaterializeAdmissionRequest { effectiveDate: string; evidenceReference: string }
 export interface MaterializeAdmissionResponse { idempotent: boolean; membershipId?: string; admissionCaseId?: string; memberId?: string; effectiveDate?: string | null; membership?: { id: string; memberId: string; organizationId: string; startDate: string | null; status: string } }
-export interface AdvancementRequestItem { id: string; ceremonyType: 'wage_increase' | 'exaltation'; memberId: string | null; memberName: string; proposedDate: string | null; status: string; notes: string | null; createdAtUtc: string; agreementReference: string | null; venerableConfirmed: boolean; chamberApprovalDate?: string | null; dispensationStatus?: string | null }
+export interface AdvancementRequestItem { id: string; ceremonyType: 'wage_increase' | 'exaltation'; memberId: string | null; memberName: string; proposedDate: string | null; status: string; notes: string | null; createdAtUtc: string; agreementReference: string | null; venerableConfirmed: boolean; chamberApprovalDate?: string | null; dispensationStatus?: string | null; reviewNote?: string | null; reviewAction?: string | null; annexesStatus?: string; annexes?: AdvancementRequestAnnex[] }
+export interface AdvancementRequestAnnex { code: string; label: string; required: boolean; condition: string | null; present: boolean; reference: string | null }
+export interface AdvancementAnnexSubmission { code: string; present: boolean; reference: string | null }
 export interface CreateAdvancementRequestPayload { organizationId: string; ceremonyType: 'wage_increase' | 'exaltation'; memberId: string; proposedDate: string | null; notes: string | null; lodgeAgreementReference: string; chamberApprovalDate: string; /** Solo la demo: el servidor real calcula el grado actual. */ currentDegree?: number }
 export type CeremonyRequestStatus = 'draft' | 'under_review' | 'eligible' | 'observed' | 'rejected' | 'authorized'
 export type CeremonyValidationStatus = 'pending' | 'approved' | 'observed' | 'rejected' | 'not_applicable' | 'exception_approved'
@@ -240,7 +242,8 @@ export interface CeremonyReviewQueueItem {
 export interface CeremonyReviewQueueResponse { total: number; items: CeremonyReviewQueueItem[] }
 export type CeremonyReviewDecision = 'observe' | 'request_antecedents' | 'reject'
 export interface CeremonyReviewHistoryItem { id: string; action: string; occurredAtUtc: string; actorDisplayName: string | null; result: string; metadataJson: string | null }
-export interface CeremonyReviewHistoryResponse { total: number; items: CeremonyReviewHistoryItem[] }
+export interface CeremonyReviewNote { sourceReference: string | null; status: string; notes: string | null; recordedAtUtc: string }
+export interface CeremonyReviewHistoryResponse { total: number; items: CeremonyReviewHistoryItem[]; notes?: CeremonyReviewNote[] }
 export interface CeremonyProtocolAnnex { code:string; label:string; required:boolean; condition:string|null; present:boolean; reference:string|null }
 export interface CeremonyProtocolResponse { requestId:string; ceremonyType:string; status:string; recipients:string[]; annexes:CeremonyProtocolAnnex[]; missingAnnexes:string[]; approvals:Record<string, unknown>; canIssuePlancha:boolean }
 export interface CeremonyAnnexVerificationResponse { id:string; validationType:string; status:string; complete:boolean }
@@ -1046,6 +1049,10 @@ export class PmgmApiClient {
     if (this.useMocks) return (await this.advancementDemo()).submit(requestId)
     return this.postJson(`/api/ceremonias/solicitudes/${encodeURIComponent(requestId)}/enviar`, {})
   }
+  async registerAdvancementAnnexes(requestId: string, annexes: AdvancementAnnexSubmission[]): Promise<unknown> {
+    if (this.useMocks) return (await this.advancementDemo()).registerAnnexes(requestId, annexes)
+    return this.postJson(`/api/gran-secretaria/ceremonias/${encodeURIComponent(requestId)}/anexos`, { annexes })
+  }
   async getCeremonyEligibility(ceremonyRequestId: string): Promise<AdvancementLiveEligibility> {
     if (this.useMocks) {
       const item = this.requireMockReviewCeremony(ceremonyRequestId)
@@ -1161,6 +1168,7 @@ export class PmgmApiClient {
       if (!notes.trim()) throw new Error('Debe indicar el motivo o los antecedentes solicitados.')
       if (item.status === 'authorized' || item.status === 'completed' || item.status === 'rejected') throw new Error('La solicitud ya no admite esta revisión.')
       item.status = decision === 'reject' ? 'rejected' : 'observed'
+      void this.advancementDemo().then(demo => demo.recordReview(ceremonyRequestId, decision, notes.trim()))
       return { id: item.id, ceremonyType: item.ceremonyType, status: item.status, decision, notes: notes.trim() }
     }
     return this.postJson(`/api/gran-secretaria/ceremonias/${encodeURIComponent(ceremonyRequestId)}/revision`, { decision, notes })
