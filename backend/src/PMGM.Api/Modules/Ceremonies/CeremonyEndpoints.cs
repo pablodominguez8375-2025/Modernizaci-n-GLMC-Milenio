@@ -132,11 +132,35 @@ public static class CeremonyEndpoints
         var dispensations = await db.AdvancementDispensationCases.AsNoTracking()
             .Where(x => ids.Contains(x.CeremonyRequestId))
             .Select(x => new { x.CeremonyRequestId, x.Status }).ToListAsync(cancellationToken);
+        var idTexts = ids.Select(x => x.ToString()).ToArray();
+        var reviews = await db.CeremonyValidations.AsNoTracking()
+            .Where(x => ids.Contains(x.CeremonyRequestId) && x.ValidationType == GrandSecretariat.CeremonyReviewDecisionPolicy.ReviewNoteValidationType)
+            .OrderByDescending(x => x.RecordedAtUtc)
+            .Select(x => new { x.CeremonyRequestId, x.SourceReference, x.Notes }).ToListAsync(cancellationToken);
+        var annexRows = await db.CeremonyValidations.AsNoTracking()
+            .Where(x => ids.Contains(x.CeremonyRequestId) && x.ValidationType == GrandSecretariat.CeremonyProtocolPolicy.AnnexValidationType)
+            .OrderByDescending(x => x.RecordedAtUtc)
+            .Select(x => new { x.CeremonyRequestId, x.Status, x.Notes, x.RecordedAtUtc }).ToListAsync(cancellationToken);
+        var organization = await db.Organizations.AsNoTracking().Where(x => x.Id == organizationId)
+            .Select(x => new { x.Country, x.OrienteCode }).SingleOrDefaultAsync(cancellationToken);
+        var requiredAnnexes = GrandSecretariat.CeremonyProtocolPolicy.RequiredAnnexes(organization?.Country, organization?.OrienteCode);
         var items = rows.Select(x =>
         {
             var mine = agreements.Where(a => a.CeremonyRequestId == x.Id).OrderByDescending(a => a.RecordedAtUtc).ToList();
+            var lastReview = reviews.FirstOrDefault(r => r.CeremonyRequestId == x.Id);
+            var annexState = annexRows.FirstOrDefault(a => a.CeremonyRequestId == x.Id);
+            var supplied = GrandSecretariat.CeremonyProtocolPolicy.Parse(annexState?.Notes);
             return new
             {
+                reviewNote = x.Status is CeremonyCodes.RequestStatus.Observed or CeremonyCodes.RequestStatus.Rejected ? lastReview?.Notes : null,
+                reviewAction = x.Status is CeremonyCodes.RequestStatus.Observed or CeremonyCodes.RequestStatus.Rejected ? lastReview?.SourceReference : null,
+                annexesStatus = annexState?.Status ?? "not_registered",
+                annexes = requiredAnnexes.Select(a => new
+                {
+                    a.Code, a.Label, a.Required, a.Condition,
+                    present = supplied.TryGetValue(a.Code, out var st) && st.Present,
+                    reference = supplied.TryGetValue(a.Code, out st) ? st.Reference : null
+                }).ToList(),
                 x.Id, x.CeremonyType, x.MemberId, x.MemberName, x.ProposedDate, x.Status, x.Notes, x.CreatedAtUtc,
                 agreementReference = mine.FirstOrDefault()?.SourceReference,
                 chamberApprovalDate = mine.OrderBy(a => a.RecordedAtUtc).FirstOrDefault()?.AsOfDate,
@@ -203,8 +227,9 @@ public static class CeremonyEndpoints
         if (ceremony.CeremonyType is not (CeremonyCodes.Type.WageIncrease or CeremonyCodes.Type.Exaltation))
             return Results.BadRequest(new { message = "Solo aplica a Aumento de Salario y Exaltación." });
         if (!access.CanManageLodgeSecretariat(httpContext.User, ceremony.OrganizationId)) return Results.Forbid();
-        if (ceremony.Status != CeremonyCodes.RequestStatus.Draft)
-            return Results.Conflict(new { message = "Solo se envía una solicitud en borrador." });
+        var resubmitting = ceremony.Status == CeremonyCodes.RequestStatus.Observed;
+        if (ceremony.Status != CeremonyCodes.RequestStatus.Draft && !resubmitting)
+            return Results.Conflict(new { message = "Solo se envía una solicitud en borrador u observada." });
 
         var confirmed = await db.CeremonyValidations.AnyAsync(x =>
             x.CeremonyRequestId == requestId && x.ValidationType == CeremonyCodes.ValidationType.LodgeAgreement &&
@@ -224,8 +249,8 @@ public static class CeremonyEndpoints
                 requirement = advancement });
 
         ceremony.Status = CeremonyCodes.RequestStatus.UnderReview;
-        audit.Add(httpContext, "ceremony.request.submitted", nameof(CeremonyRequest), requestId.ToString(),
-            ceremony.OrganizationId, AuditResults.Success, new { ceremony.CeremonyType, ceremony.ProposedDate });
+        audit.Add(httpContext, resubmitting ? "ceremony.request.resubmitted" : "ceremony.request.submitted", nameof(CeremonyRequest), requestId.ToString(),
+            ceremony.OrganizationId, AuditResults.Success, new { ceremony.CeremonyType, ceremony.ProposedDate, previousStatus = resubmitting ? CeremonyCodes.RequestStatus.Observed : CeremonyCodes.RequestStatus.Draft });
         await db.SaveChangesAsync(cancellationToken);
         return Results.Ok(new { ceremony.Id, ceremony.Status });
     }
