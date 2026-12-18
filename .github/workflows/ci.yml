@@ -306,6 +306,8 @@ jobs:
 
       - name: Audit production npm dependencies
         run: npm audit --prefix frontend --omit=dev --audit-level=high
+      - name: Audit all npm dependencies including development tools
+        run: npm audit --prefix frontend --audit-level=critical
 
       - name: Lint frontend
         run: npm run lint --prefix frontend
