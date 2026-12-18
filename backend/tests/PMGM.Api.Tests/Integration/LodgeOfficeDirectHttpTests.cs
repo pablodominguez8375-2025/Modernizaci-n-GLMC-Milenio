@@ -13,7 +13,7 @@ using Xunit;
 
 namespace PMGM.Api.Tests.Integration;
 
-/// <summary>Cargos del Taller: los registra la Secretaría; la Secretaría y el Venerable los editan; sin aprobación; vencen a los 2 años por defecto.</summary>
+/// <summary>Cargos del Taller: los registran y editan la Secretaría y el Venerable; sin aprobación; vencen a los 2 años por defecto.</summary>
 [Collection(PostgresIntegrationCollection.Name)]
 public sealed class LodgeOfficeDirectHttpTests
 {
@@ -49,10 +49,12 @@ public sealed class LodgeOfficeDirectHttpTests
         var url = $"/api/secretaria/talleres/{organizationId}/hermanos/{memberId}/historia";
         var body = new { officeType = "orator", period = "2026-2028", startDate = new DateOnly(2026, 3, 1) };
 
-        // El Venerable no registra; la Orador tampoco.
+        // El Orador no registra; el Venerable sí (Sponsor, 16-dic-2026), igual que la Secretaría.
         using var venerable = As(InstitutionalRoles.TallerVenerable);
         using var orator = As(InstitutionalRoles.TallerOrador);
-        Assert.Equal(HttpStatusCode.Forbidden, (await venerable.PostAsJsonAsync(url + "/cargos", body, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await orator.PostAsJsonAsync(url + "/cargos", body, ct)).StatusCode);
+        var byVenerable = await venerable.PostAsJsonAsync(url + "/cargos", new { officeType = "tesorero", period = "2026-2028", startDate = new DateOnly(2026, 3, 1) }, ct);
+        Assert.Equal(HttpStatusCode.Created, byVenerable.StatusCode);
 
         // La Secretaría registra: sin término, vence a los 2 años.
         using var secretary = As(InstitutionalRoles.TallerSecretaria);

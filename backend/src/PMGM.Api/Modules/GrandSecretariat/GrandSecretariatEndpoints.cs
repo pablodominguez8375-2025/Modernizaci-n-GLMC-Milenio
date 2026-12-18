@@ -453,6 +453,40 @@ public static class GrandSecretariatEndpoints
         if (authorizationAudit is null || string.IsNullOrWhiteSpace(authorizationAudit.MetadataJson))
             return Results.Conflict(new { message = "Falta el registro verificable de autorización institucional y su snapshot. No es posible emitir la plancha." });
 
+        if (CeremonyProtocolPolicy.Applies(ceremony.CeremonyType))
+        {
+            var latestValidations = await institutionalDb.CeremonyValidations.AsNoTracking()
+                .Where(x => x.CeremonyRequestId == requestId &&
+                    (x.ValidationType == CeremonyCodes.ValidationType.InternalAffairs ||
+                     x.ValidationType == CeremonyCodes.ValidationType.Treasury ||
+                     x.ValidationType == CeremonyCodes.ValidationType.Hospitalaria ||
+                     x.ValidationType == CeremonyCodes.ValidationType.GrandMaster ||
+                     x.ValidationType == CeremonyProtocolPolicy.AnnexValidationType))
+                .OrderByDescending(x => x.RecordedAtUtc)
+                .ToListAsync(cancellationToken);
+            var latest = latestValidations.GroupBy(x => x.ValidationType)
+                .ToDictionary(x => x.Key, x => x.First());
+            var protocol = await institutionalDb.CeremonyRequests.AsNoTracking()
+                .Include(x => x.Organization)
+                .SingleAsync(x => x.Id == requestId, cancellationToken);
+            var annexes = CeremonyProtocolPolicy.RequiredAnnexes(protocol.Organization.Country, protocol.Organization.OrienteCode);
+            var supplied = latest.TryGetValue(CeremonyProtocolPolicy.AnnexValidationType, out var annexValidation)
+                ? CeremonyProtocolPolicy.Parse(annexValidation.Notes) : new Dictionary<string, ProtocolAnnexState>();
+            var missing = annexes.Where(x => x.Required && (!supplied.TryGetValue(x.Code, out var item) || !item.Present))
+                .Select(x => x.Code).ToArray();
+            // AuthorizeAsync ya congela la matriz institucional y exige los vistos
+            // buenos, incluida la aprobación final de Gran Maestría. La emisión
+            // agrega únicamente la verificación de anexos del protocolo.
+            if (!latest.TryGetValue(CeremonyProtocolPolicy.AnnexValidationType, out var verifiedAnnexValidation) ||
+                verifiedAnnexValidation.Status != CeremonyCodes.ValidationStatus.Approved ||
+                missing.Length > 0)
+                return Results.Conflict(new
+                {
+                    message = "No se puede emitir la Plancha: faltan anexos obligatorios o la verificación de Gran Secretaría.",
+                    missingAnnexes = missing
+                });
+        }
+
         InstitutionalSpaceReservation? reservation = null;
         if (request.SpaceReservationId is not null)
         {

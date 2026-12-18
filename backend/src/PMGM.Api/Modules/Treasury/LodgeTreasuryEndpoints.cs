@@ -206,7 +206,7 @@ public static partial class LodgeTreasuryEndpoints
         var payment = new LodgeMemberPayment { ChargeId = charge.Id, Amount = request.Amount, PaymentMethod = request.PaymentMethod,
             Currency = charge.Currency, PaymentDate = request.PaymentDate, IdempotencyKey = key,
             ReceiptNumber = $"REC-{DateTimeOffset.UtcNow:yyyyMMddHHmmss}-{Random.Shared.Next(1000, 9999)}",
-            Reference = reference, RecordedBySubject = context.User.FindFirstValue("sub") ?? "unknown" };
+            Reference = reference, RecordedBySubject = DynamicTreasuryAccess.Subject(context.User) ?? "unknown" };
         db.LodgeMemberPayments.Add(payment);
         charge.Status = paid + request.Amount == charge.MemberAmount ? TreasuryCodes.LodgeChargeStatus.Paid : TreasuryCodes.LodgeChargeStatus.Partial;
         audit.Add(context, "lodge.treasury.member_payment.recorded", nameof(LodgeMemberPayment), payment.Id.ToString(),
@@ -274,11 +274,11 @@ public static partial class LodgeTreasuryEndpoints
         var receipt = new LodgeMemberReceipt { OrganizationId = organizationId, MemberId = memberId, Amount = request.Amount, Currency = currency,
             PaymentMethod = request.PaymentMethod, PaymentDate = request.PaymentDate, IdempotencyKey = key,
             ReceiptNumber = $"REC-{DateTimeOffset.UtcNow:yyyyMMddHHmmss}-{Random.Shared.Next(1000, 9999)}",
-            Reference = reference, RecordedBySubject = context.User.FindFirstValue("sub") ?? "unknown" };
+            Reference = reference, RecordedBySubject = DynamicTreasuryAccess.Subject(context.User) ?? "unknown" };
         foreach (var item in request.Allocations)
         {
             var allocation = new LodgeMemberPaymentAllocation { Receipt = receipt, Charge = charges[item.ChargeId], Amount = item.Amount,
-                AllocatedBySubject = context.User.FindFirstValue("sub") ?? "unknown" };
+                AllocatedBySubject = DynamicTreasuryAccess.Subject(context.User) ?? "unknown" };
             receipt.Allocations.Add(allocation);
         }
         db.LodgeMemberReceipts.Add(receipt);
@@ -346,7 +346,7 @@ public static partial class LodgeTreasuryEndpoints
         }
         foreach (var item in request.Allocations)
             db.LodgeMemberPaymentAllocations.Add(new LodgeMemberPaymentAllocation { ReceiptId = receipt.Id, ChargeId = item.ChargeId,
-                Amount = item.Amount, EffectiveDate = allocationDate, AllocatedBySubject = context.User.FindFirstValue("sub") ?? "unknown" });
+                Amount = item.Amount, EffectiveDate = allocationDate, AllocatedBySubject = DynamicTreasuryAccess.Subject(context.User) ?? "unknown" });
         audit.Add(context, "lodge.treasury.member_receipt.allocated", nameof(LodgeMemberReceipt), receipt.Id.ToString(), receipt.OrganizationId,
             AuditResults.Success, new { receipt.ReceiptNumber, addedAmount, remainingBalance = receipt.Amount - currentAllocated - addedAmount });
         await db.SaveChangesAsync(ct);
@@ -494,7 +494,7 @@ public static partial class LodgeTreasuryEndpoints
             return Results.Conflict(new { message = "La fecha de ingreso pertenece a un ejercicio cerrado. Registre el movimiento en un período abierto." });
         var income = new LodgeTreasuryIncome { OrganizationId = organizationId, Category = request.Category.Trim(), Amount = request.Amount,
             Currency = currency, IncomeDate = request.IncomeDate, Description = request.Description.Trim(), EvidenceReference = Normalize(request.EvidenceReference),
-            RecordedBySubject = context.User.FindFirstValue("sub") ?? "unknown" };
+            RecordedBySubject = DynamicTreasuryAccess.Subject(context.User) ?? "unknown" };
         db.LodgeTreasuryIncomes.Add(income);
         audit.Add(context, "lodge.treasury.income.recorded", nameof(LodgeTreasuryIncome), income.Id.ToString(), organizationId,
             AuditResults.Success, new { income.Category, income.Amount, income.Currency, income.IncomeDate });
@@ -638,7 +638,7 @@ public static partial class LodgeTreasuryEndpoints
             PendingExpenses = pending, ClosingBalance = closing, ObservedBalance = request.ObservedBalance,
             Difference = request.ObservedBalance - closing, MovementCount = movementCount,
             EvidenceReference = Normalize(request.EvidenceReference), Notes = Normalize(request.Notes),
-            RecordedBySubject = context.User.FindFirstValue("sub") ?? "unknown"
+            RecordedBySubject = DynamicTreasuryAccess.Subject(context.User) ?? "unknown"
         };
         db.LodgeTreasuryReconciliations.Add(reconciliation);
         audit.Add(context, "lodge.treasury.reconciliation.recorded", nameof(LodgeTreasuryReconciliation),
@@ -720,7 +720,7 @@ public static partial class LodgeTreasuryEndpoints
         if (currency is null) return Results.BadRequest(new { message = "La moneda debe ser CLP o USD." });
         if (await IsAccountingYearClosedAsync(db, organizationId, request.ExpenseDate.Year, currency, ct))
             return Results.Conflict(new { message = "La fecha de egreso pertenece a un ejercicio cerrado. Registre el movimiento en un período abierto." });
-        var expense = new LodgeTreasuryExpense { OrganizationId = organizationId, Currency = currency, Category = request.Category.Trim(), Amount = request.Amount, ExpenseDate = request.ExpenseDate, Description = request.Description.Trim(), EvidenceReference = Normalize(request.EvidenceReference), ApprovalStatus = "pending_approval", RecordedBySubject = context.User.FindFirstValue("sub") ?? "unknown" };
+        var expense = new LodgeTreasuryExpense { OrganizationId = organizationId, Currency = currency, Category = request.Category.Trim(), Amount = request.Amount, ExpenseDate = request.ExpenseDate, Description = request.Description.Trim(), EvidenceReference = Normalize(request.EvidenceReference), ApprovalStatus = "pending_approval", RecordedBySubject = DynamicTreasuryAccess.Subject(context.User) ?? "unknown" };
         db.LodgeTreasuryExpenses.Add(expense); audit.Add(context, "lodge.treasury.expense.recorded", nameof(LodgeTreasuryExpense), expense.Id.ToString(), organizationId, AuditResults.Success, new { expense.Category, expense.Amount }); await db.SaveChangesAsync(ct);
         return Results.Created($"/api/gestion-logial/tesoreria/egresos/{expense.Id}", expense);
     }
@@ -750,7 +750,7 @@ public static partial class LodgeTreasuryEndpoints
         if (expense.ApprovalStatus != "pending_approval") return Results.Conflict(new { message = "El egreso ya fue resuelto." });
         if (await IsAccountingYearClosedAsync(db, expense.OrganizationId, expense.ExpenseDate.Year, expense.Currency, ct))
             return Results.Conflict(new { message = "El ejercicio del egreso está cerrado y no admite autorizaciones posteriores." });
-        expense.ApprovalStatus = "approved"; expense.ApprovedBySubject = context.User.FindFirstValue("sub") ?? "unknown"; expense.ApprovedAtUtc = DateTimeOffset.UtcNow;
+        expense.ApprovalStatus = "approved"; expense.ApprovedBySubject = DynamicTreasuryAccess.Subject(context.User) ?? "unknown"; expense.ApprovedAtUtc = DateTimeOffset.UtcNow;
         audit.Add(context, "lodge.treasury.expense.approved", nameof(LodgeTreasuryExpense), expense.Id.ToString(), expense.OrganizationId, AuditResults.Success, new { expense.Category, expense.Amount }); await db.SaveChangesAsync(ct); return Results.Ok(expense);
     }
 
@@ -826,7 +826,7 @@ public static partial class LodgeTreasuryEndpoints
         movementCount += await CashAdjustments(db, organizationId, currency).CountAsync(x => x.EffectiveDate >= activityStart && x.EffectiveDate <= end, ct);
         var closure = new LodgeTreasuryYearClosure { OrganizationId = organizationId, AccountingYear = year, Currency = currency, OpeningBalance = opening,
             Income = payments + receipts + incomes, AuthorizedExpenses = expenses, ClosingBalance = opening + payments + receipts + incomes - expenses,
-            MovementCount = movementCount, ClosedBySubject = context.User.FindFirstValue("sub") ?? "unknown" };
+            MovementCount = movementCount, ClosedBySubject = DynamicTreasuryAccess.Subject(context.User) ?? "unknown" };
         db.LodgeTreasuryYearClosures.Add(closure);
         audit.Add(context, "lodge.treasury.year.closed", nameof(LodgeTreasuryYearClosure), closure.Id.ToString(), organizationId,
             AuditResults.Success, new { closure.AccountingYear, closure.OpeningBalance, closure.Income,

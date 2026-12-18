@@ -317,7 +317,7 @@ export const helpGuides: HelpGuide[] = [
   {
     id: 'historia-hermano-secretaria', novelty: '2026-12-14', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Registrar cargos y completar la historia de un hermano',
-    summary: 'La Secretaría del Taller registra los cargos de un hermano; la Secretaría y el Venerable pueden editarlos, sin aprobación. Las fechas de iniciación, aumento de salario y exaltación las propone la Secretaría y las aprueba Régimen Interior.',
+    summary: 'La Secretaría y el Venerable del Taller registran y editan los cargos de un hermano, sin aprobación. Las fechas de iniciación, aumento de salario y exaltación las propone la Secretaría y las aprueba Régimen Interior.',
     steps: [
       'Abre «Fichas de miembros» en el menú y elige al hermano.',
       'Baja hasta «Historia del hermano». En «Cargos en este Taller» pulsa «+ Registrar cargo» e indica cargo, período y fecha de inicio.',
@@ -325,7 +325,7 @@ export const helpGuides: HelpGuide[] = [
       'Para las fechas masónicas pulsa «Completar o corregir fechas masónicas», escribe la fecha, anota la fuente o respaldo y el motivo.',
       'Pulsa «Enviar a Régimen Interior». Esa ficha cambia solo cuando lo aprueban.',
     ],
-    tip: 'El Venerable puede corregir los cargos de su Taller desde la misma sección, pero no registrarlos. Los cambios de cargos quedan auditados.',
+    tip: 'El Venerable también registra y corrige los cargos de su Taller desde la misma sección, por la entrega de cargos. Los cambios de cargos quedan auditados.',
     keywords: 'historia hermano cargos registrar editar vence dos años fecha iniciación aumento salario exaltación corregir completar ficha secretaria venerable taller',
   },
   {
@@ -508,6 +508,54 @@ export const helpGuides: HelpGuide[] = [
     tip: 'Cada corrección queda a nombre del Superusuario, con su motivo.',
     target: { view: 'system', label: 'Abrir Parámetros del sistema' },
     keywords: 'permiso corregir datos superusuario master vigencia retirar soporte',
+  },
+  {
+    id: 'solicitar-ceremonia-ascenso', novelty: '2026-12-16', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Solicitar autorización de Aumento de Salario o Exaltación',
+    summary: 'La Secretaría prepara la solicitud, el Venerable Maestro confirma el acuerdo del Taller y luego se envía a Gran Secretaría.',
+    steps: [
+      'Abre «Ceremonias» y pulsa «Solicitar autorización de ceremonia».',
+      'Elige «Aumento de Salario» (Aprendiz) o «Exaltación» (Compañero), selecciona al Hermano e indica la referencia del acta o acuerdo del Taller.',
+      'Pulsa «Guardar borrador». La solicitud queda en «Borrador».',
+      'El Venerable Maestro la confirma desde «Gestión Logial» con «Confirmar acuerdo del Taller». Ahí mismo ve, en solo lectura, el avance de las demás solicitudes del Taller y el motivo de cualquier observación.',
+      'Cuando está confirmada, pulsa «Enviar a Gran Secretaría». Si faltan asistencias, instrucciones o planchas, el envío se detiene y te indica qué falta.',
+      'En cada solicitud marca los anexos del protocolo que adjuntas (comprobante de cuota, derecho de ceremonia, Fondo de Defunción, antecedentes y cédula) con su referencia, y pulsa «Guardar anexos». Gran Secretaría los verifica.',
+      'Si Gran Secretaría observa la solicitud o pide antecedentes, verás el motivo en la misma tarjeta: corrige y pulsa «Reenviar a Gran Secretaría».',
+    ],
+    tip: 'Para la Exaltación el Hermano debe tener primero el Aumento de Salario. Solo la Secretaría crea y envía; solo el Venerable confirma el acuerdo.',
+    keywords: 'aumento salario exaltacion ascenso compañero maestro solicitud ceremonia autorizacion secretaria venerable acta acuerdo',
+  },
+  {
+    id: 'revisar-ascensos-gran-secretaria', novelty: '2026-12-16', topic: 'Gran Logia', needs: 'grandSecretariat',
+    title: 'Revisar una solicitud de Aumento de Salario o Exaltación',
+    summary: 'Gran Secretaría puede observar, solicitar antecedentes o rechazar una solicitud, manteniendo el historial del expediente.',
+    steps: [
+      'Abre «Ceremonias» y busca la solicitud por Taller, hermano o tipo de ceremonia.',
+      'Revisa los requisitos vigentes y las constancias de antigüedad, asistencias, instrucciones, planchas y regularidad.',
+      'Si falta un antecedente, usa «Solicitar antecedentes» y escribe exactamente qué debe complementar la Secretaría del Taller.',
+      'Para una observación general usa «Observar solicitud». Para una decisión terminal usa «Rechazar solicitud». Ambas acciones requieren motivo y quedan auditadas.',
+      'Cuando la Secretaría reenvíe el expediente, revisa el historial anterior antes de continuar.',
+      'Con todos los requisitos aprobados, autoriza la ceremonia y emite la Plancha de Autorización de Ceremonia. La Plancha no es un Decreto.',
+    ],
+    tip: 'La bandeja de Gran Secretaría aplica minimización: no muestra la plancha de trabajo, el acta completa, votaciones ni asistencia detallada.',
+    target: { view: 'secretariat', label: 'Abrir Gran Secretaría' },
+    keywords: 'ceremonias aumento salario exaltacion observar rechazar antecedentes plancha autorizacion gran secretaria',
+  },
+  {
+    id: 'vincular-plancha-tenida-ascenso', novelty: '2026-12-16', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Vincular la Plancha a una Tenida de ascenso',
+    summary: 'Antes de cerrar una Tenida de Aumento de Salario o Exaltación, selecciona la Plancha vigente del hermano y carga el Extracto PDF.',
+    steps: [
+      'En «Secretaría del Taller» abre «Documentos de Tenidas» y selecciona la Tenida ceremonial realizada.',
+      'En «Plancha de Autorización» elige la autorización emitida por Gran Secretaría. La lista solo muestra autorizaciones vigentes del mismo Taller, tipo y fecha.',
+      'Confirma que el nombre del hermano mostrado en la Plancha corresponde a la ceremonia registrada.',
+      'Carga el Extracto PDF y cierra la Tenida.',
+      'Si falta la Plancha o el Extracto PDF, el sistema impedirá el cierre.',
+      'Al remitir la Tenida, Gran Secretaría recibe solo los datos básicos y el Extracto PDF; la plancha de trabajo y el acta completa permanecen privadas del Taller.',
+    ],
+    tip: 'La Plancha de Autorización es emitida por Gran Secretaría; Secretaría del Taller solo la selecciona y la vincula al registro de la Tenida.',
+    target: { view: 'secretariat', label: 'Abrir Secretaría del Taller' },
+    keywords: 'tenida aumento salario exaltacion plancha extracto pdf cerrar remitir gran secretaria hermano',
   },
 ]
 

@@ -40,5 +40,7 @@ Facilitar el acceso de los hermanos, especialmente adultos mayores, con claves d
 ## Pendientes
 
 - Ejecutar CI del PR #1217 y confirmar que el proveedor se compila y las tres configuraciones se validan.
-- Verificar en QA la experiencia de cambio/recuperación con datos sintéticos.
+- Ejecutar la prueba real aislada contra Keycloak 26.7.3: un Hermano acepta una clave de 8 caracteres sin composición artificial; Máster y superusuario rechazan esa clave y aceptan una de 14 caracteres con complejidad.
+- El proveedor evalúa únicamente los roles asignados directamente al usuario (`platform_superadmin` y `grand_lodge_admin`) y el atributo directo `pmgm_account_kind=superuser`; no reclama ni evalúa roles provenientes de grupos o composites.
+- No aplicar este cambio en QA ni en el servidor real antes del go-live del 20-dic. Después del go-live: ensayo en entorno de pruebas y actualización manual por el Actualizador, con autorización literal del Sponsor.
 - La autenticación multifactor para perfiles sensibles queda como mejora separada; esta entrega conserva controles existentes y no inventa una política de MFA no configurada.

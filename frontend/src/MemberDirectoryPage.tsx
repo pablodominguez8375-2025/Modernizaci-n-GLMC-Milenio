@@ -173,7 +173,7 @@ function Profile({ profile, membershipApi, historyOrganizationId, onProfileChang
       <div className="profile-block-heading"><div><p className="eyebrow">Trayectoria</p><h3>Grados y cargos</h3></div></div>
       <div className="trajectory-grid"><div><strong>Grados</strong>{profile.degreeEvents.map(item => <span key={item.id}>{degreeLabel(item.degree)} · {formatDate(item.effectiveDate)}</span>)}</div><div><strong>Historial de cargos · {profile.offices.length}</strong>{profile.offices.length === 0 ? <span>Sin cargos registrados.</span> : <div className="office-history-list">{profile.offices.map(item => <article key={item.id}><strong>{officeLabel(item.officeType)} · {item.period}</strong><span>{item.organization}</span><small>{officePeriod(item.startDate, item.endDate)}</small>{item.evidenceReference && <small>Respaldo: {item.evidenceReference}</small>}</article>)}</div>}</div></div>
     </section>
-    {historyOrganizationId && <MemberHistoryPanel profile={profile} organizationId={historyOrganizationId} membershipApi={membershipApi} onApproved={onProfileChanged} canProposeDegrees={canProposeHistory} canRegisterOffices={canProposeHistory} canEditOffices={canEditOffices} />}
+    {historyOrganizationId && <MemberHistoryPanel profile={profile} organizationId={historyOrganizationId} membershipApi={membershipApi} onApproved={onProfileChanged} canProposeDegrees={canProposeHistory} canRegisterOffices={canEditOffices} canEditOffices={canEditOffices} />}
   </>
 }
 

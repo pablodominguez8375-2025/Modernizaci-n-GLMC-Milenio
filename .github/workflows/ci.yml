@@ -475,6 +475,11 @@ jobs:
       - name: Test Keycloak realm hardening policies
         run: python3 -m unittest discover -s tests -p test_keycloak_realm_hardening.py
 
+      - name: Test real Keycloak 26.7.3 differentiated password behavior
+        env:
+          PMGM_KEYCLOAK_REAL_TEST: "1"
+        run: python3 tests/test_keycloak_password_policy_runtime.py
+
       - name: Validate backup, pilot and recovery Bash scripts
         shell: bash
         run: >-

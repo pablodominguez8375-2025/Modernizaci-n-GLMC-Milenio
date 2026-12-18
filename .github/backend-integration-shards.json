@@ -14,6 +14,7 @@
       "CandidatePublicationHttpWorkflowTests",
       "LodgeReceiptConcurrencyPostgreSqlTests",
       "DynamicViewAccessHttpTests",
+      "NotificationInboxSubjectClaimHttpTests",
       "AdmissionMaterializationHttpTests",
       "MemberSelfTreasuryCreditsPostgreSqlTests",
       "PostgreSqlHttpWorkflowTests",
@@ -71,7 +72,9 @@
       "InitialLoadSecretsContractPostgreSqlTests",
       "WorkshopRegistryHttpTests",
       "LodgeOperationsReadOnlyOfficersHttpTests",
-      "LodgeOfficeDirectHttpTests"
+      "LodgeOfficeDirectHttpTests",
+      "LodgeSummaryAccessHttpTests",
+      "AdvancementCeremonyRequestHttpTests"
     ],
     "b": [
       "LodgeReceiptYearClosureConcurrencyPostgreSqlTests",
@@ -144,7 +147,8 @@
       "CalendarSingleEventPostgreSqlTests",
       "CalendarActivityAnnouncementPostgreSqlTests",
       "CalendarAnnouncementOutboxPostgreSqlTests",
-      "LodgeInventoryHttpTests"
+      "LodgeInventoryHttpTests",
+      "CeremonyReviewDecisionHttpTests"
     ]
   }
 }

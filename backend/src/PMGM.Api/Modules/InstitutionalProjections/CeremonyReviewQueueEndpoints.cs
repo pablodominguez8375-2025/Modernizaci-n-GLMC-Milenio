@@ -27,7 +27,8 @@ public static class CeremonyReviewQueueEndpoints
         CancellationToken cancellationToken)
     {
         var user = httpContext.User;
-        var orderReviewer = access.CanEvaluateCeremonies(user);
+        // El Gran Tesorero revisa ceremonias (la sesión le abre el menú «Ceremonias»); la bandeja debe aceptarlo igual (16-dic-2026).
+        var orderReviewer = access.CanEvaluateCeremonies(user) || access.CanReviewCeremoniesAsGrandTreasury(user);
         var workshopReviewer = access.HasRole(user, InstitutionalRoles.TallerAdmin, InstitutionalRoles.TallerSecretaria);
 
         if (!orderReviewer && !workshopReviewer)
@@ -47,7 +48,9 @@ public static class CeremonyReviewQueueEndpoints
             return Results.Forbid();
         }
 
-        var ceremonyQuery = db.CeremonyRequests.AsNoTracking();
+        // Los borradores de la Secretaría del Taller no llegan a Gran Secretaría hasta que se envían.
+        var ceremonyQuery = db.CeremonyRequests.AsNoTracking()
+            .Where(x => x.Status != CeremonyCodes.RequestStatus.Draft || scopedOrganizationIds.Contains(x.OrganizationId));
         if (!orderReviewer)
         {
             ceremonyQuery = ceremonyQuery.Where(x => scopedOrganizationIds.Contains(x.OrganizationId));

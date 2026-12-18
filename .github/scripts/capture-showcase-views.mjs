@@ -35,8 +35,9 @@ const allScenarios = [
     slug: 'tesoreria-autorizacion-venerable',
     profile: 'lodge',
     label: 'Tesorería del Taller',
-    requiredTabs: ['Egresos por autorizar'],
-    forbiddenTabs: ['Resumen', 'Cuotas y Cobranzas', 'Cuadro mensual', 'Configuraciones', 'Reportes'],
+    // Desde #1218–#1220 el Venerable ve Tesorería en solo lectura y autoriza egresos.
+    requiredTabs: ['Resumen', 'Cuotas y Cobranzas', 'Ingresos y Egresos (autorizar)', 'Cuadro mensual', 'Configuraciones', 'Reportes'],
+    forbiddenTabs: ['Egresos por autorizar'],
   },
   { slug: 'gran-tesoreria', profile: 'grandLodge', label: 'Gran Tesorería', requiredTabs: ['Cuadros mensuales', 'Estado de Talleres', 'Tarifario por decreto', 'Derechos ceremoniales'], grandTreasuryRights: true },
   { slug: 'gran-hospitalaria', profile: 'grandLodge', label: 'Gran Hospitalaria' },

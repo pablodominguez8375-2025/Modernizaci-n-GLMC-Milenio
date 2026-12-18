@@ -166,7 +166,7 @@ public static class MemberHistoryEndpoints
         Guid organizationId, Guid memberId, OfficeRequest request, HttpContext http, PmgmDbContext db,
         BootstrapDbContext bootstrapDb, IInstitutionalAccessService access, CancellationToken ct)
     {
-        if (!access.CanManageLodgeSecretariat(http.User, organizationId)) return Results.Forbid();
+        if (!access.CanEditLodgeOffices(http.User, organizationId)) return Results.Forbid();
         if (!await IsLodgeMemberAsync(db, organizationId, memberId, ct))
             return Results.NotFound(new { message = "El hermano no pertenece a este Taller." });
         var error = ValidateOffice(request, await LoadActiveOfficeCodesAsync(bootstrapDb, ct));

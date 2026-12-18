@@ -333,7 +333,7 @@ export default function LodgeSecretariatPanel({ organizationId, lodgeApi, docume
         </div>
         <div className="secretariat-document-card">
           <strong>Plancha de Autorización</strong><span>{currentSource.ceremonial?'Obligatoria para cerrar esta Tenida ceremonial · emitida por Gran Secretaría.':'No corresponde a una Tenida no ceremonial.'}</span>
-          {currentSource.ceremonial && <select aria-label="Plancha de Autorización de Ceremonia" value={currentRecord?.ceremonyAuthorizationDocumentId??''} disabled={working} onChange={e=>void linkCeremonyAuthorization(e.target.value)}><option value="">Seleccione autorización…</option>{matchingAuthorizations.map(item=><option key={item.id} value={item.id}>{item.documentCode} · {ceremonyTypeLabel(item.ceremonyType)}{item.proposedDate?` · ${formatDate(item.proposedDate)}`:''}</option>)}</select>}
+          {currentSource.ceremonial && <select aria-label="Plancha de Autorización de Ceremonia" value={currentRecord?.ceremonyAuthorizationDocumentId??''} disabled={working} onChange={e=>void linkCeremonyAuthorization(e.target.value)}><option value="">Seleccione autorización…</option>{matchingAuthorizations.map(item=><option key={item.id} value={item.id}>{item.documentCode} · {item.subjectDisplayName} · {ceremonyTypeLabel(item.ceremonyType)}{item.proposedDate?` · ${formatDate(item.proposedDate)}`:''}</option>)}</select>}
           {currentSource.ceremonial && <small>{currentRecord?.ceremonyAuthorizationDocumentId?'✅ Plancha de Autorización vinculada.':matchingAuthorizations.length?'❌ Falta vincular la Plancha de Autorización.':'❌ Gran Secretaría aún no tiene una Plancha de Autorización compatible disponible.'}</small>}
         </div>
         <div className="secretariat-document-card">

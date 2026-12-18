@@ -13,6 +13,14 @@ function catalog(actions: string[] = ['view']): DynamicCatalog {
   return c
 }
 describe('restricciones comunes por vista', () => {
+  it('no trata métodos heredados de Object como políticas (React los invoca al describir props)', async () => {
+    const client = { hasOwnProperty(this: object, key: string) { return Object.prototype.hasOwnProperty.call(this, key) } }
+    const api = new PmgmApiClient({ useMocks: true })
+    const wrapped = restrictClient(client, 'lodgeApi', api, () => null)
+    expect(wrapped.hasOwnProperty('hasOwnProperty')).toBe(true)
+    expect(Object.prototype.hasOwnProperty.call(wrapped, 'x')).toBe(false)
+    expect(typeof (wrapped as { toString: unknown }).toString).toBe('function')
+  })
   it('no vuelve al acceso legado al revocar, expirar o programar una asignación', () => {
     for (const change of [{isActive:false},{effectiveTo:'2026-10-06'},{effectiveFrom:'2026-10-08'}]) {
       const c=catalog(); Object.assign(c.assignments[0],change)

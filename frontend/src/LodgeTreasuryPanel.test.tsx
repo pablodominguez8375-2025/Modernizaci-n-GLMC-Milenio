@@ -41,6 +41,19 @@ describe('lodge treasury panel — segregación de funciones', () => {
     expect(html).not.toContain('Imputar saldo a favor')
   })
 
+  it('readOnly (Venerable/Orador auditing) never shows write controls in any section, even when actions include write', () => {
+    const all = ['view', 'create', 'write', 'edit', 'delete', 'print'] as const
+    for (const section of ['summary', 'collection', 'movements', 'reports'] as const) {
+      const html = renderToStaticMarkup(
+        <LodgeTreasuryPanel api={api()} organizationId="org-1" canManage={false} readOnly canApproveExpenses section={section} actions={[...all]} />
+      )
+      expect(html).not.toContain('Registrar egreso')
+      expect(html).not.toContain('Registrar recepción e imputaciones')
+      expect(html).not.toContain('Imputar saldo a favor')
+    }
+  })
+
+
   it('renders multi-period collection and credit-allocation tools', () => {
     const html = renderToStaticMarkup(<LodgeTreasuryPanel api={api()} organizationId="org-1" canManage section="collection" />)
     expect(html).toContain('Saldo adeudado')

@@ -43,7 +43,7 @@ export interface MemberHistorySnapshot {
   proposals: HistoryProposal[]
 }
 
-/** Cargo del Taller: lo registra la Secretaría; la Secretaría y el Venerable pueden editarlo (sin aprobación). Sin término, vence a los 2 años. */
+/** Cargo del Taller: lo registran y editan la Secretaría y el Venerable (sin aprobación). Sin término, vence a los 2 años. */
 export interface OfficeInput { officeType: string; period: string; startDate: string; endDate?: string | null; evidenceReference?: string | null }
 
 /** Venerable y Secretaría no vencen solos: deben entregar el cargo (si vencieran, nadie podría operar el Taller). */

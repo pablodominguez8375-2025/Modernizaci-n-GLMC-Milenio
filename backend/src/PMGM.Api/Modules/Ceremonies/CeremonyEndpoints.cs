@@ -27,6 +27,9 @@ public static class CeremonyEndpoints
             .RequireAuthorization();
 
         group.MapPost("/solicitudes", CreateRequestAsync);
+        group.MapPost("/solicitudes/{requestId:guid}/confirmacion-venerable", ConfirmLodgeAgreementAsync);
+        group.MapPost("/solicitudes/{requestId:guid}/enviar", SubmitAdvancementRequestAsync);
+        group.MapGet("/talleres/{organizationId:guid}/solicitudes-ascenso", ListAdvancementRequestsAsync);
         group.MapPost("/solicitudes/{requestId:guid}/validaciones/regimen-interior", SetInternalAffairsValidationAsync);
         group.MapPost("/solicitudes/{requestId:guid}/revision-publicacion-insinuado", ReviewCandidatePublicationAsync);
         group.MapPost("/solicitudes/{requestId:guid}/aprobar-publicacion-insinuado", PublishCandidateAsync);
@@ -105,6 +108,153 @@ public static class CeremonyEndpoints
         return Results.Ok(new { ceremony.Id, ceremony.Status, memberId = member.Id, membershipStatus = "active", degree = "apprentice", effectiveDate = request.CeremonyDate, authorization.DocumentCode });
     }
 
+    /// <summary>Solicitudes de Aumento de Salario y Exaltación del Taller (borradores incluidos) para la Secretaría y el Venerable.</summary>
+    private static async Task<IResult> ListAdvancementRequestsAsync(
+        Guid organizationId, HttpContext httpContext, PmgmDbContext db, IInstitutionalAccessService access,
+        CancellationToken cancellationToken)
+    {
+        if (!access.CanManageLodgeSecretariat(httpContext.User, organizationId) &&
+            !access.CanConfirmLodgeCeremonyAgreement(httpContext.User, organizationId)) return Results.Forbid();
+        var rows = await db.CeremonyRequests.AsNoTracking()
+            .Where(x => x.OrganizationId == organizationId &&
+                        (x.CeremonyType == CeremonyCodes.Type.WageIncrease || x.CeremonyType == CeremonyCodes.Type.Exaltation))
+            .OrderByDescending(x => x.CreatedAtUtc).Take(200)
+            .Select(x => new
+            {
+                x.Id, x.CeremonyType, x.MemberId, x.ProposedDate, x.Status, x.Notes, x.CreatedAtUtc,
+                MemberName = x.Member != null ? (x.Member.Person.FirstNames + " " + x.Member.Person.LastNames).Trim() : "Hermano no asociado"
+            }).ToListAsync(cancellationToken);
+        var ids = rows.Select(x => x.Id).ToArray();
+        var agreements = await db.CeremonyValidations.AsNoTracking()
+            .Where(x => ids.Contains(x.CeremonyRequestId) && x.ValidationType == CeremonyCodes.ValidationType.LodgeAgreement)
+            .Select(x => new { x.CeremonyRequestId, x.Status, x.SourceReference, x.RecordedAtUtc, x.AsOfDate }).ToListAsync(cancellationToken);
+        // La dispensa real vive en AdvancementDispensationCases (Cámara de Maestros + Régimen Interior).
+        var dispensations = await db.AdvancementDispensationCases.AsNoTracking()
+            .Where(x => ids.Contains(x.CeremonyRequestId))
+            .Select(x => new { x.CeremonyRequestId, x.Status }).ToListAsync(cancellationToken);
+        var idTexts = ids.Select(x => x.ToString()).ToArray();
+        var reviews = await db.CeremonyValidations.AsNoTracking()
+            .Where(x => ids.Contains(x.CeremonyRequestId) && x.ValidationType == GrandSecretariat.CeremonyReviewDecisionPolicy.ReviewNoteValidationType)
+            .OrderByDescending(x => x.RecordedAtUtc)
+            .Select(x => new { x.CeremonyRequestId, x.SourceReference, x.Notes }).ToListAsync(cancellationToken);
+        var annexRows = await db.CeremonyValidations.AsNoTracking()
+            .Where(x => ids.Contains(x.CeremonyRequestId) && x.ValidationType == GrandSecretariat.CeremonyProtocolPolicy.AnnexValidationType)
+            .OrderByDescending(x => x.RecordedAtUtc)
+            .Select(x => new { x.CeremonyRequestId, x.Status, x.Notes, x.RecordedAtUtc }).ToListAsync(cancellationToken);
+        var organization = await db.Organizations.AsNoTracking().Where(x => x.Id == organizationId)
+            .Select(x => new { x.Country, x.OrienteCode }).SingleOrDefaultAsync(cancellationToken);
+        var requiredAnnexes = GrandSecretariat.CeremonyProtocolPolicy.RequiredAnnexes(organization?.Country, organization?.OrienteCode);
+        var items = rows.Select(x =>
+        {
+            var mine = agreements.Where(a => a.CeremonyRequestId == x.Id).OrderByDescending(a => a.RecordedAtUtc).ToList();
+            var lastReview = reviews.FirstOrDefault(r => r.CeremonyRequestId == x.Id);
+            var annexState = annexRows.FirstOrDefault(a => a.CeremonyRequestId == x.Id);
+            var supplied = GrandSecretariat.CeremonyProtocolPolicy.Parse(annexState?.Notes);
+            return new
+            {
+                reviewNote = x.Status is CeremonyCodes.RequestStatus.Observed or CeremonyCodes.RequestStatus.Rejected ? lastReview?.Notes : null,
+                reviewAction = x.Status is CeremonyCodes.RequestStatus.Observed or CeremonyCodes.RequestStatus.Rejected ? lastReview?.SourceReference : null,
+                annexesStatus = annexState?.Status ?? "not_registered",
+                annexes = requiredAnnexes.Select(a => new
+                {
+                    a.Code, a.Label, a.Required, a.Condition,
+                    present = supplied.TryGetValue(a.Code, out var st) && st.Present,
+                    reference = supplied.TryGetValue(a.Code, out st) ? st.Reference : null
+                }).ToList(),
+                x.Id, x.CeremonyType, x.MemberId, x.MemberName, x.ProposedDate, x.Status, x.Notes, x.CreatedAtUtc,
+                agreementReference = mine.FirstOrDefault()?.SourceReference,
+                chamberApprovalDate = mine.OrderBy(a => a.RecordedAtUtc).FirstOrDefault()?.AsOfDate,
+                dispensationStatus = dispensations.FirstOrDefault(d => d.CeremonyRequestId == x.Id)?.Status ?? "not_requested",
+                venerableConfirmed = mine.Any(a => a.Status == CeremonyCodes.ValidationStatus.Approved)
+            };
+        }).ToList();
+        httpContext.Response.Headers.CacheControl = "private, no-store";
+        return Results.Ok(new { total = items.Count, items });
+    }
+
+    private static async Task<int> CurrentDegreeAsync(PmgmDbContext db, Guid memberId, CancellationToken ct)
+    {
+        var latest = await db.DegreeEvents.AsNoTracking()
+            .Where(x => x.MemberId == memberId && x.EffectiveDate <= DateOnly.FromDateTime(DateTime.UtcNow))
+            .OrderByDescending(x => x.EffectiveDate).ThenByDescending(x => x.RecordedAtUtc)
+            .Select(x => x.Degree).FirstOrDefaultAsync(ct);
+        if (latest is null)
+        {
+            var fallback = await LoadedDegreeFallback.LoadAsync(db, new[] { memberId }, ct);
+            latest = fallback.GetValueOrDefault(memberId);
+        }
+        return InstitutionalDegree.TryParse(latest, out var degree) ? degree : 0;
+    }
+
+    /// <summary>El Venerable Maestro confirma el acuerdo del Taller para pedir la ceremonia de ascenso (separación de funciones).</summary>
+    private static async Task<IResult> ConfirmLodgeAgreementAsync(
+        Guid requestId, HttpContext httpContext, PmgmDbContext db, IInstitutionalAccessService access,
+        IAuditService audit, CancellationToken cancellationToken)
+    {
+        var ceremony = await db.CeremonyRequests.SingleOrDefaultAsync(x => x.Id == requestId, cancellationToken);
+        if (ceremony is null) return Results.NotFound();
+        if (ceremony.CeremonyType is not (CeremonyCodes.Type.WageIncrease or CeremonyCodes.Type.Exaltation))
+            return Results.BadRequest(new { message = "Solo aplica a Aumento de Salario y Exaltación." });
+        if (!access.CanConfirmLodgeCeremonyAgreement(httpContext.User, ceremony.OrganizationId)) return Results.Forbid();
+        if (ceremony.Status != CeremonyCodes.RequestStatus.Draft)
+            return Results.Conflict(new { message = "La confirmación solo se registra mientras la solicitud es un borrador." });
+        var pending = await db.CeremonyValidations
+            .Where(x => x.CeremonyRequestId == requestId && x.ValidationType == CeremonyCodes.ValidationType.LodgeAgreement)
+            .OrderByDescending(x => x.RecordedAtUtc).FirstOrDefaultAsync(cancellationToken);
+        if (pending is null) return Results.Conflict(new { message = "La solicitud no registra el acta o acuerdo del Taller." });
+        if (pending.Status == CeremonyCodes.ValidationStatus.Approved)
+            return Results.Conflict(new { message = "El Venerable Maestro ya confirmó esta solicitud." });
+        db.CeremonyValidations.Add(new CeremonyValidation
+        {
+            CeremonyRequestId = requestId, ValidationType = CeremonyCodes.ValidationType.LodgeAgreement,
+            Status = CeremonyCodes.ValidationStatus.Approved, AsOfDate = ChileToday(),
+            SourceReference = pending.SourceReference, Notes = "Confirmado por el Venerable Maestro del Taller."
+        });
+        audit.Add(httpContext, "ceremony.request.venerable_confirmed", nameof(CeremonyRequest), requestId.ToString(),
+            ceremony.OrganizationId, AuditResults.Success, new { ceremony.CeremonyType });
+        await db.SaveChangesAsync(cancellationToken);
+        return Results.Ok(new { ceremony.Id, ceremony.Status, venerableConfirmed = true });
+    }
+
+    /// <summary>La Secretaría envía a Gran Secretaría una solicitud en borrador, con acuerdo confirmado y requisitos del Taller cumplidos.</summary>
+    private static async Task<IResult> SubmitAdvancementRequestAsync(
+        Guid requestId, HttpContext httpContext, PmgmDbContext db, LodgeManagementDbContext lodgeDb,
+        DocumentManagementDbContext documentsDb, IInstitutionalAccessService access, IAuditService audit,
+        CancellationToken cancellationToken)
+    {
+        var ceremony = await db.CeremonyRequests.SingleOrDefaultAsync(x => x.Id == requestId, cancellationToken);
+        if (ceremony is null) return Results.NotFound();
+        if (ceremony.CeremonyType is not (CeremonyCodes.Type.WageIncrease or CeremonyCodes.Type.Exaltation))
+            return Results.BadRequest(new { message = "Solo aplica a Aumento de Salario y Exaltación." });
+        if (!access.CanManageLodgeSecretariat(httpContext.User, ceremony.OrganizationId)) return Results.Forbid();
+        var resubmitting = ceremony.Status == CeremonyCodes.RequestStatus.Observed;
+        if (ceremony.Status != CeremonyCodes.RequestStatus.Draft && !resubmitting)
+            return Results.Conflict(new { message = "Solo se envía una solicitud en borrador u observada." });
+
+        var confirmed = await db.CeremonyValidations.AnyAsync(x =>
+            x.CeremonyRequestId == requestId && x.ValidationType == CeremonyCodes.ValidationType.LodgeAgreement &&
+            x.Status == CeremonyCodes.ValidationStatus.Approved, cancellationToken);
+        if (!confirmed)
+            return Results.Conflict(new { code = "lodge_agreement_pending", message = "Falta la confirmación del Venerable Maestro." });
+
+        var context = await BuildEligibilityContextAsync(requestId, db, lodgeDb, documentsDb, cancellationToken);
+        var advancement = context?.Decision.Requirements.FirstOrDefault(x => x.Code == CeremonyCodes.ValidationType.AdvancementEligibility);
+        // Con un expediente de dispensa real (Cámara de Maestros, acta y votación unánime) el Taller puede enviar:
+        // Régimen Interior resuelve la dispensa en la revisión. Una declaración sin ese expediente no habilita el envío.
+        var hasDispensation = await db.AdvancementDispensationCases.AnyAsync(x =>
+            x.CeremonyRequestId == requestId && x.Status != AdvancementDispensationCaseStatuses.Rejected, cancellationToken);
+        if (!hasDispensation && (advancement is null || advancement.Status != CeremonyCodes.ValidationStatus.Approved))
+            return Results.Conflict(new { code = "advancement_requirements_pending",
+                message = "Faltan requisitos del Taller (asistencia, instrucciones o planchas). Puede conservar el borrador y completarlos.",
+                requirement = advancement });
+
+        ceremony.Status = CeremonyCodes.RequestStatus.UnderReview;
+        audit.Add(httpContext, resubmitting ? "ceremony.request.resubmitted" : "ceremony.request.submitted", nameof(CeremonyRequest), requestId.ToString(),
+            ceremony.OrganizationId, AuditResults.Success, new { ceremony.CeremonyType, ceremony.ProposedDate, previousStatus = resubmitting ? CeremonyCodes.RequestStatus.Observed : CeremonyCodes.RequestStatus.Draft });
+        await db.SaveChangesAsync(cancellationToken);
+        return Results.Ok(new { ceremony.Id, ceremony.Status });
+    }
+
     private static async Task<IResult> CreateRequestAsync(
         CreateCeremonyRequest request,
         HttpContext httpContext,
@@ -177,6 +327,27 @@ public static class CeremonyEndpoints
             {
                 return Results.BadRequest(new { message = "El hermano no registra una pertenencia vigente al Taller solicitante." });
             }
+
+            if (request.Draft)
+            {
+                // Solicitud de la Secretaría (borrador): grado, secuencia, duplicados y acuerdo del Taller.
+                var agreement = request.LodgeAgreementReference?.Trim();
+                if (string.IsNullOrWhiteSpace(agreement) || agreement.Length is < 3 or > 500)
+                    return Results.BadRequest(new { message = "Indique la referencia del acta o acuerdo del Taller (3 a 500 caracteres)." });
+                if (request.ChamberApprovalDate is null || request.ChamberApprovalDate > DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3)))
+                    return Results.BadRequest(new { message = "Indique la fecha de aprobación en Cámara del Medio (no puede ser futura)." });
+                var degree = await CurrentDegreeAsync(db, request.MemberId.Value, cancellationToken);
+                var required = request.CeremonyType == CeremonyCodes.Type.WageIncrease ? 1 : 2;
+                if (degree != required)
+                    return Results.BadRequest(new { message = request.CeremonyType == CeremonyCodes.Type.WageIncrease
+                        ? "El Aumento de Salario corresponde a un Aprendiz."
+                        : "La Exaltación corresponde a un Compañero que ya tenga su Aumento de Salario." });
+                var activeAdvancement = await db.CeremonyRequests.AnyAsync(x =>
+                    x.MemberId == request.MemberId.Value && x.CeremonyType == request.CeremonyType &&
+                    x.Status != CeremonyCodes.RequestStatus.Completed && x.Status != CeremonyCodes.RequestStatus.Rejected, cancellationToken);
+                if (activeAdvancement)
+                    return Results.Conflict(new { message = "Ya existe una solicitud activa de esta ceremonia para el hermano. Continúe la existente." });
+            }
         }
 
         var entity = new CeremonyRequest
@@ -187,11 +358,20 @@ public static class CeremonyEndpoints
             MemberId = request.MemberId,
             CandidatePersonId = request.CandidatePersonId,
             ProposedDate = request.ProposedDate,
-            Status = CeremonyCodes.RequestStatus.UnderReview,
+            Status = request.Draft && request.CeremonyType != CeremonyCodes.Type.Initiation
+                ? CeremonyCodes.RequestStatus.Draft : CeremonyCodes.RequestStatus.UnderReview,
             Notes = request.Notes
         };
 
         db.CeremonyRequests.Add(entity);
+        if (request.Draft && request.CeremonyType != CeremonyCodes.Type.Initiation)
+            db.CeremonyValidations.Add(new CeremonyValidation
+            {
+                CeremonyRequestId = entity.Id, ValidationType = CeremonyCodes.ValidationType.LodgeAgreement,
+                Status = CeremonyCodes.ValidationStatus.Pending, AsOfDate = request.ChamberApprovalDate ?? presentationDate,
+                SourceReference = request.LodgeAgreementReference!.Trim(),
+                Notes = "Pendiente de confirmación del Venerable Maestro."
+            });
         if (rePresentation is not null)
         {
             var validation = CandidateRePresentationGate.AddEvidence(
@@ -1346,7 +1526,10 @@ public sealed record CreateCeremonyRequest(
     DateOnly? ProposedDate,
     string? Notes,
     bool RejectionCausesRemedied = false,
-    string? RePresentationSourceReference = null);
+    string? RePresentationSourceReference = null,
+    bool Draft = false,
+    string? LodgeAgreementReference = null,
+    DateOnly? ChamberApprovalDate = null);
 
 public sealed record RecordCeremonyRightPaymentRequest(
     decimal Amount,
