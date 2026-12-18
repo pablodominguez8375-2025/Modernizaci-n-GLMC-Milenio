@@ -85,7 +85,8 @@ uid="$(id -u)"
 objects="$(find "$work/$name/silo" -type f | wc -l)"
 
 install -m 600 "$ENV_FILE" "$work/$name/real.env"
-sha="$(cat "$ROOT/BUILD-INFO.txt" 2>/dev/null | awk -F= '$1=="SOURCE_SHA"{print $2}')"
+sha=""
+[ -f "$ROOT/BUILD-INFO.txt" ] && sha="$(awk -F= '$1=="SOURCE_SHA"{print $2}' "$ROOT/BUILD-INFO.txt")"
 [ -n "$sha" ] || sha="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo desconocido)"
 python3 - "$work/$name" "$stamp" "$sha" "${rows[pmgm]}" "${rows[pmgm_keycloak]}" "$objects" <<'PY'
 import hashlib, json, os, sys
