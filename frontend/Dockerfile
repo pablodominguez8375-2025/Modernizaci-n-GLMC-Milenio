@@ -22,6 +22,9 @@ ENV VITE_USE_MOCKS=${VITE_USE_MOCKS}
 RUN npm run build
 
 FROM nginx:stable-alpine AS final
+# Seguridad (#1155, Trivy v0.76.0, 17-dic-2026): la base trae busybox 1.37.0-r31 con CVE-2026-140044 y CVE-2026-38754 (HIGH, con correccion r33).
+# Se aplican las actualizaciones del indice Alpine al construir; al subir la base de nginx esta linea deja de tener efecto, sin riesgo.
+RUN apk upgrade --no-cache
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 # Permisos legibles para el worker de nginx (QA 19-10-2026: /brand/* quedó 0600 y devolvía 403, #553).
