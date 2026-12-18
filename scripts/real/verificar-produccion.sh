@@ -6,6 +6,7 @@
 # que el cliente web no acepta claves directas y que la consola de administración está cerrada.
 # No cambia nada y no imprime secretos.
 set -euo pipefail
+trap 'echo "PRODUCCION_ERROR línea $LINENO (código $?)" >&2' ERR
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
 ENV_FILE="${PMGM_REAL_ENV_FILE:-/etc/pmgm/real.env}"
 die(){ echo "PRODUCCION_FALLA: $*" >&2; exit 1; }

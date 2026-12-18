@@ -10,6 +10,7 @@
 # Si PMGM_REAL_BACKUP_PASSPHRASE está definida en real.env, el archivo sale cifrado (AES-256, PBKDF2).
 # No detiene servicios. Nunca imprime secretos.
 set -euo pipefail
+trap 'echo "RESPALDO_ERROR línea $LINENO (código $?)" >&2' ERR
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
 ENV_FILE="${PMGM_REAL_ENV_FILE:-/etc/pmgm/real.env}"

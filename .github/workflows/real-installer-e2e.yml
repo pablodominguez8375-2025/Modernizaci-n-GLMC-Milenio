@@ -83,7 +83,9 @@ jobs:
           sudo bash scripts/real/instalar.sh --generar-env https://127.0.0.1
           sudo bash scripts/real/instalar.sh
       - name: Verificar modo producción
-        run: sudo bash scripts/real/verificar-produccion.sh
+        run: |
+          sudo bash scripts/real/verificar-produccion.sh | tee /tmp/produccion.log
+          grep -q 'clave inicial temporal' /tmp/produccion.log
       - name: Programar respaldo diario (systemd)
         run: |
           sudo bash scripts/real/respaldar.sh --programar 03:30

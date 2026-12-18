@@ -11,6 +11,7 @@
 #  5. levanta todo y comprueba filas, objetos, /health/ready y el emisor OIDC.
 # Archivo cifrado: definir PMGM_REAL_BACKUP_PASSPHRASE en el entorno de sudo (no en el chat).
 set -euo pipefail
+trap 'echo "RESTAURACION_ERROR línea $LINENO (código $?)" >&2' ERR
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
 ENV_FILE="${PMGM_REAL_ENV_FILE:-/etc/pmgm/real.env}"
