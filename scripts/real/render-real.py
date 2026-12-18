@@ -64,6 +64,8 @@ def render_realm(source, origin, master_subject, master_username, synthetic, tem
         "emailVerified": True,
         "attributes": {"pmgm_scope": ["order"]},
         "realmRoles": master_roles,
+        # Keycloak no deriva la acción pendiente desde "temporary" al importar: se declara explícita.
+        "requiredActions": ["UPDATE_PASSWORD"] if temporary else [],
         # Contraseña inicial temporal: Keycloak obliga a cambiarla en el primer ingreso.
         "credentials": [{"type": "password", "value": "${PMGM_REAL_MASTER_PASSWORD}", "temporary": temporary}],
     })

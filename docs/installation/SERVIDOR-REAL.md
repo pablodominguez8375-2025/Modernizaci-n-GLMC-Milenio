@@ -32,13 +32,43 @@ sudo bash scripts/real/probar-instalacion.sh                    # prueba funcion
 - Con `PMGM_REAL_TLS=internal`, el certificado de la CA local queda en `/var/lib/centenario-real/ca-local.crt` para instalarlo en el navegador del PC de prueba.
 - Reinstalar es seguro: no borra volúmenes. Keycloak no reimporta un realm que ya existe.
 
+## Respaldo y restauración
+
+```bash
+sudo bash scripts/real/respaldar.sh                     # respaldo completo, sin detener servicios
+sudo bash scripts/real/respaldar.sh --programar 03:30   # diario con systemd (hora de Santiago)
+sudo bash scripts/real/restaurar.sh /var/backups/centenario-real/centenario-real-respaldo-<UTC>.tar.gz
+```
+
+- **Contenido:** `pmgm` y `pmgm_keycloak` (`pg_dump -Fc`), los documentos de Silo (copiados con el usuario de respaldo, nunca la raíz), `real.env` y un `MANIFEST.json` con sha256 por archivo, filas por base y cantidad de objetos.
+- Queda en `/var/backups/centenario-real` como root 0600. Se conservan los últimos 7 (`PMGM_REAL_BACKUP_KEEP`).
+- **Incluye `real.env`**, sin el cual no se restaura (Máster, recibos HMAC, claves de base de datos): **GUARDAR FUERA DEL SERVIDOR** en un destino seguro.
+- Con `PMGM_REAL_BACKUP_PASSPHRASE` en `real.env`, el archivo sale cifrado (AES-256, PBKDF2 600.000) como `.tar.gz.enc`. Esa frase se guarda en Bitwarden, aparte del respaldo.
+- **Restauración:**
+  - verifica huella y MANIFEST;
+  - instala el `real.env` del respaldo (si ya existe uno distinto, se detiene);
+  - instala el stack;
+  - restaura cada base en una sola transacción y repone los documentos;
+  - comprueba que no se perdió ninguna fila ni objeto, más `/health/ready` y el emisor OIDC.
+
+  Sirve en una VM limpia (desastre) o en el mismo servidor (volver atrás).
+
+## Modo producción
+
+`--generar-env` deja `PMGM_REAL_SYNTHETIC_USERS=false` y la clave del Máster temporal. `sudo bash scripts/real/verificar-produccion.sh` comprueba, solo lectura, que:
+
+- el único usuario del realm es el Máster;
+- su clave es temporal, o ya fue cambiada;
+- el cliente web no acepta clave directa;
+- la consola de administración responde 404 desde afuera.
+
 ## Prueba automática
 
-`.github/workflows/real-installer-e2e.yml` instala en un runner Ubuntu 24.04 limpio y verifica: `/health/ready`; issuer OIDC = `Authentication__Issuer`; login sintético; el `iss` del token es el emisor público; la Carga inicial da 403 a un no-Máster y no da 403 al Máster; Silo permite al usuario documental escribir, leer y borrar, pero no crear buckets. Después reinstala sobre lo ya instalado (idempotencia) y empaqueta `Proyecto-Centenario-Servidor-Real-<sha>.tar.gz`, con `INSTALAR.sh` en la raíz.
+`.github/workflows/real-installer-e2e.yml` instala en un runner Ubuntu 24.04 limpio y verifica: `/health/ready`; issuer OIDC = `Authentication__Issuer`; login sintético; el `iss` del token es el emisor público; la Carga inicial da 403 a un no-Máster y no da 403 al Máster; Silo permite al usuario documental escribir, leer y borrar, pero no crear buckets. Después reinstala sobre lo ya instalado (idempotencia); respalda, simula un desastre (borra contenedores, volúmenes, estado y `real.env`), restaura desde el respaldo y repite las 7 pruebas más un documento testigo de Silo. Un segundo job instala en modo producción, corre `verificar-produccion.sh` y programa el respaldo diario. Finalmente empaqueta `Proyecto-Centenario-Servidor-Real-<sha>.tar.gz`, con `INSTALAR.sh` en la raíz.
 
 ## Puertas abiertas
 
-- Silo: 11 HIGH de Trivy de la imagen del proveedor (ver `docs/security/PMGM-SEC-470-*`), además de SBOM y procedencia.
-- Respaldo y restauración en una VM fresca: siguiente PR.
+- Silo: queda CVE-2026-39414 (s3select, sin corrección publicada; la aplicación no usa S3 Select). Falta SBOM/procedencia.
+- Respaldo fuera del servidor: falta definir el destino (otro equipo o almacenamiento externo).
 - Actualizador manual parametrizado para el proyecto `centenario-real`: siguiente PR.
 - Paridad fina con `glmdch`: se ajusta con el inventario solo lectura pedido en #1155.

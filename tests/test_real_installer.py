@@ -35,6 +35,7 @@ class RealInstallerRenderTest(unittest.TestCase):
         self.assertIn("platform_superadmin", master["realmRoles"])
         self.assertEqual(master["attributes"]["pmgm_scope"], ["order"])
         self.assertTrue(master["credentials"][0]["temporary"])
+        self.assertEqual(master["requiredActions"], ["UPDATE_PASSWORD"])
         self.assertEqual(master["credentials"][0]["value"], "${PMGM_REAL_MASTER_PASSWORD}")
         self.assertEqual(realm["sslRequired"], "external")
 
@@ -44,6 +45,7 @@ class RealInstallerRenderTest(unittest.TestCase):
         self.assertEqual(masters, ["admin"])
         self.assertGreater(len(realm["users"]), 10)
         self.assertFalse(realm["users"][0]["credentials"][0]["temporary"])
+        self.assertEqual(realm["users"][0]["requiredActions"], [])
 
     def test_web_client_only_accepts_public_origin(self):
         for synthetic, grants in (("false", False), ("true", True)):
