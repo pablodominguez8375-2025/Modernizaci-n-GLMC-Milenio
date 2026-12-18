@@ -57,8 +57,8 @@ export PMGM_REAL_TLS_DIR="${PMGM_REAL_TLS_DIR:-/etc/pmgm/tls}"
 BACKUP_DIR="${PMGM_REAL_BACKUP_DIR:-/var/backups/centenario-real}"
 KEEP="${PMGM_REAL_BACKUP_KEEP:-7}"
 compose=(docker compose -p "${PMGM_REAL_COMPOSE_PROJECT:-centenario-real}" --env-file "$ENV_FILE" -f "$ROOT/infrastructure/real/docker-compose.real.yml")
-"${compose[@]}" ps --status running -q postgres | grep -q . || die "postgres no está corriendo"
-"${compose[@]}" ps --status running -q minio | grep -q . || die "silo no está corriendo"
+[ -n "$("${compose[@]}" ps --status running -q postgres)" ] || die "postgres no está corriendo"
+[ -n "$("${compose[@]}" ps --status running -q minio)" ] || die "silo no está corriendo"
 
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 name="centenario-real-respaldo-$stamp"
