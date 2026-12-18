@@ -47,7 +47,7 @@ export const helpGuides: HelpGuide[] = [
     steps: [
       'Entra al Inicio: si hay funciones nuevas para ti, verás la tarjeta «Novedades».',
       'Pulsa el botón de la función para abrirla, o «Ver cómo se usa» para leer su guía paso a paso.',
-      'Cuando ya la conozcas, pulsa «Marcar como vista» (o «Marcar todas como vistas»).',
+      'Cuando ya la conozcas, pulsa «Marcar como ya visto» (o «Marcar todo como ya visto»).',
     ],
     tip: 'Solo aparecen funciones nuevas (no correcciones) de los menús a los que tienes acceso. Lo ya visto se recuerda en este navegador.',
     target: { view: 'dashboard', label: 'Ir al Inicio' },
