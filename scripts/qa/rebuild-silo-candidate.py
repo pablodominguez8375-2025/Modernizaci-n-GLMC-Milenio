@@ -121,7 +121,7 @@ def server_patch_evidence(image, output, source):
                 'fix_commit': SERVER_FIX, 'fix_ancestry_verified': True,
                 'source_files': files, 'server_binary_sha256': hashes[1],
                 'vendor_server_binary_sha256': hashes[0],
-                'server_build_toolchain': 'go1.27.4',
+                'server_build_toolchain': 'go1.27.5',
                 'server_source_rebuilt': True,
                 'candidate_image_id': image, 'server_binary_preserved': False,
                 'binary_regression': 'CSV_AND_JSON_LINES_COUNT_OVERSIZED_RECORDS_REJECTED',
@@ -155,12 +155,23 @@ def server_patch_evidence(image, output, source):
 # VEX-covered CVE-2026-39414, IAM/recovery PASS. Pinned for a SECOND CI run that
 # must reproduce the same hash; independent review (ChatGPT) still required.
 # This SHA binding NEVER represents a signed release or host GO by itself.
-SERVER_BINARY = 'ff5046dab96d87a742ed5b90512b49f865cabe437271e61e45ba59d6451bf2ad'
+# CVE-2026-97044/47/48/49/50/53 (Go stdlib 1.27.4 -> 1.27.5) and golang.org/x/net
+# v0.62.0 -> v0.64.0 (2026-12-17, Issue #1155): the go1.27.4 binary pin
+# ff5046dab96d87a742ed5b90512b49f865cabe437271e61e45ba59d6451bf2ad is retired.
+# Candidate hash computed by a local reproducible build (go1.27.5 official
+# toolchain, -trimpath -buildvcs=false, same flags and pinned source commit
+# dd905b29f45d). The same method reproduced the previous pin ff5046da... exactly.
+# go get x/net@v0.64.0 also raised x/crypto v0.58.0->v0.60.0, x/sync v0.24.0->
+# v0.25.0, x/sys v0.49.0->v0.50.0, x/term v0.47.0->v0.48.0 and x/text v0.43.0->
+# v0.44.0 (x/net's own requirements); go-jose stays v4.1.6. The CI run must
+# reproduce this hash; independent review (ChatGPT) still required.
+# This SHA binding NEVER represents a signed release or host GO by itself.
+SERVER_BINARY = '0faa744f9f6ab7b4b1a3c90abe96d45ceedcb051065f7b8bd3c6a8e00b416905'
 VENDOR_SERVER_BINARY = '547a8181b6674d2b5c3ae2a3c515807f45e613764dfbbc82cf5ad9ad3800c4e4'
 SERVER_VERSION = 'v0.0.0-20261027000322-dd905b29f45d'
 SERVER_PURL = 'pkg:golang/github.com/minio/minio@' + SERVER_VERSION
 SERVER_GO_JOSE_VERSION = 'v4.1.6'
-XNET_SECURITY_FLOOR = 'v0.62.0'  # CVE-2026-78661, required in both Go binaries
+XNET_SECURITY_FLOOR = 'v0.64.0'  # CVE-2026-78661 and CVE-2026-97044/47, required in both Go binaries
 
 
 def fixed_component_vex(evidence, image):
@@ -171,7 +182,7 @@ def fixed_component_vex(evidence, image):
                 'server_binary_sha256': SERVER_BINARY, 'candidate_image_id': image,
                 'server_binary_preserved': False,
                 'vendor_server_binary_sha256': VENDOR_SERVER_BINARY,
-                'server_build_toolchain': 'go1.27.4', 'server_source_rebuilt': True,
+                'server_build_toolchain': 'go1.27.5', 'server_source_rebuilt': True,
                 'binary_regression': 'CSV_AND_JSON_LINES_COUNT_OVERSIZED_RECORDS_REJECTED'}
     if re.fullmatch(r'sha256:[0-9a-f]{64}', image) is None:
         raise ValueError('invalid VEX image binding')
@@ -276,7 +287,7 @@ def verify_go_inventory(inventory):
         raise ValueError('server go-jose version missing or incorrect in scan')
     for target in ('usr/bin/silo', 'usr/bin/mcli'):
         rows = [r for r in results if r.get('Target') == target]
-        if len(rows) != 1 or not any(p.get('Name') == 'stdlib' and p.get('Version') == 'v1.27.4'
+        if len(rows) != 1 or not any(p.get('Name') == 'stdlib' and p.get('Version') == 'v1.27.5'
                 for p in rows[0].get('Packages', [])):
             raise ValueError('Go toolchain missing or incorrect in scan')
         # Authoritative built-package inventory, not a source-text declaration.
