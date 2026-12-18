@@ -80,7 +80,9 @@ services:
     <<: *real-network
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.7.3
+    build:
+      context: ..
+      dockerfile: keycloak/Dockerfile
     restart: unless-stopped
     command: ["start", "--import-realm"]
     depends_on:
