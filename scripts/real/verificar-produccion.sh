@@ -38,21 +38,19 @@ code="$("${c[@]}" -o /dev/null -w '%{http_code}' "$URL/identity/admin/")"
 [ "$code" = 404 ] || die "la consola de administración responde $code"
 echo "OK  consola de administración cerrada desde afuera (404)"
 
-"${compose[@]}" exec -T -e KCPW="$PMGM_REAL_KEYCLOAK_ADMIN_PASSWORD" keycloak sh -c '
-  /opt/keycloak/bin/kcadm.sh config credentials --config /tmp/kcadm.config --server http://localhost:8080/identity \
-    --realm master --user kc-admin-interno --password "$KCPW" >/dev/null 2>&1 || exit 3
-  /opt/keycloak/bin/kcadm.sh get users --config /tmp/kcadm.config -r pmgm --fields username,requiredActions
-  rm -f /tmp/kcadm.config' </dev/null > /tmp/pmgm-usuarios.json || die "no se pudo consultar Keycloak"
-python3 - "${PMGM_REAL_MASTER_USERNAME:-admin}" < /tmp/pmgm-usuarios.json <<'PY' || exit 1
-import json, sys
-users = json.load(sys.stdin)
-names = sorted(u["username"] for u in users)
+# Lectura directa (solo SELECT) de la base de Keycloak: usuarios del realm pmgm y acciones pendientes.
+sql="select u.username || '|' || coalesce(string_agg(r.required_action, ','), '') from user_entity u join realm m on m.id = u.realm_id left join user_required_action r on r.user_id = u.id where m.name = 'pmgm' and u.service_account_client_link is null group by u.username order by u.username"
+"${compose[@]}" exec -T postgres psql -U pmgm_app -d pmgm_keycloak -Atqc "$sql" </dev/null > /tmp/pmgm-usuarios.txt || die "no se pudo consultar la base de Keycloak"
+python3 - "${PMGM_REAL_MASTER_USERNAME:-admin}" /tmp/pmgm-usuarios.txt <<'PY' || { rm -f /tmp/pmgm-usuarios.txt; exit 1; }
+import sys
+rows = [l.strip().split("|", 1) for l in open(sys.argv[2]) if l.strip()]
+names = [r[0] for r in rows]
 master = sys.argv[1]
 if names != [master]:
     print("PRODUCCION_FALLA: usuarios del realm = %d (se esperaba solo %s)" % (len(names), master), file=sys.stderr)
     sys.exit(1)
-pending = "UPDATE_PASSWORD" in (users[0].get("requiredActions") or [])
+pending = "UPDATE_PASSWORD" in rows[0][1].split(",")
 print("OK  único usuario del realm: %s; %s" % (master, "clave inicial temporal (pendiente de cambio)" if pending else "clave ya cambiada por el Máster"))
 PY
-rm -f /tmp/pmgm-usuarios.json
+rm -f /tmp/pmgm-usuarios.txt
 echo "PRODUCCION_OK"
