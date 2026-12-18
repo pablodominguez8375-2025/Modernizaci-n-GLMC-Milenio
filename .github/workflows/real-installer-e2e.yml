@@ -141,7 +141,7 @@ jobs:
           sudo $c run --rm --no-deps -T --entrypoint /bin/sh minio-init -c \
             'mcli alias set b http://minio:9000 "$BACKUP_ACCESS_KEY" "$BACKUP_SECRET_KEY" >/dev/null && echo testigo-respaldo | mcli pipe b/pmgm-documents/e2e/testigo.txt >/dev/null' </dev/null
           sudo bash scripts/real/respaldar.sh | tee /tmp/respaldo.log
-          bundle="$(sudo ls -1t /var/backups/centenario-real/centenario-real-respaldo-*.tar.gz | head -1)"
+          bundle="$(sudo sh -c 'ls -1t /var/backups/centenario-real/centenario-real-respaldo-*.tar.gz | head -1')"
           # Desastre: se borran contenedores, volúmenes, estado y el archivo de claves.
           sudo $c down -v --remove-orphans
           sudo rm -rf /etc/pmgm/real.env /var/lib/centenario-real
