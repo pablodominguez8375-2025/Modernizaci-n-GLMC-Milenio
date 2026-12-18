@@ -128,6 +128,7 @@ def main():
                 "-e", f"KC_BOOTSTRAP_ADMIN_PASSWORD={ADMIN_PASSWORD}",
                 "-e", "KC_HTTP_ENABLED=true",
                 "-e", "KC_HOSTNAME_STRICT=false",
+                "-p", "127.0.0.1::8080",
                 "-v", f"{realm}:/opt/keycloak/data/import/{REALM}-realm.json:ro",
                 IMAGE, "start-dev", "--http-port=8080", "--http-enabled=true",
                 "--hostname-strict=false", "--import-realm",
