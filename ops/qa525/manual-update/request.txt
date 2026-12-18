@@ -28,3 +28,4 @@ Cambiar este archivo en dev pide imagenes de actualizacion manual (qa-manual-<sh
 2026-12-17 Venerable ve las solicitudes de ceremonia en curso en Gestion Logial, solo lectura (#1232), sobre #1222-#1230
 2026-12-17 Avisos 403 para todos: sujeto con respaldo NameIdentifier en Notificaciones, Tesoreria del Taller, Ajustes de recibos, Cuotas no recuperadas y Consejo del Taller (#1234)
 2026-12-18 Seguridad Issue #1155: imagen web con apk upgrade (busybox, #1239) y build con vite 8.2.6 (#1237); #1236 y #1238 no cambian el host QA
+2026-12-18 Novedades del Inicio: botones Marcar como ya visto / Marcar todo como ya visto (#1241); #1242 y #1243 no cambian el host QA
