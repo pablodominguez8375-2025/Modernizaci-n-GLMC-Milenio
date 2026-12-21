@@ -466,6 +466,21 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'ver como hermano persona soporte remoto ayudar no ve menu motivo usuarios',
   },
   {
+    id: 'crear-usuario-buscar-hermano', topic: 'Sistema', needs: 'systemAdmin',
+    title: 'Crear un usuario buscando al Hermano por nombre o Taller',
+    summary: 'Con muchos Hermanos, encuentra a la persona escribiendo parte de su nombre o eligiendo su Taller.',
+    steps: [
+      'Abre «Parámetros del sistema», entra a «Usuarios» y pulsa «Crear usuario».',
+      'Si hace falta, elige el Taller en «Filtrar por Taller».',
+      'Escribe parte del nombre o apellido en «Buscar Hermano por nombre». No importan las mayúsculas ni las tildes, y puedes escribir las palabras en cualquier orden.',
+      'Mira el contador («3 de 500 Hermanos») y elige a la persona en «Hermano activo / Taller».',
+      'Revisa el correo registrado en su ficha y pulsa «Crear usuario y enviar clave inicial».',
+    ],
+    tip: 'La búsqueda es solo por nombre y Taller; no se busca por RUT ni por correo. Si no aparece, revisa que el Hermano esté activo y tenga correo en su ficha.',
+    target: { view: 'system', label: 'Abrir Parámetros del sistema' },
+    keywords: 'crear usuario cuenta buscar hermano nombre filtrar taller muchos hermanos selector',
+  },
+  {
     id: 'corregir-contacto-soporte', topic: 'Sistema', needs: 'supportView',
     title: 'Corregir un dato de contacto o reenviar un aviso (soporte)',
     summary: 'Solo con el permiso vigente que da el Máster. Cada acción lleva motivo y queda registrada.',
