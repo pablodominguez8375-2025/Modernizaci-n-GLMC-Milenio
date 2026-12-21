@@ -7,6 +7,7 @@ import { useFinancialNavigationAccess } from './useFinancialNavigationAccess'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useCollapsibleNavGroups } from './navGroups'
 import type { HelpAccess, HelpTarget } from './help/helpGuides'
+import { guideSearchEntries } from './guideSearch'
 import type { MySupportCorrection } from './api/userAccounts'
 import type { WorkbenchItem } from './WorkbenchPage'
 import DashboardPage from './DashboardPage'
@@ -107,6 +108,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
   const [menuOpen, setMenuOpen] = useState(false)
   const [memberQuery, setMemberQuery] = useState('')
   const [memberQueryRevision, setMemberQueryRevision] = useState(0)
+  const [helpGuide, setHelpGuide] = useState<{ id: string | null; revision: number }>({ id: null, revision: 0 })
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarPreference)
   const [pendingCounts, setPendingCounts] = useState<PendingCounts>({})
   const [unreadCount, setUnreadCount] = useState(0)
@@ -384,6 +386,9 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
     ]
   }, [initiationEntry, viewAccess, canMemberPortal, canCalendar, canNotifications, canConfigureSystem, canBootstrap, canCandidateProfile, canSecretariat, canCeremonies, canMembers, canReporting, canMemberControl, canDataQuality, canCaseQueue, canRegimen, canTreasury, canHospitalariaWorkspace, canHospitalaria, canGrandArchive, canReadOrderInstructions, canLodgeProfile, canLodge, isLodgeSecretaryWorkspace, canManageAnyInstruction, canLodgeTreasury, canManageLodgeSummaryAccess, canApproveLodgeExpenses, canLibrary, canOfficialDocuments, canDocuments, canOpenLodgeTreasury, canOpenGrandTreasury, canOpenGrandHospitalaria])
 
+  // Buscador de funciones: las guías paso a paso que esta persona puede usar (según su cargo) también salen en el buscador de arriba.
+  const guideEntries = guideSearchEntries(helpAccess, guideId => { setHelpGuide(current => ({ id: guideId, revision: current.revision + 1 })); setView('help'); setMenuOpen(false) })
+
   const changeDemoProfile = (next: DemoProfileKey) => {
     api.demoAccessSubject=`demo:${next}`
     setDemoProfileKey(next)
@@ -421,7 +426,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
     <header className="topbar">
       <button className="brand" type="button" onClick={() => setView('dashboard')} aria-label="Proyecto Centenario — Gran Logia Mixta de Chile; ir a Inicio"><span className="brand-mark brand-mark-reduced"><img className="brand-logo" src={`${import.meta.env.BASE_URL}brand/logo-glmch-reducido-v2-azul.svg`} alt="Gran Logia Mixta de Chile" /></span><span><strong>Proyecto Centenario</strong></span></button>
       <span className="product-motto">Camino al centenario 1929-2029</span>
-      <div className="topbar-meta"><SupportViewProfileMenu api={rawApi} enabled={supportViewEnabled} onExit={exitSupportView} />{effectiveProfile && <GlobalSearch entries={searchEntries} onSearchMembers={canMembers ? openMembersSearch : undefined} />}{effectiveProfile && <span className="environment-badge role-chip">{effectiveProfile.displayName}</span>}{effectiveProfile && <TextSizeMenu />}{effectiveProfile && <button className={view === 'help' ? 'topbar-help is-active' : 'topbar-help'} type="button" aria-label="Abrir la ayuda" title="Ayuda" onClick={() => { setView('help'); setMenuOpen(false) }}><InstitutionalIcon name="help" size={18} /><span className="topbar-help-label">Ayuda</span></button>}{canNotifications && <button className="topbar-icon-button" type="button" aria-label="Abrir notificaciones" title="Notificaciones" data-badge={unreadCount > 0 ? (unreadCount > 99 ? '99+' : String(unreadCount)) : undefined} onClick={() => setView('notifications')}><InstitutionalIcon name="bell" size={18} /></button>}{effectiveProfile ? <UserMenu displayName={effectiveProfile.displayName} versionLabel={versionLabel} onOpenProfile={canMemberPortal ? () => setView('memberPortal') : undefined} onLogout={onLogout} /> : onLogout && <button type="button" onClick={onLogout}>Cerrar sesión</button>}</div>
+      <div className="topbar-meta"><SupportViewProfileMenu api={rawApi} enabled={supportViewEnabled} onExit={exitSupportView} />{effectiveProfile && <GlobalSearch entries={[...searchEntries, ...guideEntries]} onSearchMembers={canMembers ? openMembersSearch : undefined} />}{effectiveProfile && <span className="environment-badge role-chip">{effectiveProfile.displayName}</span>}{effectiveProfile && <TextSizeMenu />}{effectiveProfile && <button className={view === 'help' ? 'topbar-help is-active' : 'topbar-help'} type="button" aria-label="Abrir la ayuda" title="Ayuda" onClick={() => { setHelpGuide(current => ({ id: null, revision: current.revision + 1 })); setView('help'); setMenuOpen(false) }}><InstitutionalIcon name="help" size={18} /><span className="topbar-help-label">Ayuda</span></button>}{canNotifications && <button className="topbar-icon-button" type="button" aria-label="Abrir notificaciones" title="Notificaciones" data-badge={unreadCount > 0 ? (unreadCount > 99 ? '99+' : String(unreadCount)) : undefined} onClick={() => setView('notifications')}><InstitutionalIcon name="bell" size={18} /></button>}{effectiveProfile ? <UserMenu displayName={effectiveProfile.displayName} versionLabel={versionLabel} onOpenProfile={canMemberPortal ? () => setView('memberPortal') : undefined} onLogout={onLogout} /> : onLogout && <button type="button" onClick={onLogout}>Cerrar sesión</button>}</div>
     </header>
     <div className={sidebarCollapsed ? 'workspace is-sidebar-collapsed' : 'workspace'}>
       <nav ref={navRef} className={menuOpen ? 'sidebar is-open' : 'sidebar'} id="navegacion-principal" aria-label="Navegación principal" onClick={event => { if ((event.target as HTMLElement).closest('button')) setMenuOpen(false) }}>
@@ -490,7 +495,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
              : 'La sesión no tiene autorización confirmada para abrir Sistema. No se han cambiado permisos ni datos; solicita una revisión de acceso QA.'}</p>
            <button type="button" className="secondary" onClick={() => setView('dashboard')}>Volver a Inicio</button>
          </section>}
-        {view === 'help' && <HelpCenterPage access={helpAccess} canOpen={helpCanOpen} onOpenView={target => setView(target)} build={{ demo: api.useMocks, versionLabel, sha: import.meta.env.VITE_BUILD_SHA || import.meta.env.VITE_SHOWCASE_SHA, environment: import.meta.env.VITE_APP_ENV }} />}
+        {view === 'help' && <HelpCenterPage key={helpGuide.revision} initialGuideId={helpGuide.id} access={helpAccess} canOpen={helpCanOpen} onOpenView={target => setView(target)} build={{ demo: api.useMocks, versionLabel, sha: import.meta.env.VITE_BUILD_SHA || import.meta.env.VITE_SHOWCASE_SHA, environment: import.meta.env.VITE_APP_ENV }} />}
         {view === 'privacy' && <PrivacyPage contactEmail={privacyEmail} corrections={supportCorrections} api={profile?.canChangeOwnEmail ? api : undefined} onOpenProfile={canMemberPortal ? () => setView('memberPortal') : undefined} />}
         {activeViewAllowed && (view === 'memberPortal' || view === 'memberPayments' || view === 'memberAttendance') && canMemberPortal && <MemberPortalPage section={view === 'memberPayments' ? 'pagos' : view === 'memberAttendance' ? 'asistencias' : 'datos'} profile={effectiveProfile} useMocks={api.useMocks} membershipApi={membershipApi} documentApi={documentApi} onOpenCalendar={canCalendar ? () => setView('calendar') : undefined} onOpenNotifications={canNotifications ? () => setView('notifications') : undefined} onOpenLodge={canLodge ? () => setView('lodge') : undefined} />}
         {view === 'dashboard' && <Suspense fallback={null}><NewFeaturesCard access={helpAccess} seeAll={canConfigureSystem || supportViewEnabled} canOpen={helpCanOpen} onOpenView={target => setView(target)} onOpenHelp={() => setView('help')} /></Suspense>}
