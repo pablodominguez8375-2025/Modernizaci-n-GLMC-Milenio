@@ -44,3 +44,13 @@ Facilitar el acceso de los hermanos, especialmente adultos mayores, con claves d
 - El proveedor evalúa únicamente los roles asignados directamente al usuario (`platform_superadmin` y `grand_lodge_admin`) y el atributo directo `pmgm_account_kind=superuser`; no reclama ni evalúa roles provenientes de grupos o composites.
 - No aplicar este cambio en QA ni en el servidor real antes del go-live del 20-dic. Después del go-live: ensayo en entorno de pruebas y actualización manual por el Actualizador, con autorización literal del Sponsor.
 - La autenticación multifactor para perfiles sensibles queda como mejora separada; esta entrega conserva controles existentes y no inventa una política de MFA no configurada.
+
+## Actualización Sponsor — 22 de diciembre de 2026
+
+- Se integró `dev` mediante merge commit real, sin rebase ni force-push. Head publicado: `cdc8ec03fd972398fdf7c746ac5a6e858a2f7528`.
+- En `infrastructure/real/docker-compose.real.yml` se conservaron simultáneamente el build propio de Keycloak 26.7.3 y la imagen Silo `centenario-real-silo:glibc-corregido` construida desde `./silo`.
+- En `scripts/real/instalar.sh` el instalador construye explícitamente `keycloak migrator web minio`; el contrato del instalador fue actualizado para cubrirlo.
+- Se incorporaron desde `dev` los scripts reales faltantes y la corrección Silo de #1250.
+- Validación local: instalador real 7 OK, contratos Silo 18 OK, política Keycloak 41 OK, sintaxis Bash y `git diff --check` OK.
+- La nueva prueba runtime contra Keycloak 26.7.3 sigue siendo obligatoria en el CI exact-head. No se fusiona sin `fusiona #1217` literal del Sponsor.
+- No aplicar este cambio en `main`, QA glmdch ni producción; el servidor real debe salir primero con `dev`, según la decisión del Sponsor.
