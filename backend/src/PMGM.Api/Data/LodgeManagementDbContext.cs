@@ -37,6 +37,7 @@ public sealed class LodgeManagementDbContext(DbContextOptions<LodgeManagementDbC
             entity.Property(x => x.CreatedAtUtc).IsRequired();
             entity.HasIndex(x => new { x.OrganizationId, x.MeetingDate });
             entity.HasIndex(x => new { x.OrganizationId, x.Status });
+            entity.HasIndex(x => x.SpaceReservationId);
         });
 
         modelBuilder.Entity<LodgeAttendanceRecord>(entity =>

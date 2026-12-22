@@ -1,4 +1,4 @@
-import { ActionDrawer, HelpNote, WorkspaceTabs, type WorkspaceTab } from './actionKit'
+import { ActionDrawer, ConfirmAction, HelpNote, WorkspaceTabs, type WorkspaceTab } from './actionKit'
 import { type FormEvent, type ReactElement, type ReactNode, cloneElement, isValidElement, useEffect, useMemo, useState } from 'react'
 import { type OrganizationOption, type PmgmApiClient } from './api/pmgmApi'
 import { type DocumentApiClient } from './api/documentApi'
@@ -25,6 +25,8 @@ import MinuteExtractEditor from './MinuteExtractEditor'
 import LodgeWithdrawalsPanel from './LodgeWithdrawalsPanel'
 import MemberRegistrationPanel from './MemberRegistrationPanel'
 import LodgeCouncilPanel from './LodgeCouncilPanel'
+import { santiagoToIso } from './SpaceRequestPanels'
+import { type SpaceOption } from './api/spaceRequests'
 import LodgeSecretariatPanel, { type LodgeSecretariatSection } from './LodgeSecretariatPanel'
 import { ceremonyTypeLabel } from './ceremonyTypes'
 import { organizationDisplayName } from './displayFormat'
@@ -126,6 +128,10 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
   const [modality, setModality] = useState<LodgeMeetingModality>('in_person')
   const [locationReference, setLocationReference] = useState('Templo o sala del Taller')
   const [virtualAccessReference, setVirtualAccessReference] = useState('')
+  const [startTime, setStartTime] = useState('')
+  const [durationMinutes, setDurationMinutes] = useState(180)
+  const [templeId, setTempleId] = useState('')
+  const [templeOptions, setTempleOptions] = useState<SpaceOption[]>([])
   const [title, setTitle] = useState('')
   const [memberId, setMemberId] = useState('')
   const [attendanceType, setAttendanceType] = useState<LodgeAttendanceType>('member')
@@ -245,16 +251,32 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
     setMinutes(minuteResponse.items)
   }
 
+  // Templos libres en el horario elegido (Secretaría del Taller: solo ve libre/ocupado, no quién reservó).
+  useEffect(() => {
+    if (modality !== 'in_person' || !meetingDate || !/^\d{2}:\d{2}$/.test(startTime)) { setTempleOptions([]); setTempleId(''); return }
+    let active = true
+    try {
+      const fromUtc = santiagoToIso(`${meetingDate}T${startTime}`)
+      const toUtc = new Date(new Date(fromUtc).getTime() + durationMinutes * 60_000).toISOString()
+      lodgeApi.getSpaceOptions(fromUtc, toUtc)
+        .then(options => { if (active) { const temples = options.filter(x => x.spaceType === 'temple'); setTempleOptions(temples); setTempleId(current => temples.some(x => x.id === current && x.isAvailable) ? current : '') } })
+        .catch(() => { if (active) { setTempleOptions([]); setTempleId('') } })
+    } catch { setTempleOptions([]) }
+    return () => { active = false }
+  }, [modality, meetingDate, startTime, durationMinutes])
+
   const createMeeting = (event: FormEvent) => {
     event.preventDefault()
     if (!organizationId) return
+    if (templeId && !startTime) { setError('Para reservar un templo indique la hora de inicio.'); return }
     setWorking(true); setError(null); setMessage(null)
-    void lodgeApi.createMeeting(organizationId, { meetingDate, meetingType, grade, ceremonyType: ceremonyType || null, modality, locationReference: modality === 'in_person' ? locationReference.trim() || null : null, virtualAccessReference: modality === 'virtual' ? virtualAccessReference.trim() || null : null, title: title.trim() || null })
+    void lodgeApi.createMeeting(organizationId, { meetingDate, meetingType, grade, ceremonyType: ceremonyType || null, modality, startTime: startTime || null, durationMinutes: startTime ? durationMinutes : null, spaceId: modality === 'in_person' && templeId ? templeId : null, locationReference: modality === 'in_person' && !templeId ? locationReference.trim() || null : null, virtualAccessReference: modality === 'virtual' ? virtualAccessReference.trim() || null : null, title: title.trim() || null })
       .then(async meeting => {
         await refreshMeetings(meeting.id)
         setTitle('')
         setVirtualAccessReference('')
-        setMessage('Tenida creada como Programada y registrada en auditoría institucional.')
+        setTempleId('')
+        setMessage(templeId ? 'Tenida creada como Programada. El templo quedó reservado automáticamente para ese horario.' : 'Tenida creada como Programada y registrada en auditoría institucional.')
       })
       .catch(reason => setError(toMessage(reason)))
       .finally(() => setWorking(false))
@@ -314,6 +336,18 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
     setWorking(true); setError(null); setMessage(null)
     void lodgeApi.generateMinuteExtract(selectedMeetingId)
       .then(extract => { setMinuteContent(extract.content); setMessage(`Borrador generado desde ${extract.attendeeCount} asistentes y ${extract.ballotCount} escrutinios vigentes.`) })
+      .catch(reason => setError(toMessage(reason)))
+      .finally(() => setWorking(false))
+  }
+
+  const cancelMeeting = () => {
+    if (!selectedMeetingId) return
+    setWorking(true); setError(null); setMessage(null)
+    void lodgeApi.cancelMeeting(selectedMeetingId)
+      .then(async () => {
+        await refreshMeetings(selectedMeetingId)
+        setMessage('Tenida cancelada. Si tenía un templo reservado, quedó libre.')
+      })
       .catch(reason => setError(toMessage(reason)))
       .finally(() => setWorking(false))
   }
@@ -437,7 +471,9 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
             <label className="regularity-field"><span>Fecha · Chile</span><input type="date" required value={meetingDate} onChange={event => setMeetingDate(event.target.value)} /></label>
             <div className="lodge-form-row"><label className="regularity-field"><span>Tipo</span><select value={meetingType} onChange={event => setMeetingType(event.target.value as LodgeMeetingType)}>{meetingTypeOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="regularity-field"><span>Grado</span><select value={grade} onChange={event => setGrade(event.target.value as LodgeGrade)}>{gradeOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div>
             <div className="lodge-form-row"><label className="regularity-field"><span>Ceremonia</span><select value={ceremonyType} onChange={event => setCeremonyType(event.target.value as LodgeCeremonyType | '')}><option value="">No ceremonial</option><option value="initiation">Iniciación</option><option value="wage_increase">Aumento de salario</option><option value="exaltation">Exaltación</option><option value="affiliation">Afiliación</option><option value="incorporation">Incorporación</option></select></label><label className="regularity-field"><span>Modalidad</span><select value={modality} onChange={event => setModality(event.target.value as LodgeMeetingModality)}><option value="in_person">Presencial</option><option value="virtual">Virtual</option></select></label></div>
-            {modality === 'in_person' ? <label className="regularity-field"><span>Templo, sala o lugar</span><input required value={locationReference} onChange={event => setLocationReference(event.target.value)} /></label> : <label className="regularity-field"><span>Referencia de acceso virtual</span><input required value={virtualAccessReference} onChange={event => setVirtualAccessReference(event.target.value)} placeholder="Enlace o referencia de conexión restringida" /></label>}
+            {modality === 'in_person' && <div className="lodge-form-row"><label className="regularity-field"><span>Hora de inicio · Chile</span><input type="time" value={startTime} onChange={event => setStartTime(event.target.value)} /></label><label className="regularity-field"><span>Duración</span><select value={durationMinutes} onChange={event => setDurationMinutes(Number(event.target.value))}>{[60, 120, 180, 240, 300, 360].map(minutes => <option key={minutes} value={minutes}>{minutes / 60} {minutes === 60 ? 'hora' : 'horas'}</option>)}</select></label></div>}
+            {modality === 'in_person' && templeOptions.length > 0 && <label className="regularity-field"><span>Reservar templo automáticamente</span><select value={templeId} onChange={event => setTempleId(event.target.value)}><option value="">No reservar (escribir el lugar)</option>{templeOptions.map(option => <option key={option.id} value={option.id} disabled={!option.isAvailable}>{option.name}{option.isAvailable ? ' · disponible' : ' · ocupado en ese horario'}</option>)}</select></label>}
+            {modality === 'in_person' ? (!templeId && <label className="regularity-field"><span>Templo, sala o lugar</span><input required value={locationReference} onChange={event => setLocationReference(event.target.value)} /></label>) : <label className="regularity-field"><span>Referencia de acceso virtual</span><input required value={virtualAccessReference} onChange={event => setVirtualAccessReference(event.target.value)} placeholder="Enlace o referencia de conexión restringida" /></label>}
             <label className="regularity-field"><span>Título opcional</span><input maxLength={500} value={title} onChange={event => setTitle(event.target.value)} /></label>
             <button className="regularity-primary" type="submit" disabled={working || !organizationId}>Crear Tenida</button>
           </form></ActionDrawer>
@@ -445,7 +481,7 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
         </article>
 
         <article className="panel lodge-detail lodge-operation-panel">
-          {!selectedMeeting ? <div className="empty-state"><strong>Seleccione o cree una Tenida para operar asistencia y actas.</strong></div> : <><div className="panel-heading"><div><p className="eyebrow">Tenida seleccionada</p><h2>{selectedMeeting.title || meetingTypeLabel(selectedMeeting.meetingType)}</h2><p>{formatDateOnly(selectedMeeting.meetingDate)} · {meetingTypeLabel(selectedMeeting.meetingType)} · {gradeLabel(selectedMeeting.grade)} · {selectedMeeting.modality === 'virtual' ? 'Virtual' : 'Presencial'}{selectedMeeting.ceremonyType ? ` · ${ceremonyTypeLabel(selectedMeeting.ceremonyType)}` : ''}</p></div><button className="regularity-secondary" type="button" disabled={working || meetingFinalized} onClick={markMeetingHeld}>Marcar realizada</button></div>
+          {!selectedMeeting ? <div className="empty-state"><strong>Seleccione o cree una Tenida para operar asistencia y actas.</strong></div> : <><div className="panel-heading"><div><p className="eyebrow">Tenida seleccionada</p><h2>{selectedMeeting.title || meetingTypeLabel(selectedMeeting.meetingType)}</h2><p>{formatDateOnly(selectedMeeting.meetingDate)} · {meetingTypeLabel(selectedMeeting.meetingType)} · {gradeLabel(selectedMeeting.grade)} · {selectedMeeting.modality === 'virtual' ? 'Virtual' : 'Presencial'}{selectedMeeting.startsAtUtc ? ` · ${new Intl.DateTimeFormat('es-CL', { timeStyle: 'short', timeZone: 'America/Santiago' }).format(new Date(selectedMeeting.startsAtUtc))} hrs.` : ''}{selectedMeeting.spaceId && selectedMeeting.locationReference ? ` · ${selectedMeeting.locationReference}` : ''}{selectedMeeting.ceremonyType ? ` · ${ceremonyTypeLabel(selectedMeeting.ceremonyType)}` : ''}</p></div><div className="lodge-meeting-actions">{selectedMeeting.status === 'scheduled' && <ConfirmAction label="Cancelar Tenida" tone="secondary" disabled={working} message="¿Cancelar esta Tenida? Si reservó un templo, quedará libre para otros Talleres." confirmLabel="Sí, cancelar" onConfirm={cancelMeeting} />}<button className="regularity-secondary" type="button" disabled={working || meetingFinalized} onClick={markMeetingHeld}>Marcar realizada</button></div></div>
             <section className="lodge-section"><div><p className="eyebrow">Después de la ejecución</p><h3>Asistencia</h3><small>{canRecordMeetingAttendance ? 'La Tenida está realizada: puede registrar hermanos del Taller o visitantes.' : 'Primero marque la Tenida como Realizada.'}</small></div><ActionDrawer keepOpen label="Registrar asistencia" description="La asistencia como visitante no cambia la pertenencia, cargo ni cuotas del hermano."><form className="regularity-form" onSubmit={recordAttendance}><label className="regularity-field"><span>Tipo de asistencia</span><select value={attendanceType} disabled={!canRecordMeetingAttendance} onChange={event => { const value = event.target.value as LodgeAttendanceType; setAttendanceType(value); setMemberId(value === 'member' ? members[0]?.id ?? '' : visitorOptions[0]?.id ?? ''); setOriginOrganizationId(value === 'visitor' ? visitorOptions[0]?.originOrganizationId ?? '' : '') }}><option value="member">Hermano del Taller</option><option value="visitor">Visitante de otro Taller</option></select></label><label className="regularity-field"><span>Hermano/a</span><select required value={memberId} disabled={!canRecordMeetingAttendance} onChange={event => setMemberId(event.target.value)}><option value="">Seleccione…</option>{attendanceType === 'member' ? members.map(item => <option key={item.id} value={item.id}>{item.displayName}</option>) : visitorOptions.map(item => <option key={`${item.id}-${item.originOrganizationId}`} value={item.id}>{item.displayName} · {item.originOrganizationName ?? 'Taller de origen'}{item.originOrganizationNumber ? ` Nº ${item.originOrganizationNumber}` : ''}</option>)}</select></label><div className="lodge-form-row">{attendanceType === 'visitor' && <label className="regularity-field"><span>Taller de origen</span><select required value={originOrganizationId} disabled={!canRecordMeetingAttendance} onChange={event => setOriginOrganizationId(event.target.value)}>{visitorOptions.filter(item => item.id === memberId).map(item => <option key={item.originOrganizationId} value={item.originOrganizationId}>{item.originOrganizationName ?? 'Taller de origen'}{item.originOrganizationNumber ? ` Nº ${item.originOrganizationNumber}` : ''}</option>)}</select></label>}<label className="regularity-field"><span>Estado</span><select value={attendanceStatus} disabled={!canRecordMeetingAttendance} onChange={event => setAttendanceStatus(event.target.value as LodgeAttendanceStatus)}>{attendanceOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{attendanceStatus === 'excused' && <label className="regularity-field"><span>Justificación</span><input maxLength={1000} value={excuseReason} disabled={!canRecordMeetingAttendance} onChange={event => setExcuseReason(event.target.value)} /></label>}</div><button className="regularity-primary" type="submit" disabled={working || !canRecordMeetingAttendance || !memberId || (attendanceType === 'visitor' && !originOrganizationId)}>Registrar asistencia</button></form></ActionDrawer><div className="lodge-attendance-list">{attendance.length === 0 ? <small>Sin asistencia registrada.</small> : attendance.map(item => <div key={`${item.memberId}-${item.attendanceType ?? 'member'}`}><div><strong>{item.displayName}</strong><small>{item.attendanceType === 'visitor' ? 'Visitante' : 'Miembro del Taller'}{item.excuseReason ? ` · ${item.excuseReason}` : ''}</small></div><span className={attendanceClass(item.status)}>{attendanceLabel(item.status)}</span></div>)}</div></section>
             <LodgeBallotPanel meetingId={selectedMeeting.id} attendeeCount={attendance.filter(item => item.status === 'present').length} enabled={canRecordMeetingAttendance} api={lodgeApi} onError={setError} />
             <section className="lodge-section"><div><p className="eyebrow">Documento histórico</p><h3>Actas versionadas</h3><small>Genere el borrador desde la Tenida, asistencia y escrutinios; complete únicamente los antecedentes narrativos pendientes.</small></div><ActionDrawer label="Redactar acta" tone="secondary" description="Genere el Extracto de Acta desde la Tenida y complete los antecedentes narrativos. Cada guardado crea una nueva versión."><button className="regularity-secondary" type="button" disabled={working || !canRecordMeetingAttendance} onClick={generateMinuteExtract}>Generar Extracto de Acta</button>{minuteContent && <MinuteExtractEditor baseContent={minuteContent} onApply={setMinuteContent} />}<form className="regularity-form" onSubmit={createMinute}><label className="regularity-field"><span>Nueva versión del acta</span><textarea rows={18} maxLength={20000} value={minuteContent} onChange={event => setMinuteContent(event.target.value)} placeholder="Genere el extracto automático o redacte una nueva versión…" /></label><button className="regularity-primary" type="submit" disabled={working || !minuteContent.trim()}>Crear nueva versión</button></form></ActionDrawer><div className="lodge-minute-list">{minutes.length === 0 ? <small>Sin versiones de acta.</small> : minutes.map(minute => <article key={minute.id}><div className="lodge-minute-heading"><strong>Versión {minute.version}</strong><span className={minute.status === 'approved' ? 'regularity-status good' : minute.status === 'superseded' ? 'regularity-status blocked' : 'regularity-status pending'}>{minuteStatusLabel(minute.status)}</span></div><p>{minute.content}</p><small>Creada {formatChile(minute.createdAtUtc)}{minute.approvedAtUtc ? ` · aprobada ${formatChile(minute.approvedAtUtc)}` : ''}</small>{minute.status === 'draft' && <button className="regularity-secondary" type="button" disabled={working} onClick={() => approveMinute(minute.id)}>Aprobar esta versión</button>}</article>)}</div></section>

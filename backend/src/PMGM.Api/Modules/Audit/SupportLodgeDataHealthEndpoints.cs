@@ -24,7 +24,7 @@ public static class SupportLodgeDataHealthEndpoints
         new("tenidas", "core.lodge_meetings",
             ["Id", "OrganizationId", "MeetingDate", "MeetingType", "Grade", "Status",
              "Title", "CreatedAtUtc", "HeldAtUtc", "ClosedAtUtc", "Modality", "CeremonyType",
-             "LocationReference", "VirtualAccessReference"]),
+             "LocationReference", "VirtualAccessReference", "StartsAtUtc", "EndsAtUtc", "SpaceId", "SpaceReservationId"]),
         new("instrucciones", "core.lodge_instruction_sessions",
             ["Id", "OrganizationId", "InstructionDate", "Grade", "Topic",
              "ResponsibleOffice", "InstructorMemberId", "Status", "CreatedAtUtc", "CreatedBySubject"]),
