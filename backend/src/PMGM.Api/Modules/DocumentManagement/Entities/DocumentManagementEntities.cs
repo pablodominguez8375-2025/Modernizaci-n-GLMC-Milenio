@@ -57,6 +57,15 @@ public sealed class InstitutionalDocument
     public DateTimeOffset? ReviewedAtUtc { get; set; }
     public string? ReviewedBySubject { get; set; }
 
+    /// <summary>
+    /// Portada personalizada (imagen PNG/JPEG) elegida por el Bibliotecario o Comunicaciones. Null = sin portada:
+    /// la tarjeta muestra el ícono de la categoría. El objeto vive en el almacén documental, no en la base.
+    /// </summary>
+    public string? CoverObjectKey { get; set; }
+    public string? CoverContentType { get; set; }
+    public string? CoverSha256 { get; set; }
+    public DateTimeOffset? CoverUpdatedAtUtc { get; set; }
+
     public string Status { get; set; } = DocumentManagementCodes.DocumentStatus.Draft;
     public Guid? PublishedVersionId { get; set; }
     public DateTimeOffset? PublishedAtUtc { get; set; }

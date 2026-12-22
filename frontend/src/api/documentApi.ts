@@ -41,7 +41,9 @@ export interface LibraryDocument {
   shortDescription?: string | null
   abstractText?: string | null
   officialDocumentType?: string | null
+  hasCover?: boolean
 }
+export const libraryCoverMaxBytes = 2 * 1024 * 1024
 export interface LibraryDocumentsResponse { total: number; items: LibraryDocument[] }
 export interface LibraryCatalogItem extends LibraryDocument { collectionId: string }
 export interface LibraryCatalogResponse { total: number; page: number; pageSize: number; items: LibraryCatalogItem[] }
@@ -206,6 +208,7 @@ export class DocumentApiClient {
     { documentId: 'demo-ed-especial', title: 'Horizonte Masónico · Edición especial', documentType: 'magazine', collectionName: 'Publicaciones de la Orden', status: 'published', minimumDegreeRequired: null, authorName: 'Bibliotecario', documentDate: '2026-08-20', topic: null, edition: 'Especial', shortDescription: 'Edición especial publicada por el Bibliotecario.', createdAtUtc: '2026-08-18T12:00:00Z', publishedAtUtc: '2026-08-20T12:00:00Z', publisherProfile: 'librarian', canCorrect: false },
     { documentId: 'demo-ed-boletin-nov', title: 'Boletín de la Orden · Noviembre 2026', documentType: 'bulletin', collectionName: 'Publicaciones de la Orden', status: 'draft', minimumDegreeRequired: null, authorName: 'Comunicaciones', documentDate: '2026-11-01', topic: null, edition: null, shortDescription: 'Borrador en preparación.', createdAtUtc: '2026-10-20T12:00:00Z', publishedAtUtc: null, publisherProfile: 'communications', canCorrect: true }
   ]
+  private mockCovers = new Map<string, Blob>()
   private mockEditorialVersions: Array<EditorialMagazineVersion & { documentId: string }> = this.mockEditorial.map(item => ({ documentId: item.documentId, id: `${item.documentId}-v1`, versionNumber: 1, processingStatus: 'available', originalFileName: `${item.documentId}.pdf`, contentType: 'application/pdf', sizeBytes: 1_200_000, createdAtUtc: item.createdAtUtc }))
 
   // Una única instancia bajo demanda, incluso si dos solicitudes inician simultáneamente.
@@ -499,6 +502,42 @@ export class DocumentApiClient {
     if (this.useMocks) return new Blob(['Contenido demostrativo de Biblioteca Virtual'], { type: 'text/plain' })
     const response = await this.authorizedFetch(`/api/biblioteca/${encodeURIComponent(documentId)}/contenido`, {}, 'application/octet-stream')
     return response.blob()
+  }
+
+  // Visor: el mismo canal y los mismos permisos que «Descargar», pero devuelto como PDF para mostrarlo en pantalla.
+  async viewLibraryDocument(documentId: string): Promise<Blob> {
+    if (this.useMocks) { const { demoPdf } = await import('./libraryDemoMedia'); return new Blob([demoPdf()], { type: 'application/pdf' }) }
+    const response = await this.authorizedFetch(`/api/biblioteca/${encodeURIComponent(documentId)}/contenido`, {}, 'application/pdf')
+    const blob = await response.blob()
+    return blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' })
+  }
+
+  // Portada personalizada (PNG/JPG, hasta 2 MB). Lectura con los permisos del documento; edición solo Bibliotecario
+  // (todas las categorías) y Comunicaciones (Revista y Boletín). Devuelve null si no hay portada.
+  async downloadLibraryCover(documentId: string): Promise<Blob | null> {
+    if (this.useMocks) {
+      const { demoCoverIds, demoCoverSvg } = await import('./libraryDemoMedia')
+      return this.mockCovers.get(documentId) ?? (demoCoverIds.has(documentId) ? new Blob([demoCoverSvg(documentId)], { type: 'image/svg+xml' }) : null)
+    }
+    try {
+      const response = await this.authorizedFetch(`/api/biblioteca/${encodeURIComponent(documentId)}/portada`, {}, 'image/*')
+      return await response.blob()
+    } catch (reason) {
+      if (reason instanceof DocumentApiHttpError && reason.status === 404) return null
+      throw reason
+    }
+  }
+
+  async setLibraryCover(documentId: string, file: File): Promise<void> {
+    if (file.type !== 'image/png' && file.type !== 'image/jpeg') throw new Error('La portada debe ser una imagen PNG o JPG.')
+    if (file.size > libraryCoverMaxBytes) throw new Error('La portada no puede superar 2 MB.')
+    if (this.useMocks) { this.mockCovers.set(documentId, file); return }
+    await this.authorizedFetch(`/api/biblioteca/${encodeURIComponent(documentId)}/portada`, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file })
+  }
+
+  async removeLibraryCover(documentId: string): Promise<void> {
+    if (this.useMocks) { this.mockCovers.delete(documentId); (await import('./libraryDemoMedia')).demoCoverIds.delete(documentId); return }
+    await this.authorizedFetch(`/api/biblioteca/${encodeURIComponent(documentId)}/portada`, { method: 'DELETE' })
   }
 
   async getCollections(organizationId?: string): Promise<DocumentCollectionsResponse> {

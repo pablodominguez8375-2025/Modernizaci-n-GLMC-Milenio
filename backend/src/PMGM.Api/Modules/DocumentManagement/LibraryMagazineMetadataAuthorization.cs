@@ -171,6 +171,23 @@ public static class LibraryMagazineMetadataAuthorization
              OwnsPublication(user, access, document)) ||
             (IsManagedPublication(document) && IsLibrarianFor(user, access, catalog, "edit")));
 
+    /// <summary>
+    /// Portada personalizada: el Bibliotecario (perfil propio, sujeto a la restricción dinámica de la vista
+    /// Biblioteca) la gestiona en TODAS las categorías; Comunicaciones sólo en Revista y Boletín que le pertenecen.
+    /// Los grants de colaborador no la otorgan.
+    /// </summary>
+    public static bool CanEditCover(
+        ClaimsPrincipal user, IInstitutionalAccessService access,
+        DynamicAccessCatalog catalog, InstitutionalDocument document)
+    {
+        if (document.Status == DocumentManagementCodes.DocumentStatus.Retired || !access.HasOrderScope(user)) return false;
+        if (IsLibrarianFor(user, access, catalog, "edit")) return true;
+        return LibraryEditorialTypes.Canonical(document.DocumentType) is not null &&
+               IsCommunicationsProfile(user, access) &&
+               IsInstitutionalEditor(user, access, catalog, "edit") &&
+               OwnsPublication(user, access, document);
+    }
+
     /// <summary>Alta de borrador de cualquier categoría editorial (filtro de ruta).</summary>
     public static bool CanCreateEditorialMagazine(
         ClaimsPrincipal user,

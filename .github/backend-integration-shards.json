@@ -10,6 +10,7 @@
       "DynamicRoleConferralHttpTests",
       "SupportCorrectionHttpTests",
       "LibraryManagedPublicationHttpTests",
+      "LibraryCoverHttpTests",
       "AdmissionWithdrawalLetterHttpTests",
       "CandidatePublicationHttpWorkflowTests",
       "LodgeReceiptConcurrencyPostgreSqlTests",

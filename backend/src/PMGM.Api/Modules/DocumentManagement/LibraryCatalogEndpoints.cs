@@ -142,7 +142,8 @@ public static class LibraryCatalogEndpoints
                 x.Edition,
                 x.ShortDescription,
                 x.AbstractText,
-                x.OfficialDocumentType))
+                x.OfficialDocumentType,
+                x.HasCover))
             .ToListAsync(cancellationToken);
 
         httpContext.Response.Headers.CacheControl = "private, no-store";
@@ -325,6 +326,7 @@ public static class LibraryCatalogEndpoints
                 AuthorName = document.AuthorName,
                 AuthorLodgeName = document.AuthorLodgeName,
                 DocumentDate = document.DocumentDate,
+                HasCover = document.CoverObjectKey != null,
                 Topic = document.Topic,
                 Edition = document.Edition,
                 ShortDescription = document.ShortDescription,
@@ -378,6 +380,7 @@ public static class LibraryCatalogEndpoints
         public string? ShortDescription { get; init; }
         public string? AbstractText { get; init; }
         public string? OfficialDocumentType { get; init; }
+        public bool HasCover { get; init; }
     }
 }
 
@@ -399,7 +402,8 @@ public sealed record LibraryCatalogItemDto(
     string? Edition,
     string? ShortDescription,
     string? AbstractText,
-    string? OfficialDocumentType);
+    string? OfficialDocumentType,
+    bool HasCover);
 
 public sealed record LibraryCatalogResponse(
     int Total,

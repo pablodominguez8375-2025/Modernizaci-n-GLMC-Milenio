@@ -64,6 +64,9 @@ public sealed class DocumentManagementDbContext(DbContextOptions<DocumentManagem
             entity.Property(x => x.ReviewReason).HasMaxLength(500);
             entity.Property(x => x.ReviewedBySubject).HasMaxLength(320);
             entity.HasIndex(x => x.ReviewStatus);
+            entity.Property(x => x.CoverObjectKey).HasMaxLength(400);
+            entity.Property(x => x.CoverContentType).HasMaxLength(40);
+            entity.Property(x => x.CoverSha256).HasMaxLength(64);
             entity.Property(x => x.Status).HasMaxLength(40).IsRequired();
             entity.Property(x => x.CreatedBySubject).HasMaxLength(320).IsRequired();
             entity.Property(x => x.CreatedAtUtc).IsRequired();

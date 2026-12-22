@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import InstitutionalIcon from './InstitutionalIcon'
-import { type DocumentApiClient, type LibraryCatalogItem, type WorkPaperReview, type ManagedPublication, type LibraryFacetItem, type LibraryFacetsResponse } from './api/documentApi'
+import { libraryCoverMaxBytes, type DocumentApiClient, type LibraryCatalogItem, type WorkPaperReview, type ManagedPublication, type LibraryFacetItem, type LibraryFacetsResponse } from './api/documentApi'
 import './documents.css'
 import './library-ppt-enhancement.css'
 import LibraryMagazineEditorial from './LibraryMagazineEditorial'
 import AreaCollaboratorsSection from './AreaCollaborators'
 import LibraryManagedUpload from './LibraryManagedUpload'
+import { demoCoverIds } from './api/libraryDemoMedia'
+import { LibraryCardCover, PdfViewerDialog } from './LibraryCardParts'
 import LibraryManagement, { type LibraryCategory, type LibrarySubmission } from './LibraryManagement'
 
 const pageSizeDesktop = 12
@@ -52,6 +54,10 @@ export default function LibraryPage({ documentApi, editorRole = null }: { docume
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
+  const [viewer, setViewer] = useState<{ item: LibraryCatalogItem; url: string } | null>(null)
+  const [viewingId, setViewingId] = useState<string | null>(null)
+  // Portadas cambiadas en esta sesión: `has` pisa lo que dijo el catálogo y `revision` fuerza a pedirla de nuevo.
+  const [covers, setCovers] = useState<Record<string, { has: boolean; revision: number }>>({})
   const [categories, setCategories] = useState<LibraryCategory[]>(initialCategories)
   const [addedItems, setAddedItems] = useState<LibraryCatalogItem[]>([])
   const [submissions, setSubmissions] = useState<LibrarySubmission[]>([])
@@ -188,6 +194,42 @@ export default function LibraryPage({ documentApi, editorRole = null }: { docume
     }
   }
 
+  async function view(item: LibraryCatalogItem) {
+    setViewingId(item.id)
+    setError(null)
+    try {
+      const blob = await documentApi.viewLibraryDocument(item.id)
+      setViewer(current => { if (current) URL.revokeObjectURL(current.url); return { item, url: URL.createObjectURL(blob) } })
+    } catch (reason) {
+      setError(toMessage(reason))
+    } finally {
+      setViewingId(null)
+    }
+  }
+
+  function closeViewer() { setViewer(current => { if (current) URL.revokeObjectURL(current.url); return null }) }
+
+  async function changeCover(item: LibraryCatalogItem, file: File | null) {
+    if (!file) return
+    setError(null)
+    if (file.type !== 'image/png' && file.type !== 'image/jpeg') { setError('La portada debe ser una imagen PNG o JPG.'); return }
+    if (file.size > libraryCoverMaxBytes) { setError('La portada no puede superar 2 MB.'); return }
+    try {
+      await documentApi.setLibraryCover(item.id, file)
+      setCovers(current => ({ ...current, [item.id]: { has: true, revision: (current[item.id]?.revision ?? 0) + 1 } }))
+      setNotice(`Portada de «${item.title}» actualizada.`)
+    } catch (reason) { setError(toMessage(reason)) }
+  }
+
+  async function removeCover(item: LibraryCatalogItem) {
+    setError(null)
+    try {
+      await documentApi.removeLibraryCover(item.id)
+      setCovers(current => ({ ...current, [item.id]: { has: false, revision: (current[item.id]?.revision ?? 0) + 1 } }))
+      setNotice(`Portada de «${item.title}» quitada.`)
+    } catch (reason) { setError(toMessage(reason)) }
+  }
+
   function selectCategory(value: string) {
     setDocumentType(value)
     setOfficialDocumentType('')
@@ -253,7 +295,7 @@ export default function LibraryPage({ documentApi, editorRole = null }: { docume
       {showingFutureVideos ? <div className="library-future-state">
         <span className="library-future-icon" aria-hidden="true"><InstitutionalIcon name="library" size={26} /></span>
         <div><strong>Videos · preparado para una versión futura</strong><p>La categoría y el modelo de catálogo quedan previstos, pero este candidato no habilita todavía reproducción ni publicaciones audiovisuales.</p></div>
-      </div> : loading && !documentApi.useMocks ? <div className="loading-rows"><span /><span /><span /></div> : visibleItems.length === 0 ? <div className="empty-state"><strong>No hay publicaciones visibles.</strong><p>Prueba otros filtros. La Biblioteca sólo muestra material publicado y autorizado para tu cuenta y grado.</p></div> : <div className="document-library-grid">{pageItems.map(item => <LibraryCard key={item.id} item={item} downloading={downloadingId === item.id} onDownload={() => download(item)} />)}</div>}
+      </div> : loading && !documentApi.useMocks ? <div className="loading-rows"><span /><span /><span /></div> : visibleItems.length === 0 ? <div className="empty-state"><strong>No hay publicaciones visibles.</strong><p>Prueba otros filtros. La Biblioteca sólo muestra material publicado y autorizado para tu cuenta y grado.</p></div> : <div className="document-library-grid">{pageItems.map(item => <LibraryCard key={item.id} item={item} api={documentApi} downloading={downloadingId === item.id} viewing={viewingId === item.id} hasCover={covers[item.id]?.has ?? (item.hasCover === true || (documentApi.useMocks && demoCoverIds.has(item.id)))} coverRevision={covers[item.id]?.revision ?? 0} canEditCover={canEditCoverFor(editorRole, item)} onDownload={() => download(item)} onView={() => view(item)} onCover={file => changeCover(item, file)} onRemoveCover={() => removeCover(item)} />)}</div>}
 
       {!loading && visibleTotal > pageSize && <nav className="library-pagination" aria-label="Paginación de Biblioteca">
         <button className="document-secondary" type="button" disabled={page <= 1} onClick={() => setPage(value => Math.max(1, value - 1))}>Anterior</button>
@@ -262,15 +304,25 @@ export default function LibraryPage({ documentApi, editorRole = null }: { docume
       </nav>}
     </section>
 
+    {viewer && <PdfViewerDialog title={viewer.item.title} url={viewer.url} onClose={closeViewer} onDownload={() => download(viewer.item)} />}
     <section className="document-info-strip"><strong>Acceso controlado</strong><span>La búsqueda consulta sólo publicaciones autorizadas. Las planchas usan descripción corta; los libros usan abstract; las descargas pasan por el backend institucional.</span></section>
   </div>
 }
 
-function LibraryCard({ item, downloading, onDownload }: { item: LibraryCatalogItem; downloading: boolean; onDownload: () => void }) {
+function canEditCoverFor(editorRole: LibraryEditorRole, item: LibraryCatalogItem) {
+  if (editorRole === 'librarian') return true
+  const kind = canonicalCatalogType(item.documentType)
+  return editorRole === 'communications' && (kind === 'magazine' || kind === 'bulletin')
+}
+
+function LibraryCard({ item, api, downloading, viewing, hasCover, coverRevision, canEditCover, onDownload, onView, onCover, onRemoveCover }: {
+  item: LibraryCatalogItem; api: DocumentApiClient; downloading: boolean; viewing: boolean; hasCover: boolean; coverRevision: number; canEditCover: boolean
+  onDownload: () => void; onView: () => void; onCover: (file: File | null) => void; onRemoveCover: () => void
+}) {
   const kind = canonicalCatalogType(item.documentType)
   const label = typeLabel(kind)
   return <article className={`library-card library-card-${typeTone(kind)}`}>
-    <div className="library-card-cover" aria-hidden="true"><div className="library-icon"><InstitutionalIcon name="library" size={24} /></div><small>{label}</small></div>
+    <LibraryCardCover api={api} documentId={item.id} hasCover={hasCover} revision={coverRevision}><div className="library-icon"><InstitutionalIcon name="library" size={24} /></div><small>{label}</small></LibraryCardCover>
     <div className="library-card-title"><span className="document-chip">{label}</span><h3>{item.title}</h3></div>
 
     {kind === 'work_paper' && <>
@@ -321,7 +373,16 @@ function LibraryCard({ item, downloading, onDownload }: { item: LibraryCatalogIt
     {!['work_paper', 'book', 'magazine', 'bulletin', 'official_document'].includes(kind) && <dl className="library-catalog-meta"><Meta label="Colección" value={item.collectionName} /><Meta label="Grado" value={degreeLabel(item.minimumDegreeRequired)} /></dl>}
 
     <div className="library-file-meta"><span>{contentTypeLabel(item.contentType)}</span><span>{formatBytes(item.sizeBytes)}</span><span>Publicado {formatChile(item.publishedAtUtc)}</span></div>
-    <div className="library-card-action"><button type="button" className="document-primary compact" disabled={downloading} onClick={onDownload}>{downloading ? 'Preparando…' : 'Descargar'}</button></div>
+    <div className="library-card-action">
+      {item.contentType === 'application/pdf' && <button type="button" className="document-secondary compact" disabled={viewing} onClick={onView}>{viewing ? 'Abriendo…' : 'Ver'}</button>}
+      <button type="button" className="document-primary compact" disabled={downloading} onClick={onDownload}>{downloading ? 'Preparando…' : 'Descargar'}</button>
+    </div>
+    {canEditCover && <div className="library-card-editor">
+      <label className="document-secondary compact" style={{ cursor: 'pointer' }}>{hasCover ? 'Cambiar portada' : 'Elegir portada'}
+        <input type="file" accept="image/png,image/jpeg" aria-label={`Elegir portada de ${item.title}`} onChange={event => { onCover(event.target.files?.[0] ?? null); event.target.value = '' }} />
+      </label>
+      {hasCover && <button type="button" className="document-secondary compact" onClick={onRemoveCover}>Quitar portada</button>}
+    </div>}
   </article>
 }
 
