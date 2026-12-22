@@ -78,7 +78,7 @@ export const instructionResponsibilityByGrade = {
 } as const
 
 /* PMGM-UX-004 · Gestión Logial y Secretaría del Taller en pestañas: cada pestaña muestra su lista y abre sus formularios bajo demanda. */
-type LodgeTab = 'resumen' | 'tenidas' | 'correspondencia' | 'cuadro' | 'archivo' | 'consejo' | 'docencia' | 'retiros' | 'altas' | 'ficha'
+type LodgeTab = 'resumen' | 'tenidas' | 'correspondencia' | 'espacios' | 'cuadro' | 'archivo' | 'consejo' | 'docencia' | 'retiros' | 'altas' | 'ficha'
 
 export default function LodgeManagementPage({ api, lodgeApi, documentApi, canReadSecretariat = false, canManageSecretariat = false, instructionGrades = [], focusInstructions = false, profileSlot, initialTab, pageTitle = 'Gestión Logial' }: { api: PmgmApiClient; lodgeApi: LodgeApiClient; documentApi: DocumentApiClient; canReadSecretariat?: boolean; canManageSecretariat?: boolean; instructionGrades?: Exclude<LodgeGrade, 'all'>[]; focusInstructions?: boolean; profileSlot?: ReactNode; initialTab?: LodgeTab; pageTitle?: string }) {
   const [organizations, setOrganizations] = useState<OrganizationOption[]>([])
@@ -103,14 +103,14 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
   const lodgeTabs: WorkspaceTab<LodgeTab>[] = [
     { id: 'resumen', label: 'Resumen', icon: 'report' },
     { id: 'tenidas', label: 'Tenidas y actas', icon: 'calendar', badge: pendingMeetings || undefined },
-    ...(canReadSecretariat ? [{ id: 'correspondencia' as const, label: 'Correspondencia', icon: 'documents' as const }, { id: 'cuadro' as const, label: 'Cuadro y reuniones', icon: 'members' as const }, { id: 'archivo' as const, label: 'Archivo y cierre', icon: 'archive' as const }] : []),
+    ...(canReadSecretariat ? [{ id: 'correspondencia' as const, label: 'Correspondencia', icon: 'documents' as const }, { id: 'espacios' as const, label: 'Templos y salas', icon: 'calendar' as const }, { id: 'cuadro' as const, label: 'Cuadro y reuniones', icon: 'members' as const }, { id: 'archivo' as const, label: 'Archivo y cierre', icon: 'archive' as const }] : []),
     { id: 'consejo', label: 'Consejo', icon: 'shield' },
     { id: 'docencia', label: 'Docencia', icon: 'library', badge: pendingInstructions || undefined },
     { id: 'retiros', label: 'Cartas de retiro', icon: 'memberControl' },
     ...(canManageSecretariat ? [{ id: 'altas' as const, label: 'Alta de hermanos', icon: 'members' as const }] : []),
     ...(profileSlot ? [{ id: 'ficha' as const, label: 'Ficha del Taller', icon: 'lodge' as const }] : []),
   ]
-  const secretariatSection: LodgeSecretariatSection | null = tab === 'correspondencia' ? 'daily' : tab === 'cuadro' ? 'roster' : tab === 'archivo' ? 'documents' : null
+  const secretariatSection: LodgeSecretariatSection | null = tab === 'correspondencia' ? 'daily' : tab === 'espacios' ? 'spaces' : tab === 'cuadro' ? 'roster' : tab === 'archivo' ? 'documents' : null
   const openTenidas = () => { setTab('tenidas'); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const [instructionDate, setInstructionDate] = useState(todayInChile())
   const [instructionGrade, setInstructionGrade] = useState<Exclude<LodgeGrade, 'all'>>(instructionGrades[0] ?? 'apprentice')
@@ -381,7 +381,7 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
     {error && <div className="error-banner" role="alert"><strong>Operación no completada.</strong><span>{error}</span></div>}
     {message && <div className="regularity-success" role="status">{message}</div>}
 
-    <WorkspaceTabs label="Secciones de Gestión Logial" tabs={lodgeTabs} active={tab} onChange={setTab} hub={{ title: 'Gestión Logial', startOpen: Boolean(initialTab) || focusInstructions, hints: { resumen: 'Cuadro de cargos, próxima tenida y pendientes', tenidas: 'Tenidas, asistencia y actas', docencia: 'Registrar instrucción y ver el historial' } }} />
+    <WorkspaceTabs label="Secciones de Gestión Logial" tabs={lodgeTabs} active={tab} onChange={setTab} hub={{ title: 'Gestión Logial', startOpen: Boolean(initialTab) || focusInstructions, hints: { resumen: 'Cuadro de cargos, próxima tenida y pendientes', tenidas: 'Tenidas, asistencia y actas', espacios: 'Pedir templo o sala a la Gran Secretaría', docencia: 'Registrar instrucción y ver el historial' } }} />
     {tab === 'resumen' && <HelpNote><p>Aquí ve el estado del Taller. Para trabajar, elija una pestaña: <strong>Tenidas y actas</strong> para la agenda y asistencia{canReadSecretariat ? ', o las pestañas de Secretaría para correspondencia, Cuadro y archivo' : ''}.</p><p>Cada pestaña muestra primero la lista; los formularios se abren con su botón.</p></HelpNote>}
 
     <section hidden={tab !== 'resumen'} id="lodge-insights" className="lodge-insight-grid">

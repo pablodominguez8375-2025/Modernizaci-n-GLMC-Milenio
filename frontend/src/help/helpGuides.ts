@@ -276,7 +276,7 @@ export const helpGuides: HelpGuide[] = [
     summary: 'Solo la Secretaría del Taller hace la solicitud. No se necesita la firma del Venerable Maestro.',
     steps: [
       'Abre «Secretaría del Taller» en el menú.',
-      'En «Solicitudes de templo o sala», pulsa «Solicitar templo o sala».',
+      'Entra a «Templos y salas» y pulsa «Solicitar templo o sala».',
       'Indica el día y la hora, y para qué lo necesitas (tenida, docencia, ceremonia u otro).',
       'Confirma. La solicitud queda «En revisión» y se envía a la Gran Secretaría.',
       'Cuando responda, te llega un aviso. La reserva solo queda confirmada si dice «Aprobada».',

@@ -60,7 +60,7 @@ export function LodgeSpaceRequests({ organizationId, api, ceremonies, canManage 
 
   return <article className="panel space-requests">
     <div className="panel-heading">
-      <div><p className="eyebrow">Gran Secretaría</p><h2>Solicitudes de templo o sala</h2></div>
+      <div><p className="eyebrow">Pedido a la Gran Secretaría</p><h2>Solicitudes de templo o sala</h2></div>
       <span className="count-badge">{loading ? '…' : `${pending} en revisión`}</span>
     </div>
     <HelpNote><p>Aquí pide un templo o sala para su Taller. Gran Secretaría revisa la solicitud y responde. La reserva solo queda confirmada cuando la solicitud aparece como «Aprobada».</p></HelpNote>
