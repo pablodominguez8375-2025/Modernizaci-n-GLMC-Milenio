@@ -123,10 +123,10 @@ echo "COMPOSE_OK sha=$PMGM_REAL_SOURCE_SHA"
 [ "$MODE" = verify ] && { echo "VERIFICAR_OK (no se cambió nada en Docker)"; exit 0; }
 
 step "2/6 Descargando imágenes base"
-"${compose[@]}" pull --quiet postgres minio clamav keycloak gateway db-grants
+"${compose[@]}" pull --quiet postgres clamav keycloak gateway db-grants
 
-step "3/6 Construyendo API y web del commit $PMGM_REAL_SOURCE_SHA"
-"${compose[@]}" build migrator web
+step "3/6 Construyendo API, web y Silo (glibc corregido) del commit $PMGM_REAL_SOURCE_SHA"
+"${compose[@]}" build migrator web minio
 
 step "4/6 Levantando servicios (migraciones como pmgm_migrator, API como pmgm_runtime)"
 "${compose[@]}" up -d --remove-orphans
