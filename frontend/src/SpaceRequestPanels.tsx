@@ -100,8 +100,6 @@ function LodgeRequestForm({ organizationId, api, ceremonies, working, submit }: 
   const [ceremonyId, setCeremonyId] = useState('')
   const [attendees, setAttendees] = useState('')
   const [notes, setNotes] = useState('')
-  const [equipment, setEquipment] = useState('')
-  const [responsible, setResponsible] = useState('')
   const [localError, setLocalError] = useState<string | null>(null)
   const [options, setOptions] = useState<SpaceOption[]>([])
   useEffect(() => {
@@ -121,8 +119,8 @@ function LodgeRequestForm({ organizationId, api, ceremonies, working, submit }: 
       void submit({
         spaceType, preferredSpaceId: choices.some(x => x.id === spaceId) ? spaceId : null, startsAtUtc, endsAtUtc, purpose,
         ceremonyRequestId: purpose === 'ceremonia' ? ceremonyId : null, notes: notes.trim() || null,
-        expectedAttendees: attendees ? Number(attendees) : null, equipmentRequest: equipment.trim() || null,
-        equipmentResponsible: equipment.trim() ? responsible.trim() || null : null, vmApprovalReference: null,
+        expectedAttendees: attendees ? Number(attendees) : null, equipmentRequest: null,
+        equipmentResponsible: null, /* equipos del templo descartados por el PO (22-12-2026) */ vmApprovalReference: null,
       })
     } catch (e) { setLocalError(messageOf(e)) }
   }
@@ -140,8 +138,6 @@ function LodgeRequestForm({ organizationId, api, ceremonies, working, submit }: 
     {choices.length > 0 && <Field label="Espacio preferido · opcional"><select value={spaceId} onChange={e => setSpaceId(e.target.value)}>
       <option value="">Sin preferencia</option>{choices.map(x => <option key={x.id} value={x.id}>{x.name}{x.isAvailable ? '' : ' (ocupado en ese horario)'}</option>)}</select></Field>}
     <Field label="Personas esperadas · opcional"><input type="number" min={1} inputMode="numeric" value={attendees} onChange={e => setAttendees(e.target.value)} /></Field>
-    <Field label="Equipos que necesita · opcional"><input maxLength={500} value={equipment} onChange={e => setEquipment(e.target.value)} placeholder="Ej.: proyector" /></Field>
-    {equipment.trim() && <Field label="Responsable de los equipos"><input maxLength={240} value={responsible} onChange={e => setResponsible(e.target.value)} /></Field>}
     <Field label="Comentario · opcional"><textarea maxLength={500} rows={3} value={notes} onChange={e => setNotes(e.target.value)} /></Field>
     <button className="primary-action" type="submit" disabled={working}>Enviar solicitud</button>
   </form>
