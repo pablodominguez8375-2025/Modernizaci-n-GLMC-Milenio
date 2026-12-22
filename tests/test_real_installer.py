@@ -91,7 +91,7 @@ class RealInstallerRenderTest(unittest.TestCase):
         self.assertEqual(compose.count("context: ./silo"), 1)
         self.assertRegex(dockerfile, r"(?m)^FROM docker\.io/pgsty/silo@sha256:[0-9a-f]{64} AS vendor$")
         self.assertIn("upgrade glibc glibc-common glibc-minimal-langpack", dockerfile)
-        self.assertIn('build migrator web minio', installer)
+        self.assertIn('build keycloak migrator web minio', installer)
         self.assertNotIn("pull --quiet postgres minio", installer)
 
 
