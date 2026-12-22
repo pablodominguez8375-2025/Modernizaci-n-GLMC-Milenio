@@ -35,7 +35,7 @@ describe('PMGM-UX-004 · Secretarías con listas primero y acciones bajo demanda
   it('Gestión Logial se divide en pestañas, con Secretaría separada en Correspondencia, Cuadro y Archivo', () => {
     const page = read('./LodgeManagementPage.tsx')
     expect(page).toContain('<WorkspaceTabs label="Secciones de Gestión Logial"')
-    for (const label of ['Tenidas y actas', 'Correspondencia', 'Cuadro y reuniones', 'Archivo y cierre', 'Consejo', 'Docencia', 'Cartas de retiro']) expect(page).toContain(`label: '${label}'`)
+    for (const label of ['Tenidas y actas', 'Correspondencia', 'Templos y salas', 'Cuadro y reuniones', 'Archivo y cierre', 'Consejo', 'Docencia', 'Cartas de retiro']) expect(page).toContain(`label: '${label}'`)
     expect(page).toContain('label="Registrar tenida"')
   })
 

@@ -10,6 +10,8 @@ type Props = {
   canOpen?: (view: HelpTarget) => boolean
   /** Datos de la compilación para «Acerca de esta versión». */
   build?: BuildInfoInput
+  /** Guía que se abre de entrada (por ejemplo, al elegirla en el buscador de arriba). */
+  initialGuideId?: string | null
 }
 
 const topicIcon: Record<HelpTopic, 'search' | 'member' | 'lodge' | 'secretariat' | 'settings'> = {
@@ -17,9 +19,9 @@ const topicIcon: Record<HelpTopic, 'search' | 'member' | 'lodge' | 'secretariat'
 }
 
 /** Centro de ayuda (etapa 1): guías paso a paso, con buscador, según el cargo de la persona. Sin pestañas: una lista y, al elegir, una guía con «← Volver a Ayuda». */
-export default function HelpCenterPage({ access, onOpenView, canOpen, build }: Props) {
+export default function HelpCenterPage({ access, onOpenView, canOpen, build, initialGuideId = null }: Props) {
   const [query, setQuery] = useState('')
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(initialGuideId)
   const guides = useMemo(() => visibleGuides(access), [access])
   const found = useMemo(() => searchGuides(guides, query), [guides, query])
   const open = openId ? guides.find(guide => guide.id === openId) ?? null : null

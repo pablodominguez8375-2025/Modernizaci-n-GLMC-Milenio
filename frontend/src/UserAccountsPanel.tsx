@@ -1,4 +1,5 @@
-import { useEffect,useState } from 'react'
+import { useEffect,useMemo,useState } from 'react'
+import { candidateWorkshops,filterCandidates } from './accountCandidateFilter'
 import { ActionDrawer } from './actionKit'
 import type { PmgmApiClient } from './api/pmgmApi'
 import { setSupportViewAs } from './api/supportViewAs'
@@ -157,11 +158,16 @@ function CorrectionGrantLine({api,grant,onChanged}:{api:PmgmApiClient;grant:Supp
 
 export default function UserAccountsPanel({api}:{api:PmgmApiClient}){
  const [data,setData]=useState<AccountCandidates|null>(null);const [users,setUsers]=useState<AccountUser[]>([])
+ const [search,setSearch]=useState('');const [workshopFilter,setWorkshopFilter]=useState('')
  const [selection,setSelection]=useState('');const [platform,setPlatform]=useState(false);const [name,setName]=useState('');const [email,setEmail]=useState('')
  const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');const [error,setError]=useState('');const [blockedAttempt,setBlockedAttempt]=useState(false)
  const [corr,setCorr]=useState<SupportCorrectionStatus|null>(null)
  const refreshCorrections=()=>{void api.getSupportCorrectionStatus().then(setCorr).catch(()=>setCorr(null))}
  const chosen=data?.items.find(x=>`${x.memberId}:${x.organizationId}`===selection)
+ const workshops=useMemo(()=>candidateWorkshops(data?.items??[]),[data])
+ const matches=useMemo(()=>filterCandidates(data?.items??[],search,workshopFilter),[data,search,workshopFilter])
+ // Si ya hay un Hermano elegido y el filtro lo oculta, se conserva en la lista para no perder la selección.
+ const shown=chosen&&!matches.includes(chosen)?[chosen,...matches]:matches
  const creationBlockReason=accountCreationBlockReason(data)
  useEffect(()=>{let live=true;setData(null);setUsers([]);setPlatform(false);setSelection('');setError('')
   void Promise.all([api.getUserAccountCandidates(),api.getUserAccounts()]).then(([c,u])=>{if(live){setData(c);setUsers(u.items)}}).catch(e=>{if(live)setError(e instanceof Error?e.message:'No se pudo consultar el alta de usuarios.')})
@@ -172,7 +178,7 @@ export default function UserAccountsPanel({api}:{api:PmgmApiClient}){
   if(creationBlockReason){setBlockedAttempt(true);return}
   setBlockedAttempt(false);setBusy(true);setError('');setNotice('');try{
   const result=await api.createUserAccount(platform?{superuser:true,platformName:name,platformEmail:email}:{memberId:chosen?.memberId,organizationId:chosen?.organizationId})
-  setSelection('');setName('');setEmail('')
+  setSelection('');setSearch('');setWorkshopFilter('');setName('');setEmail('')
   setNotice(api.useMocks?'Cuenta de demostración creada. El correo y el cambio de clave se simulan.':`Cuenta creada. Su identificador de ingreso es ${result.loginIdentifier??result.email}; la clave inicial temporal fue enviada al correo registrado ${result.email}. Debe cambiarla al ingresar.`)
   try{setUsers((await api.getUserAccounts()).items)}catch{setError('La cuenta fue creada, pero no se pudo actualizar el listado. Recargue para consultarlo.')}
  }catch(e){setError(e instanceof Error?e.message:'No se completó el alta de usuario.')}finally{setBusy(false)}}
@@ -185,9 +191,12 @@ export default function UserAccountsPanel({api}:{api:PmgmApiClient}){
     {creationBlockReason&&<p role="alert" id="user-account-create-blocked"><strong>No se puede crear la cuenta todavía.</strong> {creationBlockReason}</p>}
     {blockedAttempt&&creationBlockReason&&<p role="status">No se envió ninguna solicitud ni se creó una cuenta. Cuando el servidor esté configurado, vuelva a abrir el formulario.</p>}
     {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
-    {data?.canCreateSuperuser&&<label><span>Tipo de cuenta</span><select value={platform?'platform':'member'} disabled={busy} onChange={e=>{setPlatform(e.target.value==='platform');setSelection('');setName('');setEmail('')}}><option value="member">Usuario (Hermano de un Taller)</option><option value="platform">Superusuario de soporte</option></select></label>}
+    {data?.canCreateSuperuser&&<label><span>Tipo de cuenta</span><select value={platform?'platform':'member'} disabled={busy} onChange={e=>{setPlatform(e.target.value==='platform');setSelection('');setSearch('');setWorkshopFilter('');setName('');setEmail('')}}><option value="member">Usuario (Hermano de un Taller)</option><option value="platform">Superusuario de soporte</option></select></label>}
     {platform?<><p>El Superusuario es una cuenta de soporte con perfiles limitados, sin datos logiales. Solo existe un Máster y no se puede crear otro.</p><label><span>Nombre del superusuario</span><input required maxLength={200} value={name} disabled={busy} onChange={e=>setName(e.target.value)}/></label><label><span>Correo del superusuario</span><input required type="email" maxLength={320} value={email} disabled={busy} onChange={e=>setEmail(e.target.value)}/></label></>:<>
-     <label><span>Hermano activo / Taller</span><select required value={selection} disabled={busy||!data} onChange={e=>setSelection(e.target.value)}><option value="">Seleccione un Hermano activo</option>{data?.items.map(c=><option key={`${c.memberId}:${c.organizationId}`} value={`${c.memberId}:${c.organizationId}`}>{c.name} · {c.workshop}</option>)}</select></label>
+     <label><span>Filtrar por Taller</span><select value={workshopFilter} disabled={busy||!data} onChange={e=>setWorkshopFilter(e.target.value)}><option value="">Todos los Talleres</option>{workshops.map(w=><option key={w} value={w}>{w}</option>)}</select></label>
+     <label><span>Buscar Hermano por nombre</span><input type="search" autoComplete="off" value={search} disabled={busy||!data} onChange={e=>setSearch(e.target.value)} placeholder="Escriba parte del nombre o apellido"/></label>
+     <p role="status" aria-live="polite">{data?`${matches.length} de ${data.items.length} Hermanos${matches.length===0?'. Pruebe con otro nombre o cambie el Taller.':''}`:'Cargando Hermanos…'}</p>
+     <label><span>Hermano activo / Taller</span><select required value={selection} disabled={busy||!data} onChange={e=>setSelection(e.target.value)}><option value="">Seleccione un Hermano activo</option>{shown.map(c=><option key={`${c.memberId}:${c.organizationId}`} value={`${c.memberId}:${c.organizationId}`}>{c.name} · {c.workshop}</option>)}</select></label>
      <label><span>Correo registrado en la ficha</span><input readOnly type="email" value={chosen?.email??''}/></label><p>Si el correo falta o es incorrecto, actualice la ficha antes de crear la cuenta.</p>
     </>}
     <p>Los permisos técnicos y cargos se asignan mediante los flujos institucionales correspondientes.</p>

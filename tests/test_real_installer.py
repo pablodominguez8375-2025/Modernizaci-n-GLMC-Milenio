@@ -35,6 +35,7 @@ class RealInstallerRenderTest(unittest.TestCase):
         self.assertIn("platform_superadmin", master["realmRoles"])
         self.assertEqual(master["attributes"]["pmgm_scope"], ["order"])
         self.assertTrue(master["credentials"][0]["temporary"])
+        self.assertEqual(master["requiredActions"], ["UPDATE_PASSWORD"])
         self.assertEqual(master["credentials"][0]["value"], "${PMGM_REAL_MASTER_PASSWORD}")
         self.assertEqual(realm["sslRequired"], "external")
 
@@ -44,6 +45,7 @@ class RealInstallerRenderTest(unittest.TestCase):
         self.assertEqual(masters, ["admin"])
         self.assertGreater(len(realm["users"]), 10)
         self.assertFalse(realm["users"][0]["credentials"][0]["temporary"])
+        self.assertEqual(realm["users"][0]["requiredActions"], [])
 
     def test_web_client_only_accepts_public_origin(self):
         for synthetic, grants in (("false", False), ("true", True)):
@@ -79,6 +81,18 @@ class RealInstallerRenderTest(unittest.TestCase):
         self.assertNotIn('DemoData__Enabled: "true"', text)
         self.assertIn("Username=pmgm_runtime", text)
         self.assertIn("Authentication__Issuer: ${PMGM_REAL_PUBLIC_URL}/identity/realms/pmgm", text)
+
+    def test_silo_uses_the_glibc_patched_image_built_from_the_vendor_digest(self):
+        compose = (ROOT / "infrastructure/real/docker-compose.real.yml").read_text(encoding="utf-8")
+        dockerfile = (ROOT / "infrastructure/real/silo/Dockerfile").read_text(encoding="utf-8")
+        installer = (ROOT / "scripts/real/instalar.sh").read_text(encoding="utf-8")
+        self.assertNotIn("pgsty/silo", compose)
+        self.assertEqual(compose.count("image: centenario-real-silo:glibc-corregido"), 2)
+        self.assertEqual(compose.count("context: ./silo"), 1)
+        self.assertRegex(dockerfile, r"(?m)^FROM docker\.io/pgsty/silo@sha256:[0-9a-f]{64} AS vendor$")
+        self.assertIn("upgrade glibc glibc-common glibc-minimal-langpack", dockerfile)
+        self.assertIn('build keycloak migrator web minio', installer)
+        self.assertNotIn("pull --quiet postgres minio", installer)
 
 
 if __name__ == "__main__":

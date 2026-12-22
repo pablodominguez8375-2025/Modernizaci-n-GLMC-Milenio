@@ -14,7 +14,7 @@ import {
 import { useLodgeCouncilApi } from './LodgeCouncilApiContext'
 import './lodgeSecretariat.css'
 import OperationalSecretariatPanel from './OperationalSecretariatPanel'
-import { LodgeSpaceRequests } from './SpaceRequestPanels'
+import { LodgeSpaceAvailability, LodgeSpaceRequests } from './SpaceRequestPanels'
 import { ActionDrawer, ConfirmAction } from './actionKit'
 
 type Props = {
@@ -29,7 +29,8 @@ type Props = {
 
 type DocumentKind = 'work_paper' | 'extract' | 'full_minute'
 
-export type LodgeSecretariatSection = 'daily' | 'roster' | 'documents'
+/** «Templos y salas» tiene su propia opción de menú (PO 22-12-2026): ya no va dentro de Correspondencia. */
+export type LodgeSecretariatSection = 'daily' | 'spaces' | 'roster' | 'documents'
 
 export default function LodgeSecretariatPanel({ organizationId, lodgeApi, documentApi, meetings, members, canManage, onMeetingChanged, section }: Props & { section?: LodgeSecretariatSection }) {
   const show = (value: LodgeSecretariatSection) => !section || section === value
@@ -266,16 +267,17 @@ export default function LodgeSecretariatPanel({ organizationId, lodgeApi, docume
   if (!organizationId) return null
 
   return <section className="lodge-secretariat-workspace">
-    <div className="lodge-secretariat-heading">
+    {section !== 'spaces' && <div className="lodge-secretariat-heading">
       <div><p className="lodge-kicker">Gestión Logial › Secretaría del Taller</p><h2>Cuadro, reuniones y archivo de Secretaría</h2><p>La Secretaría opera la información del Taller. Régimen Interior valida la carga histórica y Gran Secretaría sólo recibe datos básicos de Tenidas con su extracto PDF.</p></div>
       <span className="lodge-live-chip">{canManage ? 'Operación de Secretaría' : 'Supervisión · solo lectura'}</span>
-    </div>
+    </div>}
 
     {error && <div className="error-banner" role="alert">{error}</div>}
     {message && <div className="regularity-success" role="status">{message}</div>}
 
     {show('daily') && <OperationalSecretariatPanel organizationId={organizationId} api={lodgeApi} meetings={meetings} canManage={canManage} />}
-    {show('daily') && <LodgeSpaceRequests organizationId={organizationId} api={lodgeApi} canManage={canManage} ceremonies={ceremonyAuthorizations.map(x => ({ ceremonyRequestId: x.ceremonyRequestId, label: `${x.title}${x.proposedDate ? ` · ${x.proposedDate}` : ''}` }))} />}
+    {show('spaces') && canManage && <LodgeSpaceAvailability api={lodgeApi} />}
+    {show('spaces') && <LodgeSpaceRequests organizationId={organizationId} api={lodgeApi} canManage={canManage} ceremonies={ceremonyAuthorizations.map(x => ({ ceremonyRequestId: x.ceremonyRequestId, label: `${x.title}${x.proposedDate ? ` · ${x.proposedDate}` : ''}` }))} />}
 
     {show('roster') && <div className="lodge-secretariat-grid">
       <article className="panel">

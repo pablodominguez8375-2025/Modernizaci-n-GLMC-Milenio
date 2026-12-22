@@ -1,8 +1,13 @@
 # Experimental QA-only rebuild. No registry push or deployment until all gates pass.
 # Retain the authenticated vendor rootfs, rebuilding both pinned Go programs.
 FROM docker.io/pgsty/silo@sha256:aaac6bce13eb99316b3c88bd20143fc3c38ab607585256a411a095c44ee57f62 AS vendor
-FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS go-build
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS go-build
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local
+# CVE-2026-97044/47/48/49/50/53 (Go stdlib 1.27.5, golang.org/x/net v0.64.0) and
+# CVE-2026-136270 (glibc >= 2.34-290): the
+# glibc, glibc-common and glibc-minimal-langpack RPMs are upgraded from the UBI
+# repositories. Raising x/net to v0.64.0 also raises x/crypto, x/sync,
+# x/sys, x/term and x/text to the versions that x/net requires.
 # CVE-2026-78661: upgrade isolated Go build copies only, preserving the
 # reviewed Git source commits and authenticated vendor rootfs. New Go binaries
 # invalidate their previously reviewed SHA256 and VEX pins until re-attested;
@@ -10,11 +15,11 @@ ENV CGO_ENABLED=0 GOTOOLCHAIN=local
 FROM go-build AS mcli-build
 WORKDIR /source
 COPY --from=mcli_source . .
-RUN test "$(go env GOVERSION)" = go1.27.4 && \
+RUN test "$(go env GOVERSION)" = go1.27.5 && \
     test "$(go env GOSUMDB)" = sum.golang.org && \
-    go get golang.org/x/net@v0.62.0 && \
+    go get golang.org/x/net@v0.64.0 && \
     go mod verify && \
-    test "$(go list -m -f '{{.Version}}' golang.org/x/net)" = v0.62.0 && \
+    test "$(go list -m -f '{{.Version}}' golang.org/x/net)" = v0.64.0 && \
     go build -mod=readonly -trimpath -buildvcs=false -o /out/mcli . && \
     go version -m /out/mcli > /out/mcli-buildinfo.txt
 
@@ -24,11 +29,11 @@ COPY --from=silo_source . .
 # Source is exported from the verified Git object, without checkout extras.
 # Retain ELF symbols and stamp the exact source pseudo-version: Trivy can then
 # identify the main module with -trimpath instead of silently scanning (devel).
-RUN test "$(go env GOVERSION)" = go1.27.4 && \
+RUN test "$(go env GOVERSION)" = go1.27.5 && \
     test "$(go env GOSUMDB)" = sum.golang.org && \
-    go get golang.org/x/net@v0.62.0 && \
+    go get golang.org/x/net@v0.64.0 && \
     go mod verify && \
-    test "$(go list -m -f '{{.Version}}' golang.org/x/net)" = v0.62.0 && \
+    test "$(go list -m -f '{{.Version}}' golang.org/x/net)" = v0.64.0 && \
     go build -mod=readonly -trimpath -buildvcs=false -tags=kqueue \
       -ldflags='-X github.com/minio/minio/cmd.Version=v0.0.0-20261027000322-dd905b29f45d -X github.com/minio/minio/cmd.CommitID=dd905b29f45d29bcef6aa894acef10f8071eb602 -X github.com/minio/minio/cmd.ShortCommitID=dd905b29f45d' \
       -o /out/silo . && \
@@ -41,7 +46,7 @@ COPY --from=vendor / /rootfs/
 # claimed to be bit-for-bit reproducible across future build dates.
 RUN dnf -y --installroot=/rootfs --releasever=9 \
       --setopt=reposdir=/etc/yum.repos.d --setopt=install_weak_deps=False \
-      upgrade pcre2 pcre2-syntax && \
+      upgrade glibc glibc-common glibc-minimal-langpack pcre2 pcre2-syntax && \
     rpm --root /rootfs -qa --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}\n' \
       | sort > /rootfs/licenses/qa-runtime-rpms.txt && \
     rm -rf /rootfs/var/cache/dnf /rootfs/var/log/dnf* /rootfs/var/log/hawkey*

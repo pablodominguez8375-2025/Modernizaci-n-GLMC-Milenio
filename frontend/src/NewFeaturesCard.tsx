@@ -20,9 +20,9 @@ export default function NewFeaturesCard({ access, seeAll, canOpen, onOpenView, o
       <div className="action-bar">
         {g.target && canOpen(g.target.view) && <button type="button" onClick={() => onOpenView(g.target!.view)}>{g.target.label}</button>}
         <button type="button" className="secondary" onClick={onOpenHelp}>Ver cómo se usa</button>
-        <button type="button" className="secondary" onClick={() => mark([g.id])}>Marcar como vista</button>
+        <button type="button" className="secondary" onClick={() => mark([g.id])}>Marcar como ya visto</button>
       </div>
     </article>)}
-    {items.length > 1 && <button type="button" className="secondary" onClick={() => mark(items.map(g => g.id))}>Marcar todas como vistas</button>}
+    {items.length > 1 && <button type="button" className="secondary" onClick={() => mark(items.map(g => g.id))}>Marcar todo como ya visto</button>}
   </section>
 }

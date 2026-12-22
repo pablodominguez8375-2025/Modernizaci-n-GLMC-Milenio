@@ -27,3 +27,9 @@ Cambiar este archivo en dev pide imagenes de actualizacion manual (qa-manual-<sh
 2026-12-17 Perfiles mixtos (#1222), Gestion Logial resumen (#1223), solicitud de Aumento de Salario y Exaltacion F1 (#1225), demo/CI (#1227, #1228), dispensa art. 3.4 (#1229), ceremonias F2/F3 (#1230)
 2026-12-17 Venerable ve las solicitudes de ceremonia en curso en Gestion Logial, solo lectura (#1232), sobre #1222-#1230
 2026-12-17 Avisos 403 para todos: sujeto con respaldo NameIdentifier en Notificaciones, Tesoreria del Taller, Ajustes de recibos, Cuotas no recuperadas y Consejo del Taller (#1234)
+2026-12-18 Seguridad Issue #1155: imagen web con apk upgrade (busybox, #1239) y build con vite 8.2.6 (#1237); #1236 y #1238 no cambian el host QA
+2026-12-18 Novedades del Inicio: botones Marcar como ya visto / Marcar todo como ya visto (#1241); #1242 y #1243 no cambian el host QA
+2026-12-21 Crear cuenta de acceso con filtro por Taller y busqueda por nombre (#1245); buscador superior encuentra funciones (#1246)
+2026-12-22 Biblioteca: boton Ver (visor PDF) y portada personalizada (#1248); migracion AddLibraryDocumentCover
+2026-12-22 Secretaria del Taller: Templos y salas como opcion propia y sin equipos (#1251); #1250 solo servidor real
+2026-12-22 Templos y salas: reserva automatica de templo al registrar la Tenida, disponibilidad y reservas (#1253); migracion AddLodgeMeetingSpaceReservation

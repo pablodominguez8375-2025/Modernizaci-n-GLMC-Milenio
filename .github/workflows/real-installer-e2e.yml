@@ -41,14 +41,18 @@ jobs:
           curl -fsSL -o /tmp/trivy.tgz https://github.com/aquasecurity/trivy/releases/download/v0.76.0/trivy_0.76.0_Linux-64bit.tar.gz
           echo "e24b1c51293c1b15e4ba8d45bbc7891ba053f90278ec2698f3562c993e145fe7  /tmp/trivy.tgz" | sha256sum -c -
           tar -xzf /tmp/trivy.tgz -C /tmp trivy
-      - name: Escanear la imagen exacta del perfil real
+      - name: Construir y escanear la imagen exacta del perfil real (Silo del proveedor + glibc corregido)
         run: |
-          image="$(grep -m1 -oE 'docker\.io/pgsty/silo@sha256:[0-9a-f]{64}' infrastructure/real/docker-compose.real.yml)"
-          [ -n "$image" ] || { echo "SILO_SIN_DIGEST"; exit 1; }
-          [ "$(grep -cE 'pgsty/silo@sha256:' infrastructure/real/docker-compose.real.yml)" = "$(grep -c "$image" infrastructure/real/docker-compose.real.yml)" ] \
-            || { echo "SILO_DIGESTS_DISTINTOS"; exit 1; }
-          echo "Imagen: $image"
-          docker pull -q "$image"
+          base="$(grep -m1 -oE '^FROM docker\.io/pgsty/silo@sha256:[0-9a-f]{64}' infrastructure/real/silo/Dockerfile | sed 's/^FROM //')"
+          [ -n "$base" ] || { echo "SILO_SIN_DIGEST"; exit 1; }
+          # El compose no puede apuntar a otra imagen de Silo que la construida con ese Dockerfile.
+          image="$(grep -m1 -oE 'centenario-real-silo:[a-z0-9-]+' infrastructure/real/docker-compose.real.yml)"
+          [ -n "$image" ] || { echo "SILO_SIN_IMAGEN_PARCHADA"; exit 1; }
+          [ "$(grep -c 'pgsty/silo' infrastructure/real/docker-compose.real.yml || true)" = "0" ] || { echo "SILO_SIN_PARCHE_EN_COMPOSE"; exit 1; }
+          echo "Base del proveedor: $base"
+          docker build -q -t "$image" infrastructure/real/silo
+          echo "glibc de la imagen real:"
+          docker run --rm --entrypoint /bin/cat "$image" /licenses/real-runtime-glibc.txt
           mkdir -p out
           /tmp/trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --format json -o out/silo-trivy.json "$image"
           /tmp/trivy convert --format table out/silo-trivy.json
@@ -70,6 +74,29 @@ jobs:
           path: out/silo-trivy.json
           retention-days: 30
 
+  production:
+    name: Modo producción (sin usuarios de prueba, clave temporal)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+      - name: Instalar como en el servidor real
+        run: |
+          sudo bash scripts/real/instalar.sh --generar-env https://127.0.0.1
+          sudo bash scripts/real/instalar.sh
+      - name: Verificar modo producción
+        run: |
+          sudo bash scripts/real/verificar-produccion.sh | tee /tmp/produccion.log
+          grep -q 'clave inicial temporal' /tmp/produccion.log
+      - name: Programar respaldo diario (systemd)
+        run: |
+          sudo bash scripts/real/respaldar.sh --programar 03:30
+          systemctl is-enabled centenario-real-respaldo.timer
+          sudo systemctl start centenario-real-respaldo.service
+          sudo ls -1 /var/backups/centenario-real | grep -E '^centenario-real-respaldo-.*\.tar\.gz$'
+
   install:
     name: Instalar y probar en Ubuntu 24.04 limpio
     runs-on: ubuntu-24.04
@@ -83,6 +110,9 @@ jobs:
         run: |
           bash -n scripts/real/instalar.sh
           bash -n scripts/real/probar-instalacion.sh
+          bash -n scripts/real/respaldar.sh
+          bash -n scripts/real/restaurar.sh
+          bash -n scripts/real/verificar-produccion.sh
           python3 -m py_compile scripts/real/render-real.py
           python3 -m unittest discover -s tests -p 'test_real_installer.py' -v
 
@@ -107,10 +137,27 @@ jobs:
           sudo bash scripts/real/instalar.sh
           sudo bash scripts/real/probar-instalacion.sh
 
+      - name: Respaldo, desastre simulado y restauración desde cero
+        run: |
+          set -euxo pipefail
+          c="docker compose -p centenario-real --env-file /etc/pmgm/real.env -f infrastructure/real/docker-compose.real.yml"
+          # Documento testigo en Silo (usuario de respaldo, no la raíz).
+          sudo $c run --rm --no-deps -T --entrypoint /bin/sh minio-init -c \
+            'mcli alias set b http://minio:9000 "$BACKUP_ACCESS_KEY" "$BACKUP_SECRET_KEY" >/dev/null && echo testigo-respaldo | mcli pipe b/pmgm-documents/e2e/testigo.txt >/dev/null' </dev/null
+          sudo bash scripts/real/respaldar.sh | tee /tmp/respaldo.log
+          bundle="$(sudo sh -c 'ls -1t /var/backups/centenario-real/centenario-real-respaldo-*.tar.gz | head -1')"
+          # Desastre: se borran contenedores, volúmenes, estado y el archivo de claves.
+          sudo $c down -v --remove-orphans
+          sudo rm -rf /etc/pmgm/real.env /var/lib/centenario-real
+          sudo bash scripts/real/restaurar.sh "$bundle"
+          sudo bash scripts/real/probar-instalacion.sh
+          got="$(sudo $c run --rm --no-deps -T --entrypoint /bin/sh minio-init -c \
+            'mcli alias set b http://minio:9000 "$BACKUP_ACCESS_KEY" "$BACKUP_SECRET_KEY" >/dev/null && mcli cat b/pmgm-documents/e2e/testigo.txt' </dev/null)"
+          [ "$got" = testigo-respaldo ] && echo "TESTIGO_SILO_OK"
+
       - name: Diagnóstico si falla (sin variables de entorno)
         if: failure()
         run: |
-          set -a; . <(sudo cat /etc/pmgm/real.env); set +a
           c="docker compose -p centenario-real --env-file /etc/pmgm/real.env -f infrastructure/real/docker-compose.real.yml"
           sudo $c ps -a --format 'table {{.Service}}\t{{.State}}\t{{.Status}}' || true
           for s in migrator db-grants minio-init api keycloak gateway; do

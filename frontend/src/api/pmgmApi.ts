@@ -20,7 +20,7 @@ import { affiliationModeForDate } from '../admissionDates'
 import { ExternalIncorporationDemo, type ExternalIncorporationRequest } from './externalIncorporation'
 export type { ExternalIncorporationRequest } from './externalIncorporation'
 import { lookupDemoAdmissionPeople, validateDemoAdmissionIdentity, type AdmissionPersonSearch, type AdmissionPersonSearchResponse } from './admissionLookup'
-import { type SpaceRequest, type SpaceRequestList, type SpaceRequestStatus, mockSpaceRequests } from './spaceRequests'
+import { type SpaceRequest, type SpaceRequestList, type SpaceRequestStatus, demoTempleBookings, mockSpaceRequests } from './spaceRequests'
 export type { AdmissionPersonOption } from './admissionLookup'
 export interface CandidatePublication { displayName: string; workshopName: string; workshopNumber: string | null; publishedFromUtc: string; publishedUntilUtc: string | null; requiredDays: number; elapsedDays: number; complianceDateUtc: string; ruleCode: string; status: string }
 export interface CandidatePortalResponse { culture: string; portal: string; total: number; items: CandidatePublication[] }
@@ -109,6 +109,7 @@ export interface LodgeTreasuryReport { unrecoveredDuesTotal?:number;unrecoveredD
 export interface LodgeTreasuryYearClosure { id:string; organizationId:string; currency?:'CLP'|'USD'; accountingYear:number; openingBalance:number; income:number; authorizedExpenses:number; closingBalance:number; movementCount:number; closedBySubject:string; closedAtUtc:string }
 export interface LodgeTreasuryConfiguration { organizationId:string; currency?:'CLP'|'USD'; openingBalance:number; openingBalanceDate:string; incomeCategories:string; expenseCategories:string }
 export interface InstitutionalSpace { id: string; code: string; name: string; spaceType: 'temple' | 'secretariat_room'; location: string | null; capacity: number | null; status?: string; isAvailable?: boolean }
+export interface SpaceReservationDetail { id: string; spaceId: string; spaceName: string; organizationId: string; ceremonyRequestId: string | null; purpose: string; startsAtUtc: string; endsAtUtc: string; status: string }
 export interface SpaceAvailabilityResponse { fromUtc: string; toUtc: string; total: number; available: number; items: InstitutionalSpace[] }
 export type SecretariatDocumentType = 'decree' | 'plancha' | 'communication' | 'ceremony_authorization' | 'ceremony_authorization_plancha'
 export type SecretariatPlanchaKind = 'formal_communication' | 'ceremony_authorization'
@@ -435,6 +436,7 @@ const defaultMockOrganizations: MockOrganizationOption[] = [1, ...Array.from({ l
 }))
 const defaultMockSpaces: InstitutionalSpace[] = [
   { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', code: 'TEMP-01', name: 'Templo Principal', spaceType: 'temple', location: 'Sede institucional', capacity: 80, status: 'active' },
+  { id: 'cccccccc-cccc-cccc-cccc-cccccccccccc', code: 'TEMP-02', name: 'Templo Anexo', spaceType: 'temple', location: 'Sede institucional', capacity: 40, status: 'active' },
   { id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', code: 'SEC-01', name: 'Sala de Secretaría', spaceType: 'secretariat_room', location: 'Sede institucional', capacity: 16, status: 'active' },
 ]
 const defaultMockCeremonies: GrandSecretariatCeremonyQueueItem[] = [
@@ -1461,7 +1463,7 @@ export class PmgmApiClient {
     return this.postJson<WorkshopRegularitySnapshot>(`/api/hospitalaria/talleres/${encodeURIComponent(organizationId)}/regularidad`, payload)
   }
 
-  async getSecretariatAvailability(fromUtc: string, toUtc: string): Promise<SpaceAvailabilityResponse> { if (this.useMocks) { const items = this.mockSpaces.map(space => ({ ...space, isAvailable: !this.mockBusySpaces.has(space.id) })); return { fromUtc, toUtc, total: items.length, available: items.filter(x => x.isAvailable).length, items } } const query = new URLSearchParams({ fromUtc, toUtc }); return this.request<SpaceAvailabilityResponse>(`/api/gran-secretaria/espacios/disponibilidad?${query}`) }
+  async getSecretariatAvailability(fromUtc: string, toUtc: string): Promise<SpaceAvailabilityResponse> { if (this.useMocks) { const items = this.mockSpaces.map(space => ({ ...space, isAvailable: !this.mockBusySpaces.has(space.id) && !demoTempleBookings.some(b => b.spaceId === space.id && new Date(b.startsAtUtc) < new Date(toUtc) && new Date(b.endsAtUtc) > new Date(fromUtc)) })); return { fromUtc, toUtc, total: items.length, available: items.filter(x => x.isAvailable).length, items } } const query = new URLSearchParams({ fromUtc, toUtc }); return this.request<SpaceAvailabilityResponse>(`/api/gran-secretaria/espacios/disponibilidad?${query}`) }
   async getSecretariatDocuments(): Promise<SecretariatDocumentsResponse> { if (this.useMocks) return { total: this.mockDocuments.length, items: [...this.mockDocuments] }; return this.request<SecretariatDocumentsResponse>('/api/gran-secretaria/documentos') }
   async getSubmittedTenidas(): Promise<GrandSecretariatTenidasResponse> {
     if (this.useMocks) return { total: this.mockSubmittedTenidas.length, items: this.mockSubmittedTenidas.map(item => ({ ...item, lodge: { ...item.lodge } })) }
@@ -1483,6 +1485,17 @@ export class PmgmApiClient {
     return response.blob()
   }
   async getSecretariatCeremonyQueue(): Promise<GrandSecretariatCeremonyQueueResponse> { if (this.useMocks) return { total: this.mockCeremonies.length, items: this.mockCeremonies.map(item => ({ ...item })) }; return this.request<GrandSecretariatCeremonyQueueResponse>('/api/institutional/gran-secretaria/ceremonias-autorizadas') }
+  /** Reservas del período (qué Taller reservó qué espacio y cuándo). Solo Gran Secretaría; incluye las canceladas: filtrar por estado. */
+  async getSecretariatReservations(fromUtc: string, toUtc: string): Promise<SpaceReservationDetail[]> {
+    if (this.useMocks) {
+      return demoTempleBookings
+        .filter(b => new Date(b.startsAtUtc) < new Date(toUtc) && new Date(b.endsAtUtc) > new Date(fromUtc))
+        .sort((a, b) => a.startsAtUtc.localeCompare(b.startsAtUtc))
+        .map(b => ({ id: b.id, spaceId: b.spaceId, spaceName: b.spaceName, organizationId: b.organizationId, ceremonyRequestId: null, purpose: 'tenida', startsAtUtc: b.startsAtUtc, endsAtUtc: b.endsAtUtc, status: 'reserved' }))
+    }
+    const query = new URLSearchParams({ fromUtc, toUtc })
+    return (await this.request<{ items: SpaceReservationDetail[] }>(`/api/gran-secretaria/reservas?${query}`)).items
+  }
   async createSecretariatSpace(payload: CreateSpaceRequest): Promise<InstitutionalSpace> { if (this.useMocks) { const space: InstitutionalSpace = { id: crypto.randomUUID(), ...payload, location: payload.location ?? null, capacity: payload.capacity ?? null, status: 'active' }; this.mockSpaces.push(space); return space } return this.postJson<InstitutionalSpace>('/api/gran-secretaria/espacios', payload) }
   async createSecretariatReservation(payload: CreateReservationRequest): Promise<{ id: string; status: string }> {
     if (this.useMocks) {

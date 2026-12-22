@@ -13,6 +13,12 @@ public sealed class LodgeMeeting
     public string? VirtualAccessReference { get; set; }
     public string? Title { get; set; }
     public required string Status { get; set; }
+    /// <summary>Horario de la Tenida (hora de Chile convertida a UTC). Null en Tenidas registradas antes de pedir hora.</summary>
+    public DateTimeOffset? StartsAtUtc { get; set; }
+    public DateTimeOffset? EndsAtUtc { get; set; }
+    /// <summary>Templo reservado automáticamente al registrar la Tenida (Gran Secretaría › espacios institucionales).</summary>
+    public Guid? SpaceId { get; set; }
+    public Guid? SpaceReservationId { get; set; }
     public DateTimeOffset CreatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? HeldAtUtc { get; set; }
     public DateTimeOffset? ClosedAtUtc { get; set; }

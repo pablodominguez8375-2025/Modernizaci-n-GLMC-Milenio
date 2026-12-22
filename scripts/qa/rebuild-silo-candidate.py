@@ -121,7 +121,7 @@ def server_patch_evidence(image, output, source):
                 'fix_commit': SERVER_FIX, 'fix_ancestry_verified': True,
                 'source_files': files, 'server_binary_sha256': hashes[1],
                 'vendor_server_binary_sha256': hashes[0],
-                'server_build_toolchain': 'go1.27.4',
+                'server_build_toolchain': 'go1.27.5',
                 'server_source_rebuilt': True,
                 'candidate_image_id': image, 'server_binary_preserved': False,
                 'binary_regression': 'CSV_AND_JSON_LINES_COUNT_OVERSIZED_RECORDS_REJECTED',
@@ -131,36 +131,20 @@ def server_patch_evidence(image, output, source):
     return evidence
 
 
-# Independent candidate audit for CVE-2026-78661 on 2026-11-06.
-# GitHub Actions run 42294501706, source 6a0b15d0fa562c62338a9810dfa328db78ca6734.
-# Downloaded artifact 13541112611 ZIP sha256 90949cdf5551fbb3a04285e2719d3e174fb5eb28fc12ee9497c65f3b375326e8.
-# Docker save tar sha256 1231d356d3cd4332cff86d5efa03834a9a2c9ba7d9bf7e0f3df5e157973b6775.
-# OCI layer sha256 46b00a558c10b49e1b7eebc12266c00c97a919b80ab4d5892f7783818f5e0c30.
-# Independently streamed usr/bin/silo from that OCI layer and computed SHA256 below.
-# Compared signed baseline Silo evidence artifact 13536030873 against new
-# runtime-binaries-and-rpms.txt: mcli (106 modules) and silo (262 modules)
-# each changed EXACTLY golang.org/x/net v0.61.0 -> v0.62.0, nothing else.
-# Trivy raw SHA256 f6cbc90cf5d173c079b842e31e27949e03abf95dabf8075059aee93df122754d
-# had no CVE-2026-78661 in either binary; minio CVE-2026-39414 remains
-# restricted to pinned source/fix ancestry, parser blobs and binary-linked VEX.
-# IAM/recovery/S3 select regression PASS in ephemeral runner only.
-# This SHA binding NEVER represents a signed release or host GO by itself.
-# CVE-2026-97054 (Go stdlib 1.27.3 -> 1.27.4): the Go 1.27.3 binary pin
-# 89a4b84b84cb293dbf75702af2bbbb23df87b05ae79803bc6b9df9adf59878eb is retired.
-# The go1.27.4 rebuild produces a NEW hash that must be read from CI evidence
-# and reviewed independently before being pinned (second commit). Until then
-# the VEX binding fails closed with 'rebuilt server binary review pending'.
-# Candidate hash observed in GitHub Actions run 44660952266 (job 136038770720,
-# source f316733d, go1.27.4, golang digest 70bd7dde...): trivy found only the
-# VEX-covered CVE-2026-39414, IAM/recovery PASS. Pinned for a SECOND CI run that
-# must reproduce the same hash; independent review (ChatGPT) still required.
-# This SHA binding NEVER represents a signed release or host GO by itself.
-SERVER_BINARY = 'ff5046dab96d87a742ed5b90512b49f865cabe437271e61e45ba59d6451bf2ad'
+# Pin vigente del binario `silo` reconstruido (Issue #1155, 2026-12-17/18).
+# Toolchain Go 1.27.5 oficial, golang.org/x/net v0.64.0 (arrastra x/crypto v0.60.0,
+# x/sync v0.25.0, x/sys v0.50.0, x/term v0.48.0 y x/text v0.44.0; go-jose queda
+# en v4.1.6), banderas -trimpath -buildvcs=false y commit fuente fijado dd905b29f45d.
+# El hash fue calculado con una construccion local reproducible, reproducido por el CI
+# (validate / rebuild) y aceptado en revision independiente (puntos x/*, VEX y digests).
+# Evidencia: docs/handoffs/2026-12-17-vulnerabilidades-silo-rebuild.md.
+# Este enlace SHA NUNCA representa por si solo una release firmada ni un GO de host.
+SERVER_BINARY = '0faa744f9f6ab7b4b1a3c90abe96d45ceedcb051065f7b8bd3c6a8e00b416905'
 VENDOR_SERVER_BINARY = '547a8181b6674d2b5c3ae2a3c515807f45e613764dfbbc82cf5ad9ad3800c4e4'
 SERVER_VERSION = 'v0.0.0-20261027000322-dd905b29f45d'
 SERVER_PURL = 'pkg:golang/github.com/minio/minio@' + SERVER_VERSION
 SERVER_GO_JOSE_VERSION = 'v4.1.6'
-XNET_SECURITY_FLOOR = 'v0.62.0'  # CVE-2026-78661, required in both Go binaries
+XNET_SECURITY_FLOOR = 'v0.64.0'  # CVE-2026-78661 and CVE-2026-97044/47, required in both Go binaries
 
 
 def fixed_component_vex(evidence, image):
@@ -171,7 +155,7 @@ def fixed_component_vex(evidence, image):
                 'server_binary_sha256': SERVER_BINARY, 'candidate_image_id': image,
                 'server_binary_preserved': False,
                 'vendor_server_binary_sha256': VENDOR_SERVER_BINARY,
-                'server_build_toolchain': 'go1.27.4', 'server_source_rebuilt': True,
+                'server_build_toolchain': 'go1.27.5', 'server_source_rebuilt': True,
                 'binary_regression': 'CSV_AND_JSON_LINES_COUNT_OVERSIZED_RECORDS_REJECTED'}
     if re.fullmatch(r'sha256:[0-9a-f]{64}', image) is None:
         raise ValueError('invalid VEX image binding')
@@ -276,7 +260,7 @@ def verify_go_inventory(inventory):
         raise ValueError('server go-jose version missing or incorrect in scan')
     for target in ('usr/bin/silo', 'usr/bin/mcli'):
         rows = [r for r in results if r.get('Target') == target]
-        if len(rows) != 1 or not any(p.get('Name') == 'stdlib' and p.get('Version') == 'v1.27.4'
+        if len(rows) != 1 or not any(p.get('Name') == 'stdlib' and p.get('Version') == 'v1.27.5'
                 for p in rows[0].get('Packages', [])):
             raise ValueError('Go toolchain missing or incorrect in scan')
         # Authoritative built-package inventory, not a source-text declaration.

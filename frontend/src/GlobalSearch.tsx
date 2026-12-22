@@ -86,13 +86,13 @@ export default function GlobalSearch({ entries, onSearchMembers }: GlobalSearchP
   const showList = open && query.trim().length > 0
   return <div className="global-search" ref={rootRef} role="search">
     <label className="global-search-field">
-      <span className="sr-only">Buscar módulos o hermanos</span>
+      <span className="sr-only">Buscar módulos, funciones o hermanos</span>
       <InstitutionalIcon name="search" size={16} />
       <input
         ref={inputRef}
         type="search"
         value={query}
-        placeholder="Buscar módulo o hermano"
+        placeholder="Buscar módulo, función o hermano"
         role="combobox"
         aria-expanded={showList}
         aria-controls={listId}
@@ -111,7 +111,7 @@ export default function GlobalSearch({ entries, onSearchMembers }: GlobalSearchP
     </label>
     {showList && <ul className="global-search-results" id={listId} role="listbox" aria-label="Resultados de búsqueda">
       {results.length === 0
-        ? <li className="global-search-empty" role="option" aria-selected="false" aria-disabled="true">Sin resultados para «{query.trim()}». Prueba con el nombre de un módulo.</li>
+        ? <li className="global-search-empty" role="option" aria-selected="false" aria-disabled="true">Sin resultados para «{query.trim()}». Prueba con el nombre de un módulo o con lo que quieres hacer, por ejemplo «ver mis pagos».</li>
         : results.map((result, index) => <li key={result.key} id={`${listId}-${index}`} role="option" aria-selected={index === activeIndex} className={index === activeIndex ? 'is-active' : undefined} onPointerDown={event => event.preventDefault()} onClick={() => choose(result)} onMouseEnter={() => setActiveIndex(index)}>
           <span className="global-search-icon" aria-hidden="true"><InstitutionalIcon name={result.icon} size={18} /></span>
           <span><strong>{result.label}</strong><small>{result.detail}</small></span>
