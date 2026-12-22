@@ -302,6 +302,7 @@ api.MapWorkPaperReviewEndpoints();
 api.MapLibraryManagedPublicationEndpoints();
 api.MapDocumentManagementQueryEndpoints();
 api.MapDocumentContentEndpoints();
+api.MapLibraryCoverEndpoints();
 api.MapDocumentContentRecoveryEndpoints();
 api.MapLibraryCatalogEndpoints();
 api.MapLibraryAccessPolicyEndpoints();

@@ -386,7 +386,7 @@ public static class DocumentContentEndpoints
         return Results.Stream(content, version.ContentType, version.OriginalFileName, enableRangeProcessing: false);
     }
 
-    private static bool CanReadPublishedDocument(
+    internal static bool CanReadPublishedDocument(
         HttpContext httpContext,
         IInstitutionalAccessService access,
         InstitutionalDocument document,

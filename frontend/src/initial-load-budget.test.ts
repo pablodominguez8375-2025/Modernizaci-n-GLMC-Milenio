@@ -57,5 +57,6 @@ it('keeps internal views outside the initial static import graph and within the 
   // 16-12-2026 (tarde): +0,3 KB por el cliente de la solicitud de Aumento de Salario/Exaltación y su ficha de ayuda; la demo y el panel se cargan bajo demanda.
   // 16-12-2026: +0,2 KB por las fichas de ayuda y contratos de revisión de ceremonias de ascenso; las vistas siguen fuera del grafo inicial.
   // 16-12-2026 (CI): se conserva el aumento de dev (183_100) y se amplía 250 bytes para el contrato de verificación de anexos.
-  expect(compressedBytes).toBeLessThan(183_650)
+  // 22-12-2026: +0,3 KB por el cliente de «Ver» y portada personalizada de la Biblioteca (contrato real); los medios de ejemplo de la demo van en un módulo bajo demanda.
+  expect(compressedBytes).toBeLessThan(184_000)
 }, 30_000)
