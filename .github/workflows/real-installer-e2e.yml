@@ -41,14 +41,18 @@ jobs:
           curl -fsSL -o /tmp/trivy.tgz https://github.com/aquasecurity/trivy/releases/download/v0.76.0/trivy_0.76.0_Linux-64bit.tar.gz
           echo "e24b1c51293c1b15e4ba8d45bbc7891ba053f90278ec2698f3562c993e145fe7  /tmp/trivy.tgz" | sha256sum -c -
           tar -xzf /tmp/trivy.tgz -C /tmp trivy
-      - name: Escanear la imagen exacta del perfil real
+      - name: Construir y escanear la imagen exacta del perfil real (Silo del proveedor + glibc corregido)
         run: |
-          image="$(grep -m1 -oE 'docker\.io/pgsty/silo@sha256:[0-9a-f]{64}' infrastructure/real/docker-compose.real.yml)"
-          [ -n "$image" ] || { echo "SILO_SIN_DIGEST"; exit 1; }
-          [ "$(grep -cE 'pgsty/silo@sha256:' infrastructure/real/docker-compose.real.yml)" = "$(grep -c "$image" infrastructure/real/docker-compose.real.yml)" ] \
-            || { echo "SILO_DIGESTS_DISTINTOS"; exit 1; }
-          echo "Imagen: $image"
-          docker pull -q "$image"
+          base="$(grep -m1 -oE '^FROM docker\.io/pgsty/silo@sha256:[0-9a-f]{64}' infrastructure/real/silo/Dockerfile | sed 's/^FROM //')"
+          [ -n "$base" ] || { echo "SILO_SIN_DIGEST"; exit 1; }
+          # El compose no puede apuntar a otra imagen de Silo que la construida con ese Dockerfile.
+          image="$(grep -m1 -oE 'centenario-real-silo:[a-z0-9-]+' infrastructure/real/docker-compose.real.yml)"
+          [ -n "$image" ] || { echo "SILO_SIN_IMAGEN_PARCHADA"; exit 1; }
+          [ "$(grep -c 'pgsty/silo' infrastructure/real/docker-compose.real.yml || true)" = "0" ] || { echo "SILO_SIN_PARCHE_EN_COMPOSE"; exit 1; }
+          echo "Base del proveedor: $base"
+          docker build -q -t "$image" infrastructure/real/silo
+          echo "glibc de la imagen real:"
+          docker run --rm --entrypoint /bin/cat "$image" /licenses/real-runtime-glibc.txt
           mkdir -p out
           /tmp/trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --format json -o out/silo-trivy.json "$image"
           /tmp/trivy convert --format table out/silo-trivy.json

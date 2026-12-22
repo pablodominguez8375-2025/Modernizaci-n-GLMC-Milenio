@@ -9,7 +9,7 @@ Perfil nuevo `infrastructure/real/` con su instalador `scripts/real/instalar.sh`
 | PostgreSQL 17 | BD2: `pmgm_migrator` es dueño y migra; la API usa `pmgm_runtime`; `pmgm_keycloak` y `pmgm_reports` separados |
 | Migraciones | Servicio `migrator` (`RunMigrationsAndExit`) + `db-grants`; la API arranca con `ApplyMigrationsOnStartup=false` |
 | Datos | `DemoData=false`: solo Gran Logia y Taller 00 (migración `SeedSupportWorkshop00`) |
-| Silo | Imagen RELEASE.2026-12-16 por digest, escaneada con Trivy en cada e2e (falla si hay HIGH/CRITICAL con corrección disponible); `minio-init` crea el bucket privado y los usuarios documental y de respaldo (la API nunca usa la raíz). Licencia AGPL-3.0 aceptada por el Sponsor (11-12-2026) |
+| Silo | Imagen RELEASE.2026-12-16 del proveedor por digest + capa que actualiza solo glibc (CVE-2026-146838), construida por el instalador desde `infrastructure/real/silo/Dockerfile` y escaneada con Trivy en cada e2e (falla si hay HIGH/CRITICAL con corrección disponible); `minio-init` crea el bucket privado y los usuarios documental y de respaldo (la API nunca usa la raíz). Licencia AGPL-3.0 aceptada por el Sponsor (11-12-2026) |
 | ClamAV | Escaneo de archivos |
 | Keycloak 26.7.3 | Bajo `/identity`, tema `glmch`, realm `pmgm`, consola de administración bloqueada desde afuera |
 | Máster | Usuario `admin` con `platform_superadmin` y `pmgm_scope=order`; su `sub` es `InitialLoad__MasterSubject` |

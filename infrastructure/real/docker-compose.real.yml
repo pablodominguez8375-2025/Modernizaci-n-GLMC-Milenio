@@ -33,10 +33,13 @@ services:
     <<: *real-network
 
   # Silo (fork AGPL-3.0 de MinIO, licencia aceptada por el Sponsor 2026-12-11, #1155).
-  # RELEASE.2026-12-16T00-00-00Z (índice multiarquitectura), escaneado con Trivy en el e2e.
+  # RELEASE.2026-12-16T00-00-00Z del proveedor + glibc corregido (CVE-2026-146838), construido con ./silo/Dockerfile
+  # (el instalador lo construye; el e2e lo escanea con Trivy). Ver docs/handoffs/2026-12-22-silo-real-parche-glibc.md.
   # Alias de red «minio» conservado por compatibilidad con los scripts QA existentes.
   minio:
-    image: docker.io/pgsty/silo@sha256:e4c99e238f95c277084ff4ea3d1767cda5cd53739d1405d86f5bb6cfa5022d8f
+    image: centenario-real-silo:glibc-corregido
+    build:
+      context: ./silo
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
@@ -53,7 +56,7 @@ services:
 
   # Única pieza que usa la cuenta raíz de Silo: crea bucket privado y usuarios acotados.
   minio-init:
-    image: docker.io/pgsty/silo@sha256:e4c99e238f95c277084ff4ea3d1767cda5cd53739d1405d86f5bb6cfa5022d8f
+    image: centenario-real-silo:glibc-corregido
     restart: "no"
     depends_on:
       minio:
