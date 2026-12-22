@@ -32,3 +32,4 @@ Cambiar este archivo en dev pide imagenes de actualizacion manual (qa-manual-<sh
 2026-12-21 Crear cuenta de acceso con filtro por Taller y busqueda por nombre (#1245); buscador superior encuentra funciones (#1246)
 2026-12-22 Biblioteca: boton Ver (visor PDF) y portada personalizada (#1248); migracion AddLibraryDocumentCover
 2026-12-22 Secretaria del Taller: Templos y salas como opcion propia y sin equipos (#1251); #1250 solo servidor real
+2026-12-22 Templos y salas: reserva automatica de templo al registrar la Tenida, disponibilidad y reservas (#1253); migracion AddLodgeMeetingSpaceReservation
