@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PMGM.Api.Data;
 using PMGM.Api.Modules.Audit;
 using PMGM.Api.Modules.Authorization;
+using PMGM.Api.Modules.GrandSecretariat;
 using PMGM.Api.Modules.LodgeManagement.Entities;
 using PMGM.Api.Modules.Membership;
 using PMGM.Api.Modules.SecretariatOperations;
@@ -22,6 +23,7 @@ public static class LodgeManagementEndpoints
         group.MapGet("/talleres/{organizationId:guid}/visitantes/opciones", GetVisitorOptionsAsync);
         group.MapPost("/talleres/{organizationId:guid}/tenidas", CreateMeetingAsync);
         group.MapGet("/talleres/{organizationId:guid}/tenidas", GetMeetingsAsync);
+        group.MapPost("/tenidas/{meetingId:guid}/cancelar", CancelMeetingAsync);
         group.MapPost("/tenidas/{meetingId:guid}/realizar", MarkMeetingHeldAsync);
         group.MapPost("/tenidas/{meetingId:guid}/cerrar", CloseMeetingAsync);
         group.MapPost("/tenidas/{meetingId:guid}/asistencia", RecordAttendanceAsync);
@@ -144,6 +146,7 @@ public static class LodgeManagementEndpoints
         HttpContext httpContext,
         PmgmDbContext institutionalDb,
         LodgeManagementDbContext db,
+        GrandSecretariatDbContext spacesDb,
         IInstitutionalAccessService access,
         CancellationToken cancellationToken)
     {
@@ -157,6 +160,7 @@ public static class LodgeManagementEndpoints
         }
 
         if (request.Modality == LodgeManagementCodes.MeetingModality.InPerson &&
+            request.SpaceId is null &&
             string.IsNullOrWhiteSpace(request.LocationReference))
             return Results.BadRequest(new { message = "Una Tenida presencial debe indicar templo, sala o lugar." });
 
@@ -169,16 +173,40 @@ public static class LodgeManagementEndpoints
             .AnyAsync(x => x.Id == organizationId && x.Type == "workshop", cancellationToken);
         if (!organizationExists) return Results.NotFound(new { message = "El Taller indicado no existe." });
 
+        // Horario y templo (opcionales): con templo elegido hay que indicar hora de inicio; la reserva es automática y directa.
+        DateTimeOffset? startsAtUtc = null, endsAtUtc = null;
+        if (request.SpaceId is not null && request.Modality != LodgeManagementCodes.MeetingModality.InPerson)
+            return Results.BadRequest(new { message = "Solo una Tenida presencial puede reservar un templo." });
+        if (request.StartTime is not null || request.SpaceId is not null || request.DurationMinutes is not null)
+        {
+            if (!LodgeMeetingSpaceReservation.TryBuildPeriod(request.MeetingDate, request.StartTime, request.DurationMinutes,
+                    out var builtStart, out var builtEnd, out var periodError))
+                return Results.BadRequest(new { message = periodError });
+            startsAtUtc = builtStart; endsAtUtc = builtEnd;
+        }
+
+        LodgeMeetingSpaceReservation.ReserveResult? reserved = null;
+        if (request.SpaceId is not null)
+        {
+            reserved = await LodgeMeetingSpaceReservation.ReserveAsync(spacesDb, httpContext, organizationId, request.SpaceId.Value,
+                request.MeetingDate, startsAtUtc!.Value, endsAtUtc!.Value, cancellationToken);
+            if (reserved.Error is not null) return reserved.Error;
+        }
+
         var meeting = new LodgeMeeting
         {
             OrganizationId = organizationId,
+            StartsAtUtc = startsAtUtc,
+            EndsAtUtc = endsAtUtc,
+            SpaceId = reserved?.Space?.Id,
+            SpaceReservationId = reserved?.Reservation?.Id,
             MeetingDate = request.MeetingDate,
             MeetingType = request.MeetingType,
             Grade = request.Grade,
             CeremonyType = NormalizeOptional(request.CeremonyType),
             Modality = request.Modality,
             LocationReference = request.Modality == LodgeManagementCodes.MeetingModality.InPerson
-                ? NormalizeOptional(request.LocationReference)
+                ? (reserved?.Space?.Name ?? NormalizeOptional(request.LocationReference))
                 : null,
             VirtualAccessReference = request.Modality == LodgeManagementCodes.MeetingModality.Virtual
                 ? NormalizeOptional(request.VirtualAccessReference)
@@ -195,10 +223,48 @@ public static class LodgeManagementEndpoints
             meeting.Id.ToString(),
             organizationId,
             AuditResults.Success,
-            new { meeting.MeetingDate, meeting.MeetingType, meeting.Grade, meeting.CeremonyType, meeting.Modality, meeting.Status }));
-        await db.SaveChangesAsync(cancellationToken);
+            new { meeting.MeetingDate, meeting.MeetingType, meeting.Grade, meeting.CeremonyType, meeting.Modality, meeting.Status, meeting.StartsAtUtc, meeting.EndsAtUtc, meeting.SpaceId, meeting.SpaceReservationId }));
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            // Si no se pudo registrar la Tenida, el templo no puede quedar reservado.
+            if (meeting.SpaceReservationId is not null)
+                await LodgeMeetingSpaceReservation.ReleaseAsync(spacesDb, httpContext, meeting.SpaceReservationId.Value, "meeting_not_saved", CancellationToken.None);
+            throw;
+        }
 
         return Results.Created($"/api/gestion-logial/tenidas/{meeting.Id}", ToMeetingDto(meeting));
+    }
+
+    private static async Task<IResult> CancelMeetingAsync(
+        Guid meetingId,
+        HttpContext httpContext,
+        LodgeManagementDbContext db,
+        GrandSecretariatDbContext spacesDb,
+        IInstitutionalAccessService access,
+        CancellationToken cancellationToken)
+    {
+        var meeting = await db.LodgeMeetings.SingleOrDefaultAsync(x => x.Id == meetingId, cancellationToken);
+        if (meeting is null) return Results.NotFound();
+        if (!access.CanManageLodgeSecretariat(httpContext.User, meeting.OrganizationId)) return Results.Forbid();
+        if (meeting.Status == LodgeManagementCodes.MeetingStatus.Cancelled)
+            return Results.Conflict(new { message = "La Tenida ya está cancelada." });
+        if (meeting.Status != LodgeManagementCodes.MeetingStatus.Scheduled)
+            return Results.Conflict(new { message = "Solo se puede cancelar una Tenida programada que aún no se realiza." });
+
+        // Primero se libera el templo (idempotente) y luego se cancela la Tenida: si algo falla, reintentar es seguro.
+        if (meeting.SpaceReservationId is not null)
+            await LodgeMeetingSpaceReservation.ReleaseAsync(spacesDb, httpContext, meeting.SpaceReservationId.Value, "meeting_cancelled", cancellationToken);
+
+        meeting.Status = LodgeManagementCodes.MeetingStatus.Cancelled;
+        db.AuditEvents.Add(AuditEventFactory.Create(
+            httpContext, "lodge.meeting.cancelled", nameof(LodgeMeeting), meeting.Id.ToString(), meeting.OrganizationId,
+            AuditResults.Success, new { meeting.MeetingDate, meeting.Status, meeting.SpaceReservationId }));
+        await db.SaveChangesAsync(cancellationToken);
+        return Results.Ok(ToMeetingDto(meeting));
     }
 
     private static async Task<IResult> GetMeetingsAsync(
@@ -686,7 +752,10 @@ public static class LodgeManagementEndpoints
             meeting.Status,
             meeting.CreatedAtUtc,
             meeting.HeldAtUtc,
-            meeting.ClosedAtUtc);
+            meeting.ClosedAtUtc,
+            meeting.StartsAtUtc,
+            meeting.EndsAtUtc,
+            meeting.SpaceId);
 
     private static LodgeMinuteDto ToMinuteDto(LodgeMinute minute)
         => new(minute.Id, minute.MeetingId, minute.Version, minute.Content, minute.Status, minute.CreatedAtUtc, minute.ApprovedAtUtc);
@@ -712,7 +781,10 @@ public sealed record CreateLodgeMeetingRequest(
     string Modality,
     string? LocationReference,
     string? VirtualAccessReference,
-    string? Title);
+    string? Title,
+    string? StartTime = null,
+    int? DurationMinutes = null,
+    Guid? SpaceId = null);
 
 public sealed record LodgeAttendanceRequest(
     Guid MemberId,
@@ -743,7 +815,10 @@ public sealed record LodgeMeetingDto(
     string Status,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset? HeldAtUtc,
-    DateTimeOffset? ClosedAtUtc);
+    DateTimeOffset? ClosedAtUtc,
+    DateTimeOffset? StartsAtUtc = null,
+    DateTimeOffset? EndsAtUtc = null,
+    Guid? SpaceId = null);
 public sealed record LodgeMeetingsResponse(int Total, IReadOnlyList<LodgeMeetingDto> Items);
 
 public sealed record LodgeAttendanceCurrentDto(

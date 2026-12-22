@@ -1,7 +1,7 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react'
 import { ActionBar, ActionDrawer, ConfirmAction, HelpNote } from './actionKit'
 import { type LodgeApiClient } from './api/lodgeApi'
-import { type PmgmApiClient, type OrganizationOption } from './api/pmgmApi'
+import { type PmgmApiClient, type OrganizationOption, type SpaceReservationDetail } from './api/pmgmApi'
 import {
   type SpaceOption, type SpaceRequest, type SpaceRequestPurpose, type SpaceRequestType,
   purposeLabel, requestStatusLabel, spaceTypeText,
@@ -20,7 +20,7 @@ function offsetMs(date: Date) {
   const v = (t: string) => Number(parts.find(p => p.type === t)?.value)
   return Date.UTC(v('year'), v('month') - 1, v('day'), v('hour'), v('minute'), v('second')) - date.getTime()
 }
-function santiagoToIso(value: string) {
+export function santiagoToIso(value: string) {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value)
   if (!m) throw new Error('Indique fecha y hora.')
   const wall = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], 0)
@@ -235,4 +235,88 @@ function RejectForm({ working, reject }: { working: boolean; reject: (reason: st
     <Field label="Motivo del rechazo · obligatorio"><textarea required maxLength={500} rows={4} value={reason} onChange={e => setReason(e.target.value)} placeholder="Ej.: el espacio no está disponible; sugiera otra fecha." /></Field>
     <button className="primary-action" type="submit" disabled={working || !reason.trim()}>Rechazar solicitud</button>
   </form>
+}
+
+const toLocalInput = (date: Date) => {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: SANTIAGO, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(date)
+  const v = (t: string) => parts.find(p => p.type === t)?.value ?? '00'
+  return `${v('year')}-${v('month')}-${v('day')}T${v('hour')}:${v('minute')}`
+}
+
+/** Secretaría del Taller: solo lectura. Ve qué templos y salas están libres u ocupados en un horario; no ve qué Taller los reservó. */
+export function LodgeSpaceAvailability({ api }: { api: LodgeApiClient }) {
+  const [from, setFrom] = useState(() => toLocalInput(new Date()))
+  const [to, setTo] = useState(() => toLocalInput(new Date(Date.now() + 3 * 3_600_000)))
+  const [items, setItems] = useState<SpaceOption[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const query = useCallback(async () => {
+    setLoading(true); setError(null)
+    try {
+      const fromUtc = santiagoToIso(from); const toUtc = santiagoToIso(to)
+      if (new Date(toUtc) <= new Date(fromUtc)) throw new Error('El término debe ser posterior al inicio.')
+      setItems(await api.getSpaceOptions(fromUtc, toUtc))
+    } catch (e) { setError(messageOf(e)) } finally { setLoading(false) }
+  }, [api, from, to])
+  useEffect(() => { void query() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const free = items.filter(x => x.isAvailable).length
+  return <article className="panel space-requests">
+    <div className="panel-heading">
+      <div><p className="eyebrow">Consulta</p><h2>Disponibilidad de templos y salas</h2></div>
+      <span className="count-badge">{loading ? '…' : `${free}/${items.length} disponibles`}</span>
+    </div>
+    <HelpNote><p>Indique desde cuándo y hasta cuándo necesita el espacio. «Ocupado» significa que otro Taller o la Gran Secretaría ya lo reservó en ese horario; por privacidad no se muestra quién.</p></HelpNote>
+    {error && <div className="error-banner" role="alert"><strong>Operación no completada.</strong><span>{error}</span></div>}
+    <form className="inline-form" onSubmit={event => { event.preventDefault(); void query() }}>
+      <Field label="Desde · hora Chile"><input type="datetime-local" required value={from} onChange={e => setFrom(e.target.value)} /></Field>
+      <Field label="Hasta · hora Chile"><input type="datetime-local" required value={to} onChange={e => setTo(e.target.value)} /></Field>
+      <button className="primary-action" type="submit" disabled={loading}>Consultar</button>
+    </form>
+    {items.length === 0 && !loading ? <p className="muted">No hay espacios activos.</p>
+      : <ul className="space-request-list">{items.map(item => <li key={item.id} className="space-request-row">
+        <div><strong>{item.name}</strong><span>{spaceTypeText(item.spaceType)}</span></div>
+        <span className={item.isAvailable ? 'status-pill complete' : 'status-pill active'}>{item.isAvailable ? 'Disponible' : 'Ocupado'}</span>
+      </li>)}</ul>}
+  </article>
+}
+
+/** Gran Secretaría: quién reservó qué espacio y en qué horario (incluye las reservas automáticas de Tenidas). */
+export function GrandSpaceReservations({ api, organizations, refreshKey }: { api: PmgmApiClient; organizations: OrganizationOption[]; refreshKey?: unknown }) {
+  const [items, setItems] = useState<SpaceReservationDetail[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [days, setDays] = useState(30)
+  useEffect(() => {
+    let active = true
+    const fromUtc = new Date(Date.now() - 3_600_000).toISOString()
+    const toUtc = new Date(Date.now() + days * 86_400_000).toISOString()
+    setLoading(true)
+    api.getSecretariatReservations(fromUtc, toUtc).then(r => { if (active) { setItems(r.filter(x => x.status === 'reserved')); setError(null) } })
+      .catch(e => { if (active) setError(messageOf(e)) }).finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [api, days, refreshKey])
+  const byDay = new Map<string, SpaceReservationDetail[]>()
+  for (const item of items) {
+    const key = new Intl.DateTimeFormat('es-CL', { dateStyle: 'full', timeZone: SANTIAGO }).format(new Date(item.startsAtUtc))
+    byDay.set(key, [...(byDay.get(key) ?? []), item])
+  }
+  const time = new Intl.DateTimeFormat('es-CL', { timeStyle: 'short', timeZone: SANTIAGO })
+  const orgName = (id: string) => { const o = organizations.find(x => x.id === id); return o ? organizationDisplayName(o.name, o.number) : 'Taller' }
+  return <article className="panel space-requests secretariat-wide">
+    <div className="panel-heading">
+      <div><p className="eyebrow">Agenda</p><h2>Reservas de templos y salas</h2></div>
+      <span className="count-badge">{loading ? '…' : `${items.length} reservas`}</span>
+    </div>
+    <HelpNote><p>Muestra qué Taller reservó cada espacio y en qué horario. Las Tenidas reservan templos de forma automática y directa; esas reservas se liberan solas si el Taller cancela la Tenida.</p></HelpNote>
+    {error && <div className="error-banner" role="alert"><strong>Operación no completada.</strong><span>{error}</span></div>}
+    <Field label="Período"><select value={days} onChange={e => setDays(Number(e.target.value))}>
+      <option value={7}>Próximos 7 días</option><option value={30}>Próximos 30 días</option><option value={90}>Próximos 90 días</option></select></Field>
+    {!loading && items.length === 0 ? <p className="muted">No hay reservas en el período.</p>
+      : [...byDay.entries()].map(([day, rows]) => <section key={day}><h3>{day}</h3>
+        <ul className="space-request-list">{rows.map(item => <li key={item.id} className="space-request-row"><div>
+          <strong>{item.spaceName}</strong>
+          <span>{time.format(new Date(item.startsAtUtc))} a {time.format(new Date(item.endsAtUtc))} · {orgName(item.organizationId)}</span>
+          <small>{item.purpose === 'tenida' ? 'Tenida' : item.purpose ? purposeLabel(item.purpose as SpaceRequestPurpose) : 'Reserva'}</small>
+        </div></li>)}</ul></section>)}
+  </article>
 }

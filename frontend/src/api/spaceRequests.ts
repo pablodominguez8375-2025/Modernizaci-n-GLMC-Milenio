@@ -26,11 +26,34 @@ export const requestStatusLabel = (value: SpaceRequestStatus) =>
   value === 'pending' ? 'En revisión' : value === 'approved' ? 'Aprobada' : value === 'rejected' ? 'Rechazada' : 'Cancelada'
 
 const TEMPLE_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+const TEMPLE_2_ID = 'cccccccc-cccc-cccc-cccc-cccccccccccc'
 const ROOM_ID = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
 export const mockSpaceOptions: SpaceOption[] = [
   { id: TEMPLE_ID, name: 'Templo Principal', spaceType: 'temple', isAvailable: true },
+  { id: TEMPLE_2_ID, name: 'Templo Anexo', spaceType: 'temple', isAvailable: true },
   { id: ROOM_ID, name: 'Sala de Secretaría', spaceType: 'secretariat_room', isAvailable: true },
 ]
+
+/** Reservas de templo hechas al registrar una Tenida (demo; el sistema real las guarda en Gran Secretaría). */
+export interface DemoTempleBooking { id: string; spaceId: string; spaceName: string; organizationId: string; startsAtUtc: string; endsAtUtc: string; meetingId: string; notes: string }
+export const demoTempleBookings: DemoTempleBooking[] = []
+const overlaps = (b: DemoTempleBooking, from: string, to: string) => new Date(b.startsAtUtc) < new Date(to) && new Date(b.endsAtUtc) > new Date(from)
+export function demoSpaceOptionsFor(fromUtc: string, toUtc: string): SpaceOption[] {
+  return mockSpaceOptions.map(x => ({ ...x, isAvailable: !demoTempleBookings.some(b => b.spaceId === x.id && overlaps(b, fromUtc, toUtc)) }))
+}
+export function bookDemoTemple(spaceId: string, organizationId: string, meetingId: string, startsAtUtc: string, endsAtUtc: string, meetingDate: string): DemoTempleBooking {
+  const space = mockSpaceOptions.find(x => x.id === spaceId && x.spaceType === 'temple')
+  if (!space) throw new Error('El templo elegido no existe o no está disponible.')
+  if (demoTempleBookings.some(b => b.spaceId === spaceId && overlaps(b, startsAtUtc, endsAtUtc)))
+    throw new Error('Ese templo ya fue reservado en el horario elegido. Elija otro templo u otro horario.')
+  const booking = { id: crypto.randomUUID(), spaceId, spaceName: space.name, organizationId, startsAtUtc, endsAtUtc, meetingId, notes: `Tenida del ${meetingDate} (reserva automática al registrar la Tenida)` }
+  demoTempleBookings.push(booking)
+  return booking
+}
+export function releaseDemoTemple(meetingId: string) {
+  const index = demoTempleBookings.findIndex(b => b.meetingId === meetingId)
+  if (index >= 0) demoTempleBookings.splice(index, 1)
+}
 
 // Almacén de demostración compartido entre la vista del Taller y la de Gran Secretaría.
 const DEMO_ORG = '11111111-1111-1111-1111-111111111111'

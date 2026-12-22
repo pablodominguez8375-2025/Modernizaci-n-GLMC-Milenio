@@ -1,4 +1,4 @@
-import { type CreateSpaceRequestPayload, type SpaceOption, type SpaceRequest, type SpaceRequestList, mockSpaceOptions, mockSpaceRequests } from './spaceRequests'
+import { type CreateSpaceRequestPayload, type SpaceOption, type SpaceRequest, type SpaceRequestList, bookDemoTemple, demoSpaceOptionsFor, mockSpaceRequests, releaseDemoTemple } from './spaceRequests'
 export type LodgeMeetingType = 'regular' | 'solemn' | 'instruction' | 'anniversary' | 'funeral' | 'special'
 export type LodgeGrade = 'apprentice' | 'fellowcraft' | 'master' | 'all'
 export type LodgeMeetingStatus = 'scheduled' | 'open' | 'held' | 'closed' | 'cancelled'
@@ -28,6 +28,10 @@ export interface LodgeMeeting {
   createdAtUtc: string
   heldAtUtc: string | null
   closedAtUtc: string | null
+  /** Horario y templo reservado (solo Tenidas registradas con hora). */
+  startsAtUtc?: string | null
+  endsAtUtc?: string | null
+  spaceId?: string | null
 }
 export interface LodgeMeetingsResponse { total: number; items: LodgeMeeting[] }
 export interface CreateLodgeMeetingRequest {
@@ -39,6 +43,11 @@ export interface CreateLodgeMeetingRequest {
   locationReference?: string | null
   virtualAccessReference?: string | null
   title?: string | null
+  /** «HH:mm» hora de Chile; con templo elegido es obligatoria. Duración por defecto: 180 minutos. */
+  startTime?: string | null
+  durationMinutes?: number | null
+  /** Templo a reservar automáticamente (reserva directa, sin aprobación). */
+  spaceId?: string | null
 }
 export interface LodgeAttendanceCurrent {
   recordId: string
@@ -401,15 +410,33 @@ export class LodgeApiClient {
 
   async createMeeting(organizationId: string, payload: CreateLodgeMeetingRequest): Promise<LodgeMeeting> {
     if (this.useMocks) {
+      const id = crypto.randomUUID()
+      let startsAtUtc: string | null = null
+      let endsAtUtc: string | null = null
+      if (payload.startTime || payload.spaceId) {
+        if (!/^\d{2}:\d{2}$/.test(payload.startTime ?? '')) throw new Error('La hora de inicio debe tener el formato HH:mm (hora de Chile).')
+        const minutes = payload.durationMinutes ?? 180
+        if (minutes < 30 || minutes > 720) throw new Error('La duración debe estar entre 30 y 720 minutos.')
+        startsAtUtc = new Date(`${payload.meetingDate}T${payload.startTime}:00-03:00`).toISOString()
+        endsAtUtc = new Date(new Date(startsAtUtc).getTime() + minutes * 60_000).toISOString()
+      }
+      let reservedName: string | null = null
+      if (payload.spaceId) {
+        if (payload.modality !== 'in_person') throw new Error('Solo una Tenida presencial puede reservar un templo.')
+        reservedName = bookDemoTemple(payload.spaceId, organizationId, id, startsAtUtc!, endsAtUtc!, payload.meetingDate).spaceName
+      }
       const meeting: LodgeMeeting = {
-        id: crypto.randomUUID(),
+        id,
         organizationId,
+        startsAtUtc,
+        endsAtUtc,
+        spaceId: payload.spaceId ?? null,
         meetingDate: payload.meetingDate,
         meetingType: payload.meetingType,
         grade: payload.grade,
         ceremonyType: payload.ceremonyType ?? null,
         modality: payload.modality,
-        locationReference: payload.modality === 'in_person' ? payload.locationReference?.trim() || null : null,
+        locationReference: payload.modality === 'in_person' ? reservedName ?? (payload.locationReference?.trim() || null) : null,
         virtualAccessReference: payload.modality === 'virtual' ? payload.virtualAccessReference?.trim() || null : null,
         title: payload.title?.trim() || null,
         status: 'scheduled',
@@ -421,6 +448,19 @@ export class LodgeApiClient {
       return { ...meeting }
     }
     return this.postJson<LodgeMeeting>(`/api/gestion-logial/talleres/${encodeURIComponent(organizationId)}/tenidas`, payload)
+  }
+
+  /** Cancela una Tenida programada; si tenía templo reservado, el templo queda libre. */
+  async cancelMeeting(meetingId: string): Promise<LodgeMeeting> {
+    if (this.useMocks) {
+      const meeting = this.requireMeeting(meetingId)
+      if (meeting.status === 'cancelled') throw new Error('La Tenida ya está cancelada.')
+      if (meeting.status !== 'scheduled') throw new Error('Solo se puede cancelar una Tenida programada que aún no se realiza.')
+      releaseDemoTemple(meetingId)
+      meeting.status = 'cancelled'
+      return { ...meeting }
+    }
+    return this.request<LodgeMeeting>(`/api/gestion-logial/tenidas/${encodeURIComponent(meetingId)}/cancelar`, { method: 'POST' })
   }
 
   async markMeetingHeld(meetingId: string): Promise<LodgeMeeting> {
@@ -623,7 +663,7 @@ export class LodgeApiClient {
     return this.postJson<SpaceRequest>(`/api/secretaria/solicitudes-espacio/${encodeURIComponent(id)}/cancelar`, {})
   }
   async getSpaceOptions(fromUtc: string, toUtc: string): Promise<SpaceOption[]> {
-    if (this.useMocks) return mockSpaceOptions.map(x => ({ ...x }))
+    if (this.useMocks) return demoSpaceOptionsFor(fromUtc, toUtc)
     const query = new URLSearchParams({ fromUtc, toUtc })
     return (await this.request<{ items: SpaceOption[] }>(`/api/secretaria/espacios/disponibilidad?${query}`)).items
   }
