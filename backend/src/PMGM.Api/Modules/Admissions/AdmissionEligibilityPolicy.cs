@@ -20,6 +20,7 @@ public static class AdmissionCodes
         public const string WithdrawalLetter = "withdrawal_letter";
         public const string WithdrawalLetterHandwrittenSignature = "withdrawal_letter_handwritten_signature";
         public const string AffiliationRequestLetter = "affiliation_request_letter";
+        public const string CeremonyRequestForm = "ceremony_request_form";
         public const string LodgeThirdDegreeApproval = "lodge_third_degree_approval";
         public const string LodgeFirstDegreeBallot = "lodge_first_degree_ballot";
         public const string LegalizedInitiationEvidence = "legalized_initiation_evidence";
@@ -50,7 +51,8 @@ public sealed record AdmissionEligibilityInput(
     DateOnly? PreviousRejectionDate = null,
     DateOnly? NewPresentationDate = null,
     bool? RejectionCausesRemedied = null,
-    bool AffiliationRequestLetterAttached = false);
+    bool AffiliationRequestLetterAttached = false,
+    bool CeremonyRequestFormAttached = false);
 
 public sealed record AdmissionRequirementResult(string Code, string Status, string Reason);
 
@@ -88,6 +90,12 @@ public static class AdmissionEligibilityPolicy
             input.AffiliationRequestLetterAttached,
             "La carta de solicitud de afiliación está adjunta y revisada.",
             "La carta de solicitud de afiliación o incorporación del Hermano es obligatoria."));
+
+        requirements.Add(EvaluateRequiredBoolean(
+            AdmissionCodes.Requirement.CeremonyRequestForm,
+            input.CeremonyRequestFormAttached,
+            "El Formulario de Solicitud de Ceremonias 2026 está adjunto y revisado.",
+            "El Formulario de Solicitud de Ceremonias 2026 dirigido a la Gran Secretaría es obligatorio."));
 
         requirements.Add(EvaluateDecision(
             AdmissionCodes.Requirement.LodgeThirdDegreeApproval,

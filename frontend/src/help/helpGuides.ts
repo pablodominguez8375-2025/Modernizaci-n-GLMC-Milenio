@@ -286,17 +286,20 @@ export const helpGuides: HelpGuide[] = [
   },
   {
     id: 'carta-solicitud-afiliacion', novelty: '2026-12-23', topic: 'Mi Taller', needs: 'lodgeSecretariat',
-    title: 'Subir la carta de solicitud de afiliación o incorporación',
-    summary: 'En afiliación e incorporación la Secretaría sube dos cartas como evidencia: la Carta de Retiro Voluntario y la carta con que el Hermano solicita afiliarse o incorporarse.',
+    title: 'Adjuntar la solicitud de afiliación o incorporación',
+    summary: 'La solicitud de ceremonia de afiliación o incorporación lleva, como evidencia del expediente, la Carta de Retiro Voluntario, la carta con que el Hermano pide al Taller afiliarse o incorporarse y el Formulario de Solicitud de Ceremonias 2026 dirigido a la Gran Secretaría.',
     steps: [
       'Abre el expediente en «Admisiones» y ve a la sección de evidencia documental.',
-      'En «Tipo» elige «Carta de Retiro Voluntario» (PDF) y sube el archivo; luego repite con «Carta de solicitud de afiliación o incorporación» (PDF o Word, hasta 15 MB).',
-      'Gran Secretaría revisa cada carta. Mientras falte alguna, el procedimiento figura como no cumplido y no se puede solicitar la ceremonia.',
+      'En «Tipo» elige «Carta de Retiro Voluntario» (PDF con firma de puño y letra) y sube el archivo.',
+      'Repite con «Carta de solicitud del Hermano al Taller» y con «Formulario de Solicitud de Ceremonias 2026» (PDF o Word, hasta 15 MB cada uno).',
+      'Gran Secretaría revisa cada documento. Mientras falte alguno, el procedimiento figura como no cumplido y no se puede solicitar la ceremonia.',
+      'Con la ceremonia autorizada por la Plancha, al realizarse el juramento se informa la fecha y el expediente se cierra.',
     ],
-    tip: 'Las dos cartas son obligatorias tanto en afiliación como en incorporación, según la constitución.',
+    tip: 'Los tres documentos son obligatorios tanto en afiliación como en incorporación, según el Protocolo 2026 de la Gran Secretaría.',
     target: { view: 'lodge', label: 'Abrir Gestión Logial' },
-    keywords: 'afiliacion incorporacion carta solicitud retiro voluntario evidencia subir secretaria admision expediente',
+    keywords: 'afiliacion incorporacion carta solicitud formulario solicitud ceremonias retiro voluntario evidencia subir secretaria admision expediente juramento',
   },
+
   {
     id: 'cartas-de-retiro-adjuntas', novelty: '2026-12-23', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Adjuntar las cartas de un retiro del Hermano',
