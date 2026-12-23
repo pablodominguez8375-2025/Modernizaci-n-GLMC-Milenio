@@ -258,6 +258,7 @@ public static class MembershipEndpoints
         }
 
         var canReadContact = MemberProfilePrivacy.CanReadContact(access, httpContext.User, allowedOrganizationIds);
+        var emailOnly = !canReadContact && MemberProfilePrivacy.CanReadEmailOnly(access, httpContext.User);
         object? contact = null;
         if (canReadContact)
         {
@@ -265,6 +266,14 @@ public static class MembershipEndpoints
                 .AsNoTracking()
                 .Where(x => x.Id == member.PersonId)
                 .Select(x => new { x.Email, x.Phone, x.Address })
+                .SingleAsync(cancellationToken);
+        }
+        else if (emailOnly)
+        {
+            contact = await db.People
+                .AsNoTracking()
+                .Where(x => x.Id == member.PersonId)
+                .Select(x => new { x.Email, Phone = (string?)null, Address = (string?)null })
                 .SingleAsync(cancellationToken);
         }
 
@@ -424,7 +433,8 @@ public static class MembershipEndpoints
                 member.FirstNames, member.LastNames, member.CreatedAtUtc, HasPhoto = hasPhoto,
                 RutMasked = MemberProfilePrivacy.MaskRutForThirdParty(member.Rut)
             },
-            contactVisible = canReadContact,
+            contactVisible = canReadContact || emailOnly,
+            contactEmailOnly = emailOnly,
             contact,
             scope = hasOrderHistoryAccess ? "order" : "authorized_organizations",
             current = new
@@ -493,6 +503,7 @@ public static class MembershipEndpoints
         }
 
         var canReadContact = MemberProfilePrivacy.CanReadContact(access, httpContext.User, allowedOrganizationIds);
+        var emailOnly = !canReadContact && MemberProfilePrivacy.CanReadEmailOnly(access, httpContext.User);
         object? contact = null;
         if (canReadContact)
         {
@@ -500,6 +511,14 @@ public static class MembershipEndpoints
                 .AsNoTracking()
                 .Where(x => x.Id == member.PersonId)
                 .Select(x => new { x.Email, x.Phone, x.Address })
+                .SingleAsync(cancellationToken);
+        }
+        else if (emailOnly)
+        {
+            contact = await db.People
+                .AsNoTracking()
+                .Where(x => x.Id == member.PersonId)
+                .Select(x => new { x.Email, Phone = (string?)null, Address = (string?)null })
                 .SingleAsync(cancellationToken);
         }
 
@@ -619,7 +638,8 @@ public static class MembershipEndpoints
                 member.FirstNames, member.LastNames, member.CreatedAtUtc, HasPhoto = hasPhoto,
                 RutMasked = MemberProfilePrivacy.MaskRutForThirdParty(member.Rut)
             },
-            contactVisible = canReadContact,
+            contactVisible = canReadContact || emailOnly,
+            contactEmailOnly = emailOnly,
             contact,
             scope = hasOrderHistoryAccess ? "order" : "authorized_organizations",
             memberships,

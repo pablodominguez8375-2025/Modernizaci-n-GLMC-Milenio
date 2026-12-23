@@ -49,6 +49,27 @@ public sealed class MemberProfilePrivacyTests
         Assert.False(MemberProfilePrivacy.CanReadContact(access, user, [OrganizationId]));
     }
 
+    [Fact]
+    public void Grand_secretariat_order_reader_can_receive_only_the_email()
+    {
+        var user = Principal(
+            new Claim(InstitutionalClaims.Scope, "order"),
+            new Claim(InstitutionalClaims.Role, InstitutionalRoles.GranSecretaria));
+
+        Assert.True(MemberProfilePrivacy.CanReadEmailOnly(access, user));
+        Assert.False(MemberProfilePrivacy.CanReadContact(access, user, [OrganizationId]));
+    }
+
+    [Fact]
+    public void Lodge_secretariat_does_not_use_the_email_only_rule()
+    {
+        var user = Principal(
+            new Claim(InstitutionalClaims.Organization, OrganizationId.ToString()),
+            new Claim(InstitutionalClaims.Role, InstitutionalRoles.TallerSecretaria));
+
+        Assert.False(MemberProfilePrivacy.CanReadEmailOnly(access, user));
+    }
+
     [Theory]
     [InlineData("10000013-k", "1.000.****-K")]
     [InlineData("10.000.013-K", "1.000.****-K")]

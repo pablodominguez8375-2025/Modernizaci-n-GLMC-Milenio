@@ -24,6 +24,13 @@ public static class MemberProfilePrivacy
         return visiblePrefix + "." + new string('*', hiddenCount) + normalized[separator..];
     }
 
+    /// <summary>
+    /// Gran Secretaría (alcance Orden) ve únicamente el correo del Hermano en su ficha, para comunicarse con él;
+    /// el teléfono y la dirección siguen reservados a quienes pueden leer el contacto completo.
+    /// </summary>
+    public static bool CanReadEmailOnly(IInstitutionalAccessService access, ClaimsPrincipal user)
+        => access.HasOrderScope(user) && access.HasRole(user, InstitutionalRoles.GranSecretaria);
+
     public static bool CanReadContact(
         IInstitutionalAccessService access,
         ClaimsPrincipal user,

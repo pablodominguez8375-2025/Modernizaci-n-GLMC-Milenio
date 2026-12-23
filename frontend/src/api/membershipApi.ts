@@ -51,6 +51,8 @@ export interface MemberDirectoryResponse {
 export interface MemberProfile {
   member: { id: string; personId: string; institutionalNumber: string | null; firstNames: string; lastNames: string; createdAtUtc: string; rutMasked?: string | null; hasPhoto?: boolean }
   contactVisible: boolean
+  /** Gran Secretaría ve solo el correo; el teléfono y la dirección no se entregan. */
+  contactEmailOnly?: boolean
   contact: { email: string | null; phone: string | null; address: string | null } | null
   scope: 'order' | 'authorized_organizations'
   current: {
