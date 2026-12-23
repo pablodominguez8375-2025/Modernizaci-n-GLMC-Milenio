@@ -6,3 +6,11 @@ Decisiones: retirar crear/aprobar actas escritas y el generador de extracto; las
 
 ## Estado
 En curso (reclamo).
+
+## Qué se hizo (reemplaza el estado anterior)
+- «Gestión Logial › Tenidas y actas»: se retiró «Redactar acta» y «Generar Extracto de Acta». Ahora hay «Subir extracto, acta y plancha», que abre Secretaría › Documentos con la Tenida elegida (prop `focusMeetingId` de `LodgeSecretariatPanel`). Las versiones escritas antes se ven en solo lectura.
+- La subida ya existía en Secretaría › «Documentos de Tenidas, Reuniones y Consejos»: Extracto (PDF), Acta completa (PDF/Word, privada) y Plancha de trabajo (PDF/Word, con Hermano autor, privada). Gran Secretaría solo recibe el extracto remitido.
+- Ficha de ayuda nueva `subir-documentos-tenida` (novedad 2026-12-22).
+
+## Decisión importante / pendiente
+- **El backend NO se tocó**: `POST/aprobar …/actas` siguen existiendo porque `AdvancementDispensationEvidenceService` (dispensa de la Cámara del Medio) exige una versión de acta aprobada (`FullMinuteId`). Mientras no exista la UI de dispensa, nada en pantalla las usa. Retirarlas del API requiere antes que la dispensa acepte el acta completa subida (`FullMinuteDocumentVersionId`).

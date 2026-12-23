@@ -21,7 +21,6 @@ import './regularity.css'
 import './lodgeManagement.css'
 import './lodgeManagementAreas.css'
 import LodgeBallotPanel from './LodgeBallotPanel'
-import MinuteExtractEditor from './MinuteExtractEditor'
 import LodgeWithdrawalsPanel from './LodgeWithdrawalsPanel'
 import MemberRegistrationPanel from './MemberRegistrationPanel'
 import LodgeCouncilPanel from './LodgeCouncilPanel'
@@ -138,7 +137,7 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
   const [originOrganizationId, setOriginOrganizationId] = useState('')
   const [attendanceStatus, setAttendanceStatus] = useState<LodgeAttendanceStatus>('present')
   const [excuseReason, setExcuseReason] = useState('')
-  const [minuteContent, setMinuteContent] = useState('')
+  const [focusMeetingId, setFocusMeetingId] = useState<string | null>(null)
 
   const selectedMeeting = useMemo(() => meetings.find(item => item.id === selectedMeetingId) ?? null, [meetings, selectedMeetingId])
   const selectedOrganization = organizations.find(item => item.id === organizationId)
@@ -303,43 +302,6 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
       .finally(() => setWorking(false))
   }
 
-  const createMinute = (event: FormEvent) => {
-    event.preventDefault()
-    if (!selectedMeetingId || !minuteContent.trim()) return
-    setWorking(true); setError(null); setMessage(null)
-    void lodgeApi.createMinute(selectedMeetingId, minuteContent)
-      .then(async minute => {
-        const response = await lodgeApi.getMinutes(selectedMeetingId)
-        setMinutes(response.items)
-        setMinuteContent('')
-        setMessage(`Versión ${minute.version} del acta creada sin reemplazar versiones anteriores.`)
-      })
-      .catch(reason => setError(toMessage(reason)))
-      .finally(() => setWorking(false))
-  }
-
-  const approveMinute = (minuteId: string) => {
-    if (!selectedMeetingId) return
-    setWorking(true); setError(null); setMessage(null)
-    void lodgeApi.approveMinute(selectedMeetingId, minuteId)
-      .then(async minute => {
-        const response = await lodgeApi.getMinutes(selectedMeetingId)
-        setMinutes(response.items)
-        setMessage(`Versión ${minute.version} aprobada. La aprobación anterior, si existía, quedó conservada como reemplazada.`)
-      })
-      .catch(reason => setError(toMessage(reason)))
-      .finally(() => setWorking(false))
-  }
-
-  const generateMinuteExtract = () => {
-    if (!selectedMeetingId) return
-    setWorking(true); setError(null); setMessage(null)
-    void lodgeApi.generateMinuteExtract(selectedMeetingId)
-      .then(extract => { setMinuteContent(extract.content); setMessage(`Borrador generado desde ${extract.attendeeCount} asistentes y ${extract.ballotCount} escrutinios vigentes.`) })
-      .catch(reason => setError(toMessage(reason)))
-      .finally(() => setWorking(false))
-  }
-
   const cancelMeeting = () => {
     if (!selectedMeetingId) return
     setWorking(true); setError(null); setMessage(null)
@@ -439,7 +401,7 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
     {profileSlot && <div className="workspace-panel" hidden={tab !== 'ficha'}>{isValidElement(profileSlot) ? cloneElement(profileSlot as ReactElement<{ sharedOrganizationId?: string }>, { sharedOrganizationId: organizationId }) : profileSlot}</div>}
     <div className="workspace-panel" hidden={tab !== 'consejo'}><LodgeCouncilPanel organizationId={organizationId} members={members} /></div>
 
-    {canReadSecretariat && <div className="workspace-panel" hidden={!secretariatSection}><LodgeSecretariatPanel organizationId={organizationId} lodgeApi={lodgeApi} documentApi={documentApi} meetings={meetings} members={members} canManage={canManageSecretariat} onMeetingChanged={meetingId => refreshMeetings(meetingId)} section={secretariatSection ?? 'daily'} /></div>}
+    {canReadSecretariat && <div className="workspace-panel" hidden={!secretariatSection}><LodgeSecretariatPanel focusMeetingId={focusMeetingId} organizationId={organizationId} lodgeApi={lodgeApi} documentApi={documentApi} meetings={meetings} members={members} canManage={canManageSecretariat} onMeetingChanged={meetingId => refreshMeetings(meetingId)} section={secretariatSection ?? 'daily'} /></div>}
 
     <section hidden={tab !== 'docencia'} id="lodge-instruction-workspace" className="lodge-instruction-workspace">
       <div className="lodge-instruction-heading"><div><p className="lodge-kicker">Gestión Logial › Docencia</p><h2>Registrar instrucción y asistencia</h2><p>El grado determina automáticamente al responsable. La asistencia queda en el historial formativo individual.</p></div><span className="lodge-live-chip">{api.useMocks ? 'Demostración con datos ficticios' : 'Operativo'}</span></div>
@@ -484,7 +446,7 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
           {!selectedMeeting ? <div className="empty-state"><strong>Seleccione o cree una Tenida para operar asistencia y actas.</strong></div> : <><div className="panel-heading"><div><p className="eyebrow">Tenida seleccionada</p><h2>{selectedMeeting.title || meetingTypeLabel(selectedMeeting.meetingType)}</h2><p>{formatDateOnly(selectedMeeting.meetingDate)} · {meetingTypeLabel(selectedMeeting.meetingType)} · {gradeLabel(selectedMeeting.grade)} · {selectedMeeting.modality === 'virtual' ? 'Virtual' : 'Presencial'}{selectedMeeting.startsAtUtc ? ` · ${new Intl.DateTimeFormat('es-CL', { timeStyle: 'short', timeZone: 'America/Santiago' }).format(new Date(selectedMeeting.startsAtUtc))} hrs.` : ''}{selectedMeeting.spaceId && selectedMeeting.locationReference ? ` · ${selectedMeeting.locationReference}` : ''}{selectedMeeting.ceremonyType ? ` · ${ceremonyTypeLabel(selectedMeeting.ceremonyType)}` : ''}</p></div><div className="lodge-meeting-actions">{selectedMeeting.status === 'scheduled' && <ConfirmAction label="Cancelar Tenida" tone="secondary" disabled={working} message="¿Cancelar esta Tenida? Si reservó un templo, quedará libre para otros Talleres." confirmLabel="Sí, cancelar" onConfirm={cancelMeeting} />}<button className="regularity-secondary" type="button" disabled={working || meetingFinalized} onClick={markMeetingHeld}>Marcar realizada</button></div></div>
             <section className="lodge-section"><div><p className="eyebrow">Después de la ejecución</p><h3>Asistencia</h3><small>{canRecordMeetingAttendance ? 'La Tenida está realizada: puede registrar hermanos del Taller o visitantes.' : 'Primero marque la Tenida como Realizada.'}</small></div><ActionDrawer keepOpen label="Registrar asistencia" description="La asistencia como visitante no cambia la pertenencia, cargo ni cuotas del hermano."><form className="regularity-form" onSubmit={recordAttendance}><label className="regularity-field"><span>Tipo de asistencia</span><select value={attendanceType} disabled={!canRecordMeetingAttendance} onChange={event => { const value = event.target.value as LodgeAttendanceType; setAttendanceType(value); setMemberId(value === 'member' ? members[0]?.id ?? '' : visitorOptions[0]?.id ?? ''); setOriginOrganizationId(value === 'visitor' ? visitorOptions[0]?.originOrganizationId ?? '' : '') }}><option value="member">Hermano del Taller</option><option value="visitor">Visitante de otro Taller</option></select></label><label className="regularity-field"><span>Hermano/a</span><select required value={memberId} disabled={!canRecordMeetingAttendance} onChange={event => setMemberId(event.target.value)}><option value="">Seleccione…</option>{attendanceType === 'member' ? members.map(item => <option key={item.id} value={item.id}>{item.displayName}</option>) : visitorOptions.map(item => <option key={`${item.id}-${item.originOrganizationId}`} value={item.id}>{item.displayName} · {item.originOrganizationName ?? 'Taller de origen'}{item.originOrganizationNumber ? ` Nº ${item.originOrganizationNumber}` : ''}</option>)}</select></label><div className="lodge-form-row">{attendanceType === 'visitor' && <label className="regularity-field"><span>Taller de origen</span><select required value={originOrganizationId} disabled={!canRecordMeetingAttendance} onChange={event => setOriginOrganizationId(event.target.value)}>{visitorOptions.filter(item => item.id === memberId).map(item => <option key={item.originOrganizationId} value={item.originOrganizationId}>{item.originOrganizationName ?? 'Taller de origen'}{item.originOrganizationNumber ? ` Nº ${item.originOrganizationNumber}` : ''}</option>)}</select></label>}<label className="regularity-field"><span>Estado</span><select value={attendanceStatus} disabled={!canRecordMeetingAttendance} onChange={event => setAttendanceStatus(event.target.value as LodgeAttendanceStatus)}>{attendanceOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{attendanceStatus === 'excused' && <label className="regularity-field"><span>Justificación</span><input maxLength={1000} value={excuseReason} disabled={!canRecordMeetingAttendance} onChange={event => setExcuseReason(event.target.value)} /></label>}</div><button className="regularity-primary" type="submit" disabled={working || !canRecordMeetingAttendance || !memberId || (attendanceType === 'visitor' && !originOrganizationId)}>Registrar asistencia</button></form></ActionDrawer><div className="lodge-attendance-list">{attendance.length === 0 ? <small>Sin asistencia registrada.</small> : attendance.map(item => <div key={`${item.memberId}-${item.attendanceType ?? 'member'}`}><div><strong>{item.displayName}</strong><small>{item.attendanceType === 'visitor' ? 'Visitante' : 'Miembro del Taller'}{item.excuseReason ? ` · ${item.excuseReason}` : ''}</small></div><span className={attendanceClass(item.status)}>{attendanceLabel(item.status)}</span></div>)}</div></section>
             <LodgeBallotPanel meetingId={selectedMeeting.id} attendeeCount={attendance.filter(item => item.status === 'present').length} enabled={canRecordMeetingAttendance} api={lodgeApi} onError={setError} />
-            <section className="lodge-section"><div><p className="eyebrow">Documento histórico</p><h3>Actas versionadas</h3><small>Genere el borrador desde la Tenida, asistencia y escrutinios; complete únicamente los antecedentes narrativos pendientes.</small></div><ActionDrawer label="Redactar acta" tone="secondary" description="Genere el Extracto de Acta desde la Tenida y complete los antecedentes narrativos. Cada guardado crea una nueva versión."><button className="regularity-secondary" type="button" disabled={working || !canRecordMeetingAttendance} onClick={generateMinuteExtract}>Generar Extracto de Acta</button>{minuteContent && <MinuteExtractEditor baseContent={minuteContent} onApply={setMinuteContent} />}<form className="regularity-form" onSubmit={createMinute}><label className="regularity-field"><span>Nueva versión del acta</span><textarea rows={18} maxLength={20000} value={minuteContent} onChange={event => setMinuteContent(event.target.value)} placeholder="Genere el extracto automático o redacte una nueva versión…" /></label><button className="regularity-primary" type="submit" disabled={working || !minuteContent.trim()}>Crear nueva versión</button></form></ActionDrawer><div className="lodge-minute-list">{minutes.length === 0 ? <small>Sin versiones de acta.</small> : minutes.map(minute => <article key={minute.id}><div className="lodge-minute-heading"><strong>Versión {minute.version}</strong><span className={minute.status === 'approved' ? 'regularity-status good' : minute.status === 'superseded' ? 'regularity-status blocked' : 'regularity-status pending'}>{minuteStatusLabel(minute.status)}</span></div><p>{minute.content}</p><small>Creada {formatChile(minute.createdAtUtc)}{minute.approvedAtUtc ? ` · aprobada ${formatChile(minute.approvedAtUtc)}` : ''}</small>{minute.status === 'draft' && <button className="regularity-secondary" type="button" disabled={working} onClick={() => approveMinute(minute.id)}>Aprobar esta versión</button>}</article>)}</div></section>
+            <section className="lodge-section"><div><p className="eyebrow">Documentos de la Tenida</p><h3>Acta, extracto y plancha</h3><small>El acta ya no se escribe en la plataforma: se sube como archivo (PDF o Word). El extracto (PDF) es lo único que recibe la Gran Secretaría; el acta completa y la plancha de trabajo son privadas del Taller.</small></div>{canManageSecretariat ? <button className="regularity-primary" type="button" onClick={() => { setFocusMeetingId(selectedMeeting.id); setTab('archivo'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>Subir extracto, acta y plancha</button> : <small>La Secretaría del Taller sube estos documentos.</small>}{minutes.length > 0 && <><h4>Actas escritas anteriormente</h4><small>Solo lectura: versiones guardadas antes de este cambio.</small><div className="lodge-minute-list">{minutes.map(minute => <article key={minute.id}><div className="lodge-minute-heading"><strong>Versión {minute.version}</strong><span className={minute.status === 'approved' ? 'regularity-status good' : minute.status === 'superseded' ? 'regularity-status blocked' : 'regularity-status pending'}>{minuteStatusLabel(minute.status)}</span></div><p>{minute.content}</p><small>Creada {formatChile(minute.createdAtUtc)}{minute.approvedAtUtc ? ` · aprobada ${formatChile(minute.approvedAtUtc)}` : ''}</small></article>)}</div></>}</section>
           </>}
         </article>
       </section>}

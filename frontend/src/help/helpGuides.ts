@@ -271,6 +271,21 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'inventario bienes taller maestro de ceremonias alta baja deterioro donacion extravio memoria',
   },
   {
+    id: 'subir-documentos-tenida', novelty: '2026-12-22', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Subir el acta, el extracto y la plancha de una Tenida',
+    summary: 'El acta ya no se escribe en la plataforma: se sube como archivo PDF o Word. La Gran Secretaría recibe solo el extracto.',
+    steps: [
+      'Abre «Gestión Logial» › «Tenidas y actas» y selecciona la Tenida.',
+      'Pulsa «Subir extracto, acta y plancha». Se abre el archivo del Taller con esa Tenida ya elegida.',
+      'Carga el «Extracto» (solo PDF; es obligatorio para cerrar y remitir la Tenida) y el «Acta completa» (PDF o Word, opcional).',
+      'Si hubo plancha de trabajo, elige al Hermano autor, escribe una descripción breve y carga el archivo (PDF o Word).',
+      'Cuando la Tenida esté realizada, pulsa «Remitir a Gran Secretaría»: recibe solo los datos básicos y el extracto.',
+    ],
+    tip: 'El acta completa y la plancha de trabajo son privadas del Taller; la Gran Secretaría nunca las ve. Las actas escritas antes de este cambio siguen visibles solo para lectura.',
+    target: { view: 'lodge', label: 'Abrir Gestión Logial' },
+    keywords: 'acta tenida subir archivo pdf word extracto plancha trabajo remitir gran secretaria privada',
+  },
+  {
     id: 'reservar-templo-tenida', novelty: '2026-12-22', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Registrar la Tenida y reservar el templo automáticamente',
     summary: 'Al registrar la Tenida eliges hora de inicio, duración y uno de los templos libres: queda reservado al instante, sin pedir aprobación.',

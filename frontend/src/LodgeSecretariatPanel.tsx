@@ -32,7 +32,7 @@ type DocumentKind = 'work_paper' | 'extract' | 'full_minute'
 /** «Templos y salas» tiene su propia opción de menú (PO 22-12-2026): ya no va dentro de Correspondencia. */
 export type LodgeSecretariatSection = 'daily' | 'spaces' | 'roster' | 'documents'
 
-export default function LodgeSecretariatPanel({ organizationId, lodgeApi, documentApi, meetings, members, canManage, onMeetingChanged, section }: Props & { section?: LodgeSecretariatSection }) {
+export default function LodgeSecretariatPanel({ organizationId, lodgeApi, documentApi, meetings, members, canManage, onMeetingChanged, section, focusMeetingId }: Props & { section?: LodgeSecretariatSection; focusMeetingId?: string | null }) {
   const show = (value: LodgeSecretariatSection) => !section || section === value
   const councilApi = useLodgeCouncilApi()
   const [intakes, setIntakes] = useState<HistoricalMemberIntake[]>([])
@@ -97,6 +97,11 @@ export default function LodgeSecretariatPanel({ organizationId, lodgeApi, docume
   useEffect(() => {
     setSourceRecordId(current => sources.some(x => x.id === current) ? current : sources[0]?.id ?? '')
   }, [sources])
+
+  // Desde «Tenidas y actas» se abre este archivo con la Tenida ya elegida.
+  useEffect(() => {
+    if (focusMeetingId) { setRecordType('tenida'); setSourceRecordId(focusMeetingId) }
+  }, [focusMeetingId])
 
   const currentRecord = records.find(x => x.recordType === recordType && x.sourceRecordId === sourceRecordId) ?? null
   const currentSource = sources.find(x => x.id === sourceRecordId) ?? null
