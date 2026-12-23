@@ -1137,8 +1137,9 @@ export class CandidateIntakeApiClient {
       const totalsOk = payload.presentVoters > 0 &&
         payload.votesInFavor + payload.votesAgainst + payload.abstentions === payload.presentVoters
       if (!totalsOk) throw new CandidateIntakeApiHttpError(400, 'La suma de votos debe coincidir con las personas presentes.')
-      workflow.thirdDegreeReview = demoStage(payload.openVoteApproved ? 'approved' : 'rejected', payload.reviewDate, payload.sourceReference, payload.openVoteApproved ? 'Votación abierta favorable.' : 'Votación abierta desfavorable.')
-      workflow.status = payload.openVoteApproved ? 'under_review' : 'rejected'
+      const openVoteUnanimous = payload.openVoteApproved && payload.votesInFavor === payload.presentVoters
+      workflow.thirdDegreeReview = demoStage(openVoteUnanimous ? 'approved' : 'rejected', payload.reviewDate, payload.sourceReference, openVoteUnanimous ? 'Votación abierta unánime.' : 'Votación abierta desfavorable.')
+      workflow.status = openVoteUnanimous ? 'under_review' : 'rejected'
       return
     }
     await this.request(`/api/insinuados/solicitudes/${encodeURIComponent(requestId)}/revision-tercer-grado`, {
@@ -1155,8 +1156,10 @@ export class CandidateIntakeApiClient {
         throw new CandidateIntakeApiHttpError(409, 'La revisión de 3.er grado y la publicación deben estar aprobadas antes del balotaje.')
       if (daysBetween(workflow.publication.publishedFromUtc.slice(0, 10), payload.ballotDate) < workflow.publication.requiredDays)
         throw new CandidateIntakeApiHttpError(409, `Deben transcurrir al menos ${workflow.publication.requiredDays} días corridos desde la publicación.`)
-      workflow.finalBallot = demoStage(payload.ballotApproved ? 'approved' : 'rejected', payload.ballotDate, payload.sourceReference, payload.ballotApproved ? 'Balotaje definitivo favorable.' : 'Balotaje definitivo desfavorable.')
-      workflow.status = payload.ballotApproved ? 'under_review' : 'rejected'
+      const definitiveRound = [...payload.ballots].sort((a, b) => b.procedureNumber - a.procedureNumber)[0]
+      const ballotApproved = payload.ballotApproved && (definitiveRound?.blackBallots ?? 0) < 3
+      workflow.finalBallot = demoStage(ballotApproved ? 'approved' : 'rejected', payload.ballotDate, payload.sourceReference, ballotApproved ? 'Balotaje definitivo favorable.' : 'Balotaje definitivo desfavorable.')
+      workflow.status = ballotApproved ? 'under_review' : 'rejected'
       return
     }
     await this.request(`/api/insinuados/solicitudes/${encodeURIComponent(requestId)}/balotaje`, {
