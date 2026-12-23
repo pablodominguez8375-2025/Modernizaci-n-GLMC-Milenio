@@ -186,6 +186,19 @@ it('registers a single pending lodge withdrawal and preserves the institutional 
   await expect(client.createWithdrawal({ memberId: member.id, organizationId: '23232323-2323-2323-2323-232323232323', withdrawalType: 'forced', requestedEffectiveDate: '2026-10-01', reason: 'Segunda solicitud demostrativa.', evidenceReference: 'CARTA-QA-002' })).rejects.toThrow('pendiente')
 })
 
+it('attaches the member request letter and the lodge withdrawal letter to a pending withdrawal', async () => {
+  const org = '23232323-2323-2323-2323-232323232323'
+  const client = new LodgeApiClient({ useMocks: true })
+  const member = (await client.getMemberOptions(org)).items[0]
+  const created = await client.createWithdrawal({ memberId: member.id, organizationId: org, withdrawalType: 'voluntary', requestedEffectiveDate: '2026-09-30', reason: 'Solicitud voluntaria demostrativa.', evidenceReference: 'CARTA-QA-010' })
+  await expect(client.uploadWithdrawalLetter(created.id, 'carta_taller', new File(['x'], 'carta.exe'))).rejects.toThrow('PDF o Word')
+  await client.uploadWithdrawalLetter(created.id, 'carta_taller', new File(['%PDF-1.4'], 'carta.pdf', { type: 'application/pdf' }))
+  await client.uploadWithdrawalLetter(created.id, 'solicitud_hermano', new File(['docx'], 'solicitud.docx'))
+  const [item] = (await client.getWithdrawals(org)).items
+  expect(item.hasLodgeLetter).toBe(true); expect(item.hasMemberRequestLetter).toBe(true)
+  expect((await client.downloadWithdrawalLetter(created.id, 'carta_taller')).size).toBeGreaterThan(0)
+})
+
 it('member registration: secretary requests, duplicates and invalid RUT are refused, Régimen Interior decides', async () => {
   const ops = await new LodgeApiClient({ useMocks: true }).memberRegistrations()
   const org = '23232323-2323-2323-2323-232323232323'

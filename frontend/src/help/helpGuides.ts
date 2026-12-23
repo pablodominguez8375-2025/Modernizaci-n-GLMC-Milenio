@@ -285,6 +285,20 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'plancha autorizacion ceremonia pdf firmado subir gran secretaria aumento salario exaltacion iniciacion descargar vincular tenida',
   },
   {
+    id: 'cartas-de-retiro-adjuntas', novelty: '2026-12-23', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Adjuntar las cartas de un retiro del Hermano',
+    summary: 'Al informar un retiro, la Secretaría sube la carta de retiro del Taller y la carta con que el Hermano pidió retirarse.',
+    steps: [
+      'Abre «Gestión Logial» › «Secretaría» › «Cartas de retiro» y pulsa «Registrar carta de retiro».',
+      'Elige al Hermano, el tipo de retiro, la fecha y escribe la causal.',
+      'Adjunta la «Carta de retiro del Taller» y la «Carta de solicitud del Hermano» (PDF o Word, hasta 15 MB). En el retiro voluntario ambas son obligatorias.',
+      'Si una carta falla o hay que cambiarla, usa «Subir» o «Reemplazar» en el trámite mientras esté pendiente. «Descargar» abre la carta cargada.',
+    ],
+    tip: 'Solo la Secretaría de ese Taller, Régimen Interior y Gran Secretaría pueden descargar las cartas; ningún otro Taller. Cuando el retiro se resuelve ya no se pueden cambiar.',
+    target: { view: 'lodge', label: 'Abrir Gestión Logial' },
+    keywords: 'retiro voluntario forzoso carta retiro solicitud hermano subir adjuntar pdf word secretaria taller sueño',
+  },
+  {
     id: 'subir-documentos-tenida', novelty: '2026-12-22', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Subir el acta, el extracto y la plancha de una Tenida',
     summary: 'El acta ya no se escribe en la plataforma: se sube como archivo PDF o Word. La Gran Secretaría recibe solo el extracto.',

@@ -26,6 +26,7 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
     public DbSet<Membership> Memberships => Set<Membership>();
     public DbSet<MemberTransfer> MemberTransfers => Set<MemberTransfer>();
     public DbSet<MemberWithdrawalRequest> MemberWithdrawalRequests => Set<MemberWithdrawalRequest>();
+    public DbSet<MemberWithdrawalDocument> MemberWithdrawalDocuments => Set<MemberWithdrawalDocument>();
     public DbSet<MemberRegistrationRequest> MemberRegistrationRequests => Set<MemberRegistrationRequest>();
     public DbSet<PMGM.Api.Modules.LodgeInventory.Entities.LodgeInventoryItem> LodgeInventoryItems => Set<PMGM.Api.Modules.LodgeInventory.Entities.LodgeInventoryItem>();
     public DbSet<LodgeSummaryAccessGrant> LodgeSummaryAccessGrants => Set<LodgeSummaryAccessGrant>();
@@ -320,6 +321,20 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
             entity.HasIndex(x => new { x.MemberId, x.RequestedDate });
             entity.HasIndex(x => x.SourceMembershipId);
             entity.HasIndex(x => x.TargetMembershipId);
+        });
+
+        modelBuilder.Entity<MemberWithdrawalDocument>(entity =>
+        {
+            entity.ToTable("member_withdrawal_documents");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Kind).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.ObjectKey).HasMaxLength(300).IsRequired();
+            entity.Property(x => x.FileName).HasMaxLength(255).IsRequired();
+            entity.Property(x => x.ContentType).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Sha256).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.UploadedBySubject).HasMaxLength(320).IsRequired();
+            entity.HasOne<MemberWithdrawalRequest>().WithMany().HasForeignKey(x => x.WithdrawalRequestId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => new { x.WithdrawalRequestId, x.Kind }).IsUnique();
         });
 
         modelBuilder.Entity<MemberWithdrawalRequest>(entity =>

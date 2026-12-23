@@ -7,6 +7,13 @@ using PMGM.Api.Modules.Membership.Entities;
 
 namespace PMGM.Api.Modules.Membership;
 
+public static class WithdrawalLetterKinds
+{
+    public const string MemberRequest = "solicitud_hermano";
+    public const string LodgeLetter = "carta_taller";
+    public static bool IsValid(string? kind) => kind is MemberRequest or LodgeLetter;
+}
+
 public static class WithdrawalEndpoints
 {
     public static IEndpointRouteBuilder MapWithdrawalEndpoints(this IEndpointRouteBuilder endpoints)
@@ -19,6 +26,8 @@ public static class WithdrawalEndpoints
         group.MapGet("/", ListAsync);
         group.MapPost("/{requestId:guid}/decision", DecideAsync);
         group.MapPost("/{requestId:guid}/firmar-orador", SignByOratorAsync);
+        group.MapPost("/{requestId:guid}/cartas/{kind}", UploadLetterAsync).DisableAntiforgery();
+        group.MapGet("/{requestId:guid}/cartas/{kind}", DownloadLetterAsync);
         return endpoints;
     }
 
@@ -88,9 +97,138 @@ public static class WithdrawalEndpoints
         var items = await query.OrderByDescending(x => x.CreatedAtUtc).Take(250).Select(x => new
         {
             x.Id, x.MemberId, x.OriginOrganizationId, x.WithdrawalType, x.RequestedEffectiveDate,
-            x.Reason, x.EvidenceReference, x.Status, x.Resolution, x.CreatedAtUtc, x.DecidedAtUtc
+            x.Reason, x.EvidenceReference, x.Status, x.Resolution, x.CreatedAtUtc, x.DecidedAtUtc,
+            hasMemberRequestLetter = db.MemberWithdrawalDocuments.Any(d => d.WithdrawalRequestId == x.Id && d.Kind == WithdrawalLetterKinds.MemberRequest),
+            hasLodgeLetter = db.MemberWithdrawalDocuments.Any(d => d.WithdrawalRequestId == x.Id && d.Kind == WithdrawalLetterKinds.LodgeLetter)
         }).ToListAsync(cancellationToken);
         return Results.Ok(new { total = items.Count, items });
+    }
+
+    public const long MaxLetterBytes = 15 * 1024 * 1024;
+
+    private static readonly Dictionary<string, string> LetterContentTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [".pdf"] = "application/pdf",
+        [".docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    };
+
+    private static bool CanTouchLetters(IInstitutionalAccessService access, System.Security.Claims.ClaimsPrincipal user, Guid organizationId)
+        => access.CanManageOrganization(user, organizationId) || access.CanRunRegimenInteriorReports(user) || access.CanManageGrandSecretariat(user);
+
+    /// <summary>
+    /// Carta del Hermano pidiendo el retiro o carta de retiro del Taller (PDF o Word, hasta 15 MB, con revisión antimalware).
+    /// La sube la Secretaría del Taller mientras el retiro esté pendiente; reemplazar borra el archivo anterior.
+    /// </summary>
+    private static async Task<IResult> UploadLetterAsync(
+        Guid requestId,
+        string kind,
+        HttpContext httpContext,
+        PmgmDbContext db,
+        IInstitutionalAccessService access,
+        IAuditService audit,
+        PMGM.Api.Modules.DocumentManagement.IDocumentObjectStore objectStore,
+        PMGM.Api.Modules.DocumentManagement.IDocumentMalwareScanner scanner,
+        CancellationToken cancellationToken)
+    {
+        if (!WithdrawalLetterKinds.IsValid(kind)) return Results.BadRequest(new { message = "El tipo de carta debe ser solicitud_hermano o carta_taller." });
+        var withdrawal = await db.MemberWithdrawalRequests.AsNoTracking().SingleOrDefaultAsync(x => x.Id == requestId, cancellationToken);
+        if (withdrawal is null) return Results.NotFound();
+        if (!access.CanManageOrganization(httpContext.User, withdrawal.OriginOrganizationId)) return Results.Forbid();
+        if (withdrawal.Status != MembershipCodes.WithdrawalRequestStatus.Pending)
+            return Results.Conflict(new { message = "El retiro ya fue resuelto; no admite nuevas cartas." });
+        if (!httpContext.Request.HasFormContentType) return Results.BadRequest(new { message = "Adjunte la carta en PDF o Word." });
+        var form = await httpContext.Request.ReadFormAsync(cancellationToken);
+        var file = form.Files.GetFile("file");
+        if (file is null || file.Length == 0) return Results.BadRequest(new { message = "Adjunte la carta en PDF o Word." });
+        if (file.Length > MaxLetterBytes) return Results.Json(new { message = "El archivo excede 15 MB." }, statusCode: StatusCodes.Status413PayloadTooLarge);
+        var extension = Path.GetExtension(file.FileName);
+        if (!LetterContentTypes.TryGetValue(extension ?? string.Empty, out var contentType))
+            return Results.Json(new { message = "Solo se aceptan archivos PDF o Word (.docx)." }, statusCode: StatusCodes.Status415UnsupportedMediaType);
+
+        var buffer = new MemoryStream((int)file.Length);
+        await using (var input = file.OpenReadStream()) await input.CopyToAsync(buffer, cancellationToken);
+        buffer.Position = 0;
+        if (!await PMGM.Api.Modules.DocumentManagement.DocumentContentTypePolicy.MatchesContentAsync(buffer, contentType, cancellationToken))
+            return Results.Json(new { message = "El contenido del archivo no corresponde a un PDF o Word válido." }, statusCode: StatusCodes.Status415UnsupportedMediaType);
+        try
+        {
+            buffer.Position = 0;
+            var scan = await scanner.ScanAsync(buffer, cancellationToken);
+            if (!scan.IsClean) return Results.Json(new { message = "El archivo fue rechazado por el análisis de seguridad." }, statusCode: StatusCodes.Status422UnprocessableEntity);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return Results.Json(new { message = "No fue posible analizar el archivo. Intente nuevamente más tarde." }, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+
+        buffer.Position = 0;
+        var integrity = await PMGM.Api.Modules.DocumentManagement.DocumentContentIntegrity.ComputeAsync(buffer, cancellationToken);
+        var key = $"withdrawal-letters/{requestId:N}/{Guid.NewGuid():N}";
+        buffer.Position = 0;
+        await objectStore.StoreAsync(key, buffer, contentType, cancellationToken);
+
+        var name = Path.GetFileName(file.FileName);
+        if (string.IsNullOrWhiteSpace(name)) name = $"{kind}{extension}";
+        if (name.Length > 255) name = name[..255];
+        string? previousKey = null;
+        try
+        {
+            var existing = await db.MemberWithdrawalDocuments.SingleOrDefaultAsync(x => x.WithdrawalRequestId == requestId && x.Kind == kind, cancellationToken);
+            if (existing is not null)
+            {
+                previousKey = existing.ObjectKey;
+                existing.ObjectKey = key; existing.FileName = name; existing.ContentType = contentType;
+                existing.SizeBytes = buffer.Length; existing.Sha256 = integrity.Sha256;
+                existing.UploadedBySubject = Subject(httpContext.User); existing.UploadedAtUtc = DateTimeOffset.UtcNow;
+            }
+            else
+            {
+                db.MemberWithdrawalDocuments.Add(new MemberWithdrawalDocument
+                {
+                    WithdrawalRequestId = requestId, Kind = kind, ObjectKey = key, FileName = name, ContentType = contentType,
+                    SizeBytes = buffer.Length, Sha256 = integrity.Sha256, UploadedBySubject = Subject(httpContext.User)
+                });
+            }
+            audit.Add(httpContext, "membership.withdrawal.letter_uploaded", nameof(MemberWithdrawalRequest), requestId.ToString(),
+                withdrawal.OriginOrganizationId, AuditResults.Success, new { kind, sha256 = integrity.Sha256, replaced = previousKey is not null });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            try { await objectStore.DeleteAsync(key, CancellationToken.None); } catch (Exception) { /* huérfano sin efecto */ }
+            throw;
+        }
+        if (previousKey is not null)
+        {
+            try { await objectStore.DeleteAsync(previousKey, CancellationToken.None); } catch (Exception) { /* huérfano sin efecto */ }
+        }
+        return Results.Ok(new { requestId, kind, fileName = name, sizeBytes = buffer.Length });
+    }
+
+    /// <summary>Descarga de la carta: Secretaría del Taller de origen, Régimen Interior y Gran Secretaría. Ningún otro Taller.</summary>
+    private static async Task<IResult> DownloadLetterAsync(
+        Guid requestId,
+        string kind,
+        HttpContext httpContext,
+        PmgmDbContext db,
+        IInstitutionalAccessService access,
+        IAuditService audit,
+        PMGM.Api.Modules.DocumentManagement.IDocumentObjectStore objectStore,
+        CancellationToken cancellationToken)
+    {
+        if (!WithdrawalLetterKinds.IsValid(kind)) return Results.BadRequest(new { message = "El tipo de carta debe ser solicitud_hermano o carta_taller." });
+        var withdrawal = await db.MemberWithdrawalRequests.AsNoTracking().SingleOrDefaultAsync(x => x.Id == requestId, cancellationToken);
+        if (withdrawal is null) return Results.NotFound();
+        if (!CanTouchLetters(access, httpContext.User, withdrawal.OriginOrganizationId)) return Results.Forbid();
+        var document = await db.MemberWithdrawalDocuments.AsNoTracking().SingleOrDefaultAsync(x => x.WithdrawalRequestId == requestId && x.Kind == kind, cancellationToken);
+        if (document is null || !await objectStore.ExistsAsync(document.ObjectKey, cancellationToken)) return Results.NotFound();
+        audit.Add(httpContext, "membership.withdrawal.letter_downloaded", nameof(MemberWithdrawalRequest), requestId.ToString(),
+            withdrawal.OriginOrganizationId, AuditResults.Success, new { kind });
+        await db.SaveChangesAsync(cancellationToken);
+        var content = await objectStore.OpenReadAsync(document.ObjectKey, cancellationToken);
+        httpContext.Response.Headers.CacheControl = "private, no-store";
+        httpContext.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return Results.File(content, document.ContentType, document.FileName);
     }
 
     private static async Task<IResult> DecideAsync(
