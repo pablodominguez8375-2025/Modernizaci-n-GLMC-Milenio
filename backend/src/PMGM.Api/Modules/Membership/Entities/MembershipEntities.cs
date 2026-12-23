@@ -138,6 +138,24 @@ public sealed class MemberWithdrawalRequest
 }
 
 /// <summary>
+/// Carta adjunta a un retiro: la solicitud escrita por el Hermano o la carta de retiro del Taller (PDF o Word).
+/// Un archivo vigente por tipo; reemplazarlo borra el anterior.
+/// </summary>
+public sealed class MemberWithdrawalDocument
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public Guid WithdrawalRequestId { get; set; }
+    public required string Kind { get; set; }
+    public required string ObjectKey { get; set; }
+    public required string FileName { get; set; }
+    public required string ContentType { get; set; }
+    public long SizeBytes { get; set; }
+    public required string Sha256 { get; set; }
+    public string UploadedBySubject { get; set; } = string.Empty;
+    public DateTimeOffset UploadedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
 /// Solicitud de alta de un hermano vigente, presentada por la Secretaría del Taller y resuelta por Régimen Interior.
 /// Mientras está pendiente no existe Persona, Hermano ni pertenencia: sólo estos datos declarados.
 /// </summary>

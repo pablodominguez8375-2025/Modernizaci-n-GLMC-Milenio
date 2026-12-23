@@ -91,6 +91,8 @@ export const dynamicMethodPolicies: Record<string, Record<string, DynamicMethodP
     markAdministrativeMeetingHeld: { view: 'lodge', action: 'write' },
     getCeremonyAuthorizationOptions: { view: 'lodge', action: 'view', organizationArg: 0 },
     downloadCeremonyAuthorizationFile: { view: 'lodge', action: 'view' },
+    uploadWithdrawalLetter: { view: 'lodge', action: 'create' },
+    downloadWithdrawalLetter: { view: 'lodge', action: 'view' },
     getSecretariatRecords: { view: 'lodge', action: 'view', organizationArg: 0 },
     upsertSecretariatRecord: { view: 'lodge', action: 'write', organizationArg: 0 },
     submitTenidaExtract: { view: 'lodge', action: 'write', organizationArg: 0 },

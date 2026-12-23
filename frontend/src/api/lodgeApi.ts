@@ -97,7 +97,8 @@ export interface LodgeAnonymousBallotRequest { ballotType: LodgeBallotType; proc
 export interface LodgeAnonymousBallotsResponse { total: number; items: LodgeAnonymousBallot[] }
 export interface LodgeMinuteExtract { meetingId: string; attendeeCount: number; absentCount: number; excusedCount: number; ballotCount: number; content: string }
 export type LodgeWithdrawalType = 'voluntary' | 'forced'
-export interface LodgeWithdrawal { id: string; memberId: string; originOrganizationId: string; withdrawalType: LodgeWithdrawalType; requestedEffectiveDate: string; status: 'pending' | 'approved' | 'rejected'; resolution: string | null; createdAtUtc: string; decidedAtUtc: string | null }
+export interface LodgeWithdrawal { id: string; memberId: string; originOrganizationId: string; withdrawalType: LodgeWithdrawalType; requestedEffectiveDate: string; status: 'pending' | 'approved' | 'rejected'; resolution: string | null; createdAtUtc: string; decidedAtUtc: string | null; hasMemberRequestLetter?: boolean; hasLodgeLetter?: boolean }
+export type LodgeWithdrawalLetterKind = 'solicitud_hermano' | 'carta_taller'
 export interface LodgeWithdrawalsResponse { total: number; items: LodgeWithdrawal[] }
 export interface CreateLodgeWithdrawalRequest { memberId: string; organizationId: string; withdrawalType: LodgeWithdrawalType; requestedEffectiveDate: string; reason: string; evidenceReference: string }
 
@@ -264,6 +265,7 @@ export class LodgeApiClient {
     [demoLodgeSeed.instructions[3].id, [{ memberId: demoMembers[2].id, status: 'present' }]],
   ])
   private readonly mockWithdrawals: LodgeWithdrawal[] = []
+  private readonly mockWithdrawalLetters = new Map<string, File>()
   private readonly mockRegistrations: MemberRegistration[] = []
   private readonly mockHistoricalIntakes: HistoricalMemberIntake[] = []
   private readonly mockAdministrativeMeetings: LodgeAdministrativeMeeting[] = []
@@ -399,6 +401,29 @@ export class LodgeApiClient {
       return { ...item }
     }
     return this.postJson<LodgeWithdrawal>('/api/gestion-logial/retiros/', payload)
+  }
+
+  /** Carta del Hermano o carta de retiro del Taller (PDF o Word, hasta 15 MB). Reemplaza la anterior. */
+  async uploadWithdrawalLetter(requestId: string, kind: LodgeWithdrawalLetterKind, file: File): Promise<void> {
+    if (file.size > 15 * 1024 * 1024) throw new Error('El archivo excede 15 MB.')
+    if (!/\.(pdf|docx)$/i.test(file.name)) throw new Error('Solo se aceptan archivos PDF o Word (.docx).')
+    if (this.useMocks) {
+      const item = this.mockWithdrawals.find(entry => entry.id === requestId); if (!item) throw new Error('El retiro indicado no existe.')
+      if (item.status !== 'pending') throw new Error('El retiro ya fue resuelto; no admite nuevas cartas.')
+      this.mockWithdrawalLetters.set(`${requestId}:${kind}`, file)
+      if (kind === 'solicitud_hermano') item.hasMemberRequestLetter = true; else item.hasLodgeLetter = true
+      return
+    }
+    const form = new FormData(); form.append('file', file)
+    await this.request<unknown>(`/api/gestion-logial/retiros/${encodeURIComponent(requestId)}/cartas/${kind}`, { method: 'POST', body: form })
+  }
+
+  async downloadWithdrawalLetter(requestId: string, kind: LodgeWithdrawalLetterKind): Promise<Blob> {
+    if (this.useMocks) { const file = this.mockWithdrawalLetters.get(`${requestId}:${kind}`); if (!file) throw new Error('La carta no está cargada.'); return file }
+    const token = await this.getAccessToken?.(); if (!token) throw new Error('Debe ingresar para operar Gestión Logial.')
+    const response = await fetch(`${this.baseUrl}/api/gestion-logial/retiros/${encodeURIComponent(requestId)}/cartas/${kind}`, { credentials: 'omit', redirect: 'error', cache: 'no-store', headers: { Authorization: `Bearer ${token}` } })
+    if (!response.ok) { if (response.status === 401) await this.onUnauthorized?.(); throw new LodgeApiHttpError(response.status, response.status === 403 ? 'Su cuenta no tiene permiso para descargar esta carta.' : response.status === 404 ? 'La carta no está cargada.' : `La API respondió ${response.status} ${response.statusText}.`) }
+    return response.blob()
   }
 
   async getMeetings(organizationId: string, filters: { from?: string; to?: string } = {}): Promise<LodgeMeetingsResponse> {
