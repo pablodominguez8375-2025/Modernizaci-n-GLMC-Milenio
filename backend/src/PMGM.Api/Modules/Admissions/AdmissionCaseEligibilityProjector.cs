@@ -21,6 +21,7 @@ public static class AdmissionCaseEligibilityProjector
         var exaltationEvidence = LatestEvidence(admissionCase, AdmissionWorkflowCodes.EvidenceType.LegalizedExaltation, approvedOnly: true);
         var degreeEvidence = LatestEvidence(admissionCase, AdmissionWorkflowCodes.EvidenceType.Degree, approvedOnly: true);
         var requestLetter = LatestEvidence(admissionCase, AdmissionWorkflowCodes.EvidenceType.AffiliationRequestLetter, approvedOnly: true);
+        var requestForm = LatestEvidence(admissionCase, AdmissionWorkflowCodes.EvidenceType.CeremonyRequestForm, approvedOnly: true);
 
         var signature = AdmissionWithdrawalEvidencePolicy.VerifiedSignature(admissionCase, AdmissionWithdrawalEvidencePolicy.ChileDate(DateTimeOffset.UtcNow));
         var thirdDegree = LatestDecision(admissionCase, AdmissionWorkflowCodes.DecisionType.LodgeThirdDegreeApproval);
@@ -33,6 +34,7 @@ public static class AdmissionCaseEligibilityProjector
             WithdrawalLetterAttached: withdrawalLetter?.ReviewStatus == CeremonyCodes.ValidationStatus.Approved,
             WithdrawalLetterHandwrittenSignatureVerified: signature?.Status == CeremonyCodes.ValidationStatus.Approved,
             AffiliationRequestLetterAttached: requestLetter is not null,
+            CeremonyRequestFormAttached: requestForm is not null,
             LodgeThirdDegreeApproved: ToDecisionState(thirdDegree),
             LodgeFirstDegreeBallotApproved: ToDecisionState(firstDegree),
             LegalizedInitiationEvidenceAttached: initiationEvidence is not null,
