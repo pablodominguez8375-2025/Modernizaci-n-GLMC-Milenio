@@ -18,9 +18,10 @@ public static class AdmissionWorkflowCodes
         public const string LegalizedWageIncrease = "legalized_wage_increase_evidence";
         public const string LegalizedExaltation = "legalized_exaltation_evidence";
         public const string Degree = "degree_evidence";
+        public const string AffiliationRequestLetter = "affiliation_request_letter";
 
         public static bool IsValid(string value)
-            => value is WithdrawalLetter or LegalizedInitiation or LegalizedWageIncrease or LegalizedExaltation or Degree;
+            => value is WithdrawalLetter or LegalizedInitiation or LegalizedWageIncrease or LegalizedExaltation or Degree or AffiliationRequestLetter;
     }
 
     public static class DecisionType

@@ -19,6 +19,7 @@ public static class AdmissionCodes
         public const string AffiliationMode = "affiliation_mode";
         public const string WithdrawalLetter = "withdrawal_letter";
         public const string WithdrawalLetterHandwrittenSignature = "withdrawal_letter_handwritten_signature";
+        public const string AffiliationRequestLetter = "affiliation_request_letter";
         public const string LodgeThirdDegreeApproval = "lodge_third_degree_approval";
         public const string LodgeFirstDegreeBallot = "lodge_first_degree_ballot";
         public const string LegalizedInitiationEvidence = "legalized_initiation_evidence";
@@ -48,7 +49,8 @@ public sealed record AdmissionEligibilityInput(
     bool GrandMasterSpecialAcceptanceApproved = false,
     DateOnly? PreviousRejectionDate = null,
     DateOnly? NewPresentationDate = null,
-    bool? RejectionCausesRemedied = null);
+    bool? RejectionCausesRemedied = null,
+    bool AffiliationRequestLetterAttached = false);
 
 public sealed record AdmissionRequirementResult(string Code, string Status, string Reason);
 
@@ -80,6 +82,12 @@ public static class AdmissionEligibilityPolicy
             input.WithdrawalLetterHandwrittenSignatureVerified,
             "Se registró verificación humana de la firma original de puño y letra.",
             "Debe verificarse que el original de la Carta de Retiro Voluntario esté firmado de puño y letra; una firma digitalizada o una imagen insertada no cumple este requisito."));
+
+        requirements.Add(EvaluateRequiredBoolean(
+            AdmissionCodes.Requirement.AffiliationRequestLetter,
+            input.AffiliationRequestLetterAttached,
+            "La carta de solicitud de afiliación está adjunta y revisada.",
+            "La carta de solicitud de afiliación o incorporación del Hermano es obligatoria."));
 
         requirements.Add(EvaluateDecision(
             AdmissionCodes.Requirement.LodgeThirdDegreeApproval,

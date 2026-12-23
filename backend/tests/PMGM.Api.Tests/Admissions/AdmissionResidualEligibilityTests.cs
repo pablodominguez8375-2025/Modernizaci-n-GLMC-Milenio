@@ -10,7 +10,7 @@ public sealed class AdmissionResidualEligibilityTests
     public void First_presentation_is_not_a_re_presentation()
     {
         var input = new AdmissionEligibilityInput("affiliation", "simple", true, true, true, true,
-            NewPresentationDate: new DateOnly(2026, 10, 3));
+            NewPresentationDate: new DateOnly(2026, 10, 3), AffiliationRequestLetterAttached: true);
         Assert.True(AdmissionEligibilityPolicy.Evaluate(input).CanProceed);
         Assert.DoesNotContain(AdmissionEligibilityPolicy.Evaluate(input).Requirements, x => x.Code == "re_presentation");
     }
@@ -40,6 +40,7 @@ public sealed class AdmissionResidualEligibilityTests
         var letter = new AdmissionEvidence { EvidenceType = "withdrawal_letter", DocumentVersionId = Guid.NewGuid(),
             EvidenceDate = c.WithdrawalLetterGrantedDate, ReviewStatus = "approved", ReviewedAtUtc = created.AddMinutes(1), CreatedBySubject = "synthetic" };
         c.Evidence.Add(letter);
+        c.Evidence.Add(new AdmissionEvidence { EvidenceType = "affiliation_request_letter", DocumentVersionId = Guid.NewGuid(), ReviewStatus = "approved", ReviewedAtUtc = created.AddMinutes(1), CreatedBySubject = "synthetic" });
         void Add(string code, DateOnly when, string status = "approved", DateTimeOffset? recorded = null, string? source = "synthetic")
             => c.Decisions.Add(new AdmissionDecision { AdmissionCaseId = c.Id, DecisionType = code, AsOfDate = when,
                 Status = status, SourceReference = source, RecordedBySubject = "synthetic", RecordedAtUtc = recorded ?? created.AddHours(1) });

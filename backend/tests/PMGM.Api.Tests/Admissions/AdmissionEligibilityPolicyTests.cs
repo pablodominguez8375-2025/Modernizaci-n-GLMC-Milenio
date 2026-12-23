@@ -14,6 +14,7 @@ public sealed class AdmissionEligibilityPolicyTests
             AffiliationMode: AdmissionCodes.AffiliationMode.Simple,
             WithdrawalLetterAttached: true,
             WithdrawalLetterHandwrittenSignatureVerified: true,
+            AffiliationRequestLetterAttached: true,
             LodgeThirdDegreeApproved: true,
             LodgeFirstDegreeBallotApproved: true));
 
@@ -29,7 +30,8 @@ public sealed class AdmissionEligibilityPolicyTests
             AdmissionType: CeremonyCodes.Type.Affiliation,
             AffiliationMode: AdmissionCodes.AffiliationMode.Simple,
             WithdrawalLetterAttached: true,
-            WithdrawalLetterHandwrittenSignatureVerified: true));
+            WithdrawalLetterHandwrittenSignatureVerified: true,
+            AffiliationRequestLetterAttached: true));
 
         Assert.False(result.CanProceed);
         Assert.Equal("observed", result.Status);
@@ -69,6 +71,7 @@ public sealed class AdmissionEligibilityPolicyTests
             AffiliationMode: AdmissionCodes.AffiliationMode.Simple,
             WithdrawalLetterAttached: true,
             WithdrawalLetterHandwrittenSignatureVerified: true,
+            AffiliationRequestLetterAttached: true,
             LodgeThirdDegreeApproved: true,
             LodgeFirstDegreeBallotApproved: true,
             PreviousRejectionDate: rejectionDate,
@@ -92,6 +95,7 @@ public sealed class AdmissionEligibilityPolicyTests
             AffiliationMode: null,
             WithdrawalLetterAttached: true,
             WithdrawalLetterHandwrittenSignatureVerified: true,
+            AffiliationRequestLetterAttached: true,
             LodgeThirdDegreeApproved: true,
             LodgeFirstDegreeBallotApproved: true,
             LegalizedInitiationEvidenceAttached: false,
@@ -115,6 +119,7 @@ public sealed class AdmissionEligibilityPolicyTests
             AffiliationMode: null,
             WithdrawalLetterAttached: true,
             WithdrawalLetterHandwrittenSignatureVerified: true,
+            AffiliationRequestLetterAttached: true,
             LodgeThirdDegreeApproved: true,
             LodgeFirstDegreeBallotApproved: true,
             LegalizedInitiationEvidenceAttached: true,
@@ -136,6 +141,7 @@ public sealed class AdmissionEligibilityPolicyTests
             AffiliationMode: null,
             WithdrawalLetterAttached: true,
             WithdrawalLetterHandwrittenSignatureVerified: true,
+            AffiliationRequestLetterAttached: true,
             LodgeThirdDegreeApproved: true,
             LodgeFirstDegreeBallotApproved: true,
             LegalizedInitiationEvidenceAttached: true,
@@ -161,6 +167,7 @@ public sealed class AdmissionEligibilityPolicyTests
             AffiliationMode: null,
             WithdrawalLetterAttached: true,
             WithdrawalLetterHandwrittenSignatureVerified: true,
+            AffiliationRequestLetterAttached: true,
             LodgeThirdDegreeApproved: true,
             LodgeFirstDegreeBallotApproved: true,
             LegalizedInitiationEvidenceAttached: true,
@@ -174,5 +181,22 @@ public sealed class AdmissionEligibilityPolicyTests
         Assert.False(result.CanProceed);
         Assert.Contains(result.Requirements, x => x.Code == AdmissionCodes.Requirement.LegalizedWageIncreaseEvidence);
         Assert.Contains(result.Requirements, x => x.Code == AdmissionCodes.Requirement.LegalizedExaltationEvidence);
+    }
+
+    [Theory]
+    [InlineData(CeremonyCodes.Type.Affiliation)]
+    [InlineData(CeremonyCodes.Type.Incorporation)]
+    public void Missing_affiliation_request_letter_blocks_both_admission_types(string admissionType)
+    {
+        var result = AdmissionEligibilityPolicy.Evaluate(new AdmissionEligibilityInput(
+            AdmissionType: admissionType,
+            AffiliationMode: admissionType == CeremonyCodes.Type.Affiliation ? AdmissionCodes.AffiliationMode.Simple : null,
+            WithdrawalLetterAttached: true,
+            WithdrawalLetterHandwrittenSignatureVerified: true,
+            LodgeThirdDegreeApproved: true,
+            LodgeFirstDegreeBallotApproved: true));
+
+        Assert.False(result.CanProceed);
+        Assert.Contains(result.Requirements, x => x.Code == AdmissionCodes.Requirement.AffiliationRequestLetter && x.Status == CeremonyCodes.ValidationStatus.Rejected);
     }
 }

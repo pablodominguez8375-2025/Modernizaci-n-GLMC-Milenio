@@ -285,6 +285,19 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'plancha autorizacion ceremonia pdf firmado subir gran secretaria aumento salario exaltacion iniciacion descargar vincular tenida',
   },
   {
+    id: 'carta-solicitud-afiliacion', novelty: '2026-12-23', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Subir la carta de solicitud de afiliación o incorporación',
+    summary: 'En afiliación e incorporación la Secretaría sube dos cartas como evidencia: la Carta de Retiro Voluntario y la carta con que el Hermano solicita afiliarse o incorporarse.',
+    steps: [
+      'Abre el expediente en «Admisiones» y ve a la sección de evidencia documental.',
+      'En «Tipo» elige «Carta de Retiro Voluntario» (PDF) y sube el archivo; luego repite con «Carta de solicitud de afiliación o incorporación» (PDF o Word, hasta 15 MB).',
+      'Gran Secretaría revisa cada carta. Mientras falte alguna, el procedimiento figura como no cumplido y no se puede solicitar la ceremonia.',
+    ],
+    tip: 'Las dos cartas son obligatorias tanto en afiliación como en incorporación, según la constitución.',
+    target: { view: 'lodge', label: 'Abrir Gestión Logial' },
+    keywords: 'afiliacion incorporacion carta solicitud retiro voluntario evidencia subir secretaria admision expediente',
+  },
+  {
     id: 'cartas-de-retiro-adjuntas', novelty: '2026-12-23', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Adjuntar las cartas de un retiro del Hermano',
     summary: 'Al informar un retiro, la Secretaría sube la carta de retiro del Taller y la carta con que el Hermano pidió retirarse.',

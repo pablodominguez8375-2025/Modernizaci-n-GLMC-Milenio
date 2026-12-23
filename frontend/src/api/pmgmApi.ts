@@ -1621,6 +1621,7 @@ export class PmgmApiClient {
       const capabilities = getDemoProfile(demoProfileKey).capabilities
       const required = ['article_2_3_review', 'lodge_first_degree_presentation', 'lodge_third_degree_approval', 'lodge_first_degree_ballot']
       const requirements = required.map(code => ({ code, status: c.decisions.find(x => x.decisionType === code)?.status ?? 'observed', reason: 'Registro sintético de demostración; la autorización institucional se realiza en la API instalada.' }))
+      requirements.unshift({ code: 'affiliation_request_letter', status: c.evidence.some(x => x.evidenceType === 'affiliation_request_letter' && x.reviewStatus === 'approved') ? 'approved' : 'rejected', reason: 'La carta de solicitud de afiliación o incorporación del Hermano es obligatoria; la sube la Secretaría del Taller como evidencia.' })
       return { caseId, status: 'observed', canProceedToCeremonyRequest: false, requirements, actions: { canManageLodge: capabilities.canManageLodgeSecretariat === true, canReviewSignature: capabilities.canManageGrandSecretariat, canReviewArticle23: capabilities.canValidateCeremonyInternalAffairs, canProvideGrandMasterDecision: demoProfileKey === 'grandMaster' || demoProfileKey === 'grandLodge' } }
     }
     return this.request<AdmissionProcedureResponse>(`/api/admisiones/expedientes/${encodeURIComponent(caseId)}/habilitacion-procedimiento`)

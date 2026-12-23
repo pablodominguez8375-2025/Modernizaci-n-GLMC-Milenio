@@ -51,6 +51,7 @@ public sealed class AdmissionMaterializationHttpTests
             Degree = "master", HasPeaceAndFriendshipPact = true, Status = "eligible", CreatedBySubject = "synthetic", CreatedAtUtc = created };
         var letter = new AdmissionEvidence { AdmissionCaseId = c.Id, EvidenceType = "withdrawal_letter", DocumentVersionId = Guid.NewGuid(), EvidenceDate = c.WithdrawalLetterGrantedDate,
             ReviewStatus = "approved", ReviewedAtUtc = created.AddMinutes(1), CreatedBySubject = "synthetic" }; c.Evidence.Add(letter);
+        c.Evidence.Add(new AdmissionEvidence { AdmissionCaseId = c.Id, EvidenceType = "affiliation_request_letter", DocumentVersionId = Guid.NewGuid(), ReviewStatus = "approved", ReviewedAtUtc = created.AddMinutes(1), CreatedBySubject = "synthetic" });
         if (type == "incorporation") foreach (var code in new[] { "legalized_initiation_evidence", "degree_evidence", "legalized_wage_increase_evidence", "legalized_exaltation_evidence" })
             c.Evidence.Add(new AdmissionEvidence { AdmissionCaseId = c.Id, EvidenceType = code, DocumentVersionId = Guid.NewGuid(), ReviewStatus = "approved", ReviewedAtUtc = created.AddMinutes(1), CreatedBySubject = "synthetic" });
         void Add(string code, int days, int hour) => c.Decisions.Add(new AdmissionDecision { AdmissionCaseId = c.Id, DecisionType = code, Status = "approved", AsOfDate = today.AddDays(days),
