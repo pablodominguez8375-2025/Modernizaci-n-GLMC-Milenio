@@ -233,6 +233,10 @@ export default function LodgeSecretariatPanel({ organizationId, lodgeApi, docume
     } catch (reason) { setError(toMessage(reason)) } finally { setUploadingKind(null) }
   }
 
+  const downloadAuthorizationFile = async (id: string, code: string) => {
+    await execute(async () => { await saveBlob(await lodgeApi.downloadCeremonyAuthorizationFile(id), `${code}.pdf`) }, 'Plancha de Autorización descargada.')
+  }
+
   const linkCeremonyAuthorization = async (authorizationId: string) => {
     if (!sourceRecordId || !currentSource?.ceremonial) return
     const current = currentRecord
@@ -341,6 +345,7 @@ export default function LodgeSecretariatPanel({ organizationId, lodgeApi, docume
         <div className="secretariat-document-card">
           <strong>Plancha de Autorización</strong><span>{currentSource.ceremonial?'Obligatoria para cerrar esta Tenida ceremonial · emitida por Gran Secretaría.':'No corresponde a una Tenida no ceremonial.'}</span>
           {currentSource.ceremonial && <select aria-label="Plancha de Autorización de Ceremonia" value={currentRecord?.ceremonyAuthorizationDocumentId??''} disabled={working} onChange={e=>void linkCeremonyAuthorization(e.target.value)}><option value="">Seleccione autorización…</option>{matchingAuthorizations.map(item=><option key={item.id} value={item.id}>{item.documentCode} · {item.subjectDisplayName} · {ceremonyTypeLabel(item.ceremonyType)}{item.proposedDate?` · ${formatDate(item.proposedDate)}`:''}</option>)}</select>}
+          {currentSource.ceremonial && (()=>{const chosen=matchingAuthorizations.find(x=>x.id===currentRecord?.ceremonyAuthorizationDocumentId)??(matchingAuthorizations.length===1?matchingAuthorizations[0]:undefined); return chosen?.hasFile?<button type="button" className="button secondary" disabled={working} onClick={()=>void downloadAuthorizationFile(chosen.id,chosen.documentCode)}>Descargar Plancha firmada (PDF)</button>:null})()}
           {currentSource.ceremonial && <small>{currentRecord?.ceremonyAuthorizationDocumentId?'✅ Plancha de Autorización vinculada.':matchingAuthorizations.length?'❌ Falta vincular la Plancha de Autorización.':'❌ Gran Secretaría aún no tiene una Plancha de Autorización compatible disponible.'}</small>}
         </div>
         <div className="secretariat-document-card">
@@ -369,6 +374,7 @@ function intakeStatusLabel(value:string){return value==='draft'?'Borrador':value
 function meetingTypeLabel(value:string){return value==='regular'?'Tenida Regular':value==='solemn'?'Tenida Solemne':value==='instruction'?'Tenida de Instrucción':value==='anniversary'?'Tenida de Aniversario':value==='funeral'?'Tenida Fúnebre':'Tenida Especial'}
 function ceremonyTypeLabel(value:string){return value==='initiation'?'Iniciación':value==='wage_increase'?'Aumento de Salario':value==='exaltation'?'Exaltación':value}
 function toMessage(reason:unknown){return reason instanceof Error?reason.message:'No fue posible completar la operación.'}
+async function saveBlob(blob:Blob,name:string){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
 function isPdfOrWord(file:File){return file.type==='application/pdf'||file.type==='application/vnd.openxmlformats-officedocument.wordprocessingml.document'}
 function normalizeInstitutionalFile(file:File){
   if(file.type) return file

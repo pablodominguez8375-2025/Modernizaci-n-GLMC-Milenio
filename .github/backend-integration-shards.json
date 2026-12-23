@@ -12,6 +12,7 @@
       "LibraryManagedPublicationHttpTests",
       "LibraryCoverHttpTests",
       "LodgeMeetingTempleReservationHttpTests",
+      "SignedCeremonyAuthorizationHttpTests",
       "AdmissionWithdrawalLetterHttpTests",
       "CandidatePublicationHttpWorkflowTests",
       "LodgeReceiptConcurrencyPostgreSqlTests",

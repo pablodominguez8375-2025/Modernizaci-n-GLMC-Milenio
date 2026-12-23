@@ -26,6 +26,9 @@ public static class GrandSecretariatEndpoints
         group.MapPost("/documentos", IssueInstitutionalDocumentAsync);
         group.MapGet("/documentos", GetDocumentsAsync);
         group.MapPost("/ceremonias/{requestId:guid}/autorizacion", IssueCeremonyAuthorizationAsync);
+        group.MapPost("/ceremonias/{requestId:guid}/autorizacion-firmada", IssueSignedCeremonyAuthorizationAsync)
+            .DisableAntiforgery();
+        group.MapGet("/documentos/{documentId:guid}/archivo", DownloadSignedDocumentAsync);
 
         return endpoints;
     }
@@ -421,9 +424,122 @@ public static class GrandSecretariatEndpoints
         return Results.Ok(new { total = documents.Count, items = documents.Select(ToDocumentDto) });
     }
 
-    private static async Task<IResult> IssueCeremonyAuthorizationAsync(
+    private static Task<IResult> IssueCeremonyAuthorizationAsync(
         Guid requestId,
         IssueCeremonyAuthorizationRequest request,
+        HttpContext httpContext,
+        PmgmDbContext institutionalDb,
+        GrandSecretariatDbContext db,
+        IInstitutionalAccessService access,
+        CancellationToken cancellationToken)
+        => IssueCeremonyAuthorizationCoreAsync(requestId, request.SpaceReservationId, null, httpContext, institutionalDb, db, access, cancellationToken);
+
+    public const long MaxSignedDocumentBytes = 15 * 1024 * 1024;
+
+    private sealed record SignedFile(string ObjectKey, string FileName, string ContentType, long SizeBytes, string Sha256);
+
+    /// <summary>
+    /// Plancha de Autorización firmada: Gran Secretaría sube el PDF firmado que autoriza la ceremonia. Se aplican las
+    /// mismas verificaciones de la emisión (ceremonia autorizada, snapshot, anexos, una sola vigente) y además el
+    /// archivo se valida (PDF real, hasta 15 MB) y se analiza con el antimalware antes de guardarse.
+    /// </summary>
+    private static async Task<IResult> IssueSignedCeremonyAuthorizationAsync(
+        Guid requestId,
+        HttpContext httpContext,
+        PmgmDbContext institutionalDb,
+        GrandSecretariatDbContext db,
+        IInstitutionalAccessService access,
+        PMGM.Api.Modules.DocumentManagement.IDocumentObjectStore objectStore,
+        PMGM.Api.Modules.DocumentManagement.IDocumentMalwareScanner scanner,
+        CancellationToken cancellationToken)
+    {
+        if (!CanManage(access, httpContext.User)) return Results.Forbid();
+        if (!httpContext.Request.HasFormContentType)
+            return Results.BadRequest(new { message = "Adjunte el PDF firmado de la Plancha de Autorización." });
+        var form = await httpContext.Request.ReadFormAsync(cancellationToken);
+        var file = form.Files.GetFile("file");
+        if (file is null || file.Length == 0) return Results.BadRequest(new { message = "Adjunte el PDF firmado de la Plancha de Autorización." });
+        if (file.Length > MaxSignedDocumentBytes)
+            return Results.Json(new { message = "El PDF excede 15 MB." }, statusCode: StatusCodes.Status413PayloadTooLarge);
+        Guid? reservationId = Guid.TryParse(form["spaceReservationId"].ToString(), out var parsedReservation) ? parsedReservation : null;
+
+        var buffer = new MemoryStream((int)file.Length);
+        await using (var input = file.OpenReadStream()) await input.CopyToAsync(buffer, cancellationToken);
+        buffer.Position = 0;
+        if (!await PMGM.Api.Modules.DocumentManagement.DocumentContentTypePolicy.MatchesContentAsync(buffer, "application/pdf", cancellationToken))
+            return Results.Json(new { message = "El archivo no es un PDF válido." }, statusCode: StatusCodes.Status415UnsupportedMediaType);
+        try
+        {
+            buffer.Position = 0;
+            var scan = await scanner.ScanAsync(buffer, cancellationToken);
+            if (!scan.IsClean)
+                return Results.Json(new { message = "El PDF fue rechazado por el análisis de seguridad." }, statusCode: StatusCodes.Status422UnprocessableEntity);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return Results.Json(new { message = "No fue posible analizar el PDF. Intente nuevamente más tarde." }, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+
+        buffer.Position = 0;
+        var integrity = await PMGM.Api.Modules.DocumentManagement.DocumentContentIntegrity.ComputeAsync(buffer, cancellationToken);
+        var key = $"secretariat-signed/{requestId:N}/{Guid.NewGuid():N}";
+        buffer.Position = 0;
+        await objectStore.StoreAsync(key, buffer, "application/pdf", cancellationToken);
+
+        var name = Path.GetFileName(file.FileName);
+        if (string.IsNullOrWhiteSpace(name)) name = "plancha-autorizacion.pdf";
+        var signed = new SignedFile(key, name.Length > 255 ? name[..255] : name, "application/pdf", buffer.Length, integrity.Sha256);
+        IResult result;
+        try
+        {
+            result = await IssueCeremonyAuthorizationCoreAsync(requestId, reservationId, signed, httpContext, institutionalDb, db, access, cancellationToken);
+        }
+        catch
+        {
+            await TryDeleteObjectAsync(objectStore, key);
+            throw;
+        }
+        if (result is not IStatusCodeHttpResult { StatusCode: StatusCodes.Status201Created })
+            await TryDeleteObjectAsync(objectStore, key);
+        return result;
+    }
+
+    private static async Task TryDeleteObjectAsync(PMGM.Api.Modules.DocumentManagement.IDocumentObjectStore store, string key)
+    {
+        try { await store.DeleteAsync(key, CancellationToken.None); }
+        catch (Exception) { /* un objeto huérfano no afecta a los documentos emitidos */ }
+    }
+
+    /// <summary>Descarga del PDF firmado: Gran Secretaría y la Secretaría del Taller de esa ceremonia; ningún otro Taller.</summary>
+    private static async Task<IResult> DownloadSignedDocumentAsync(
+        Guid documentId,
+        HttpContext httpContext,
+        GrandSecretariatDbContext db,
+        IInstitutionalAccessService access,
+        PMGM.Api.Modules.DocumentManagement.IDocumentObjectStore objectStore,
+        CancellationToken cancellationToken)
+    {
+        var document = await db.SecretariatDocuments.AsNoTracking().SingleOrDefaultAsync(x => x.Id == documentId, cancellationToken);
+        if (document?.FileObjectKey is null) return Results.NotFound();
+        var allowed = CanManage(access, httpContext.User) ||
+                      (document.OrganizationId is { } organizationId && access.CanManageLodgeSecretariat(httpContext.User, organizationId));
+        if (!allowed) return Results.Forbid();
+        if (!await objectStore.ExistsAsync(document.FileObjectKey, cancellationToken)) return Results.NotFound();
+
+        db.AuditEvents.Add(AuditEventFactory.Create(httpContext, "grand_secretariat.signed_document.downloaded",
+            nameof(SecretariatDocument), document.Id.ToString(), document.OrganizationId, AuditResults.Success,
+            new { document.DocumentCode }));
+        await db.SaveChangesAsync(cancellationToken);
+        var content = await objectStore.OpenReadAsync(document.FileObjectKey, cancellationToken);
+        httpContext.Response.Headers.CacheControl = "private, no-store";
+        httpContext.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return Results.File(content, document.FileContentType ?? "application/pdf", document.FileName ?? $"{document.DocumentCode}.pdf");
+    }
+
+    private static async Task<IResult> IssueCeremonyAuthorizationCoreAsync(
+        Guid requestId,
+        Guid? spaceReservationId,
+        SignedFile? signed,
         HttpContext httpContext,
         PmgmDbContext institutionalDb,
         GrandSecretariatDbContext db,
@@ -488,11 +604,11 @@ public static class GrandSecretariatEndpoints
         }
 
         InstitutionalSpaceReservation? reservation = null;
-        if (request.SpaceReservationId is not null)
+        if (spaceReservationId is not null)
         {
             reservation = await db.SpaceReservations.AsNoTracking()
                 .Include(x => x.Space)
-                .SingleOrDefaultAsync(x => x.Id == request.SpaceReservationId.Value, cancellationToken);
+                .SingleOrDefaultAsync(x => x.Id == spaceReservationId.Value, cancellationToken);
             if (reservation is null)
                 return Results.NotFound(new { message = "La reserva de templo o sala indicada no existe." });
             if (reservation.Status != GrandSecretariatCodes.ReservationStatus.Reserved ||
@@ -541,9 +657,16 @@ public static class GrandSecretariatEndpoints
             PlanchaKind = GrandSecretariatCodes.PlanchaKind.CeremonyAuthorization,
             DocumentCode = code,
             Title = $"Plancha de Autorización de Ceremonia — {ceremony.CeremonyType}",
-            Content = CeremonyAuthorizationPlanchaPolicy.Render(
-                code, ceremony.Id, ceremony.Organization.Name, ceremony.CeremonyType,
-                dateText, spaceText, authorizationAudit.Id, snapshotDigest),
+            Content = signed is null
+                ? CeremonyAuthorizationPlanchaPolicy.Render(
+                    code, ceremony.Id, ceremony.Organization.Name, ceremony.CeremonyType,
+                    dateText, spaceText, authorizationAudit.Id, snapshotDigest)
+                : $"Plancha de Autorización firmada cargada como PDF ({signed.FileName}). Código {code}. {spaceText}.",
+            FileObjectKey = signed?.ObjectKey,
+            FileName = signed?.FileName,
+            FileContentType = signed?.ContentType,
+            FileSizeBytes = signed?.SizeBytes,
+            FileSha256 = signed?.Sha256,
             OrganizationId = ceremony.OrganizationId,
             RelatedCeremonyRequestId = ceremony.Id,
             SpaceReservationId = reservation?.Id,
@@ -568,7 +691,9 @@ public static class GrandSecretariatEndpoints
                 document.SpaceReservationId,
                 document.Status,
                 sourceAuthorizationAuditId = authorizationAudit.Id,
-                sourceAuthorizationSnapshotSha256 = snapshotDigest
+                sourceAuthorizationSnapshotSha256 = snapshotDigest,
+                signedPdf = signed is not null,
+                signedPdfSha256 = signed?.Sha256
             }));
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -618,7 +743,9 @@ public static class GrandSecretariatEndpoints
             document.SpaceReservationId,
             document.Status,
             document.IssuedAtUtc,
-            document.IssuedBySubject
+            document.IssuedBySubject,
+            hasFile = document.FileObjectKey != null,
+            document.FileName
         };
 }
 

@@ -113,7 +113,7 @@ export interface SpaceReservationDetail { id: string; spaceId: string; spaceName
 export interface SpaceAvailabilityResponse { fromUtc: string; toUtc: string; total: number; available: number; items: InstitutionalSpace[] }
 export type SecretariatDocumentType = 'decree' | 'plancha' | 'communication' | 'ceremony_authorization' | 'ceremony_authorization_plancha'
 export type SecretariatPlanchaKind = 'formal_communication' | 'ceremony_authorization'
-export interface SecretariatDocument { id: string; documentType: SecretariatDocumentType; planchaKind: SecretariatPlanchaKind | null; documentCode: string; title: string; content: string; organizationId: string | null; relatedCeremonyRequestId: string | null; spaceReservationId: string | null; status: string; issuedAtUtc: string; issuedBySubject: string }
+export interface SecretariatDocument { id: string; documentType: SecretariatDocumentType; planchaKind: SecretariatPlanchaKind | null; documentCode: string; title: string; content: string; organizationId: string | null; relatedCeremonyRequestId: string | null; spaceReservationId: string | null; status: string; issuedAtUtc: string; issuedBySubject: string; hasFile?: boolean; fileName?: string | null }
 export interface SecretariatDocumentsResponse { total: number; items: SecretariatDocument[] }
 export interface GrandSecretariatTenidaItem {
   recordId: string
@@ -1516,6 +1516,27 @@ export class PmgmApiClient {
       const document: SecretariatDocument = { id: crypto.randomUUID(), documentType: 'plancha', planchaKind: 'ceremony_authorization', documentCode: `PLA-AUT-CER-DEMO-${String(this.mockDocuments.length + 1).padStart(3, '0')}`, title: `Plancha de Autorización de Ceremonia — ${ceremonyTypeLabel(ceremony.ceremonyType)}`, content: `Plancha formal de autorización demostrativa para ${ceremony.organizationName}. No constituye Decreto.`, organizationId: ceremony.organizationId, relatedCeremonyRequestId: ceremony.id, spaceReservationId, status: 'issued', issuedAtUtc: new Date().toISOString(), issuedBySubject: 'demo' }; this.mockDocuments.unshift(document); return document
     }
     return this.postJson<SecretariatDocument>(`/api/gran-secretaria/ceremonias/${encodeURIComponent(ceremonyRequestId)}/autorizacion`, { spaceReservationId })
+  }
+
+  /** Plancha de Autorización firmada: Gran Secretaría sube el PDF firmado (en vez de que el sistema lo genere). */
+  async issueSignedSecretariatCeremonyAuthorization(ceremonyRequestId: string, file: File, spaceReservationId: string | null = null): Promise<SecretariatDocument> {
+    if (file.size > 15 * 1024 * 1024) throw new Error('El PDF excede 15 MB.')
+    if (this.useMocks) {
+      const ceremony = this.mockCeremonies.find(item => item.id === ceremonyRequestId); if (!ceremony) throw new Error('La ceremonia indicada no existe.'); if (ceremony.formalAuthorizationIssued) throw new Error('La ceremonia ya cuenta con autorización formal vigente.')
+      if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) throw new Error('El archivo no es un PDF válido.')
+      ceremony.formalAuthorizationIssued = true
+      const document: SecretariatDocument = { id: crypto.randomUUID(), documentType: 'plancha', planchaKind: 'ceremony_authorization', documentCode: `PLA-AUT-CER-DEMO-${String(this.mockDocuments.length + 1).padStart(3, '0')}`, title: `Plancha de Autorización de Ceremonia — ${ceremonyTypeLabel(ceremony.ceremonyType)}`, content: `Plancha de Autorización firmada cargada como PDF (${file.name}).`, organizationId: ceremony.organizationId, relatedCeremonyRequestId: ceremony.id, spaceReservationId, status: 'issued', issuedAtUtc: new Date().toISOString(), issuedBySubject: 'demo', hasFile: true, fileName: file.name }; this.mockDocuments.unshift(document); return document
+    }
+    const form = new FormData(); form.append('file', file); if (spaceReservationId) form.append('spaceReservationId', spaceReservationId)
+    return this.request<SecretariatDocument>(`/api/gran-secretaria/ceremonias/${encodeURIComponent(ceremonyRequestId)}/autorizacion-firmada`, { method: 'POST', body: form })
+  }
+  /** Descarga el PDF firmado (Gran Secretaría y la Secretaría del Taller de la ceremonia). */
+  async downloadSecretariatSignedDocument(documentId: string): Promise<Blob> {
+    if (this.useMocks) return new Blob(['%PDF-1.4\n% Plancha de Autorización firmada (demostración)\n%%EOF'], { type: 'application/pdf' })
+    const token = await this.getAccessToken?.(); if (!token) throw new Error('Debe ingresar para consultar la información institucional.')
+    const response = await fetch(`${this.baseUrl}/api/gran-secretaria/documentos/${encodeURIComponent(documentId)}/archivo`, { credentials: 'omit', redirect: 'error', cache: 'no-store', headers: { Authorization: `Bearer ${token}` } })
+    if (!response.ok) { if (response.status === 401) await this.onUnauthorized?.(); throw new PmgmApiHttpError(response.status, response.status === 403 ? 'Su cuenta no tiene permiso para descargar este documento.' : `La API respondió ${response.status} ${response.statusText}.`) }
+    return response.blob()
   }
 
   private requireMockReviewCeremony(id: string): CeremonyReviewQueueItem { const item = this.mockReviewCeremonies.find(value => value.id === id); if (!item) throw new Error('La ceremonia indicada no existe en la bandeja.'); return item }

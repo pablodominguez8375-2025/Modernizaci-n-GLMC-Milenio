@@ -271,6 +271,20 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'inventario bienes taller maestro de ceremonias alta baja deterioro donacion extravio memoria',
   },
   {
+    id: 'plancha-autorizacion-pdf-firmado', novelty: '2026-12-22', topic: 'Gran Logia', needs: 'grandSecretariat',
+    title: 'Subir la Plancha de Autorización firmada de una ceremonia',
+    summary: 'La Plancha que autoriza una ceremonia es el PDF firmado por Gran Secretaría: se sube a la plataforma, ya no la genera el sistema.',
+    steps: [
+      'Abre «Gran Secretaría» › «Bandeja de trabajo» y busca la ceremonia autorizada en «Plancha de Autorización de Ceremonia».',
+      'Pulsa «Subir Plancha firmada (PDF)» y elige el PDF con las firmas (hasta 15 MB). Se revisa que sea un PDF real y que no tenga virus.',
+      'Al subirlo la ceremonia queda con su Plancha emitida y el Taller recibe acceso para descargarla.',
+      'La Secretaría del Taller la descarga en «Mi Taller» › «Documentos de Tenidas» y la vincula a la Tenida ceremonial.',
+    ],
+    tip: 'Solo Gran Secretaría y la Secretaría del Taller de esa ceremonia ven el PDF; ningún otro Taller. Se exige que la ceremonia esté formalmente autorizada y, cuando corresponde, los anexos verificados.',
+    target: { view: 'secretariat', label: 'Abrir Gran Secretaría' },
+    keywords: 'plancha autorizacion ceremonia pdf firmado subir gran secretaria aumento salario exaltacion iniciacion descargar vincular tenida',
+  },
+  {
     id: 'subir-documentos-tenida', novelty: '2026-12-22', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Subir el acta, el extracto y la plancha de una Tenida',
     summary: 'El acta ya no se escribe en la plataforma: se sube como archivo PDF o Word. La Gran Secretaría recibe solo el extracto.',

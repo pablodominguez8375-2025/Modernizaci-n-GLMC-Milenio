@@ -137,6 +137,18 @@ it('uses the minimized Gran Secretaria ceremony queue and formal authorization e
   await client.issueSecretariatCeremonyAuthorization('c1', 'r1'); const [url, options] = fetch.mock.calls[1]; expect(url).toBe('/api/gran-secretaria/ceremonias/c1/autorizacion'); expect(options.method).toBe('POST'); expect(JSON.parse(options.body as string)).toEqual({ spaceReservationId: 'r1' })
 })
 
+it('uploads the signed Plancha de Autorización as multipart and downloads it back', async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ id: 'd1', hasFile: true }), { status: 201, headers: { 'Content-Type': 'application/json' } })).mockResolvedValueOnce(new Response('%PDF', { status: 200 }))
+  vi.stubGlobal('fetch', fetch)
+  const client = new PmgmApiClient({ getAccessToken: async () => 'token' })
+  await client.issueSignedSecretariatCeremonyAuthorization('c1', new File(['%PDF-1.4'], 'plancha.pdf', { type: 'application/pdf' }), 'r1')
+  const [url, options] = fetch.mock.calls[0]
+  expect(url).toBe('/api/gran-secretaria/ceremonias/c1/autorizacion-firmada'); expect(options.method).toBe('POST')
+  expect(options.body).toBeInstanceOf(FormData); expect((options.body as FormData).get('spaceReservationId')).toBe('r1')
+  expect(new Headers(options.headers).has('Content-Type')).toBe(false)
+  await client.downloadSecretariatSignedDocument('d1'); expect(fetch.mock.calls[1][0]).toBe('/api/gran-secretaria/documentos/d1/archivo')
+})
+
 it('never sends an institutional request without a token', async () => {
   const fetch = vi.fn(); vi.stubGlobal('fetch', fetch); await expect(new PmgmApiClient().getCandidatePortal()).rejects.toThrow('Debe ingresar'); expect(fetch).not.toHaveBeenCalled()
 })

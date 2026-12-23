@@ -12,7 +12,7 @@ import './secretariat.css'
 import { GrandSpaceRequests, GrandSpaceReservations } from './SpaceRequestPanels'
 import { ceremonyTypeLabel } from './ceremonyTypes'
 import { countLabel, organizationDisplayName } from './displayFormat'
-import { ActionBar, ActionDrawer, ConfirmAction, HelpNote, RowMenu, WorkspaceTabs, type WorkspaceTab } from './actionKit'
+import { ActionBar, ActionDrawer, HelpNote, RowMenu, WorkspaceTabs, type WorkspaceTab } from './actionKit'
 
 const SANTIAGO = 'America/Santiago'
 
@@ -143,19 +143,20 @@ function CeremonyAuthorizationPanel({ api, items, working, execute, refreshDocum
   api: PmgmApiClient; items: GrandSecretariatCeremonyQueueItem[]; working: boolean
   execute: (action: () => Promise<void>, success: string) => Promise<void>; refreshDocuments: () => Promise<void>; refreshCeremonies: () => Promise<void>
 }) {
-  const issue = (item: GrandSecretariatCeremonyQueueItem) => {
-    const success = item.spaceReservationId ? 'Plancha de Autorización emitida con la reserva institucional asociada.' : 'Plancha de Autorización emitida dejando constancia de que no existe sala asignada.'
+  const issueSigned = (item: GrandSecretariatCeremonyQueueItem, file: File | undefined) => {
+    if (!file) return
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) { void execute(async () => { throw new Error('Suba el PDF firmado de la Plancha de Autorización.') }, ''); return }
     void execute(async () => {
-      await api.issueSecretariatCeremonyAuthorization(item.id, item.spaceReservationId)
+      await api.issueSignedSecretariatCeremonyAuthorization(item.id, file, item.spaceReservationId)
       await Promise.all([refreshDocuments(), refreshCeremonies()])
-    }, success)
+    }, 'Plancha de Autorización firmada subida. El Taller de la ceremonia ya puede descargarla y vincularla a su Tenida.')
   }
 
   return <article className="panel secretariat-wide"><div className="panel-heading"><div><p className="eyebrow">Ceremonias autorizadas</p><h2>Plancha de Autorización de Ceremonia</h2></div><span className="count-badge">{countLabel(items.filter(item => !item.formalAuthorizationIssued).length, 'pendiente')}</span></div>
-    <p className="form-note">Esta bandeja no expone nombres de hermanos o insinuados. La autorización formal sólo utiliza el Taller, tipo de ceremonia, fecha y reserva institucional cuando existe.</p>
+    <p className="form-note">Esta bandeja no expone nombres de hermanos o insinuados. La Plancha de Autorización es el PDF firmado por Gran Secretaría: súbalo aquí (hasta 15 MB). Sólo lo ven Gran Secretaría y la Secretaría del Taller de la ceremonia.</p>
     {items.length === 0 ? <p className="muted">No hay ceremonias autorizadas pendientes de gestión documental.</p> : <div className="ceremony-queue">{items.map(item => <div className="ceremony-row" key={item.id}>
       <div className="ceremony-main"><div className="ceremony-title"><strong>{ceremonyTypeLabel(item.ceremonyType)}</strong><span className={item.formalAuthorizationIssued ? 'status-pill complete' : 'status-pill active'}>{item.formalAuthorizationIssued ? 'Plancha emitida' : 'Pendiente de Plancha'}</span></div><span>{organizationDisplayName(item.organizationName, item.organizationNumber)}</span><small>{item.proposedDate ? `Fecha propuesta: ${formatDateOnly(item.proposedDate)}` : 'Fecha por confirmar'}</small>{item.spaceReservationId ? <small className="reservation-evidence">Reserva: {item.spaceName ?? 'Espacio institucional'} · {formatChileRange(item.reservationStartsAtUtc, item.reservationEndsAtUtc)}</small> : <small className="reservation-warning">Sin reserva de templo o sala asociada.</small>}</div>
-      {!item.formalAuthorizationIssued && <ConfirmAction tone={item.spaceReservationId ? 'primary' : 'secondary'} label={item.spaceReservationId ? 'Emitir Plancha' : 'Emitir Plancha sin sala asignada'} message={item.spaceReservationId ? 'Se emitirá la Plancha de Autorización con la reserva asociada. Queda registrada y no se puede deshacer.' : 'No hay sala asignada: la Plancha dejará constancia de ello. Queda registrada y no se puede deshacer.'} confirmLabel="Sí, emitir Plancha" disabled={working} onConfirm={() => issue(item)} />}
+      {!item.formalAuthorizationIssued && <label className="button primary file-button">Subir Plancha firmada (PDF)<input type="file" accept="application/pdf,.pdf" hidden disabled={working} aria-label={`Subir Plancha de Autorización firmada de ${ceremonyTypeLabel(item.ceremonyType)}`} onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; issueSigned(item, file) }} /></label>}
     </div>)}</div>}
   </article>
 }
