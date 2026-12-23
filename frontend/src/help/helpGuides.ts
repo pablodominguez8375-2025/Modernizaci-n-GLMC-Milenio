@@ -97,7 +97,7 @@ export const helpGuides: HelpGuide[] = [
       'Escribe tu contraseña y pulsa para ingresar.',
       'Si la olvidaste, usa «¿Olvidaste tu contraseña?» y escribe tu RUT o tu correo: te llega un enlace para crear una nueva.',
     ],
-    tip: 'Las cuentas nuevas parten con tu RUT como usuario y el correo sigue funcionando. Las cuentas antiguas pueden seguir entrando con su correo hasta que se migren. Para un Hermano, la nueva contraseña debe tener al menos 8 caracteres y puede ser una frase fácil de recordar. El Máster y los Superusuarios de soporte mantienen la exigencia reforzada de 14 caracteres con mayúscula, minúscula, número y símbolo.',
+    tip: 'Las cuentas nuevas parten con tu RUT como usuario y el correo sigue funcionando. Las cuentas antiguas pueden seguir entrando con su correo hasta que se migren. Desde la salida al servidor real, para un Hermano la nueva contraseña debe tener al menos 8 caracteres y puede ser una frase fácil de recordar; el Máster y los Superusuarios de soporte mantienen la exigencia reforzada de 14 caracteres con mayúscula, minúscula, número y símbolo. En el ambiente de pruebas (QA) esta política todavía no rige.',
     keywords: 'ingresar login rut correo usuario contraseña olvide clave acceso entrar',
   },
   {
