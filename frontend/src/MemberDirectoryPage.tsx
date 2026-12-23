@@ -159,7 +159,7 @@ function Profile({ profile, membershipApi, historyOrganizationId, onProfileChang
 
     <section className="profile-block">
       <div className="profile-block-heading"><div><p className="eyebrow">Protección de datos</p><h3>Contacto</h3></div><span className={profile.contactVisible ? 'privacy-chip allowed' : 'privacy-chip protected'}>{profile.contactVisible ? 'Visible por rol' : 'Protegido'}</span></div>
-      {profile.contactVisible ? <dl className="contact-grid"><div><dt>Correo</dt><dd>{profile.contact?.email ?? 'No registrado'}</dd></div><div><dt>Teléfono</dt><dd>{profile.contact?.phone ?? 'No registrado'}</dd></div><div><dt>Dirección</dt><dd>{profile.contact?.address ?? 'No registrada'}</dd></div></dl> : <p className="privacy-note">Los datos de contacto están minimizados para este rol. La ficha institucional sigue disponible sin exponer datos personales no necesarios.</p>}
+      {profile.contactVisible ? <dl className="contact-grid"><div><dt>Correo</dt><dd>{profile.contact?.email ?? 'No registrado'}</dd></div>{!profile.contactEmailOnly && <><div><dt>Teléfono</dt><dd>{profile.contact?.phone ?? 'No registrado'}</dd></div><div><dt>Dirección</dt><dd>{profile.contact?.address ?? 'No registrada'}</dd></div></>}</dl> : <p className="privacy-note">Los datos de contacto están minimizados para este rol. La ficha institucional sigue disponible sin exponer datos personales no necesarios.</p>}
     </section>
 
     <section className="profile-block">
