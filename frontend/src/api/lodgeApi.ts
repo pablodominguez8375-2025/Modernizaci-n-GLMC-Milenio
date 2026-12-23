@@ -144,7 +144,7 @@ export interface UpsertLodgeSecretariatRecordRequest {
 }
 export interface LodgeCeremonyAuthorizationOption {
   id: string; documentCode: string; title: string; ceremonyRequestId: string; ceremonyType: LodgeCeremonyType
-  proposedDate: string | null; subjectDisplayName: string; issuedAtUtc: string
+  proposedDate: string | null; subjectDisplayName: string; issuedAtUtc: string; hasFile?: boolean
 }
 export interface LodgeCeremonyAuthorizationOptionsResponse { total: number; items: LodgeCeremonyAuthorizationOption[] }
 export interface LodgeCorrespondence { id:string; organizationId:string; direction:'received'|'sent'; folio:string; correspondenceDate:string; subject:string; counterparty:string; channel:'email'|'letter'|'hand_delivery'|'other'; reference:string|null; status:'registered'|'closed'; createdAtUtc:string; closedAtUtc:string|null }
@@ -224,6 +224,7 @@ export const demoLodgeSeed = {
       proposedDate: '2026-09-18',
       subjectDisplayName: 'Persona Demostrativa',
       issuedAtUtc: '2026-09-16T18:00:00Z',
+      hasFile: true,
     },
     {
       id: 'abababab-2222-3333-4444-555555555555',
@@ -345,6 +346,14 @@ export class LodgeApiClient {
     return this.request<LodgeAdministrativeMeeting>(`/api/secretaria/reuniones/${encodeURIComponent(meetingId)}/realizar`,{method:'POST'})
   }
 
+  /** PDF firmado de la Plancha de Autorización (la Secretaría del Taller de esa ceremonia o Gran Secretaría). */
+  async downloadCeremonyAuthorizationFile(documentId:string):Promise<Blob>{
+    if(this.useMocks) return new Blob(['%PDF-1.4\n% Plancha de Autorización firmada (demostración)\n%%EOF'],{type:'application/pdf'})
+    const token=await this.getAccessToken?.(); if(!token) throw new Error('Debe ingresar para operar Gestión Logial.')
+    const response=await fetch(`${this.baseUrl}/api/gran-secretaria/documentos/${encodeURIComponent(documentId)}/archivo`,{credentials:'omit',redirect:'error',cache:'no-store',headers:{Authorization:`Bearer ${token}`}})
+    if(!response.ok){ if(response.status===401) await this.onUnauthorized?.(); throw new LodgeApiHttpError(response.status,response.status===403?'Su cuenta no tiene permiso para descargar esta Plancha.':`La API respondió ${response.status} ${response.statusText}.`) }
+    return response.blob()
+  }
   async getCeremonyAuthorizationOptions(organizationId:string):Promise<LodgeCeremonyAuthorizationOptionsResponse>{
     if(this.useMocks){
       const items = organizationId === DEMO_LODGE_23_ID ? this.mockCeremonyAuthorizations.map(item=>({...item})) : []

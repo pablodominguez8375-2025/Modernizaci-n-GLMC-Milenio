@@ -59,5 +59,6 @@ it('keeps internal views outside the initial static import graph and within the 
   // 16-12-2026 (CI): se conserva el aumento de dev (183_100) y se amplía 250 bytes para el contrato de verificación de anexos.
   // 22-12-2026: +0,3 KB por el cliente de «Ver» y portada personalizada de la Biblioteca (contrato real); los medios de ejemplo de la demo van en un módulo bajo demanda.
   // 22-12-2026: +1 KB por la reserva automática de templo al registrar la Tenida (cliente y demo de disponibilidad/reservas).
-  expect(compressedBytes).toBeLessThan(185_000)
+  // 22-12-2026: +0,3 KB por la subida/descarga de la Plancha de Autorización firmada (PDF) de Gran Secretaría.
+  expect(compressedBytes).toBeLessThan(186_000)
 }, 30_000)

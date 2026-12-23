@@ -487,7 +487,8 @@ public static class SecretariatOperationsEndpoints
                     ceremonyType = ceremony.CeremonyType,
                     proposedDate = ceremony.ProposedDate,
                     subjectDisplayName = ceremony.SubjectDisplayName,
-                    issuedAtUtc = x.IssuedAtUtc
+                    issuedAtUtc = x.IssuedAtUtc,
+                    hasFile = x.FileObjectKey != null
                 };
             })
             .ToList();

@@ -85,6 +85,10 @@ public sealed class GrandSecretariatDbContext(DbContextOptions<GrandSecretariatD
             entity.Property(x => x.IssuedBySubject).HasMaxLength(320).IsRequired();
             entity.Property(x => x.IssuedAtUtc).IsRequired();
             entity.Property(x => x.CreatedAtUtc).IsRequired();
+            entity.Property(x => x.FileObjectKey).HasMaxLength(300);
+            entity.Property(x => x.FileName).HasMaxLength(255);
+            entity.Property(x => x.FileContentType).HasMaxLength(120);
+            entity.Property(x => x.FileSha256).HasMaxLength(64);
             entity.HasOne(x => x.SpaceReservation)
                 .WithMany()
                 .HasForeignKey(x => x.SpaceReservationId)

@@ -42,5 +42,11 @@ public sealed class SecretariatDocument
     public required string Status { get; set; }
     public DateTimeOffset IssuedAtUtc { get; set; }
     public required string IssuedBySubject { get; set; }
+    /// <summary>PDF firmado cargado por Gran Secretaría (p. ej. Plancha de Autorización). Null si el texto lo generó el sistema.</summary>
+    public string? FileObjectKey { get; set; }
+    public string? FileName { get; set; }
+    public string? FileContentType { get; set; }
+    public long? FileSizeBytes { get; set; }
+    public string? FileSha256 { get; set; }
     public DateTimeOffset CreatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
 }

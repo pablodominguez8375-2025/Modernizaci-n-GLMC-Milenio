@@ -39,12 +39,12 @@ describe('PMGM-UX-004 · Secretarías con listas primero y acciones bajo demanda
     expect(page).toContain('label="Registrar tenida"')
   })
 
-  it('Gran Secretaría: pestañas, formularios en panel, Plancha con confirmación y acciones secundarias en «⋯»', () => {
+  it('Gran Secretaría: pestañas, formularios en panel, Plancha firmada por subida de PDF y acciones secundarias en «⋯»', () => {
     const page = read('./GrandSecretariatPage.tsx')
     expect(page).toContain('<WorkspaceTabs label="Secciones de Gran Secretaría"')
     expect(page).toMatch(/<ActionDrawer label="Reservar espacio"[^>]*confirmMessage=/)
     expect(page).toMatch(/<ActionDrawer label="Emitir documento oficial"[^>]*confirmMessage=/)
-    expect(page).toContain('confirmLabel="Sí, emitir Plancha"')
+    expect(page).toContain('Subir Plancha firmada (PDF)')
     expect(page).toContain('<RowMenu label="Más acciones del extracto"')
   })
 })
