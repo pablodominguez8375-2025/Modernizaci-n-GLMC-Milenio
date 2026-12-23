@@ -106,6 +106,18 @@ jobs:
         with:
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
 
+      - name: Liberar el puerto 443 del runner
+        run: |
+          # El runner compartido a veces trae un servicio web escuchando en 443 y el gateway
+          # del servidor real no puede publicarlo (bind 0.0.0.0:443 address already in use).
+          echo "Escuchando antes:"; sudo ss -ltnp 'sport = :443' || true
+          for svc in nginx apache2 haproxy caddy; do
+            if systemctl is-active --quiet "$svc"; then sudo systemctl stop "$svc"; echo "detenido: $svc"; fi
+          done
+          if sudo ss -ltn 'sport = :443' | grep -q ':443'; then
+            echo "::error::El puerto 443 sigue ocupado en el runner"; sudo ss -ltnp 'sport = :443' || true; exit 1
+          fi
+
       - name: Validar scripts
         run: |
           bash -n scripts/real/instalar.sh
