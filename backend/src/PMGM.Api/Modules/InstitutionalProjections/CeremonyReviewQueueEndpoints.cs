@@ -151,7 +151,7 @@ public static class CeremonyReviewQueueEndpoints
             .GroupBy(x => (x.CeremonyRequestId, x.ValidationType))
             .ToDictionary(x => x.Key, x => x.First().Status);
 
-        var initiationIds = ceremonies.Where(x => x.CeremonyType == CeremonyCodes.Type.Initiation).Select(x => x.Id).ToArray();
+        var initiationIds = ceremonies.Where(x => x.CeremonyType is CeremonyCodes.Type.Initiation or CeremonyCodes.Type.Affiliation or CeremonyCodes.Type.Incorporation).Select(x => x.Id).ToArray();
         var annexNoteRows = await db.CeremonyValidations.AsNoTracking()
             .Where(x => initiationIds.Contains(x.CeremonyRequestId) &&
                         x.ValidationType == PMGM.Api.Modules.GrandSecretariat.CeremonyProtocolPolicy.AnnexValidationType)
@@ -272,7 +272,7 @@ public static class CeremonyReviewQueueEndpoints
                 candidateFinalBallotStatus: finalBallotStatus,
                 candidateRePresentationReviewStatus: rePresentationStatus,
                 requestStatus: ceremony.Status,
-                missingInitiationAnnexes: CeremonyInitiationAnnexes.MissingLabels(
+                missingAnnexes: CeremonyRequiredAnnexes.MissingLabels(
                     ceremony.CeremonyType,
                     orgLocationById.GetValueOrDefault(ceremony.OrganizationId)?.Country,
                     orgLocationById.GetValueOrDefault(ceremony.OrganizationId)?.OrienteCode,

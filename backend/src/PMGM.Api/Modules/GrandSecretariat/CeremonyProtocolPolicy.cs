@@ -10,21 +10,25 @@ public static class CeremonyProtocolPolicy
     public static bool Applies(string ceremonyType)
         => ceremonyType is CeremonyCodes.Type.WageIncrease or CeremonyCodes.Type.Exaltation;
 
-    /// <summary>Tipos que admiten anexos del Protocolo 2026. La iniciación los acepta pero no condiciona aún la Plancha.</summary>
+    /// <summary>Tipos que admiten anexos del Protocolo 2026 (el Protocolo los aplica «según corresponda» a las cinco ceremonias).</summary>
     public static bool AcceptsAnnexes(string ceremonyType)
-        => Applies(ceremonyType) || ceremonyType == CeremonyCodes.Type.Initiation;
+        => Applies(ceremonyType) || ceremonyType is CeremonyCodes.Type.Initiation or CeremonyCodes.Type.Affiliation or CeremonyCodes.Type.Incorporation;
 
     public const long MaxAnnexFileBytes = 15 * 1024 * 1024;
 
     public static IReadOnlyList<CeremonyProtocolAnnex> RequiredAnnexes(string? country, string? oriente, string? ceremonyType)
     {
         var annexes = RequiredAnnexes(country, oriente).ToList();
-        if (ceremonyType == CeremonyCodes.Type.Initiation)
+        if (ceremonyType is CeremonyCodes.Type.Initiation or CeremonyCodes.Type.Affiliation or CeremonyCodes.Type.Incorporation)
         {
             var chile = string.Equals(country?.Trim(), "Chile", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(country);
             annexes.Insert(0, new("formulario_solicitud_ceremonias", "Formulario de Solicitud de Ceremonias 2026", true, null));
-            annexes.Insert(3, new("fondo_defuncion_incorporacion", "Incorporación al Fondo de Defunción (personas menores de 70 años)", false,
-                chile ? "Sólo logias de Chile, iniciación de personas menores de 70 años" : "Sólo logias de Chile"));
+            if (ceremonyType == CeremonyCodes.Type.Incorporation)
+                annexes.Insert(1, new("documentos_legalizados_obediencia",
+                    "Documentos legalizados por la Obediencia de procedencia (fecha, logia y Obediencia de iniciación, aumento de salario y exaltación, y grado)", true, null));
+            else
+                annexes.Insert(3, new("fondo_defuncion_incorporacion", "Incorporación al Fondo de Defunción (personas menores de 70 años)", false,
+                    chile ? "Sólo logias de Chile, iniciación o afiliación de personas menores de 70 años" : "Sólo logias de Chile"));
         }
         return annexes;
     }
