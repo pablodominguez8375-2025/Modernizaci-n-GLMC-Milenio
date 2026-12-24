@@ -62,7 +62,7 @@ public sealed class CandidatePublicationHttpWorkflowTests
             var fields = item.EnumerateObject().Select(x => x.Name).ToHashSet(StringComparer.Ordinal);
             Assert.True(fields.SetEquals(new[] { "displayName", "workshopName", "workshopNumber",
                 "publishedFromUtc", "publishedUntilUtc", "requiredDays", "elapsedDays", "complianceDateUtc",
-                "ruleCode", "status", "photoUrl" }));
+                "ruleCode", "status", "photoUrl", "commune", "originKind" }));
             Assert.DoesNotContain("PRIVATE-", item.GetRawText(), StringComparison.Ordinal);
             if (seed.HasPhoto)
                 Assert.Equal($"/api/candidate-publications/{seed.PublicationId:D}/photo", item.GetProperty("photoUrl").GetString());
