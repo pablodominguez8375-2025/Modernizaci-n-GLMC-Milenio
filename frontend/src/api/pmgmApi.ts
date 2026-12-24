@@ -1,4 +1,3 @@
-import { admissionVoteOutcome } from '../admissionVotes'
 import { technicalGrant } from './dynamicAccess'
 import { MockAssemblyStore, type AssemblyAttestationList, type AssemblyBalancesPayload, type AssemblyCloseResult, type AssemblyEvaluateResult, type AssemblyAttestationPayload, type AssemblyClosureReadiness, type AssemblyDebtBlockPayload, type AssemblyListResponse, type AssemblyListing, type AssemblyReviewPayload, type AssemblySummary, type CreateAssemblyPayload } from './assemblyApi'
 import { type FormSchemaSnapshot, type FormSchemaVersionsResponse, type PublishFormSchema, coreCandidateFormFields } from './candidateFormTypes'
@@ -1637,7 +1636,7 @@ export class PmgmApiClient {
       if (caseId !== this.withdrawalReviewDemo.id || this.withdrawalReviewDemo.status === 'resolved') throw new Error('Seleccione el expediente sintético abierto de demostración.')
       if (!payload.sourceReference.trim()) throw new Error('Debe indicar la referencia institucional.')
       const types: Record<AdmissionProcedureAction, string> = { 'decisiones/presentacion-primer-grado':'lodge_first_degree_presentation', 'decisiones/tercer-grado':'lodge_third_degree_approval', 'decisiones/balotaje-primer-grado':'lodge_first_degree_ballot', 'comision-informacion':'information_commission_appointed', 'comision-informacion/conclusion':'information_commission_completed', 'revision-articulo-2-3':'article_2_3_review', 'decisiones/indulto-gran-maestria':'grand_master_pardon', 'decisiones/reconocimiento-regularidad':'grand_master_regularity_recognition', 'decisiones/gran-maestria-aceptacion-especial':'grand_master_special_acceptance' }
-      const vote = action === 'decisiones/tercer-grado' || action === 'decisiones/balotaje-primer-grado' ? admissionVoteOutcome(action, payload) : null
+      const vote = action === 'decisiones/tercer-grado' || action === 'decisiones/balotaje-primer-grado' ? (await import('../admissionVotes')).admissionVoteOutcome(action, payload) : null
       if (vote && !vote.valid) throw new Error('Conteos incoherentes.')
       const decision = { id: crypto.randomUUID(), admissionCaseId: caseId, decisionType: types[action], status: vote ? (vote.approved ? 'approved' : 'rejected') : payload.status ?? ((payload.completed === false || payload.approved === false || payload.hasRayamiento || payload.hasTribunalForcedWithdrawal) ? 'rejected' : 'approved'), asOfDate: payload.asOfDate ?? payload.appointmentDate ?? chileCivilDate(), sourceReference: payload.sourceReference.trim(), notes: payload.notes ?? null, recordedBySubject: 'synthetic-demo', recordedAtUtc: new Date().toISOString() }
       this.withdrawalReviewDemo.decisions.unshift(decision)
