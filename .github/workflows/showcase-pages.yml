@@ -51,6 +51,10 @@ jobs:
       - name: Lint frontend
         run: npm run lint --prefix frontend
 
+      - name: Number the showcase build
+        # La etiqueta «UI QA v0.N» de la demo sube sola con cada cambio entregado: N = commits del historial.
+        run: echo "VITE_SHOWCASE_BUILD=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+
       - name: Build public testing showcase
         env:
           VITE_USE_MOCKS: 'true'
