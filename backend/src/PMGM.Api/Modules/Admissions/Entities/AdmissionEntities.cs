@@ -53,6 +53,12 @@ public sealed class AdmissionDecision
     public DateOnly AsOfDate { get; set; }
     public string? SourceReference { get; set; }
     public string? Notes { get; set; }
+    // Conteos de la votación (solo 3.er grado y balotaje); el resultado se calcula con ellos.
+    public int? PresentVoters { get; set; }
+    public int? VotesInFavor { get; set; }
+    public int? VotesAgainst { get; set; }
+    public int? WhiteBallots { get; set; }
+    public int? BlackBallots { get; set; }
     public required string RecordedBySubject { get; set; }
     public DateTimeOffset RecordedAtUtc { get; init; } = DateTimeOffset.UtcNow;
 }

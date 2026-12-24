@@ -285,6 +285,19 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'plancha autorizacion ceremonia pdf firmado subir gran secretaria aumento salario exaltacion iniciacion descargar vincular tenida',
   },
   {
+    id: 'votaciones-afiliacion-incorporacion', novelty: '2026-12-24', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Registrar la votación de tercer grado y el balotaje de una afiliación',
+    summary: 'En el expediente de afiliación o incorporación, el tercer grado se resuelve a mano alzada con los dos tercios de los Maestros presentes, y el balotaje de primer grado es secreto, con balotas.',
+    steps: [
+      'Abra el expediente y elija «Decisión de tercer grado» o «Balotaje secreto de primer grado».',
+      'En el tercer grado indique los Maestros presentes y los votos a favor y en contra; se aprueba con dos tercios de los presentes.',
+      'En el balotaje indique los hermanos que participaron y las balotas blancas y negras; tres o más negras rechazan.',
+      'Anote la fecha y el acta, y registre: el resultado lo calcula el sistema con los conteos.',
+    ],
+    tip: 'Nunca se registran votos individuales, solo los totales. Reglamento General, art. 2.4.',
+    keywords: 'afiliacion incorporacion tercer grado dos tercios mano alzada balotaje balotas negras blancas votacion maestros presentes expediente',
+  },
+  {
     id: 'carta-solicitud-afiliacion', novelty: '2026-12-23', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Adjuntar la solicitud de afiliación o incorporación',
     summary: 'La solicitud de ceremonia de afiliación o incorporación lleva, como evidencia del expediente, la Carta de Retiro Voluntario, la carta con que el Hermano pide al Taller afiliarse o incorporarse y el Formulario de Solicitud de Ceremonias 2026 dirigido a la Gran Secretaría.',

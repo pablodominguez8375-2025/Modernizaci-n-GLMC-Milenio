@@ -527,7 +527,12 @@ public static class AdmissionEndpoints
         entity.AsOfDate,
         entity.SourceReference,
         entity.Notes,
-        entity.RecordedAtUtc
+        entity.RecordedAtUtc,
+        entity.PresentVoters,
+        entity.VotesInFavor,
+        entity.VotesAgainst,
+        entity.WhiteBallots,
+        entity.BlackBallots
     };
 }
 
