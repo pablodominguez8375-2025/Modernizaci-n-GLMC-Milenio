@@ -1063,6 +1063,13 @@ export class PmgmApiClient {
   }
   async getCeremonyEligibility(ceremonyRequestId: string): Promise<AdvancementLiveEligibility> {
     if (this.useMocks) {
+      // Solicitudes de ceremonia de expedientes de admisión de la demo (sin cola de revisión): requisitos de Tesorería de ejemplo.
+      if (ceremonyRequestId.startsWith('demo-') && ceremonyRequestId.endsWith('-ceremony')) {
+        return { canAuthorize: false, advancement: null, requirements: [
+          { code: 'gran_tesoreria', name: 'Gran Tesorería', status: 'approved', reason: 'El Taller se encuentra al día para la fecha evaluada.' },
+          { code: 'ceremony_right_payment', name: 'Derecho de ceremonia', status: 'rejected', reason: 'El derecho de la ceremonia aún no está pagado.' },
+        ] }
+      }
       const item = this.requireMockReviewCeremony(ceremonyRequestId)
       return {
         canAuthorize: item.eligibility.canAuthorize,
