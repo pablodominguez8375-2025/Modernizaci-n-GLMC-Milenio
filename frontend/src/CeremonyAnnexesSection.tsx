@@ -5,6 +5,8 @@ interface CeremonyAnnexesSectionProps {
   api: CandidateIntakeApiClient
   requestId: string
   disabled?: boolean
+  /** Revisores de la Orden: ven y descargan, no suben ni reemplazan. */
+  readOnly?: boolean
 }
 
 function formatSize(bytes: number) {
@@ -12,7 +14,7 @@ function formatSize(bytes: number) {
 }
 
 /** Documentos que exige el Protocolo 2026 para la solicitud de ceremonia de iniciación; la Secretaría del Taller los sube y la Orden los descarga. */
-export default function CeremonyAnnexesSection({ api, requestId, disabled = false }: CeremonyAnnexesSectionProps) {
+export default function CeremonyAnnexesSection({ api, requestId, disabled = false, readOnly = false }: CeremonyAnnexesSectionProps) {
   const [annexes, setAnnexes] = useState<CeremonyAnnexItem[] | null>(null)
   const [busyCode, setBusyCode] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -64,10 +66,10 @@ export default function CeremonyAnnexesSection({ api, requestId, disabled = fals
         {item.file
           ? <span> — {item.file.fileName} ({formatSize(item.file.sizeBytes)}) <button type="button" className="candidate-secondary-button" onClick={() => void download(item)}>Descargar</button></span>
           : <span> — Pendiente</span>}
-        <label className="candidate-annex-upload"><span>{item.file ? 'Reemplazar' : 'Subir'}</span>
+        {!readOnly && <label className="candidate-annex-upload"><span>{item.file ? 'Reemplazar' : 'Subir'}</span>
           <input type="file" accept=".pdf,.docx,.jpg,.jpeg,.png" disabled={disabled || busyCode !== null} aria-label={`${item.file ? 'Reemplazar' : 'Subir'} ${item.label}`}
             onChange={event => { void upload(item, event.target.files?.[0]); event.target.value = '' }} />
-        </label>
+        </label>}
       </li>)}
     </ul>
   </div>

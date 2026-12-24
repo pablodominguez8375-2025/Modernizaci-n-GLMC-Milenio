@@ -3,6 +3,8 @@ import {
   type AdvancementLiveEligibility,
   type AdvancementPaperAttestation,
   type AdvancementPaperAttestationCandidate,
+  type CeremonyDepartment,
+  type CeremonyDepartmentDecision,
   type CeremonyInternalAffairsValidationRequest,
   type CeremonyReviewQueueItem,
   type CeremonyReviewHistoryResponse,
@@ -15,8 +17,10 @@ import { ceremonyTypeLabel } from './ceremonyTypes'
 import AdvancementRequestPanel from './AdvancementRequestPanel'
 import { type MembershipApiClient } from './api/membershipApi'
 import { organizationDisplayName } from './displayFormat'
+import { type CandidateIntakeApiClient } from './api/candidateIntakeApi'
+import CeremonyAnnexesSection from './CeremonyAnnexesSection'
 
-export default function CeremoniesPage({ api, membershipApi, canRequestAdvancement = false }: { api: PmgmApiClient; membershipApi?: MembershipApiClient; canRequestAdvancement?: boolean }) {
+export default function CeremoniesPage({ api, membershipApi, canRequestAdvancement = false, candidateIntakeApi }: { api: PmgmApiClient; membershipApi?: MembershipApiClient; canRequestAdvancement?: boolean; candidateIntakeApi?: CandidateIntakeApiClient }) {
   const [items, setItems] = useState<CeremonyReviewQueueItem[]>([])
   const [loading, setLoading] = useState(true)
   const [working, setWorking] = useState(false)
@@ -80,13 +84,14 @@ export default function CeremoniesPage({ api, membershipApi, canRequestAdvanceme
 
     {loading ? <section className="panel"><div className="loading-rows"><span /><span /><span /></div></section> : filtered.length === 0 ? <section className="panel empty-state"><strong>No hay ceremonias para los filtros seleccionados.</strong></section> : (
       <section className="ceremony-list">
-        {filtered.map(item => <CeremonyCard key={item.id} item={item} api={api} working={working} execute={execute} />)}
+        {filtered.map(item => <CeremonyCard key={item.id} item={item} api={api} candidateIntakeApi={candidateIntakeApi} working={working} execute={execute} />)}
       </section>
     )}
   </>
 }
 
-function CeremonyCard({ item, api, working, execute }: {
+function CeremonyCard({ item, api, candidateIntakeApi, working, execute }: {
+  candidateIntakeApi?: CandidateIntakeApiClient
   item: CeremonyReviewQueueItem
   api: PmgmApiClient
   working: boolean
@@ -181,8 +186,14 @@ function CeremonyCard({ item, api, working, execute }: {
       <dl><div><dt>Exigido</dt><dd>{formatMoney(item.eligibility.ceremonyRight.amount, item.eligibility.ceremonyRight.currency)}</dd></div><div><dt>Pagado</dt><dd>{formatMoney(item.eligibility.ceremonyRight.paid, item.eligibility.ceremonyRight.currency)}</dd></div><div><dt>Saldo</dt><dd>{formatMoney(item.eligibility.ceremonyRight.balance, item.eligibility.ceremonyRight.currency)}</dd></div></dl>
     </section>}
 
-    {!final && (item.actions.canValidateInternalAffairs || item.actions.canPublishCandidate || canAuthorize) && <div className="ceremony-actions">
+    {candidateIntakeApi && (item.ceremonyType === 'initiation' || item.ceremonyType === 'wage_increase' || item.ceremonyType === 'exaltation') &&
+      (item.actions.canValidateInternalAffairs || item.actions.canReviewTreasury || item.actions.canReviewHospitalaria || canAuthorize) &&
+      <CeremonyAnnexesSection api={candidateIntakeApi} requestId={item.id} readOnly />}
+
+    {!final && (item.actions.canValidateInternalAffairs || item.actions.canReviewTreasury || item.actions.canReviewHospitalaria || item.actions.canPublishCandidate || canAuthorize) && <div className="ceremony-actions">
       {item.actions.canValidateInternalAffairs && <InternalAffairsForm item={item} api={api} working={working} execute={execute} />}
+      {item.actions.canReviewTreasury && <DepartmentReviewForm department="treasury" item={item} api={api} working={working} execute={execute} />}
+      {item.actions.canReviewHospitalaria && <DepartmentReviewForm department="hospitalaria" item={item} api={api} working={working} execute={execute} />}
       {item.actions.canPublishCandidate && <button className="secondary-action" type="button" disabled={working} title="Gran Secretaría aprueba la ficha, la hace visible y notifica a los Hermanos." onClick={() => void execute(() => api.publishCeremonyCandidate(item.id), 'Ficha aprobada por Gran Secretaría. La insinuación quedó publicada y se generaron las notificaciones institucionales.')}>Aprobar ficha y publicar</button>}
       {canAuthorize && <button className="primary-action" type="button" disabled={working || !eligibility.canAuthorize} title={eligibility.canAuthorize ? 'Autorizar ceremonia' : 'Todos los requisitos deben estar cumplidos antes de autorizar.'} onClick={() => void execute(() => api.authorizeCeremony(item.id), 'Ceremonia autorizada. Gran Secretaría ya puede continuar con la reserva y el documento formal.')}>Autorizar ceremonia</button>}
     </div>}
@@ -380,6 +391,35 @@ function InternalAffairsForm({ item, api, working, execute }: {
       <label className="field"><span>Referencia</span><input maxLength={160} value={sourceReference} onChange={event => setSourceReference(event.target.value)} placeholder="Acta, acuerdo o antecedente" /></label>
       <label className="field validation-notes"><span>Observaciones internas</span><textarea rows={2} maxLength={1000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
       <button className="secondary-action" disabled={working}>Registrar validación</button>
+    </form>
+  </ActionDrawer>
+}
+
+const departmentLabels: Record<CeremonyDepartment, string> = { treasury: 'Gran Tesorería', hospitalaria: 'Gran Hospitalaria' }
+
+function DepartmentReviewForm({ department, item, api, working, execute }: {
+  department: CeremonyDepartment
+  item: CeremonyReviewQueueItem
+  api: PmgmApiClient
+  working: boolean
+  execute: (action: () => Promise<unknown>, success: string) => Promise<unknown | null>
+}) {
+  const [decision, setDecision] = useState<CeremonyDepartmentDecision>('validate')
+  const [notes, setNotes] = useState('')
+  const name = departmentLabels[department]
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    void execute(
+      () => api.recordCeremonyDepartmentReview(item.id, department, decision, notes),
+      decision === 'validate'
+        ? `${name} validó la solicitud.`
+        : `${name} devolvió la solicitud al Taller y se avisó a su Venerable y Secretaría.`)
+  }
+  return <ActionDrawer label={`Revisión de ${name}`} tone="secondary" title={`Revisión de ${name} — ${item.subjectDisplayName}`} description="Valida, pide corrección o rechaza. Una corrección o rechazo devuelve la solicitud al Taller; solo Gran Secretaría la rechaza de forma definitiva.">
+    <form className="validation-form" onSubmit={submit}>
+      <label className="field"><span>Decisión</span><select value={decision} onChange={event => setDecision(event.target.value as CeremonyDepartmentDecision)}><option value="validate">Validar</option><option value="request_correction">Pedir corrección al Taller</option><option value="reject">Rechazar y devolver al Taller</option></select></label>
+      <label className="field validation-notes"><span>{decision === 'validate' ? 'Observaciones (opcional)' : 'Motivo para el Taller'}</span><textarea rows={2} maxLength={2000} value={notes} required={decision !== 'validate'} onChange={event => setNotes(event.target.value)} /></label>
+      <button className="secondary-action" disabled={working || (decision !== 'validate' && !notes.trim())}>Registrar decisión</button>
     </form>
   </ActionDrawer>
 }
