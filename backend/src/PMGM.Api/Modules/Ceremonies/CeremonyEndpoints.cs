@@ -128,7 +128,7 @@ public static class CeremonyEndpoints
         var ids = rows.Select(x => x.Id).ToArray();
         var agreements = await db.CeremonyValidations.AsNoTracking()
             .Where(x => ids.Contains(x.CeremonyRequestId) && x.ValidationType == CeremonyCodes.ValidationType.LodgeAgreement)
-            .Select(x => new { x.CeremonyRequestId, x.Status, x.SourceReference, x.RecordedAtUtc, x.AsOfDate }).ToListAsync(cancellationToken);
+            .Select(x => new { x.CeremonyRequestId, x.Status, x.SourceReference, x.RecordedAtUtc, x.AsOfDate, x.PresentVoters, x.VotesInFavor, x.VotesAgainst }).ToListAsync(cancellationToken);
         // La dispensa real vive en AdvancementDispensationCases (Cámara de Maestros + Régimen Interior).
         var dispensations = await db.AdvancementDispensationCases.AsNoTracking()
             .Where(x => ids.Contains(x.CeremonyRequestId))
@@ -165,6 +165,8 @@ public static class CeremonyEndpoints
                 x.Id, x.CeremonyType, x.MemberId, x.MemberName, x.ProposedDate, x.Status, x.Notes, x.CreatedAtUtc,
                 agreementReference = mine.FirstOrDefault()?.SourceReference,
                 chamberApprovalDate = mine.OrderBy(a => a.RecordedAtUtc).FirstOrDefault()?.AsOfDate,
+                chamberVote = mine.OrderBy(a => a.RecordedAtUtc).FirstOrDefault(a => a.PresentVoters != null) is { } vote
+                    ? new { presentMasters = vote.PresentVoters, votesInFavor = vote.VotesInFavor, votesAgainst = vote.VotesAgainst } : null,
                 dispensationStatus = dispensations.FirstOrDefault(d => d.CeremonyRequestId == x.Id)?.Status ?? "not_requested",
                 venerableConfirmed = mine.Any(a => a.Status == CeremonyCodes.ValidationStatus.Approved)
             };
@@ -288,6 +290,7 @@ public static class CeremonyEndpoints
         }
 
         CandidateRePresentationGate.Decision? rePresentation = null;
+        Admissions.AdmissionVotePolicy.Result? chamberVote = null;
         var presentationDate = ChileToday();
         if (request.CeremonyType == CeremonyCodes.Type.Initiation)
         {
@@ -343,6 +346,13 @@ public static class CeremonyEndpoints
                     return Results.BadRequest(new { message = "Indique la referencia del acta o acuerdo del Taller (3 a 500 caracteres)." });
                 if (request.ChamberApprovalDate is null || request.ChamberApprovalDate > DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3)))
                     return Results.BadRequest(new { message = "Indique la fecha de aprobación en Cámara del Medio (no puede ser futura)." });
+                // Reglamento 3.3: aprobado en Cámara del Medio con 2/3 de los Maestros asistentes (votación a mano alzada; el resultado lo calcula el servidor).
+                if (request.PresentMasters is null || request.VotesInFavor is null || request.VotesAgainst is null)
+                    return Results.BadRequest(new { message = "Indique los Maestros presentes y los votos a favor y en contra de la Cámara del Medio." });
+                chamberVote = Admissions.AdmissionVotePolicy.EvaluateThirdDegreeOpenVote(request.PresentMasters.Value, request.VotesInFavor.Value, request.VotesAgainst.Value);
+                if (!chamberVote.IsValid) return Results.BadRequest(new { message = chamberVote.Reason });
+                if (!chamberVote.Approved)
+                    return Results.Conflict(new { code = "chamber_two_thirds_not_reached", message = "La Cámara del Medio no reunió los dos tercios de los Maestros asistentes (Reglamento 3.3); la solicitud no puede crearse." });
                 var degree = await CurrentDegreeAsync(db, request.MemberId.Value, cancellationToken);
                 var required = request.CeremonyType == CeremonyCodes.Type.WageIncrease ? 1 : 2;
                 if (degree != required)
@@ -377,7 +387,8 @@ public static class CeremonyEndpoints
                 CeremonyRequestId = entity.Id, ValidationType = CeremonyCodes.ValidationType.LodgeAgreement,
                 Status = CeremonyCodes.ValidationStatus.Pending, AsOfDate = request.ChamberApprovalDate ?? presentationDate,
                 SourceReference = request.LodgeAgreementReference!.Trim(),
-                Notes = "Pendiente de confirmación del Venerable Maestro."
+                Notes = "Pendiente de confirmación del Venerable Maestro. " + chamberVote?.Reason,
+                PresentVoters = request.PresentMasters, VotesInFavor = request.VotesInFavor, VotesAgainst = request.VotesAgainst
             });
         if (rePresentation is not null)
         {
@@ -1561,7 +1572,10 @@ public sealed record CreateCeremonyRequest(
     string? RePresentationSourceReference = null,
     bool Draft = false,
     string? LodgeAgreementReference = null,
-    DateOnly? ChamberApprovalDate = null);
+    DateOnly? ChamberApprovalDate = null,
+    int? PresentMasters = null,
+    int? VotesInFavor = null,
+    int? VotesAgainst = null);
 
 public sealed record RecordCeremonyRightPaymentRequest(
     decimal Amount,

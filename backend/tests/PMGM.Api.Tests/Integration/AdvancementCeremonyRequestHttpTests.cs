@@ -60,7 +60,7 @@ public sealed class AdvancementCeremonyRequestHttpTests
         using var treasurer = As(InstitutionalRoles.TallerTesoreria);
         const string url = "/api/ceremonias/solicitudes";
         object Body(Guid member, string type, string? agreement = "Acta 12/2026") => new
-        { organizationId, ceremonyType = type, memberId = member, proposedDate = new DateOnly(2027, 1, 20), notes = "CI", draft = true, lodgeAgreementReference = agreement, chamberApprovalDate = new DateOnly(2026, 12, 1) };
+        { organizationId, ceremonyType = type, memberId = member, proposedDate = new DateOnly(2027, 1, 20), notes = "CI", draft = true, lodgeAgreementReference = agreement, chamberApprovalDate = new DateOnly(2026, 12, 1), presentMasters = 9, votesInFavor = 7, votesAgainst = 2 };
 
         // Quien no es Secretaría no crea; el Venerable tampoco (confirma, no solicita).
         Assert.Equal(HttpStatusCode.Forbidden, (await treasurer.PostAsJsonAsync(url, Body(apprenticeId, "wage_increase"), ct)).StatusCode);
@@ -69,6 +69,10 @@ public sealed class AdvancementCeremonyRequestHttpTests
         Assert.Equal(HttpStatusCode.BadRequest, (await secretary.PostAsJsonAsync(url, Body(apprenticeId, "wage_increase", null), ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await secretary.PostAsJsonAsync(url, Body(apprenticeId, "exaltation"), ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await secretary.PostAsJsonAsync(url, Body(fellowId, "wage_increase"), ct)).StatusCode);
+        // Reglamento 3.3: sin conteo de votos no se crea; con menos de 2/3 de los Maestros asistentes tampoco (5 de 9 no alcanza).
+        Assert.Equal(HttpStatusCode.BadRequest, (await secretary.PostAsJsonAsync(url, new { organizationId, ceremonyType = "wage_increase", memberId = apprenticeId, draft = true, lodgeAgreementReference = "Acta 12/2026", chamberApprovalDate = new DateOnly(2026, 12, 1) }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await secretary.PostAsJsonAsync(url, new { organizationId, ceremonyType = "wage_increase", memberId = apprenticeId, draft = true, lodgeAgreementReference = "Acta 12/2026", chamberApprovalDate = new DateOnly(2026, 12, 1), presentMasters = 9, votesInFavor = 5, votesAgainst = 4 }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await secretary.PostAsJsonAsync(url, new { organizationId, ceremonyType = "wage_increase", memberId = apprenticeId, draft = true, lodgeAgreementReference = "Acta 12/2026", chamberApprovalDate = new DateOnly(2026, 12, 1), presentMasters = 3, votesInFavor = 3, votesAgainst = 2 }, ct)).StatusCode);
 
         // Sin fecha de Cámara del Medio se rechaza.
         Assert.Equal(HttpStatusCode.BadRequest, (await secretary.PostAsJsonAsync(url, new { organizationId, ceremonyType = "wage_increase", memberId = apprenticeId, draft = true, lodgeAgreementReference = "Acta CI" }, ct)).StatusCode);

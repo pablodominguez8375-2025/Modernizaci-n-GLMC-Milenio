@@ -2,13 +2,15 @@ import { expect, it } from 'vitest'
 import { PmgmApiClient } from './api/pmgmApi'
 import { advancementStatusLabel, dispensationLabel, venerableRequestList } from './AdvancementRequestPanel'
 
-const base = { organizationId: 'org', ceremonyType: 'wage_increase' as const, memberId: 'm1', memberName: 'Hermano Demo', proposedDate: null, notes: null, lodgeAgreementReference: 'Acta tenida regular', chamberApprovalDate: '2026-12-01', currentDegree: 1 }
+const base = { organizationId: 'org', ceremonyType: 'wage_increase' as const, memberId: 'm1', memberName: 'Hermano Demo', proposedDate: null, notes: null, lodgeAgreementReference: 'Acta tenida regular', chamberApprovalDate: '2026-12-01', presentMasters: 9, votesInFavor: 7, votesAgainst: 2, currentDegree: 1 }
 
 it('la demo exige acta, secuencia de grados y evita duplicados activos', async () => {
   const api = new PmgmApiClient({ useMocks: true })
   await expect(api.createAdvancementRequest({ ...base, lodgeAgreementReference: ' x ' })).rejects.toThrow(/acta/i)
   await expect(api.createAdvancementRequest({ ...base, ceremonyType: 'exaltation', currentDegree: 1 })).rejects.toThrow(/Compañero/)
   await expect(api.createAdvancementRequest({ ...base, chamberApprovalDate: '' })).rejects.toThrow(/Cámara del Medio/)
+  await expect(api.createAdvancementRequest({ ...base, memberId: 'm-vote', votesInFavor: 5, votesAgainst: 4 })).rejects.toThrow(/dos tercios/)
+  await expect(api.createAdvancementRequest({ ...base, memberId: 'm-vote', presentMasters: 3, votesInFavor: 3, votesAgainst: 2 })).rejects.toThrow(/superar/)
   await api.createAdvancementRequest({ ...base, memberId: 'm-dup' })
   await expect(api.createAdvancementRequest({ ...base, memberId: 'm-dup' })).rejects.toThrow(/activa/)
 })

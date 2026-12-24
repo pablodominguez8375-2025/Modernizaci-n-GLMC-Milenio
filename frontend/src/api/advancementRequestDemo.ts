@@ -1,3 +1,4 @@
+import { evaluateChamberVote } from '../chamberVote'
 import type { AdvancementAnnexSubmission, AdvancementRequestAnnex, AdvancementRequestItem, CreateAdvancementRequestPayload } from './pmgmApi'
 
 /** Simulación de la demo: el servidor real evalúa asistencias, instrucciones y planchas; aquí se usa la antigüedad de membresía. */
@@ -28,11 +29,13 @@ export class AdvancementRequestDemo {
     const reference = payload.lodgeAgreementReference.trim()
     if (reference.length < 3) throw new Error('Indica la referencia del acta o acuerdo de Taller (mínimo 3 caracteres).')
     if (!payload.chamberApprovalDate) throw new Error('Indica la fecha de aprobación en Cámara del Medio.')
+    const vote = evaluateChamberVote(payload.presentMasters, payload.votesInFavor, payload.votesAgainst)
+    if (!vote.valid || !vote.approved) throw new Error(vote.reason)
     const expected = payload.ceremonyType === 'wage_increase' ? 1 : 2
     if ((payload.currentDegree ?? expected) !== expected) throw new Error(expected === 1 ? 'El Aumento de Salario corresponde a un Aprendiz (grado 1).' : 'La Exaltación corresponde a un Compañero (grado 2): primero debe tener el Aumento de Salario.')
     if (this.items.some(item => item.memberId === payload.memberId && item.ceremonyType === payload.ceremonyType && item.status !== 'rejected' && item.status !== 'completed')) throw new Error('Ya existe una solicitud activa de este tipo para el Hermano.')
     const id = `adv-demo-${this.items.length + 1}`
-    this.items.unshift({ id, ceremonyType: payload.ceremonyType, memberId: payload.memberId, memberName: payload.memberName ?? 'Hermano', proposedDate: payload.proposedDate, status: 'draft', notes: payload.notes, annexesStatus: 'not_registered', annexes: DEMO_ANNEXES.map(a => ({ ...a, present: false, reference: null })), reviewNote: null, reviewAction: null, requirementsPending: demoRequirementsPending(payload.memberStartDate), createdAtUtc: new Date().toISOString(), agreementReference: reference, venerableConfirmed: false, chamberApprovalDate: payload.chamberApprovalDate, dispensationStatus: 'not_requested' })
+    this.items.unshift({ id, ceremonyType: payload.ceremonyType, memberId: payload.memberId, memberName: payload.memberName ?? 'Hermano', proposedDate: payload.proposedDate, status: 'draft', notes: payload.notes, chamberVote: { presentMasters: payload.presentMasters, votesInFavor: payload.votesInFavor, votesAgainst: payload.votesAgainst }, annexesStatus: 'not_registered', annexes: DEMO_ANNEXES.map(a => ({ ...a, present: false, reference: null })), reviewNote: null, reviewAction: null, requirementsPending: demoRequirementsPending(payload.memberStartDate), createdAtUtc: new Date().toISOString(), agreementReference: reference, venerableConfirmed: false, chamberApprovalDate: payload.chamberApprovalDate, dispensationStatus: 'not_requested' })
     return { id }
   }
   private draft(id: string) {
