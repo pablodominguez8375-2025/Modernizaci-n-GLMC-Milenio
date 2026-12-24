@@ -3,6 +3,7 @@ using PMGM.Api.Data;
 using PMGM.Api.Modules.Audit;
 using PMGM.Api.Modules.Authorization;
 using PMGM.Api.Modules.Ceremonies.Entities;
+using PMGM.Api.Modules.Notifications;
 
 namespace PMGM.Api.Modules.Ceremonies;
 
@@ -23,13 +24,15 @@ public static class CeremonyDepartmentReviewEndpoints
     {
         group.MapPost("/solicitudes/{requestId:guid}/validaciones/gran-tesoreria",
             (Guid requestId, DepartmentDecisionRequest request, HttpContext http, PmgmDbContext db,
-                IInstitutionalAccessService access, IAuditService audit, CancellationToken ct) =>
-                RecordAsync(requestId, request, http, db, access, audit, CeremonyCodes.ValidationType.TreasuryReview,
+                IInstitutionalAccessService access, IAuditService audit,
+                IInstitutionalNotificationService notifications, CancellationToken ct) =>
+                RecordAsync(requestId, request, http, db, access, audit, notifications, CeremonyCodes.ValidationType.TreasuryReview,
                     InstitutionalRoles.GranTesoreria, "Gran Tesorería", ct));
         group.MapPost("/solicitudes/{requestId:guid}/validaciones/gran-hospitalaria",
             (Guid requestId, DepartmentDecisionRequest request, HttpContext http, PmgmDbContext db,
-                IInstitutionalAccessService access, IAuditService audit, CancellationToken ct) =>
-                RecordAsync(requestId, request, http, db, access, audit, CeremonyCodes.ValidationType.HospitalariaReview,
+                IInstitutionalAccessService access, IAuditService audit,
+                IInstitutionalNotificationService notifications, CancellationToken ct) =>
+                RecordAsync(requestId, request, http, db, access, audit, notifications, CeremonyCodes.ValidationType.HospitalariaReview,
                     InstitutionalRoles.GranHospitalaria, "Gran Hospitalaria", ct));
     }
 
@@ -43,7 +46,8 @@ public static class CeremonyDepartmentReviewEndpoints
 
     private static async Task<IResult> RecordAsync(
         Guid requestId, DepartmentDecisionRequest request, HttpContext http, PmgmDbContext db,
-        IInstitutionalAccessService access, IAuditService audit, string validationType, string role,
+        IInstitutionalAccessService access, IAuditService audit, IInstitutionalNotificationService notifications,
+        string validationType, string role,
         string departmentName, CancellationToken ct)
     {
         if (!access.HasOrderScope(http.User) || !access.HasRole(http.User, InstitutionalRoles.GranLogiaAdmin, role))
@@ -82,7 +86,20 @@ public static class CeremonyDepartmentReviewEndpoints
             ceremony.OrganizationId, AuditResults.Success,
             new { validationType, decision, validation.Status, requestStatus = ceremony.Status });
         await db.SaveChangesAsync(ct);
+
+        var returned = status != CeremonyCodes.ValidationStatus.Approved;
+        var noticesCreated = 0;
+        if (returned)
+        {
+            var workshop = await db.Organizations.AsNoTracking().Where(x => x.Id == ceremony.OrganizationId)
+                .Select(x => x.Name).SingleOrDefaultAsync(ct) ?? "Taller";
+            var info = new CeremonyDepartmentNotices.CeremonyRequestInfo(
+                ceremony.Id, ceremony.OrganizationId, ceremony.CeremonyType, workshop, validation.Id.ToString("N"));
+            noticesCreated = await CeremonyDepartmentNotices.TryAsync(http, "devolución al Taller", () =>
+                CeremonyDepartmentNotices.NotifyReturnedToLodgeAsync(db, notifications, info, departmentName,
+                    notes!, http.TraceIdentifier, validation.Id.ToString("N"), ct));
+        }
         return Results.Ok(new { validation.Id, requestId, validation.ValidationType, validation.Status,
-            decision, requestStatus = ceremony.Status, returnedToLodge = status != CeremonyCodes.ValidationStatus.Approved });
+            decision, requestStatus = ceremony.Status, returnedToLodge = returned, noticesCreated });
     }
 }

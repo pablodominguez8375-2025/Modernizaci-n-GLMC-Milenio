@@ -47,6 +47,8 @@ public static class NotificationCodes
         public const string CandidateInterviewAssigned = "candidate.interview.assigned";
         public const string CandidateInterviewRescheduled = "candidate.interview.rescheduled";
         public const string OfficialDocumentPublished = "grandarchive.official.published";
+        public const string CeremonyReviewRequested = "ceremony.department.review_requested";
+        public const string CeremonyReturnedToLodge = "ceremony.department.returned";
     }
 
     public static class Type
@@ -55,5 +57,7 @@ public static class NotificationCodes
         public const string CandidateInterviewAssigned = "candidate.interview.assigned";
         public const string CandidateInterviewRescheduled = "candidate.interview.rescheduled";
         public const string OfficialDocumentPublished = "grandarchive.official.published";
+        public const string CeremonyReviewRequested = "ceremony.department.review_requested";
+        public const string CeremonyReturnedToLodge = "ceremony.department.returned";
     }
 }

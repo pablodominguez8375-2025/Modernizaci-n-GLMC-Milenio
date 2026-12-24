@@ -44,3 +44,21 @@ public sealed class CeremonyDepartmentReviewPolicyTests
             x.Status == CeremonyCodes.ValidationStatus.Approved);
     }
 }
+
+public sealed class CeremonyDepartmentNoticesTests
+{
+    [Theory]
+    [InlineData(CeremonyCodes.Type.Initiation, "Iniciación")]
+    [InlineData(CeremonyCodes.Type.WageIncrease, "Aumento de Salario")]
+    [InlineData(CeremonyCodes.Type.Exaltation, "Exaltación")]
+    [InlineData("otra", "ceremonia")]
+    public void La_etiqueta_de_la_ceremonia_es_legible(string type, string expected)
+        => Assert.Equal(expected, CeremonyDepartmentNotices.CeremonyLabel(type));
+
+    [Fact]
+    public void Los_cuatro_revisores_reciben_aviso_por_su_cargo()
+    {
+        var offices = CeremonyDepartmentNotices.Reviewers.SelectMany(x => x.Offices).ToArray();
+        Assert.Equivalent(new[] { "regimen_interior", "gran_tesorero", "gran_hospitalario", "gran_maestro" }, offices);
+    }
+}

@@ -221,7 +221,7 @@ public static class CeremonyEndpoints
     private static async Task<IResult> SubmitAdvancementRequestAsync(
         Guid requestId, HttpContext httpContext, PmgmDbContext db, LodgeManagementDbContext lodgeDb,
         DocumentManagementDbContext documentsDb, IInstitutionalAccessService access, IAuditService audit,
-        CancellationToken cancellationToken)
+        IInstitutionalNotificationService notifications, CancellationToken cancellationToken)
     {
         var ceremony = await db.CeremonyRequests.SingleOrDefaultAsync(x => x.Id == requestId, cancellationToken);
         if (ceremony is null) return Results.NotFound();
@@ -253,7 +253,13 @@ public static class CeremonyEndpoints
         audit.Add(httpContext, resubmitting ? "ceremony.request.resubmitted" : "ceremony.request.submitted", nameof(CeremonyRequest), requestId.ToString(),
             ceremony.OrganizationId, AuditResults.Success, new { ceremony.CeremonyType, ceremony.ProposedDate, previousStatus = resubmitting ? CeremonyCodes.RequestStatus.Observed : CeremonyCodes.RequestStatus.Draft });
         await db.SaveChangesAsync(cancellationToken);
-        return Results.Ok(new { ceremony.Id, ceremony.Status });
+        var workshopName = await db.Organizations.AsNoTracking().Where(x => x.Id == ceremony.OrganizationId)
+            .Select(x => x.Name).SingleOrDefaultAsync(cancellationToken) ?? "Taller";
+        var reviewInfo = new CeremonyDepartmentNotices.CeremonyRequestInfo(
+            ceremony.Id, ceremony.OrganizationId, ceremony.CeremonyType, workshopName, Guid.NewGuid().ToString("N"));
+        var noticesCreated = await CeremonyDepartmentNotices.TryAsync(httpContext, "solicitud enviada a revisión", () =>
+            CeremonyDepartmentNotices.NotifyReviewRequestedAsync(db, notifications, reviewInfo, httpContext.TraceIdentifier, cancellationToken));
+        return Results.Ok(new { ceremony.Id, ceremony.Status, noticesCreated });
     }
 
     private static async Task<IResult> CreateRequestAsync(
