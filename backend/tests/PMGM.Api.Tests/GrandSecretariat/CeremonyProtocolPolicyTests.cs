@@ -44,13 +44,14 @@ public sealed class CeremonyProtocolPolicyTests
     }
 
     [Fact]
-    public void Plancha_gate_applies_only_to_wage_increase_and_exaltation_but_initiation_accepts_annex_files()
+    public void Plancha_gate_applies_only_to_wage_increase_and_exaltation_but_admission_ceremonies_accept_annex_files()
     {
         Assert.True(CeremonyProtocolPolicy.Applies(CeremonyCodes.Type.WageIncrease));
         Assert.True(CeremonyProtocolPolicy.Applies(CeremonyCodes.Type.Exaltation));
         Assert.False(CeremonyProtocolPolicy.Applies(CeremonyCodes.Type.Initiation));
         Assert.True(CeremonyProtocolPolicy.AcceptsAnnexes(CeremonyCodes.Type.Initiation));
-        Assert.False(CeremonyProtocolPolicy.AcceptsAnnexes(CeremonyCodes.Type.Affiliation));
+        Assert.True(CeremonyProtocolPolicy.AcceptsAnnexes(CeremonyCodes.Type.Affiliation));
+        Assert.True(CeremonyProtocolPolicy.AcceptsAnnexes(CeremonyCodes.Type.Incorporation));
     }
 
     [Fact]
