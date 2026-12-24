@@ -34,7 +34,9 @@ public static class CeremonyEligibilityPolicy
         string? candidateFinalBallotStatus = null,
         string? candidateRePresentationReviewStatus = null,
         string? requestStatus = null,
-        IReadOnlyList<string>? missingInitiationAnnexes = null)
+        IReadOnlyList<string>? missingInitiationAnnexes = null,
+        string? treasuryReviewStatus = null,
+        string? hospitalariaReviewStatus = null)
     {
         var requirements = new List<CeremonyRequirementResult>
         {
@@ -44,6 +46,12 @@ public static class CeremonyEligibilityPolicy
             EvaluateGrandMaster(grandMasterStatus),
             EvaluateCeremonyRight(ceremonyType, ceremonyRightPaid)
         };
+
+        // Decisión humana del departamento (si existe): una corrección o rechazo vigente bloquea hasta que valide de nuevo.
+        if (treasuryReviewStatus is not null)
+            requirements.Add(EvaluateDepartmentReview(CeremonyCodes.ValidationType.TreasuryReview, "Revisión de Gran Tesorería", treasuryReviewStatus));
+        if (hospitalariaReviewStatus is not null)
+            requirements.Add(EvaluateDepartmentReview(CeremonyCodes.ValidationType.HospitalariaReview, "Revisión de Gran Hospitalaria", hospitalariaReviewStatus));
 
         if (ceremonyType == CeremonyCodes.Type.Initiation)
         {
@@ -210,6 +218,12 @@ public static class CeremonyEligibilityPolicy
             CeremonyCodes.ValidationStatus.Observed,
             "Se requiere registrar un balotaje de primer grado aprobado; sin resultado vigente no puede autorizarse la Iniciación.");
     }
+
+    private static CeremonyRequirementResult EvaluateDepartmentReview(string code, string name, string status)
+        => status == CeremonyCodes.ValidationStatus.Approved
+            ? new(code, name, CeremonyCodes.ValidationStatus.Approved, "El departamento validó la solicitud.")
+            : new(code, name, CeremonyCodes.ValidationStatus.Observed,
+                "El departamento pidió correcciones: el Taller debe subsanar y el departamento volver a validar.");
 
     public const string InitiationAnnexesRequirementCode = "anexos_iniciacion";
 

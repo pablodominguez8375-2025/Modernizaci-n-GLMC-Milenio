@@ -31,6 +31,7 @@ public static class CeremonyEndpoints
         group.MapPost("/solicitudes/{requestId:guid}/enviar", SubmitAdvancementRequestAsync);
         group.MapGet("/talleres/{organizationId:guid}/solicitudes-ascenso", ListAdvancementRequestsAsync);
         group.MapPost("/solicitudes/{requestId:guid}/validaciones/regimen-interior", SetInternalAffairsValidationAsync);
+        CeremonyDepartmentReviewEndpoints.Map(group);
         group.MapPost("/solicitudes/{requestId:guid}/revision-publicacion-insinuado", ReviewCandidatePublicationAsync);
         group.MapPost("/solicitudes/{requestId:guid}/aprobar-publicacion-insinuado", PublishCandidateAsync);
         group.MapPost("/solicitudes/{requestId:guid}/publicacion-insinuado", PublishCandidateAsync);
@@ -1392,6 +1393,12 @@ public static class CeremonyEndpoints
                 ceremony, today, db, lodgeDb, documentsDb, cancellationToken)
             : null;
 
+        async Task<string?> LatestReviewAsync(string type) => await db.CeremonyValidations.AsNoTracking()
+            .Where(x => x.CeremonyRequestId == requestId && x.ValidationType == type)
+            .OrderByDescending(x => x.RecordedAtUtc).Select(x => x.Status).FirstOrDefaultAsync(cancellationToken);
+        var treasuryReview = await LatestReviewAsync(CeremonyCodes.ValidationType.TreasuryReview);
+        var hospitalariaReview = await LatestReviewAsync(CeremonyCodes.ValidationType.HospitalariaReview);
+
         IReadOnlyList<string>? missingAnnexes = null;
         if (ceremony.CeremonyType == CeremonyCodes.Type.Initiation)
         {
@@ -1421,7 +1428,9 @@ public static class CeremonyEndpoints
             candidateFinalBallotStatus: finalBallotStatus,
             candidateRePresentationReviewStatus: rePresentationReviewStatus,
             requestStatus: ceremony.Status,
-            missingInitiationAnnexes: missingAnnexes);
+            missingInitiationAnnexes: missingAnnexes,
+            treasuryReviewStatus: treasuryReview,
+            hospitalariaReviewStatus: hospitalariaReview);
 
         return new EligibilityContext(ceremony, internalAffairs, treasury, hospitalaria, grandMaster, publicationSnapshot,
             right?.Amount, right?.Currency, right?.SourceReference, rightPaid, rightBalance, decision, today, advancement);

@@ -142,6 +142,7 @@
       "CandidateRePresentationHttpTests",
       "CandidateRePresentationReviewHttpTests",
       "CeremonyAuthorizationStateHttpTests",
+      "CeremonyDepartmentReviewHttpTests",
       "CalendarGradeAccessPostgreSqlTests",
       "CalendarNotificationRecipientPostgreSqlTests",
       "QaSyntheticPlanHttpTests",
