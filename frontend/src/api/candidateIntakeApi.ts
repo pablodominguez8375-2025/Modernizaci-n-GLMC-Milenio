@@ -477,39 +477,23 @@ function daysBetween(fromDate: string, toDate: string): number {
   return Math.floor((Date.parse(`${toDate}T12:00:00Z`) - Date.parse(`${fromDate}T12:00:00Z`)) / 86_400_000)
 }
 
-export interface CeremonyAnnexItem {
-  code: string
-  label: string
-  required: boolean
-  condition: string | null
-  present: boolean
-  file: { fileName: string; sizeBytes: number; uploadedAtUtc: string } | null
-}
 
+
+export type { CeremonyAnnexItem } from './ceremonyAnnexesDemo'
 
 export class CandidateIntakeApiClient {
   private readonly mockInterviewerAssignments = new Map<string, CandidateInterviewAssignment[]>()
   private readonly mockAnnexFiles = new Map<string, File>()
 
-  /** Anexos del Protocolo 2026 de la solicitud de ceremonia de iniciación y los archivos ya subidos. */
-  async getCeremonyAnnexes(requestId: string): Promise<{ annexes: CeremonyAnnexItem[] }> {
-    if (this.useMocks) return (await import('./ceremonyAnnexesDemo')).demoGetAnnexes(this.mockAnnexFiles, requestId)
-    return this.request<{ annexes: CeremonyAnnexItem[] }>(`/api/gran-secretaria/ceremonias/${encodeURIComponent(requestId)}/protocolo`)
-  }
-
-  /** PDF, Word, JPG o PNG hasta 15 MB. Reemplaza el archivo anterior del mismo anexo. */
-  async uploadCeremonyAnnex(requestId: string, code: string, file: File): Promise<void> {
-    if (this.useMocks) return (await import('./ceremonyAnnexesDemo')).demoUploadAnnex(this.mockAnnexFiles, requestId, code, file)
-    if (file.size > 15 * 1024 * 1024) throw new Error('El archivo excede 15 MB.')
-    const form = new FormData(); form.append('file', file)
-    await this.request<unknown>(`/api/gran-secretaria/ceremonias/${encodeURIComponent(requestId)}/anexos/${encodeURIComponent(code)}/archivo`, { method: 'POST', body: form })
-  }
-
-  async downloadCeremonyAnnex(requestId: string, code: string): Promise<Blob> {
-    if (this.useMocks) return (await import('./ceremonyAnnexesDemo')).demoDownloadAnnex(this.mockAnnexFiles, requestId, code)
-    const response = await this.fetchAuthorized(`/api/gran-secretaria/ceremonias/${encodeURIComponent(requestId)}/anexos/${encodeURIComponent(code)}/archivo`, { headers: { Accept: '*/*' } })
-    if (!response.ok) throw await this.toError(response)
-    return response.blob()
+  /** Cliente de los anexos del Protocolo 2026 (carga bajo demanda para no engordar la carga inicial). */
+  async ceremonyAnnexes() {
+    const { createCeremonyAnnexClient } = await import('./ceremonyAnnexesDemo')
+    return createCeremonyAnnexClient({
+      useMocks: Boolean(this.useMocks), files: this.mockAnnexFiles,
+      request: <T,>(path: string, init?: RequestInit) => this.request<T>(path, init),
+      fetchAuthorized: (path: string, init: RequestInit) => this.fetchAuthorized(path, init),
+      toError: (response: Response) => this.toError(response),
+    })
   }
 
   async getInterviewCases(): Promise<{ items: CandidateInterviewCase[] }> {

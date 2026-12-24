@@ -19,7 +19,7 @@ export default function CeremonyAnnexesSection({ api, requestId, disabled = fals
   const [message, setMessage] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
-    try { setAnnexes((await api.getCeremonyAnnexes(requestId)).annexes) }
+    try { setAnnexes((await (await api.ceremonyAnnexes()).list(requestId)).annexes) }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'No fue posible cargar los documentos de la solicitud.') }
   }, [api, requestId])
 
@@ -29,7 +29,7 @@ export default function CeremonyAnnexesSection({ api, requestId, disabled = fals
     if (!file || busyCode) return
     setBusyCode(item.code); setError(null); setMessage(null)
     try {
-      await api.uploadCeremonyAnnex(requestId, item.code, file)
+      await (await api.ceremonyAnnexes()).upload(requestId, item.code, file)
       await reload()
       setMessage(`Documento cargado: ${item.label}.`)
     } catch (reason) {
@@ -40,7 +40,7 @@ export default function CeremonyAnnexesSection({ api, requestId, disabled = fals
   async function download(item: CeremonyAnnexItem) {
     setError(null)
     try {
-      const blob = await api.downloadCeremonyAnnex(requestId, item.code)
+      const blob = await (await api.ceremonyAnnexes()).download(requestId, item.code)
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url; link.download = item.file?.fileName ?? `${item.code}`; link.click()
