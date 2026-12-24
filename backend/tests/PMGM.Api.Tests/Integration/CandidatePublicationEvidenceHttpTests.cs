@@ -169,6 +169,19 @@ public sealed class CandidatePublicationEvidenceHttpTests
                 ValidationType = CeremonyCodes.ValidationType.CandidateFinalBallot,
                 Status = CeremonyCodes.ValidationStatus.Approved, AsOfDate = Today });
             await db.SaveChangesAsync(ct);
+            // Anexos obligatorios (Sponsor, 24-dic-2026): sin ellos la iniciación no se autoriza.
+            var withoutAnnexes = await client.PostAsync(authorizeUrl, null, ct);
+            Assert.Equal(HttpStatusCode.Conflict, withoutAnnexes.StatusCode);
+            Assert.Contains("anexos", await withoutAnnexes.Content.ReadAsStringAsync(ct), StringComparison.OrdinalIgnoreCase);
+            var workshopRow = await db.Organizations.AsNoTracking().SingleAsync(x => x.Id == workshop.Id, ct);
+            var annexList = PMGM.Api.Modules.GrandSecretariat.CeremonyProtocolPolicy
+                .RequiredAnnexes(workshopRow.Country, workshopRow.OrienteCode, CeremonyCodes.Type.Initiation)
+                .Where(x => x.Required).Select(x => new PMGM.Api.Modules.GrandSecretariat.ProtocolAnnexState(x.Code, true, "ci")).ToList();
+            db.Add(new CeremonyValidation { CeremonyRequestId = ceremony.Id,
+                ValidationType = PMGM.Api.Modules.GrandSecretariat.CeremonyProtocolPolicy.AnnexValidationType,
+                Status = CeremonyCodes.ValidationStatus.Approved, AsOfDate = Today,
+                Notes = JsonSerializer.Serialize(annexList) });
+            await db.SaveChangesAsync(ct);
             var authorization = await client.PostAsync($"/api/ceremonias/solicitudes/{ceremony.Id}/autorizar", null, ct);
             Assert.True(authorization.StatusCode == HttpStatusCode.OK, await authorization.Content.ReadAsStringAsync(ct));
             var authorized = await db.AuditEvents.AsNoTracking().SingleAsync(x => x.Action == "ceremony.authorization.approved" && x.EntityId == ceremony.Id.ToString(), ct);
