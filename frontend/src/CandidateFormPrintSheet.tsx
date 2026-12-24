@@ -60,7 +60,7 @@ export function CandidateFormPrintContent({ profile, photoSrc, originText, spons
         <Row label="Teléfono" value={profile.phone} />
         <Row label="Correo" value={profile.email} />
         <Row label="Domicilio" value={profile.address} />
-        <Row label="Ciudad" value={profile.city} />
+        <Row label="Comuna de residencia" value={profile.city} />
       </dl>
 
       <h2>Antecedentes laborales</h2>

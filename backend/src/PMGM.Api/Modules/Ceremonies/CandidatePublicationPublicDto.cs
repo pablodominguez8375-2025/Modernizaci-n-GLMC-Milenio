@@ -11,4 +11,6 @@ public sealed record CandidatePublicationPublicDto(
     DateTimeOffset ComplianceDateUtc,
     string RuleCode,
     string Status,
-    string? PhotoUrl = null);
+    string? PhotoUrl = null,
+    string? Commune = null,
+    string? OriginKind = null);

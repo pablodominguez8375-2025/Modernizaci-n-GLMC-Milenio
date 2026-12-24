@@ -415,6 +415,8 @@ const demoPublishedCandidates: PublishedCandidatePortalResponse = {
       ruleCode: 'initiation.publication.minimum_days',
       status: 'published',
       photoUrl: '/api/candidate-publications/11111111-aaaa-4aaa-8aaa-111111111111/photo',
+      commune: 'Providencia',
+      originKind: 'internet',
     },
     {
       displayName: 'Persona Demostrativa Dos',
@@ -428,6 +430,8 @@ const demoPublishedCandidates: PublishedCandidatePortalResponse = {
       ruleCode: 'initiation.publication.minimum_days',
       status: 'published',
       photoUrl: null,
+      commune: 'Ñuñoa',
+      originKind: 'brother',
     },
   ],
 }

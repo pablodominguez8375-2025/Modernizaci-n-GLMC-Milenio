@@ -544,7 +544,7 @@ export default function CandidateWorkshopIntakePage({ api, onBack }: CandidateWo
               <Field label="Teléfono"><input type="tel" value={form.phone ?? ''} disabled={locked} onChange={event => setForm({ ...form, phone: event.target.value || null })} /></Field>
               <Field label="Correo"><input type="email" value={form.email ?? ''} disabled={locked} onChange={event => setForm({ ...form, email: event.target.value || null })} /></Field>
               <Field label="Dirección" wide><input value={form.address ?? ''} disabled={locked} onChange={event => setForm({ ...form, address: event.target.value || null })} /></Field>
-              <Field label="Ciudad"><input value={form.city ?? ''} disabled={locked} onChange={event => setForm({ ...form, city: event.target.value || null })} /></Field>
+              <Field label="Comuna de residencia"><input value={form.city ?? ''} disabled={locked} onChange={event => setForm({ ...form, city: event.target.value || null })} /></Field>
             </div>
           </IntakeCollapsible>
 

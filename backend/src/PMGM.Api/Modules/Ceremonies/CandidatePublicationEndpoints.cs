@@ -47,12 +47,17 @@ public static class CandidatePublicationEndpoints
             .ToListAsync(cancellationToken);
 
         var requestIds = rows.Select(x => x.CeremonyRequestId).ToArray();
-        var requestIdsWithPhoto = await intakeDb.CandidateIntakeProfiles
+        var profiles = await intakeDb.CandidateIntakeProfiles
             .AsNoTracking()
-            .Where(x => requestIds.Contains(x.CeremonyRequestId) && x.PhotoVersionId != null)
-            .Select(x => x.CeremonyRequestId)
+            .Where(x => requestIds.Contains(x.CeremonyRequestId))
+            .Select(x => new { x.CeremonyRequestId, HasPhoto = x.PhotoVersionId != null, x.City })
             .ToListAsync(cancellationToken);
-        var hasPhotoByRequestId = requestIdsWithPhoto.ToHashSet();
+        var hasPhotoByRequestId = profiles.Where(x => x.HasPhoto).Select(x => x.CeremonyRequestId).ToHashSet();
+        var communeByRequestId = profiles.Where(x => !string.IsNullOrWhiteSpace(x.City))
+            .ToDictionary(x => x.CeremonyRequestId, x => x.City!.Trim());
+        var originByRequestId = await db.CeremonyRequests.AsNoTracking()
+            .Where(x => requestIds.Contains(x.Id) && x.CandidateOriginKind != null)
+            .ToDictionaryAsync(x => x.Id, x => x.CandidateOriginKind!, cancellationToken);
         var frozen = await CandidatePublicationEvidenceStore.ReadAsync(db, rows.Select(x => x.Id), cancellationToken);
 
         var items = rows.Select(x => new CandidatePublicationPublicDto(
@@ -69,7 +74,9 @@ public static class CandidatePublicationEndpoints
                 PhotoUrl: (frozen.TryGetValue(x.Id, out var evidence)
                     ? evidence.PhotoVersionId is not null : hasPhotoByRequestId.Contains(x.CeremonyRequestId))
                     ? $"/api/candidate-publications/{x.Id:D}/photo"
-                    : null))
+                    : null,
+                Commune: communeByRequestId.GetValueOrDefault(x.CeremonyRequestId),
+                OriginKind: originByRequestId.GetValueOrDefault(x.CeremonyRequestId)))
             .ToList();
 
         return Results.Ok(new

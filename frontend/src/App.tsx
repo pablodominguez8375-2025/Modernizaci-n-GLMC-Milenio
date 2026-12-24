@@ -613,15 +613,31 @@ function CandidatePortal({ portal, loading, api }: { portal: CandidatePortalResp
   const [query, setQuery] = useState('')
   const filtered = useMemo(() => {
     const normalized = normalize(query)
-    return !normalized ? portal?.items ?? [] : (portal?.items ?? []).filter(item => normalize(`${item.displayName} ${item.workshopName} ${item.workshopNumber ?? ''}`).includes(normalized))
+    return !normalized ? portal?.items ?? [] : (portal?.items ?? []).filter(item => normalize(`${item.displayName} ${item.workshopName} ${item.workshopNumber ?? ''} ${item.commune ?? ''}`).includes(normalized))
   }, [portal, query])
   return <><section className="page-heading"><div><p className="eyebrow">Transparencia institucional controlada</p><h1>Insinuados en período de publicación</h1><p>Publicaciones vigentes según el plazo configurado para solicitudes de iniciación.</p></div><span className="count-badge">{loading ? '…' : `${filtered.length} registros`}</span></section><section className="panel"><label className="search-field"><span>Buscar por nombre o Taller</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Ej.: Taller 23" /></label>{loading ? <LoadingRows /> : filtered.length === 0 ? <div className="empty-state"><strong>No hay coincidencias.</strong></div> : <div className="candidate-list">{filtered.map(candidate => <CandidateCard key={`${candidate.displayName}-${candidate.publishedFromUtc}`} candidate={candidate} api={api} />)}</div>}</section></>
 }
 
+const CANDIDATE_ORIGIN_LABELS: Record<string, string> = { internet: 'Web', brother: 'Referido', social_media: 'Redes sociales', other: 'Otro' }
+
+/** Mini ficha pública del insinuado: sin RUT, fecha de nacimiento ni descarga de ficha. */
 function CandidateCard({ candidate, api }: { candidate: CandidatePublication; api: CandidateIntakeApiClient }) {
   const percentage = Math.min(100, Math.round(candidate.elapsedDays / Math.max(1, candidate.requiredDays) * 100))
   const complete = candidate.elapsedDays >= candidate.requiredDays
-  return <article className="candidate-card"><div className="candidate-avatar" style={{ overflow: 'hidden' }}><PublishedCandidatePhoto candidate={candidate} api={api} /></div><div className="candidate-main"><div className="candidate-title-row"><div><h3>{candidate.displayName}</h3><p>{organizationDisplayName(candidate.workshopName, candidate.workshopNumber)}</p></div><span className={complete ? 'status-pill complete' : 'status-pill active'}>{complete ? 'Plazo cumplido' : 'En publicación'}</span></div><div className="progress-row"><div className="progress-track" role="progressbar" aria-label={`Plazo de publicación de ${candidate.displayName ?? 'la persona insinuada'}`} aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${candidate.elapsedDays} de ${candidate.requiredDays} días`}><span style={{ width: `${percentage}%` }} /></div><strong>{candidate.elapsedDays}/{candidate.requiredDays} días</strong></div><dl className="candidate-meta"><div><dt>Publicado</dt><dd>{formatDate(candidate.publishedFromUtc)}</dd></div><div><dt>Cumplimiento</dt><dd>{formatDate(candidate.complianceDateUtc)}</dd></div></dl></div></article>
+  const origin = candidate.originKind ? CANDIDATE_ORIGIN_LABELS[candidate.originKind] : null
+  return <article className="candidate-card candidate-mini-card" aria-label={`Ficha de ${candidate.displayName ?? 'la persona insinuada'}`}>
+    <div className="candidate-avatar" style={{ overflow: 'hidden' }}><PublishedCandidatePhoto candidate={candidate} api={api} /></div>
+    <div className="candidate-main">
+      <div className="candidate-title-row"><h3>{candidate.displayName}</h3><span className={complete ? 'status-pill complete' : 'status-pill active'}>{complete ? 'Plazo cumplido' : 'En publicación'}</span></div>
+      <dl className="candidate-meta candidate-mini-meta">
+        {candidate.commune && <div><dt>Comuna de residencia</dt><dd>{candidate.commune}</dd></div>}
+        <div><dt>Logia</dt><dd>{organizationDisplayName(candidate.workshopName, candidate.workshopNumber)}</dd></div>
+        {origin && <div><dt>Procedencia</dt><dd>{origin}</dd></div>}
+        <div><dt>Fecha publicación</dt><dd>{formatDate(candidate.publishedFromUtc)}</dd></div>
+      </dl>
+      <div className="progress-row"><div className="progress-track" role="progressbar" aria-label={`Plazo de publicación de ${candidate.displayName ?? 'la persona insinuada'}`} aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${candidate.elapsedDays} de ${candidate.requiredDays} días`}><span style={{ width: `${percentage}%` }} /></div><strong>{candidate.elapsedDays}/{candidate.requiredDays} días</strong></div>
+    </div>
+  </article>
 }
 
 function LoadingRows() { return <div className="loading-rows"><span /><span /><span /></div> }
