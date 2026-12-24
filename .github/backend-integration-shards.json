@@ -14,6 +14,7 @@
       "LodgeMeetingTempleReservationHttpTests",
       "SignedCeremonyAuthorizationHttpTests",
       "WithdrawalLettersHttpTests",
+      "CeremonyAnnexFilesHttpTests",
       "AdmissionWithdrawalLetterHttpTests",
       "CandidatePublicationHttpWorkflowTests",
       "LodgeReceiptConcurrencyPostgreSqlTests",

@@ -44,10 +44,23 @@ public sealed class CeremonyProtocolPolicyTests
     }
 
     [Fact]
-    public void Applies_only_to_wage_increase_and_exaltation()
+    public void Plancha_gate_applies_only_to_wage_increase_and_exaltation_but_initiation_accepts_annex_files()
     {
         Assert.True(CeremonyProtocolPolicy.Applies(CeremonyCodes.Type.WageIncrease));
         Assert.True(CeremonyProtocolPolicy.Applies(CeremonyCodes.Type.Exaltation));
         Assert.False(CeremonyProtocolPolicy.Applies(CeremonyCodes.Type.Initiation));
+        Assert.True(CeremonyProtocolPolicy.AcceptsAnnexes(CeremonyCodes.Type.Initiation));
+        Assert.False(CeremonyProtocolPolicy.AcceptsAnnexes(CeremonyCodes.Type.Affiliation));
+    }
+
+    [Fact]
+    public void Initiation_adds_request_form_and_defunction_fund_incorporation_annexes()
+    {
+        var chile = CeremonyProtocolPolicy.RequiredAnnexes("Chile", "santiago", CeremonyCodes.Type.Initiation);
+        var wage = CeremonyProtocolPolicy.RequiredAnnexes("Chile", "santiago", CeremonyCodes.Type.WageIncrease);
+
+        Assert.Contains(chile, x => x.Code == "formulario_solicitud_ceremonias" && x.Required);
+        Assert.Contains(chile, x => x.Code == "fondo_defuncion_incorporacion" && !x.Required);
+        Assert.DoesNotContain(wage, x => x.Code == "formulario_solicitud_ceremonias");
     }
 }

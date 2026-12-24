@@ -477,8 +477,24 @@ function daysBetween(fromDate: string, toDate: string): number {
   return Math.floor((Date.parse(`${toDate}T12:00:00Z`) - Date.parse(`${fromDate}T12:00:00Z`)) / 86_400_000)
 }
 
+
+
+export type { CeremonyAnnexItem } from './ceremonyAnnexesDemo'
+
 export class CandidateIntakeApiClient {
   private readonly mockInterviewerAssignments = new Map<string, CandidateInterviewAssignment[]>()
+  private readonly mockAnnexFiles = new Map<string, File>()
+
+  /** Cliente de los anexos del Protocolo 2026 (carga bajo demanda para no engordar la carga inicial). */
+  async ceremonyAnnexes() {
+    const { createCeremonyAnnexClient } = await import('./ceremonyAnnexesDemo')
+    return createCeremonyAnnexClient({
+      useMocks: Boolean(this.useMocks), files: this.mockAnnexFiles,
+      request: <T,>(path: string, init?: RequestInit) => this.request<T>(path, init),
+      fetchAuthorized: (path: string, init: RequestInit) => this.fetchAuthorized(path, init),
+      toError: (response: Response) => this.toError(response),
+    })
+  }
 
   async getInterviewCases(): Promise<{ items: CandidateInterviewCase[] }> {
     if (this.useMocks) return {
