@@ -226,7 +226,12 @@ export interface CeremonyQueueActions {
   canAuthorizeAfterLiveReview?: boolean
   canSubmitAdvancementEvidence?: boolean
   canReviewAdvancementEvidence?: boolean
+  canReviewTreasury?: boolean
+  canReviewHospitalaria?: boolean
 }
+export type CeremonyDepartment = 'treasury' | 'hospitalaria'
+export type CeremonyDepartmentDecision = 'validate' | 'request_correction' | 'reject'
+export interface CeremonyDepartmentReviewResponse { id: string; requestStatus: string; decision: CeremonyDepartmentDecision; returnedToLodge: boolean; noticesCreated: number }
 export interface CeremonyReviewQueueItem {
   id: string
   organizationId: string
@@ -453,7 +458,7 @@ const defaultMockReviewCeremonies: CeremonyReviewQueueItem[] = [
       { code: 'gran_hospitalaria', name: 'Gran Hospitalaria', status: 'approved', reason: 'El Taller se encuentra al día en reposiciones u obligaciones hospitalarias.' },
       { code: 'ceremony_right_payment', name: 'Derecho de ceremonia', status: 'rejected', reason: 'El derecho de ceremonia registra saldo pendiente en Tesorería.' },
     ] },
-    actions: { canValidateInternalAffairs: true, canPublishCandidate: false, canAuthorize: false },
+    actions: { canValidateInternalAffairs: true, canPublishCandidate: false, canAuthorize: false, canReviewTreasury: true, canReviewHospitalaria: true },
   },
   {
     id: 'eeeeeeee-2222-2222-2222-222222222222', organizationId: defaultMockOrganizations[1].id, organizationName: defaultMockOrganizations[1].name, organizationNumber: '23', ceremonyType: 'initiation', subjectDisplayName: 'Persona Demostrativa Uno', proposedDate: '2026-10-03', status: 'under_review', createdAtUtc: '2026-09-08T13:15:00Z',
@@ -466,7 +471,7 @@ const defaultMockReviewCeremonies: CeremonyReviewQueueItem[] = [
       { code: 'candidate_final_ballot', name: 'Balotaje de primer grado', status: 'observed', reason: 'Se requiere registrar un balotaje de primer grado aprobado; sin resultado vigente no puede autorizarse la Iniciación.' },
       { code: 'anexos_iniciacion', name: 'Anexos de la Plancha de iniciación', status: 'observed', reason: 'Faltan anexos obligatorios: Formulario de Solicitud de Ceremonias 2026. El Taller debe adjuntarlos antes de autorizar la Iniciación.' },
     ] },
-    actions: { canValidateInternalAffairs: true, canPublishCandidate: false, canAuthorize: false },
+    actions: { canValidateInternalAffairs: true, canPublishCandidate: false, canAuthorize: false, canReviewTreasury: true, canReviewHospitalaria: true },
   },
 ]
 
@@ -1194,6 +1199,19 @@ export class PmgmApiClient {
       return { id: `mock-annex-verification-${ceremonyRequestId}`, validationType: 'ceremony_protocol_annexes', status: approved ? 'approved' : 'observed', complete: approved }
     }
     return this.postJson<CeremonyAnnexVerificationResponse>(`/api/gran-secretaria/ceremonias/${encodeURIComponent(ceremonyRequestId)}/anexos/verificar`, { approved, notes })
+  }
+  /** Decisión de Gran Tesorería o Gran Hospitalaria: validar, pedir corrección o rechazar (devuelve la solicitud al Taller). */
+  async recordCeremonyDepartmentReview(ceremonyRequestId: string, department: CeremonyDepartment, decision: CeremonyDepartmentDecision, notes: string): Promise<CeremonyDepartmentReviewResponse> {
+    if (decision !== 'validate' && !notes.trim()) throw new Error('Indique el motivo para que el Taller sepa qué corregir.')
+    if (this.useMocks) {
+      const item = this.mockReviewCeremonies.find(x => x.id === ceremonyRequestId)
+      if (!item) throw new Error('La solicitud no existe.')
+      const returned = decision !== 'validate'
+      if (returned) { item.status = 'observed'; item.actions = { ...item.actions, canAuthorize: false } }
+      return { id: `mock-department-review-${ceremonyRequestId}`, requestStatus: item.status, decision, returnedToLodge: returned, noticesCreated: returned ? 2 : 0 }
+    }
+    const path = department === 'treasury' ? 'gran-tesoreria' : 'gran-hospitalaria'
+    return this.postJson<CeremonyDepartmentReviewResponse>(`/api/ceremonias/solicitudes/${encodeURIComponent(ceremonyRequestId)}/validaciones/${path}`, { decision, notes: notes.trim() || null })
   }
   async registerInitiation(ceremonyRequestId: string, ceremonyDate: string, minuteReference: string): Promise<InitiationCompletionResponse> {
     if (this.useMocks) return { id: ceremonyRequestId, status: 'completed', memberId: 'member-demo-2026-001', membershipStatus: 'active', degree: 'apprentice', effectiveDate: ceremonyDate, documentCode: 'AUT-CER-DEMO-2026-001' }

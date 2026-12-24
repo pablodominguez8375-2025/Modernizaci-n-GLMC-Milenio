@@ -1413,13 +1413,9 @@ public static class CeremonyEndpoints
             var annexNotes = await db.CeremonyValidations.AsNoTracking()
                 .Where(x => x.CeremonyRequestId == requestId && x.ValidationType == GrandSecretariat.CeremonyProtocolPolicy.AnnexValidationType)
                 .OrderByDescending(x => x.RecordedAtUtc).Select(x => x.Notes).FirstOrDefaultAsync(cancellationToken);
-            var registered = GrandSecretariat.CeremonyProtocolPolicy.Parse(annexNotes);
             var uploaded = await db.CeremonyAnnexDocuments.AsNoTracking()
                 .Where(x => x.CeremonyRequestId == requestId).Select(x => x.AnnexCode).ToListAsync(cancellationToken);
-            missingAnnexes = GrandSecretariat.CeremonyProtocolPolicy
-                .RequiredAnnexes(org?.Country, org?.OrienteCode, ceremony.CeremonyType)
-                .Where(a => a.Required && !uploaded.Contains(a.Code) && !(registered.TryGetValue(a.Code, out var st) && st.Present))
-                .Select(a => a.Label).ToList();
+            missingAnnexes = CeremonyInitiationAnnexes.MissingLabels(ceremony.CeremonyType, org?.Country, org?.OrienteCode, annexNotes, uploaded);
         }
 
         var decision = CeremonyEligibilityPolicy.Evaluate(

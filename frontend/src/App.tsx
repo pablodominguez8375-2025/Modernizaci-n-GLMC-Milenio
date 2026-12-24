@@ -537,7 +537,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
         {view === 'notifications' && canNotifications && <NotificationsPage key={demoProfileKey} notificationApi={notificationApi} calendarApi={calendarApi} onAction={openNotificationAction} />}
         {view === 'orderOffices' && canOrderOffices && <OrderOfficePage api={api} />}
         {view === 'calendar' && canCalendar && <CalendarPage api={api} calendarApi={calendarApi} membershipApi={membershipApi} canManage={canSecretariat} canPublishOrder={canSecretariat || (capabilities?.canManageCommunications ?? false)} canPublishLodge={canSecretariat || canManageLodgeSecretariat} />}
-        {view === 'ceremonies' && canCeremonies && <CeremoniesPage api={api} membershipApi={membershipApi} canRequestAdvancement={canManageLodgeSecretariat} />}
+        {view === 'ceremonies' && canCeremonies && <CeremoniesPage api={api} membershipApi={membershipApi} candidateIntakeApi={candidateIntakeApi} canRequestAdvancement={canManageLodgeSecretariat} />}
         {view === 'regimen' && canRegimen && <RegimenInteriorPage api={api} lodgeApi={lodgeApi} />}
         {view === 'treasury' && canOpenGrandTreasury && <GrandTreasuryPage api={api} />}
         {view === 'lodgeTreasury' && canOpenLodgeTreasury && <LodgeTreasuryPage api={api} canManage={canLodgeTreasury} canRead={capabilities?.canReadLodgeTreasury ?? false} canApproveExpenses={canApproveLodgeExpenses} />}

@@ -139,6 +139,34 @@ public static class CeremonyReviewQueueEndpoints
             .GroupBy(x => x.CeremonyRequestId)
             .ToDictionary(x => x.Key, x => x.First().Status);
 
+        // Decisión humana de Tesorería/Hospitalaria (última por expediente) y anexos de iniciación: misma fuente que /autorizar.
+        var reviewRows = await db.CeremonyValidations.AsNoTracking()
+            .Where(x => requestIds.Contains(x.CeremonyRequestId) &&
+                        (x.ValidationType == CeremonyCodes.ValidationType.TreasuryReview ||
+                         x.ValidationType == CeremonyCodes.ValidationType.HospitalariaReview))
+            .OrderByDescending(x => x.RecordedAtUtc)
+            .Select(x => new { x.CeremonyRequestId, x.ValidationType, x.Status })
+            .ToListAsync(cancellationToken);
+        var reviewByRequest = reviewRows
+            .GroupBy(x => (x.CeremonyRequestId, x.ValidationType))
+            .ToDictionary(x => x.Key, x => x.First().Status);
+
+        var initiationIds = ceremonies.Where(x => x.CeremonyType == CeremonyCodes.Type.Initiation).Select(x => x.Id).ToArray();
+        var annexNoteRows = await db.CeremonyValidations.AsNoTracking()
+            .Where(x => initiationIds.Contains(x.CeremonyRequestId) &&
+                        x.ValidationType == PMGM.Api.Modules.GrandSecretariat.CeremonyProtocolPolicy.AnnexValidationType)
+            .OrderByDescending(x => x.RecordedAtUtc)
+            .Select(x => new { x.CeremonyRequestId, x.Notes }).ToListAsync(cancellationToken);
+        var annexNotesByRequest = annexNoteRows.GroupBy(x => x.CeremonyRequestId).ToDictionary(x => x.Key, x => x.First().Notes);
+        var annexFileRows = await db.CeremonyAnnexDocuments.AsNoTracking()
+            .Where(x => initiationIds.Contains(x.CeremonyRequestId))
+            .Select(x => new { x.CeremonyRequestId, x.AnnexCode }).ToListAsync(cancellationToken);
+        var annexFilesByRequest = annexFileRows.GroupBy(x => x.CeremonyRequestId)
+            .ToDictionary(x => x.Key, x => (IReadOnlyCollection<string>)x.Select(y => y.AnnexCode).ToList());
+        var orgLocations = await db.Organizations.AsNoTracking().Where(x => organizationIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.Country, x.OrienteCode }).ToListAsync(cancellationToken);
+        var orgLocationById = orgLocations.ToDictionary(x => x.Id);
+
         var treasuryRows = await db.FinancialRegularitySnapshots
             .AsNoTracking()
             .Where(x => organizationIds.Contains(x.OrganizationId) &&
@@ -243,7 +271,15 @@ public static class CeremonyReviewQueueEndpoints
                 ceremonyRightPaid: !GrandTreasuryFeeSchedule.IsChargedCeremony(ceremony.CeremonyType) || (right is not null && rightBalance == 0m),
                 candidateFinalBallotStatus: finalBallotStatus,
                 candidateRePresentationReviewStatus: rePresentationStatus,
-                requestStatus: ceremony.Status);
+                requestStatus: ceremony.Status,
+                missingInitiationAnnexes: CeremonyInitiationAnnexes.MissingLabels(
+                    ceremony.CeremonyType,
+                    orgLocationById.GetValueOrDefault(ceremony.OrganizationId)?.Country,
+                    orgLocationById.GetValueOrDefault(ceremony.OrganizationId)?.OrienteCode,
+                    annexNotesByRequest.GetValueOrDefault(ceremony.Id),
+                    annexFilesByRequest.GetValueOrDefault(ceremony.Id) ?? []),
+                treasuryReviewStatus: reviewByRequest.GetValueOrDefault((ceremony.Id, CeremonyCodes.ValidationType.TreasuryReview)),
+                hospitalariaReviewStatus: reviewByRequest.GetValueOrDefault((ceremony.Id, CeremonyCodes.ValidationType.HospitalariaReview)));
 
             var isFinal = !CeremonyAuthorizationStatePolicy.CanAttemptAuthorization(ceremony.Status);
             var activePublication = publication is not null &&
@@ -253,6 +289,10 @@ public static class CeremonyReviewQueueEndpoints
 
             var actions = new CeremonyQueueActionsDto(
                 CanValidateInternalAffairs: !isFinal && access.CanValidateCeremonyInternalAffairs(user),
+                CanReviewTreasury: !isFinal && access.HasOrderScope(user) &&
+                    access.HasRole(user, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.GranTesoreria),
+                CanReviewHospitalaria: !isFinal && access.HasOrderScope(user) &&
+                    access.HasRole(user, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.GranHospitalaria),
                 CanPublishCandidate: !isFinal &&
                                      ceremony.CeremonyType == CeremonyCodes.Type.Initiation &&
                                      !activePublication &&
@@ -365,7 +405,9 @@ public sealed record CeremonyQueueActionsDto(
     bool CanAuthorize,
     bool CanAuthorizeAfterLiveReview = false,
     bool CanSubmitAdvancementEvidence = false,
-    bool CanReviewAdvancementEvidence = false);
+    bool CanReviewAdvancementEvidence = false,
+    bool CanReviewTreasury = false,
+    bool CanReviewHospitalaria = false);
 
 public sealed record CeremonyReviewQueueResponse(
     int Total,

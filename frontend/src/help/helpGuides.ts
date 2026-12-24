@@ -663,6 +663,21 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'ceremonias aumento salario exaltacion observar rechazar antecedentes plancha autorizacion gran secretaria',
   },
   {
+    id: 'revision-departamento-ceremonias', novelty: '2026-12-24', topic: 'Gran Logia', needs: 'grandSecretariat',
+    title: 'Revisar una solicitud como Gran Tesorería o Gran Hospitalaria',
+    summary: 'Cada departamento revisa los anexos de la solicitud, la valida o la devuelve al Taller con el motivo. Quien tiene el cargo recibe aviso por correo y en el sistema.',
+    steps: [
+      'Abre «Ceremonias» y elige la solicitud. Descarga y revisa los documentos de la solicitud (Protocolo 2026).',
+      'Pulsa «Revisión de Gran Tesorería» o «Revisión de Gran Hospitalaria» según tu cargo.',
+      'Elige «Validar», «Pedir corrección al Taller» o «Rechazar y devolver al Taller». Las dos últimas exigen el motivo.',
+      'Al pedir corrección o rechazar, la solicitud vuelve al Taller como «Observada» y se avisa a su Venerable Maestro y a su Secretaría. El Taller corrige y la reenvía.',
+      'Solo Gran Secretaría rechaza de forma definitiva. La decisión de un departamento nunca cierra el expediente.',
+    ],
+    tip: 'Mientras una corrección esté vigente, la solicitud no se puede autorizar; vuelve a validar cuando el Taller subsane.',
+    target: { view: 'secretariat', label: 'Abrir Gran Secretaría' },
+    keywords: 'ceremonias revision departamento gran tesoreria gran hospitalaria validar corregir devolver taller anexos aviso',
+  },
+  {
     id: 'vincular-plancha-tenida-ascenso', novelty: '2026-12-16', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Vincular la Plancha a una Tenida de ascenso',
     summary: 'Antes de cerrar una Tenida de Aumento de Salario o Exaltación, selecciona la Plancha vigente del hermano y carga el Extracto PDF.',
