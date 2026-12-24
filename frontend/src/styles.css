@@ -163,3 +163,10 @@ h3 { font-size: 1rem; margin-bottom: 5px; }
 .candidate-mini-meta { display: grid; gap: 4px; margin: 10px 0 0; }
 .candidate-mini-meta div { flex-wrap: wrap; }
 @media (max-width: 480px) { .candidate-mini-card { grid-template-columns: 84px 1fr; } .candidate-mini-card .candidate-avatar { width: 84px; height: 108px; } }
+
+/* Mini ficha tipo carné: foto pasaporte a todo el alto, a la izquierda, y tarjetas en rejilla. */
+.candidate-list:has(.candidate-mini-card) { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+.candidate-mini-card { grid-template-columns: 128px 1fr; gap: 0; padding: 0; overflow: hidden; align-items: stretch; background: linear-gradient(90deg, var(--gold-soft) 0 128px, var(--surface-soft) 128px); }
+.candidate-mini-card .candidate-avatar { width: 128px; height: auto; aspect-ratio: 35 / 45; border-radius: 0; font-size: 1.4rem; align-self: start; }
+.candidate-mini-card .candidate-main { padding: 14px 16px; }
+@media (max-width: 480px) { .candidate-list:has(.candidate-mini-card) { grid-template-columns: 1fr; } .candidate-mini-card { grid-template-columns: 104px 1fr; background: linear-gradient(90deg, var(--gold-soft) 0 104px, var(--surface-soft) 104px); } .candidate-mini-card .candidate-avatar { width: 104px; } }
