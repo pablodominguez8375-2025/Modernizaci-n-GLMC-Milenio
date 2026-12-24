@@ -84,7 +84,21 @@ public static class AdmissionLodgeDecisionEndpoints
         IAuditService audit,
         CancellationToken cancellationToken)
     {
-        if (request.Status is not CeremonyCodes.ValidationStatus.Approved and not CeremonyCodes.ValidationStatus.Rejected)
+        var isThirdDegree = decisionType == AdmissionWorkflowCodes.DecisionType.LodgeThirdDegreeApproval;
+        var isBallot = decisionType == AdmissionWorkflowCodes.DecisionType.LodgeFirstDegreeBallot;
+        var status = request.Status;
+        string? voteReason = null;
+        if (isThirdDegree || isBallot)
+        {
+            // El resultado se calcula con los conteos; no lo declara quien registra.
+            var vote = isThirdDegree
+                ? AdmissionVotePolicy.EvaluateThirdDegreeOpenVote(request.PresentVoters ?? 0, request.VotesInFavor ?? 0, request.VotesAgainst ?? 0)
+                : AdmissionVotePolicy.EvaluateFirstDegreeBallot(request.PresentVoters ?? 0, request.WhiteBallots ?? 0, request.BlackBallots ?? 0);
+            if (!vote.IsValid) return Results.BadRequest(new { message = vote.Reason });
+            status = vote.Approved ? CeremonyCodes.ValidationStatus.Approved : CeremonyCodes.ValidationStatus.Rejected;
+            voteReason = vote.Reason;
+        }
+        else if (status is not CeremonyCodes.ValidationStatus.Approved and not CeremonyCodes.ValidationStatus.Rejected)
             return Results.BadRequest(new { message = "La decisión del Taller debe registrarse como aprobada o rechazada." });
         if (request.AsOfDate > ChileToday())
             return Results.BadRequest(new { message = "La fecha de la decisión no puede estar en el futuro." });
@@ -102,10 +116,15 @@ public static class AdmissionLodgeDecisionEndpoints
         {
             AdmissionCaseId = caseId,
             DecisionType = decisionType,
-            Status = request.Status,
+            Status = status,
             AsOfDate = request.AsOfDate,
             SourceReference = request.SourceReference.Trim(),
             Notes = Normalize(request.Notes),
+            PresentVoters = isThirdDegree || isBallot ? request.PresentVoters : null,
+            VotesInFavor = isThirdDegree ? request.VotesInFavor : null,
+            VotesAgainst = isThirdDegree ? request.VotesAgainst : null,
+            WhiteBallots = isBallot ? request.WhiteBallots : null,
+            BlackBallots = isBallot ? request.BlackBallots : null,
             RecordedBySubject = GetSubject(httpContext.User)
         };
 
@@ -119,7 +138,7 @@ public static class AdmissionLodgeDecisionEndpoints
             decision.Id.ToString(),
             admissionCase.OrganizationId,
             decision.Status == CeremonyCodes.ValidationStatus.Approved ? AuditResults.Success : AuditResults.Rejected,
-            new { decision.DecisionType, decision.Status, decision.AsOfDate });
+            new { decision.DecisionType, decision.Status, decision.AsOfDate, decision.PresentVoters, decision.VotesInFavor, decision.VotesAgainst, decision.WhiteBallots, decision.BlackBallots });
         await coreDb.SaveChangesAsync(cancellationToken);
 
         return Results.Ok(new
@@ -130,7 +149,13 @@ public static class AdmissionLodgeDecisionEndpoints
             decision.Status,
             decision.AsOfDate,
             decision.SourceReference,
-            decision.RecordedAtUtc
+            decision.RecordedAtUtc,
+            decision.PresentVoters,
+            decision.VotesInFavor,
+            decision.VotesAgainst,
+            decision.WhiteBallots,
+            decision.BlackBallots,
+            reason = voteReason
         });
     }
 
@@ -224,4 +249,9 @@ public sealed record AdmissionLodgeDecisionRequest(
     string Status,
     DateOnly AsOfDate,
     string SourceReference,
-    string? Notes);
+    string? Notes,
+    int? PresentVoters = null,
+    int? VotesInFavor = null,
+    int? VotesAgainst = null,
+    int? WhiteBallots = null,
+    int? BlackBallots = null);
