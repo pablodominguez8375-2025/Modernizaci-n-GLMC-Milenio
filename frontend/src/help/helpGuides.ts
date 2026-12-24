@@ -346,15 +346,15 @@ export const helpGuides: HelpGuide[] = [
   {
     id: 'requisitos-tesoreria-admision', novelty: '2026-12-24', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Ver los requisitos de Tesorería de una afiliación o incorporación',
-    summary: 'El expediente de admisión muestra si el Taller está a plomo con el Gran Tesorero y si el derecho de ceremonia está pagado.',
+    summary: 'El expediente de admisión muestra si el Taller está a plomo y si el derecho de ceremonia está pagado.',
     steps: [
       'Abre el expediente en Admisiones una vez creada la solicitud de ceremonia.',
-      'Revisa el bloque «Requisitos de Tesorería para la ceremonia»: «Gran Tesorería» indica si el Taller está a plomo y «Derecho de ceremonia» si el pago está registrado.',
+      'En «Requisitos de Tesorería para la ceremonia» revisa «Gran Tesorería» (Taller a plomo) y «Derecho de ceremonia» (pago registrado).',
       'Si alguno figura Pendiente, regulariza con la Tesorería del Taller antes de pedir la autorización.',
     ],
-    tip: 'Son los mismos requisitos que Gran Secretaría evalúa al autorizar: si aquí aparecen Cumplidos, Tesorería no bloqueará la ceremonia.',
+    tip: 'Son los mismos requisitos que Gran Secretaría evalúa al autorizar.',
     target: { view: 'lodge', label: 'Abrir Secretaría del Taller' },
-    keywords: 'admision afiliacion incorporacion tesoreria plomo derecho ceremonia pagado requisitos expediente gran tesorero',
+    keywords: 'admision afiliacion incorporacion tesoreria plomo derecho ceremonia pagado',
   },
 
   {
