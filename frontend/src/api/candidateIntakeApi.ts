@@ -477,7 +477,64 @@ function daysBetween(fromDate: string, toDate: string): number {
   return Math.floor((Date.parse(`${toDate}T12:00:00Z`) - Date.parse(`${fromDate}T12:00:00Z`)) / 86_400_000)
 }
 
+export interface CeremonyAnnexItem {
+  code: string
+  label: string
+  required: boolean
+  condition: string | null
+  present: boolean
+  file: { fileName: string; sizeBytes: number; uploadedAtUtc: string } | null
+}
+
+const demoInitiationAnnexes: Array<Pick<CeremonyAnnexItem, 'code' | 'label' | 'required' | 'condition'>> = [
+  { code: 'formulario_solicitud_ceremonias', label: 'Formulario de Solicitud de Ceremonias 2026', required: true, condition: null },
+  { code: 'taller_ultimo_pago_cuota', label: 'Cuadro del Taller del último pago y comprobante de la cuota mensual', required: true, condition: null },
+  { code: 'derecho_ceremonia_beneficiario', label: 'Comprobante del derecho de la ceremonia con nombre del beneficiario', required: true, condition: null },
+  { code: 'fondo_defuncion_incorporacion', label: 'Incorporación al Fondo de Defunción (personas menores de 70 años)', required: false, condition: 'Sólo logias de Chile, iniciación de personas menores de 70 años' },
+  { code: 'fondo_defuncion_reposiciones', label: 'Reposiciones del Fondo de Defunción', required: true, condition: null },
+  { code: 'cuota_hospitalidad', label: 'Cuota de Hospitalidad', required: true, condition: null },
+  { code: 'antecedentes_cedula', label: 'Certificado de antecedentes y cédula de identidad', required: true, condition: null },
+  { code: 'decreto_1719_extranjero', label: 'Decreto n.º 1719', required: false, condition: 'Sólo si la persona es extranjera' },
+]
+
 export class CandidateIntakeApiClient {
+  private readonly mockAnnexFiles = new Map<string, File>()
+
+  /** Anexos del Protocolo 2026 de la solicitud de ceremonia de iniciación y los archivos ya subidos. */
+  async getCeremonyAnnexes(requestId: string): Promise<{ annexes: CeremonyAnnexItem[] }> {
+    if (this.useMocks) {
+      return { annexes: demoInitiationAnnexes.map(item => {
+        const file = this.mockAnnexFiles.get(`${requestId}:${item.code}`)
+        return { ...item, present: Boolean(file), file: file ? { fileName: file.name, sizeBytes: file.size, uploadedAtUtc: new Date().toISOString() } : null }
+      }) }
+    }
+    return this.request<{ annexes: CeremonyAnnexItem[] }>(`/api/gran-secretaria/ceremonias/${encodeURIComponent(requestId)}/protocolo`)
+  }
+
+  /** PDF, Word, JPG o PNG hasta 15 MB. Reemplaza el archivo anterior del mismo anexo. */
+  async uploadCeremonyAnnex(requestId: string, code: string, file: File): Promise<void> {
+    if (file.size > 15 * 1024 * 1024) throw new Error('El archivo excede 15 MB.')
+    if (!/\.(pdf|docx|jpe?g|png)$/i.test(file.name)) throw new Error('Solo se aceptan archivos PDF, Word (.docx), JPG o PNG.')
+    if (this.useMocks) {
+      if (!demoInitiationAnnexes.some(item => item.code === code)) throw new Error('El anexo indicado no existe para esta solicitud.')
+      this.mockAnnexFiles.set(`${requestId}:${code}`, file)
+      return
+    }
+    const form = new FormData(); form.append('file', file)
+    await this.request<unknown>(`/api/gran-secretaria/ceremonias/${encodeURIComponent(requestId)}/anexos/${encodeURIComponent(code)}/archivo`, { method: 'POST', body: form })
+  }
+
+  async downloadCeremonyAnnex(requestId: string, code: string): Promise<Blob> {
+    if (this.useMocks) {
+      const file = this.mockAnnexFiles.get(`${requestId}:${code}`)
+      if (!file) throw new Error('El documento no está cargado.')
+      return file
+    }
+    const response = await this.fetchAuthorized(`/api/gran-secretaria/ceremonias/${encodeURIComponent(requestId)}/anexos/${encodeURIComponent(code)}/archivo`, { headers: { Accept: '*/*' } })
+    if (!response.ok) throw await this.toError(response)
+    return response.blob()
+  }
+
   private readonly mockInterviewerAssignments = new Map<string, CandidateInterviewAssignment[]>()
 
   async getInterviewCases(): Promise<{ items: CandidateInterviewCase[] }> {

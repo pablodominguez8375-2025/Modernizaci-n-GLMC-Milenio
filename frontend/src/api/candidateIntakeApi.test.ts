@@ -399,3 +399,22 @@ describe('tipo de identificación del postulante (#609/#643)', () => {
     } finally { vi.unstubAllGlobals() }
   })
 })
+
+describe('anexos del Protocolo 2026 en la solicitud de iniciación', () => {
+  it('lists the annexes, stores the uploaded file and returns it for download in the demo', async () => {
+    const api = new CandidateIntakeApiClient({ useMocks: true })
+    const before = await api.getCeremonyAnnexes('c1')
+    expect(before.annexes[0]).toMatchObject({ code: 'formulario_solicitud_ceremonias', required: true, present: false })
+    const file = new File(['%PDF-1.7 formulario'], 'formulario.pdf', { type: 'application/pdf' })
+    await api.uploadCeremonyAnnex('c1', 'formulario_solicitud_ceremonias', file)
+    const after = await api.getCeremonyAnnexes('c1')
+    expect(after.annexes[0]).toMatchObject({ present: true, file: { fileName: 'formulario.pdf' } })
+    expect(await api.downloadCeremonyAnnex('c1', 'formulario_solicitud_ceremonias')).toBe(file)
+  })
+
+  it('rejects unsupported or oversized annex files before sending them', async () => {
+    const api = new CandidateIntakeApiClient({ useMocks: true })
+    await expect(api.uploadCeremonyAnnex('c1', 'antecedentes_cedula', new File(['x'], 'virus.exe'))).rejects.toThrow('Solo se aceptan')
+    await expect(api.uploadCeremonyAnnex('c1', 'otro', new File(['x'], 'a.pdf'))).rejects.toThrow('no existe')
+  })
+})

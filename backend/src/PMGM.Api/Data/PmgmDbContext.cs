@@ -75,6 +75,7 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
     public DbSet<AdvancementDispensationCase> AdvancementDispensationCases => Set<AdvancementDispensationCase>();
     public DbSet<CeremonyValidation> CeremonyValidations => Set<CeremonyValidation>();
     public DbSet<CeremonyRightPayment> CeremonyRightPayments => Set<CeremonyRightPayment>();
+    public DbSet<CeremonyAnnexDocument> CeremonyAnnexDocuments => Set<CeremonyAnnexDocument>();
     public DbSet<CandidatePublication> CandidatePublications => Set<CandidatePublication>();
     public DbSet<InstitutionalRuleSetting> InstitutionalRuleSettings => Set<InstitutionalRuleSetting>();
     public DbSet<DynamicAccessSnapshot> DynamicAccessSnapshots => Set<DynamicAccessSnapshot>();
@@ -1025,6 +1026,20 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
             entity.Property(x => x.RecordedAtUtc).IsRequired();
             entity.HasOne(x => x.CeremonyRequest).WithMany().HasForeignKey(x => x.CeremonyRequestId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => new { x.CeremonyRequestId, x.ValidationType, x.RecordedAtUtc });
+        });
+
+        modelBuilder.Entity<CeremonyAnnexDocument>(entity =>
+        {
+            entity.ToTable("ceremony_annex_documents");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.AnnexCode).HasMaxLength(60).IsRequired();
+            entity.Property(x => x.ObjectKey).HasMaxLength(300).IsRequired();
+            entity.Property(x => x.FileName).HasMaxLength(255).IsRequired();
+            entity.Property(x => x.ContentType).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Sha256).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.UploadedBySubject).HasMaxLength(320).IsRequired();
+            entity.HasOne<CeremonyRequest>().WithMany().HasForeignKey(x => x.CeremonyRequestId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => new { x.CeremonyRequestId, x.AnnexCode }).IsUnique();
         });
 
         modelBuilder.Entity<CeremonyRightPayment>(entity =>

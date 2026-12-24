@@ -42,6 +42,21 @@ public sealed class CeremonyValidation
     public DateTimeOffset RecordedAtUtc { get; init; } = DateTimeOffset.UtcNow;
 }
 
+/// <summary>Archivo de un anexo del Protocolo 2026 subido por la Secretaría del Taller (uno vigente por solicitud y anexo).</summary>
+public sealed class CeremonyAnnexDocument
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public Guid CeremonyRequestId { get; set; }
+    public required string AnnexCode { get; set; }
+    public required string ObjectKey { get; set; }
+    public required string FileName { get; set; }
+    public required string ContentType { get; set; }
+    public long SizeBytes { get; set; }
+    public required string Sha256 { get; set; }
+    public string UploadedBySubject { get; set; } = string.Empty;
+    public DateTimeOffset UploadedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
 public sealed class CeremonyRightPayment
 {
     public Guid? TariffVersionId { get; set; }

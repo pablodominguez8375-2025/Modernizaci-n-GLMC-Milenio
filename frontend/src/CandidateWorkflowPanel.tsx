@@ -7,6 +7,7 @@ import {
   type CandidateWorkflowResponse,
   type FinalBallotRoundPayload,
 } from './api/candidateIntakeApi'
+import CeremonyAnnexesSection from './CeremonyAnnexesSection'
 import './CandidateWorkflowPanel.css'
 
 interface CandidateWorkflowPanelProps {
@@ -333,6 +334,8 @@ export default function CandidateWorkflowPanel({ api, requestId, profile, reques
           'Balotaje definitivo registrado.',
         )}>Registrar balotaje</button>
       </div>}
+
+      {workflow.finalBallot?.status === 'approved' && !rejected && <CeremonyAnnexesSection api={api} requestId={requestId} />}
 
       {workflow.finalBallot?.status === 'approved' && !workflow.initiationRequest && !rejected && <div className="candidate-workflow-action">
         <h3>Enviar solicitud formal de Iniciación</h3>
