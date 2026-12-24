@@ -60,5 +60,6 @@ it('keeps internal views outside the initial static import graph and within the 
   // 22-12-2026: +0,3 KB por el cliente de «Ver» y portada personalizada de la Biblioteca (contrato real); los medios de ejemplo de la demo van en un módulo bajo demanda.
   // 22-12-2026: +1 KB por la reserva automática de templo al registrar la Tenida (cliente y demo de disponibilidad/reservas).
   // 22-12-2026: +0,3 KB por la subida/descarga de la Plancha de Autorización firmada (PDF) de Gran Secretaría.
-  expect(compressedBytes).toBeLessThan(186_000)
+  // 23-12-2026: +0,3 KB por la comuna y el origen de la mini ficha de insinuados (contrato y datos de la demo = sistema).
+  expect(compressedBytes).toBeLessThan(186_300)
 }, 30_000)
