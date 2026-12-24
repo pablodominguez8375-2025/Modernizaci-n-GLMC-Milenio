@@ -625,7 +625,7 @@ function CandidateCard({ candidate, api }: { candidate: CandidatePublication; ap
   const percentage = Math.min(100, Math.round(candidate.elapsedDays / Math.max(1, candidate.requiredDays) * 100))
   const complete = candidate.elapsedDays >= candidate.requiredDays
   const origin = candidate.originKind ? CANDIDATE_ORIGIN_LABELS[candidate.originKind] : null
-  return <article className="candidate-card candidate-mini-card" aria-label={`Ficha de ${candidate.displayName ?? 'la persona insinuada'}`}>
+  return <article className="candidate-card candidate-mini-card">
     <div className="candidate-avatar" style={{ overflow: 'hidden' }}><PublishedCandidatePhoto candidate={candidate} api={api} /></div>
     <div className="candidate-main">
       <div className="candidate-title-row"><h3>{candidate.displayName}</h3><span className={complete ? 'status-pill complete' : 'status-pill active'}>{complete ? 'Plazo cumplido' : 'En publicación'}</span></div>
@@ -636,7 +636,7 @@ function CandidateCard({ candidate, api }: { candidate: CandidatePublication; ap
         <div><dt>Fecha publicación</dt><dd>{formatDate(candidate.publishedFromUtc)}</dd></div>
         <div><dt>Días de publicación</dt><dd>{candidate.elapsedDays} de {candidate.requiredDays}</dd></div>
       </dl>
-      <div className="progress-row"><div className="progress-track" role="progressbar" aria-label={`Plazo de publicación de ${candidate.displayName ?? 'la persona insinuada'}`} aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${candidate.elapsedDays} de ${candidate.requiredDays} días`}><span style={{ width: `${percentage}%` }} /></div><strong>{candidate.elapsedDays}/{candidate.requiredDays} días</strong></div>
+      <div className="progress-row"><div className="progress-track" role="progressbar" aria-label={`Plazo de publicación de ${candidate.displayName ?? 'la persona insinuada'}`} aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${candidate.elapsedDays} de ${candidate.requiredDays} días`}><span style={{ width: `${percentage}%` }} /></div></div>
     </div>
   </article>
 }
