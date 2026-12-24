@@ -65,7 +65,9 @@ public sealed class CandidatePublicationProjectionTests
             "ComplianceDateUtc",
             "RuleCode",
             "Status",
-            "PhotoUrl"
+            "PhotoUrl",
+            "Commune",
+            "OriginKind"
         };
 
         var actual = typeof(CandidatePublicationPublicDto)

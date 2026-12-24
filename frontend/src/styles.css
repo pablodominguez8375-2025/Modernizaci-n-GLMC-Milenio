@@ -156,3 +156,10 @@ h3 { font-size: 1rem; margin-bottom: 5px; }
   .status-pill { align-self: flex-start; }
   .candidate-meta { flex-direction: column; gap: 4px; }
 }
+
+.candidate-mini-card { grid-template-columns: 96px 1fr; align-items: start; }
+.candidate-mini-card .candidate-avatar { width: 96px; height: 120px; border-radius: 12px; }
+.candidate-mini-card h3 { margin: 0; font-size: 1.05rem; line-height: 1.25; overflow-wrap: anywhere; }
+.candidate-mini-meta { display: grid; gap: 4px; margin: 10px 0 0; }
+.candidate-mini-meta div { flex-wrap: wrap; }
+@media (max-width: 480px) { .candidate-mini-card { grid-template-columns: 84px 1fr; } .candidate-mini-card .candidate-avatar { width: 84px; height: 108px; } }

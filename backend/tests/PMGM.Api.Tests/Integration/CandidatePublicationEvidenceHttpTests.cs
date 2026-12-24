@@ -200,6 +200,9 @@ public sealed class CandidatePublicationEvidenceHttpTests
                 CorrelationId = "ci-invalid-evidence", MetadataJson = "{\"publicationEvidence\":{\"schemaVersion\":99}}" });
             await db.SaveChangesAsync(ct);
             Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(legacyUrl, ct)).StatusCode);
+            // La ficha de una solicitud autorizada ya no se publica en el portal; se reabre solo para comprobar la foto.
+            await db.Entry(ceremony).ReloadAsync(ct);
+            ceremony.Status = CeremonyCodes.RequestStatus.UnderReview; await db.SaveChangesAsync(ct);
             var invalidPortal = await client.GetFromJsonAsync<JsonElement>("/api/candidate-publications/active", ct);
             Assert.Equal(JsonValueKind.Null, invalidPortal.GetProperty("items").EnumerateArray().Single(x =>
                 x.GetProperty("displayName").GetString() == $"{person.FirstNames} {person.LastNames}").GetProperty("photoUrl").ValueKind);

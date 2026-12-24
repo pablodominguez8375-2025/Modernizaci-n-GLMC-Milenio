@@ -62,7 +62,7 @@ public sealed class CandidatePublicationHttpWorkflowTests
             var fields = item.EnumerateObject().Select(x => x.Name).ToHashSet(StringComparer.Ordinal);
             Assert.True(fields.SetEquals(new[] { "displayName", "workshopName", "workshopNumber",
                 "publishedFromUtc", "publishedUntilUtc", "requiredDays", "elapsedDays", "complianceDateUtc",
-                "ruleCode", "status", "photoUrl" }));
+                "ruleCode", "status", "photoUrl", "commune", "originKind" }));
             Assert.DoesNotContain("PRIVATE-", item.GetRawText(), StringComparison.Ordinal);
             if (seed.HasPhoto)
                 Assert.Equal($"/api/candidate-publications/{seed.PublicationId:D}/photo", item.GetProperty("photoUrl").GetString());
@@ -100,6 +100,24 @@ public sealed class CandidatePublicationHttpWorkflowTests
         Assert.True(photo.Headers.CacheControl.NoStore);
         Assert.Equal("nosniff", Assert.Single(photo.Headers.GetValues("X-Content-Type-Options")));
         Assert.DoesNotContain("PRIVATE-", photo.Headers.ToString() + photo.Content.Headers, StringComparison.Ordinal);
+
+        // La ficha desaparece cuando la solicitud de iniciación queda autorizada.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
+            var request = await db.CeremonyRequests.SingleAsync(x => x.Id == seed.RequestId, ct);
+            request.Status = CeremonyCodes.RequestStatus.Authorized;
+            await db.SaveChangesAsync(ct);
+        }
+        var authorizedList = await client.GetAsync("/api/candidate-publications/active", ct);
+        Assert.DoesNotContain(seed.DisplayName, await authorizedList.Content.ReadAsStringAsync(ct), StringComparison.Ordinal);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
+            var request = await db.CeremonyRequests.SingleAsync(x => x.Id == seed.RequestId, ct);
+            request.Status = CeremonyCodes.RequestStatus.UnderReview;
+            await db.SaveChangesAsync(ct);
+        }
 
         await using (var scope = factory.Services.CreateAsyncScope())
         {

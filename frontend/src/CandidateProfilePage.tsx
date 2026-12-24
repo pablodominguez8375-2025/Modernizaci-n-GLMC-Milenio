@@ -240,7 +240,7 @@ export default function CandidateProfilePage({ api, canReview, onBack }: Candida
                 <CandidateField label="Teléfono" value={profile.phone} />
                 <CandidateField label="Correo" value={profile.email} />
                 <CandidateField label="Dirección" value={profile.address} />
-                <CandidateField label="Ciudad" value={profile.city} />
+                <CandidateField label="Comuna de residencia" value={profile.city} />
               </div>
             </div>
           </div>

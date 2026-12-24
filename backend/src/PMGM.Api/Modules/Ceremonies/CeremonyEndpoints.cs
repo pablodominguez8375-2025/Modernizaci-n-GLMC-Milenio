@@ -1122,7 +1122,10 @@ public static class CeremonyEndpoints
             .Where(x =>
                 x.Status == CeremonyCodes.PublicationStatus.Published &&
                 x.PublishedFromUtc <= now &&
-                (x.PublishedUntilUtc == null || x.PublishedUntilUtc >= now))
+                (x.PublishedUntilUtc == null || x.PublishedUntilUtc >= now) &&
+                x.CeremonyRequest.Status != CeremonyCodes.RequestStatus.Authorized &&
+                x.CeremonyRequest.Status != CeremonyCodes.RequestStatus.Completed &&
+                x.CeremonyRequest.Status != CeremonyCodes.RequestStatus.Rejected)
             .OrderBy(x => x.PublishedFromUtc)
             .Select(x => new
             {
