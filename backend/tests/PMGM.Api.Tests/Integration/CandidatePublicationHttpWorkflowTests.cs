@@ -101,6 +101,24 @@ public sealed class CandidatePublicationHttpWorkflowTests
         Assert.Equal("nosniff", Assert.Single(photo.Headers.GetValues("X-Content-Type-Options")));
         Assert.DoesNotContain("PRIVATE-", photo.Headers.ToString() + photo.Content.Headers, StringComparison.Ordinal);
 
+        // La ficha desaparece cuando la solicitud de iniciación queda autorizada.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
+            var request = await db.CeremonyRequests.SingleAsync(x => x.Id == seed.RequestId, ct);
+            request.Status = CeremonyCodes.RequestStatus.Authorized;
+            await db.SaveChangesAsync(ct);
+        }
+        var authorizedList = await client.GetAsync("/api/candidate-publications/active", ct);
+        Assert.DoesNotContain(seed.DisplayName, await authorizedList.Content.ReadAsStringAsync(ct), StringComparison.Ordinal);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
+            var request = await db.CeremonyRequests.SingleAsync(x => x.Id == seed.RequestId, ct);
+            request.Status = CeremonyCodes.RequestStatus.UnderReview;
+            await db.SaveChangesAsync(ct);
+        }
+
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();

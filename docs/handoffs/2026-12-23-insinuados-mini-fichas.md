@@ -6,3 +6,4 @@ Petición del Sponsor: la vista de insinuados en publicación se muestra como mi
 - Pantalla «Insinuados en período de publicación»: `CandidateCard` pasa a ficha con foto, nombre, comuna, logia, procedencia (Web, Referido, Redes sociales, Otro), fecha de publicación y avance del plazo. No hay botón de descarga. El buscador incluye la comuna.
 - El campo «Ciudad» del formulario de insinuación se rotula «Comuna de residencia» (formulario, ficha y hoja de impresión); el dato guardado es el mismo.
 - Demo con los mismos campos. Sin migración.
+- La ficha muestra los días de publicación (transcurridos de los requeridos) y desaparece del portal cuando la solicitud de iniciación queda autorizada, realizada o rechazada (`/api/candidate-publications/active` y `/api/ceremonias/portal-insinuados`).

@@ -28,7 +28,11 @@ public static class CandidatePublicationEndpoints
             .Where(x =>
                 x.Status == CeremonyCodes.PublicationStatus.Published &&
                 x.PublishedFromUtc <= now &&
-                (x.PublishedUntilUtc == null || x.PublishedUntilUtc >= now))
+                (x.PublishedUntilUtc == null || x.PublishedUntilUtc >= now) &&
+                // La ficha desaparece cuando la solicitud de iniciación ya fue autorizada, realizada o rechazada.
+                x.CeremonyRequest.Status != CeremonyCodes.RequestStatus.Authorized &&
+                x.CeremonyRequest.Status != CeremonyCodes.RequestStatus.Completed &&
+                x.CeremonyRequest.Status != CeremonyCodes.RequestStatus.Rejected)
             .OrderBy(x => x.PublishedFromUtc)
             .Select(x => new
             {

@@ -634,6 +634,7 @@ function CandidateCard({ candidate, api }: { candidate: CandidatePublication; ap
         <div><dt>Logia</dt><dd>{organizationDisplayName(candidate.workshopName, candidate.workshopNumber)}</dd></div>
         {origin && <div><dt>Procedencia</dt><dd>{origin}</dd></div>}
         <div><dt>Fecha publicación</dt><dd>{formatDate(candidate.publishedFromUtc)}</dd></div>
+        <div><dt>Días de publicación</dt><dd>{candidate.elapsedDays} de {candidate.requiredDays}</dd></div>
       </dl>
       <div className="progress-row"><div className="progress-track" role="progressbar" aria-label={`Plazo de publicación de ${candidate.displayName ?? 'la persona insinuada'}`} aria-valuenow={percentage} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${candidate.elapsedDays} de ${candidate.requiredDays} días`}><span style={{ width: `${percentage}%` }} /></div><strong>{candidate.elapsedDays}/{candidate.requiredDays} días</strong></div>
     </div>
