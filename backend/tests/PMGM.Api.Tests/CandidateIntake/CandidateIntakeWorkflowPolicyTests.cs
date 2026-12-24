@@ -71,12 +71,17 @@ public sealed class CandidateIntakeWorkflowPolicyTests
     public void ThirdDegreeOpenVote_RequiresConsistentAggregateTotals()
     {
         var invalid = CandidateIntakeWorkflowPolicy.EvaluateThirdDegreeOpenVote(12, 10, 1, 0, approved: true);
-        var favorable = CandidateIntakeWorkflowPolicy.EvaluateThirdDegreeOpenVote(12, 10, 2, 0, approved: true);
+        var favorable = CandidateIntakeWorkflowPolicy.EvaluateThirdDegreeOpenVote(12, 12, 0, 0, approved: true);
+        var notUnanimous = CandidateIntakeWorkflowPolicy.EvaluateThirdDegreeOpenVote(12, 10, 2, 0, approved: true);
+        var abstention = CandidateIntakeWorkflowPolicy.EvaluateThirdDegreeOpenVote(12, 11, 0, 1, approved: true);
         var unfavorable = CandidateIntakeWorkflowPolicy.EvaluateThirdDegreeOpenVote(12, 5, 7, 0, approved: false);
 
         Assert.False(invalid.CanProceed);
         Assert.Equal("third_degree_review.vote_totals", invalid.Code);
         Assert.True(favorable.CanProceed);
+        Assert.True(notUnanimous.IsRejected);
+        Assert.Equal("third_degree_review.rejected", notUnanimous.Code);
+        Assert.True(abstention.IsRejected);
         Assert.True(unfavorable.IsRejected);
     }
 
@@ -131,6 +136,22 @@ public sealed class CandidateIntakeWorkflowPolicyTests
         Assert.Equal("first_degree_ballot.counts", invalidCount.Code);
         Assert.Equal("first_degree_ballot.procedures", repeatedProcedure.Code);
         Assert.True(approved.CanProceed);
+    }
+
+    [Fact]
+    public void FinalBallotRounds_AreRejected_WhenDefinitiveProcedureHasThreeBlackBallots()
+    {
+        var threeBlack = CandidateIntakeWorkflowPolicy.EvaluateFinalBallotRounds(
+            [new CandidateBallotRound(1, 12, 9, 3)], approved: true);
+        var twoBlack = CandidateIntakeWorkflowPolicy.EvaluateFinalBallotRounds(
+            [new CandidateBallotRound(1, 12, 10, 2)], approved: true);
+        var repeatedAfterThree = CandidateIntakeWorkflowPolicy.EvaluateFinalBallotRounds(
+            [new CandidateBallotRound(1, 12, 9, 3), new CandidateBallotRound(2, 12, 12, 0)], approved: true);
+
+        Assert.True(threeBlack.IsRejected);
+        Assert.Equal("first_degree_ballot.rejected", threeBlack.Code);
+        Assert.True(twoBlack.CanProceed);
+        Assert.True(repeatedAfterThree.CanProceed);
     }
 
     [Fact]

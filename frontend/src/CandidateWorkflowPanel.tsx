@@ -7,6 +7,7 @@ import {
   type CandidateWorkflowResponse,
   type FinalBallotRoundPayload,
 } from './api/candidateIntakeApi'
+import CeremonyAnnexesSection from './CeremonyAnnexesSection'
 import './CandidateWorkflowPanel.css'
 
 interface CandidateWorkflowPanelProps {
@@ -54,14 +55,15 @@ export default function CandidateWorkflowPanel({ api, requestId, profile, reques
   const [thirdFor, setThirdFor] = useState(0)
   const [thirdAgainst, setThirdAgainst] = useState(0)
   const [thirdAbstentions, setThirdAbstentions] = useState(0)
-  const [thirdApproved, setThirdApproved] = useState(true)
   const [thirdReference, setThirdReference] = useState('')
 
   const [ballotDate, setBallotDate] = useState(chileToday())
   const [ballots, setBallots] = useState<FinalBallotRoundPayload[]>([
     { procedureNumber: 1, eligibleVoters: 0, whiteBallots: 0, blackBallots: 0 },
   ])
-  const [ballotApproved, setBallotApproved] = useState(true)
+  const thirdUnanimous = thirdPresent > 0 && thirdFor === thirdPresent && thirdAgainst === 0 && thirdAbstentions === 0
+  const definitiveRound = [...ballots].sort((a, b) => b.procedureNumber - a.procedureNumber)[0]
+  const ballotResultApproved = (definitiveRound?.blackBallots ?? 0) < 3
   const [ballotReference, setBallotReference] = useState('')
 
   const [proposedDate, setProposedDate] = useState(addDays(chileToday(), 14))
@@ -289,7 +291,7 @@ export default function CandidateWorkflowPanel({ api, requestId, profile, reques
           <label><span>Favorables</span><input type="number" min="0" value={thirdFor} onChange={event => setThirdFor(Number(event.target.value))} /></label>
           <label><span>Desfavorables</span><input type="number" min="0" value={thirdAgainst} onChange={event => setThirdAgainst(Number(event.target.value))} /></label>
           <label><span>Abstenciones</span><input type="number" min="0" value={thirdAbstentions} onChange={event => setThirdAbstentions(Number(event.target.value))} /></label>
-          <label><span>Resultado institucional</span><select value={thirdApproved ? 'approved' : 'rejected'} onChange={event => setThirdApproved(event.target.value === 'approved')}><option value="approved">Favorable</option><option value="rejected">Desfavorable</option></select></label>
+          <label><span>Resultado (votación abierta, unanimidad)</span><output>{thirdUnanimous ? 'Favorable: unánime' : 'No favorable: requiere unanimidad'}</output></label>
           <label className="wide"><span>Referencia extracto de acta</span><input value={thirdReference} onChange={event => setThirdReference(event.target.value)} /></label>
         </div>
         <button className="candidate-primary-button" type="button" disabled={busy || !thirdReference.trim() || thirdPresent <= 0} onClick={() => void runAction(
@@ -299,7 +301,7 @@ export default function CandidateWorkflowPanel({ api, requestId, profile, reques
             votesInFavor: thirdFor,
             votesAgainst: thirdAgainst,
             abstentions: thirdAbstentions,
-            openVoteApproved: thirdApproved,
+            openVoteApproved: thirdUnanimous,
             sourceReference: thirdReference.trim(),
           }),
           'Revisión de 3.er grado registrada.',
@@ -311,7 +313,7 @@ export default function CandidateWorkflowPanel({ api, requestId, profile, reques
         {workflow.publication && <p>Publicación: {publicationElapsed ?? 0}/{workflow.publication.requiredDays} días corridos. El backend bloqueará el balotaje mientras el plazo no esté cumplido.</p>}
         <div className="candidate-workflow-grid">
           <label><span>Fecha balotaje</span><input type="date" value={ballotDate} onChange={event => setBallotDate(event.target.value)} /></label>
-          <label><span>Resultado definitivo</span><select value={ballotApproved ? 'approved' : 'rejected'} onChange={event => setBallotApproved(event.target.value === 'approved')}><option value="approved">Aprobado</option><option value="rejected">Rechazado</option></select></label>
+          <label><span>Resultado (3 o más balotas negras = rechazo)</span><output>{ballotResultApproved ? 'Aprobado' : 'Rechazado'}</output></label>
           <label className="wide"><span>Referencia extracto de acta</span><input value={ballotReference} onChange={event => setBallotReference(event.target.value)} /></label>
         </div>
         <div className="candidate-ballot-rounds">
@@ -327,12 +329,14 @@ export default function CandidateWorkflowPanel({ api, requestId, profile, reques
           () => api.recordFinalBallot(requestId, {
             ballotDate,
             ballots,
-            ballotApproved,
+            ballotApproved: ballotResultApproved,
             sourceReference: ballotReference.trim(),
           }),
           'Balotaje definitivo registrado.',
         )}>Registrar balotaje</button>
       </div>}
+
+      {workflow.finalBallot?.status === 'approved' && !rejected && <CeremonyAnnexesSection api={api} requestId={requestId} />}
 
       {workflow.finalBallot?.status === 'approved' && !workflow.initiationRequest && !rejected && <div className="candidate-workflow-action">
         <h3>Enviar solicitud formal de Iniciación</h3>

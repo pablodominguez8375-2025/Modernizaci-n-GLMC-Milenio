@@ -38,3 +38,7 @@
   .candidate-ballot-round { grid-template-columns: 1fr 1fr; }
   .candidate-ballot-round > strong { grid-column: 1 / -1; }
 }
+
+.candidate-annex-list { display: grid; gap: 10px; padding: 0; margin: 12px 0 0; list-style: none; }
+.candidate-annex-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid #e4e8ef; border-radius: 12px; background: #fff; }
+.candidate-annex-upload { display: inline-flex; gap: 6px; align-items: center; margin-left: auto; font-size: .9rem; }

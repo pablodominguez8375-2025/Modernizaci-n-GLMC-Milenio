@@ -206,7 +206,7 @@ it('uploads interview Word or PDF with summary and favorable/desfavorable result
 it('validates and records only aggregate third-degree open-vote results', async () => {
   const client = new PmgmApiClient({ useMocks: true })
   await expect(client.recordThirdDegreeReview('c1', { reviewDate: '2026-10-12', presentVoters: 12, votesInFavor: 10, votesAgainst: 1, abstentions: 0, openVoteApproved: true, sourceReference: 'EXTRACTO-10' })).rejects.toThrow('coincidir')
-  const result = await client.recordThirdDegreeReview('c1', { reviewDate: '2026-10-12', presentVoters: 12, votesInFavor: 10, votesAgainst: 2, abstentions: 0, openVoteApproved: true, sourceReference: 'EXTRACTO-10' })
+  const result = await client.recordThirdDegreeReview('c1', { reviewDate: '2026-10-12', presentVoters: 12, votesInFavor: 12, votesAgainst: 0, abstentions: 0, openVoteApproved: true, sourceReference: 'EXTRACTO-10' })
   expect(result.thirdDegree).toMatchObject({ status: 'approved', code: 'third_degree_review.approved' })
 })
 

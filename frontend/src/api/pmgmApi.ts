@@ -1228,8 +1228,9 @@ export class PmgmApiClient {
     if (this.useMocks) {
       if (!payload.sourceReference.trim()) throw new Error('Debe indicar la referencia del extracto de acta.')
       if (payload.presentVoters <= 0 || payload.votesInFavor < 0 || payload.votesAgainst < 0 || payload.abstentions < 0 || payload.votesInFavor + payload.votesAgainst + payload.abstentions !== payload.presentVoters) throw new Error('La suma de votos debe coincidir con la asistencia registrada.')
-      const status = payload.openVoteApproved ? 'approved' : 'rejected'
-      return { thirdDegree: { id: ceremonyRequestId, status, code: `third_degree_review.${status}`, reason: payload.openVoteApproved ? 'La votación abierta de tercer grado fue favorable.' : 'La votación abierta de tercer grado no fue favorable.' }, status: payload.openVoteApproved ? 'under_review' : 'rejected' }
+      const unanimous = payload.openVoteApproved && payload.votesInFavor === payload.presentVoters
+      const status = unanimous ? 'approved' : 'rejected'
+      return { thirdDegree: { id: ceremonyRequestId, status, code: `third_degree_review.${status}`, reason: unanimous ? 'La votación abierta de tercer grado fue unánime entre los asistentes.' : 'La votación abierta de tercer grado requiere unanimidad de los asistentes.' }, status: payload.openVoteApproved ? 'under_review' : 'rejected' }
     }
     return this.postJson<ThirdDegreeReviewResponse>(`/api/insinuados/solicitudes/${encodeURIComponent(ceremonyRequestId)}/revision-tercer-grado`, payload)
   }
@@ -1238,22 +1239,24 @@ export class PmgmApiClient {
       if (!payload.sourceReference.trim()) throw new Error('Debe indicar la referencia del extracto de acta.')
       if (payload.ballots.length < 1 || payload.ballots.length > 3 || new Set(payload.ballots.map(item => item.procedureNumber)).size !== payload.ballots.length) throw new Error('Debe registrar entre uno y tres trámites distintos.')
       if (payload.ballots.some(item => item.eligibleVoters <= 0 || item.whiteBallots < 0 || item.blackBallots < 0 || item.whiteBallots + item.blackBallots !== item.eligibleVoters)) throw new Error('Las balotas blancas y negras deben coincidir con las personas habilitadas.')
+      const definitiveBallot = [...payload.ballots].sort((x, y) => y.procedureNumber - x.procedureNumber)[0]
+      const ballotApproved = payload.ballotApproved && definitiveBallot.blackBallots < 3
       const initiation = this.mockReviewCeremonies.find(item => item.id === ceremonyRequestId && item.ceremonyType === 'initiation')
       if (initiation) {
-        const status = payload.ballotApproved ? 'approved' : 'rejected'
+        const status = ballotApproved ? 'approved' : 'rejected'
         const evidence = initiation.eligibility.requirements.find(value => value.code === 'candidate_final_ballot')
         const requirement = {
           code: 'candidate_final_ballot',
           name: 'Balotaje de primer grado',
           status,
-          reason: payload.ballotApproved ? 'El balotaje definitivo fue aprobado y registrado.' : 'El último balotaje registrado no fue aprobado.',
+          reason: ballotApproved ? 'El balotaje definitivo fue aprobado y registrado.' : 'El último balotaje registrado no fue aprobado.',
         }
         if (evidence) Object.assign(evidence, requirement)
         else initiation.eligibility.requirements.push(requirement)
-        if (!payload.ballotApproved) initiation.status = 'rejected'
+        if (!ballotApproved) initiation.status = 'rejected'
         recomputeMockEligibility(initiation)
       }
-      return { id: ceremonyRequestId, validationStatus: payload.ballotApproved ? 'approved' : 'rejected', asOfDate: payload.ballotDate, code: payload.ballotApproved ? 'first_degree_ballot.approved' : 'first_degree_ballot.rejected', reason: payload.ballotApproved ? 'El balotaje definitivo fue favorable.' : 'El balotaje definitivo fue desfavorable.', ceremonyStatus: payload.ballotApproved ? 'under_review' : 'rejected' }
+      return { id: ceremonyRequestId, validationStatus: ballotApproved ? 'approved' : 'rejected', asOfDate: payload.ballotDate, code: ballotApproved ? 'first_degree_ballot.approved' : 'first_degree_ballot.rejected', reason: ballotApproved ? 'El balotaje definitivo fue favorable.' : 'El balotaje definitivo fue desfavorable.', ceremonyStatus: ballotApproved ? 'under_review' : 'rejected' }
     }
     return this.postJson<FinalBallotResponse>(`/api/insinuados/solicitudes/${encodeURIComponent(ceremonyRequestId)}/balotaje`, payload)
   }

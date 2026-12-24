@@ -301,6 +301,21 @@ export const helpGuides: HelpGuide[] = [
   },
 
   {
+    id: 'documentos-solicitud-iniciacion', novelty: '2026-12-23', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Subir los documentos de la solicitud de iniciación',
+    summary: 'Aprobado el balotaje, la Secretaría sube en el expediente del insinuado los documentos que exige el Protocolo 2026 de la Gran Secretaría.',
+    steps: [
+      'Abre el expediente del insinuado una vez aprobado el balotaje de 1.er grado.',
+      'En «Documentos de la solicitud de ceremonia (Protocolo 2026)» sube cada archivo: Formulario de Solicitud de Ceremonias, Cuadro del Taller con la cuota, derecho de ceremonia, Fondo de Defunción, Hospitalidad (Santiago) y antecedentes con cédula.',
+      'Acepta PDF, Word, JPG o PNG de hasta 15 MB. Para corregir un documento, súbelo de nuevo: reemplaza al anterior.',
+      'Gran Secretaría, Régimen Interior, Tesorería y Hospitalaria descargan los documentos desde la solicitud para dar su visto bueno.',
+    ],
+    tip: 'Mientras falte un documento obligatorio, el expediente lo muestra como pendiente.',
+    target: { view: 'candidates', label: 'Abrir Insinuados' },
+    keywords: 'iniciacion protocolo 2026 documentos anexos formulario solicitud ceremonias cuadro taller comprobante fondo defuncion hospitalidad antecedentes cedula subir archivo',
+  },
+
+  {
     id: 'cartas-de-retiro-adjuntas', novelty: '2026-12-23', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Adjuntar las cartas de un retiro del Hermano',
     summary: 'Al informar un retiro, la Secretaría sube la carta de retiro del Taller y la carta con que el Hermano pidió retirarse.',
