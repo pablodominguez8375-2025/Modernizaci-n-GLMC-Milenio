@@ -469,7 +469,7 @@ const defaultMockReviewCeremonies: CeremonyReviewQueueItem[] = [
       { code: 'ceremony_right_payment', name: 'Derecho de ceremonia', status: 'rejected', reason: 'El derecho de ceremonia registra saldo pendiente en Tesorería.' },
       { code: 'publicacion_insinuado', name: 'Publicación del insinuado', status: 'rejected', reason: 'Se requieren 20 días de publicación y se han cumplido 13 días válidos.' },
       { code: 'candidate_final_ballot', name: 'Balotaje de primer grado', status: 'observed', reason: 'Se requiere registrar un balotaje de primer grado aprobado; sin resultado vigente no puede autorizarse la Iniciación.' },
-      { code: 'anexos_iniciacion', name: 'Anexos de la Plancha de iniciación', status: 'observed', reason: 'Faltan anexos obligatorios: Formulario de Solicitud de Ceremonias 2026. El Taller debe adjuntarlos antes de autorizar la Iniciación.' },
+      { code: 'anexos_solicitud', name: 'Anexos de la solicitud de ceremonia', status: 'observed', reason: 'Faltan anexos obligatorios: Formulario de Solicitud de Ceremonias 2026. El Taller debe adjuntarlos antes de autorizar la ceremonia.' },
     ] },
     actions: { canValidateInternalAffairs: true, canPublishCandidate: false, canAuthorize: false, canReviewTreasury: true, canReviewHospitalaria: true },
   },

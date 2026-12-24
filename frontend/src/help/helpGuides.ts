@@ -323,9 +323,24 @@ export const helpGuides: HelpGuide[] = [
       'Acepta PDF, Word, JPG o PNG de hasta 15 MB. Para corregir un documento, súbelo de nuevo: reemplaza al anterior.',
       'Gran Secretaría, Régimen Interior, Tesorería y Hospitalaria descargan los documentos desde la solicitud para dar su visto bueno.',
     ],
-    tip: 'Los documentos obligatorios son requisito: mientras falte alguno, la Iniciación aparece «Observada» y Gran Secretaría no puede autorizarla.',
+    tip: 'Los documentos obligatorios son requisito: mientras falte alguno, la ceremonia aparece «Observada» y Gran Secretaría no puede autorizarla.',
     target: { view: 'candidates', label: 'Abrir Insinuados' },
     keywords: 'iniciacion protocolo 2026 documentos anexos formulario solicitud ceremonias cuadro taller comprobante fondo defuncion hospitalidad antecedentes cedula subir archivo',
+  },
+
+  {
+    id: 'documentos-solicitud-afiliacion-incorporacion', novelty: '2026-12-24', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Subir los documentos de la solicitud de afiliación o incorporación',
+    summary: 'Al crear la solicitud de ceremonia de un expediente de admisión, la Secretaría sube los documentos que exige el Protocolo 2026; son obligatorios para que Gran Secretaría autorice.',
+    steps: [
+      'Abre el expediente en Admisiones una vez creada la solicitud de ceremonia.',
+      'En «Documentos de la solicitud de ceremonia (Protocolo 2026)» sube cada archivo: Formulario de Solicitud de Ceremonias, Cuadro del Taller con la cuota, derecho de ceremonia, Fondo de Defunción, Hospitalidad (Santiago) y antecedentes con cédula.',
+      'En una incorporación sube además los documentos legalizados por la Obediencia de procedencia (fecha, logia y Obediencia de iniciación, aumento y exaltación, y grado).',
+      'Acepta PDF, Word, JPG o PNG de hasta 15 MB. Para corregir un documento, súbelo de nuevo: reemplaza al anterior.',
+    ],
+    tip: 'Mientras falte un documento obligatorio la ceremonia aparece «Observada» y Gran Secretaría no puede autorizarla. La Carta de Retiro Voluntario sigue siendo evidencia del expediente.',
+    target: { view: 'lodge', label: 'Abrir Secretaría del Taller' },
+    keywords: 'afiliacion incorporacion protocolo 2026 documentos anexos formulario solicitud ceremonias obediencia legalizados fondo defuncion hospitalidad subir archivo',
   },
 
   {

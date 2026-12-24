@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { type AdmissionCaseDetail, type AdmissionEvidenceItem, type AdmissionPersonOption, type OrganizationOption, type PmgmApiClient } from './api/pmgmApi'
+import { type CandidateIntakeApiClient } from './api/candidateIntakeApi'
+import CeremonyAnnexesSection from './CeremonyAnnexesSection'
 import { type MembershipApiClient } from './api/membershipApi'
 import { type DocumentApiClient } from './api/documentApi'
 import { affiliationModeForDate, chileCivilDate } from './admissionDates'
@@ -10,7 +12,7 @@ import { ActionDrawer } from './actionKit'
 import { type DemoProfileKey } from './demoProfiles'
 
 type AdmissionType = 'affiliation' | 'incorporation'
-export default function AdmissionsPage({ api, membershipApi, documentApi, demoProfileKey }: { api: PmgmApiClient; membershipApi: MembershipApiClient; documentApi: DocumentApiClient; demoProfileKey?: DemoProfileKey }) {
+export default function AdmissionsPage({ api, membershipApi, documentApi, demoProfileKey, candidateIntakeApi }: { api: PmgmApiClient; membershipApi: MembershipApiClient; documentApi: DocumentApiClient; demoProfileKey?: DemoProfileKey; candidateIntakeApi?: CandidateIntakeApiClient }) {
   const [organizations, setOrganizations] = useState<OrganizationOption[]>([])
   const [organizationId, setOrganizationId] = useState('')
   const [type, setType] = useState<AdmissionType>('affiliation')
@@ -105,12 +107,12 @@ export default function AdmissionsPage({ api, membershipApi, documentApi, demoPr
       </div></fieldset>}
       <div className="form-actions"><button className="primary-button" type="submit" disabled={working || searching || !selected}>{working ? 'Registrando…' : 'Crear expediente de admisión'}</button><small>La iniciación normal continúa en Secretaría → Insinuados → Circuito de iniciación.</small></div>
     </form></ActionDrawer>
-    <AdmissionDocumentPanel demoProfileKey={demoProfileKey} api={api} membershipApi={membershipApi} documentApi={documentApi} organizationId={organizationId} caseId={activeCaseId} caseDetail={activeCase} onCaseChange={setActiveCase} onCaseIdChange={setActiveCaseId} />
+    <AdmissionDocumentPanel candidateIntakeApi={candidateIntakeApi} demoProfileKey={demoProfileKey} api={api} membershipApi={membershipApi} documentApi={documentApi} organizationId={organizationId} caseId={activeCaseId} caseDetail={activeCase} onCaseChange={setActiveCase} onCaseIdChange={setActiveCaseId} />
   </div>
 }
 function toMessage(reason: unknown) { return reason instanceof Error ? reason.message : 'La API no respondió.' }
 
-function AdmissionDocumentPanel({ api, membershipApi, documentApi, demoProfileKey, organizationId, caseId, caseDetail, onCaseChange, onCaseIdChange }: { api: PmgmApiClient; membershipApi: MembershipApiClient; documentApi: DocumentApiClient; demoProfileKey?: DemoProfileKey; organizationId: string; caseId: string; caseDetail: AdmissionCaseDetail | null; onCaseChange: (value: AdmissionCaseDetail | null) => void; onCaseIdChange: (value: string) => void }) {
+function AdmissionDocumentPanel({ api, membershipApi, documentApi, demoProfileKey, candidateIntakeApi, organizationId, caseId, caseDetail, onCaseChange, onCaseIdChange }: { api: PmgmApiClient; membershipApi: MembershipApiClient; documentApi: DocumentApiClient; demoProfileKey?: DemoProfileKey; candidateIntakeApi?: CandidateIntakeApiClient; organizationId: string; caseId: string; caseDetail: AdmissionCaseDetail | null; onCaseChange: (value: AdmissionCaseDetail | null) => void; onCaseIdChange: (value: string) => void }) {
   const [cases, setCases] = useState<Array<{ id: string; admissionType: string; status: string; createdAtUtc: string; evidenceCount: number; latestEvidenceStatus: string | null }>>([])
   const [caseStatus, setCaseStatus] = useState('')
   const [file, setFile] = useState<File | null>(null)
@@ -171,6 +173,9 @@ function AdmissionDocumentPanel({ api, membershipApi, documentApi, demoProfileKe
       setMessage(result.idempotent ? 'La materialización ya existía; no se creó una segunda pertenencia.' : 'Pertenencia materializada y expediente cerrado con auditoría.')
     } catch (reason) { setError(toMessage(reason)) } finally { setWorking(false) }
   }
+  // La solicitud de ceremonia del expediente se vincula por la decisión «ceremony_request_created» (sourceReference = id de la solicitud).
+  const ceremonyRequestId = caseDetail?.decisions.find(item => item.decisionType === 'ceremony_request_created')?.sourceReference
+    ?? (api.useMocks && caseDetail ? `demo-${caseDetail.admissionType}-ceremony` : null)
   return <section className="panel admissions-documents" aria-labelledby="admission-documents-title">
     <div className="page-heading"><div><p className="eyebrow">Secretaría · gestión documental</p><h2 id="admission-documents-title">Evidencias del expediente</h2><p>Carga privada, análisis de seguridad, versión trazable y revisión institucional. La API conserva la autoridad final.</p></div><span className="count-badge">{caseDetail ? caseDetail.evidence.length + ' evidencia(s)' : 'Sin expediente cargado'}</span></div>
     <div className="form-grid"><label>Estado<select value={caseStatus} onChange={event => setCaseStatus(event.target.value)}><option value="">Todos</option><option value="under_review">En revisión</option><option value="observed">Observado</option><option value="eligible">Elegible</option></select></label><label>Expediente<select value={caseId} onChange={event => onCaseIdChange(event.target.value)}><option value="">Seleccione…</option>{cases.map(item => <option key={item.id} value={item.id}>{item.admissionType === 'affiliation' ? 'Afiliación' : 'Incorporación'} · {item.status} · {item.evidenceCount} evidencia(s)</option>)}</select></label><button className="secondary-button" type="button" disabled={working || !caseId.trim()} onClick={() => void loadCase()}>Cargar expediente</button></div>
@@ -182,6 +187,7 @@ function AdmissionDocumentPanel({ api, membershipApi, documentApi, demoProfileKe
       <button className="primary-button" disabled={working || !file} type="submit">{working ? 'Procesando…' : 'Cargar y vincular evidencia'}</button>
     </form></ActionDrawer><div className="admission-evidence-list">{caseDetail.evidence.map(item => <article className="admission-evidence-row" key={item.id}><div><strong>{evidenceLabel(item.evidenceType)}</strong><small>{item.documentVersionId ? 'Versión documental vinculada' : 'Sin versión documental'} · {item.evidenceDate ?? 'Sin fecha'}</small></div><span className={'document-state ' + item.reviewStatus}>{item.reviewStatus}</span>{item.reviewStatus === 'pending' && <button className="secondary-button compact" type="button" onClick={() => { setReviewTarget(item); setReviewDate(chileCivilDate()); setReviewSource('') }}>Revisar</button>}</article>)}</div>
     <AdmissionProcedurePanel demoProfileKey={demoProfileKey} key={caseDetail.id} api={api} membershipApi={membershipApi} admission={caseDetail} onRefresh={async () => onCaseChange(await api.getAdmissionCase(caseDetail.id))} />
+    {candidateIntakeApi && ceremonyRequestId && <CeremonyAnnexesSection api={candidateIntakeApi} requestId={ceremonyRequestId} disabled={caseDetail.status === 'resolved'} />}
     {caseDetail.status !== 'resolved' && <ActionDrawer label="Materializar pertenencia" keepOpen><form className="panel admissions-materialization-form" onSubmit={event => void materialize(event)}><h3>Materializar pertenencia</h3><p>Disponible sólo cuando la API confirma todos los requisitos normativos del expediente.</p><label>Fecha efectiva<input required type="date" max={chileCivilDate()} value={materializeDate} onChange={event => setMaterializeDate(event.target.value)} /></label><label>Resolución o referencia institucional<input required maxLength={500} value={materializeSource} onChange={event => setMaterializeSource(event.target.value)} /></label><button className="primary-button" disabled={working || !materializeSource.trim()} type="submit">Materializar y cerrar expediente</button></form></ActionDrawer>}</>}
     {reviewTarget && <form className="panel admissions-review-form" onSubmit={event => void reviewEvidence(event)}><h3>Revisar {evidenceLabel(reviewTarget.evidenceType)}</h3><label>Resultado<select value={reviewStatus} onChange={event => setReviewStatus(event.target.value as typeof reviewStatus)}><option value="approved">Aprobar</option><option value="observed">Observar</option><option value="rejected">Rechazar</option></select></label><label>Fecha de revisión<input required type="date" value={reviewDate} max={chileCivilDate()} onChange={event => setReviewDate(event.target.value)} /></label><label>Fuente institucional<input required maxLength={500} value={reviewSource} onChange={event => setReviewSource(event.target.value)} /></label><button className="primary-button" disabled={working} type="submit">Registrar revisión</button><button className="secondary-button" type="button" onClick={() => setReviewTarget(null)}>Cancelar</button></form>}
   </section>

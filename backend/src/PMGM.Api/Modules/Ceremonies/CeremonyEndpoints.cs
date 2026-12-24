@@ -1406,7 +1406,7 @@ public static class CeremonyEndpoints
         var hospitalariaReview = await LatestReviewAsync(CeremonyCodes.ValidationType.HospitalariaReview);
 
         IReadOnlyList<string>? missingAnnexes = null;
-        if (ceremony.CeremonyType == CeremonyCodes.Type.Initiation)
+        if (ceremony.CeremonyType is CeremonyCodes.Type.Initiation or CeremonyCodes.Type.Affiliation or CeremonyCodes.Type.Incorporation)
         {
             var org = await db.Organizations.AsNoTracking().Where(x => x.Id == ceremony.OrganizationId)
                 .Select(x => new { x.Country, x.OrienteCode }).SingleOrDefaultAsync(cancellationToken);
@@ -1415,7 +1415,7 @@ public static class CeremonyEndpoints
                 .OrderByDescending(x => x.RecordedAtUtc).Select(x => x.Notes).FirstOrDefaultAsync(cancellationToken);
             var uploaded = await db.CeremonyAnnexDocuments.AsNoTracking()
                 .Where(x => x.CeremonyRequestId == requestId).Select(x => x.AnnexCode).ToListAsync(cancellationToken);
-            missingAnnexes = CeremonyInitiationAnnexes.MissingLabels(ceremony.CeremonyType, org?.Country, org?.OrienteCode, annexNotes, uploaded);
+            missingAnnexes = CeremonyRequiredAnnexes.MissingLabels(ceremony.CeremonyType, org?.Country, org?.OrienteCode, annexNotes, uploaded);
         }
 
         var decision = CeremonyEligibilityPolicy.Evaluate(
@@ -1430,7 +1430,7 @@ public static class CeremonyEndpoints
             candidateFinalBallotStatus: finalBallotStatus,
             candidateRePresentationReviewStatus: rePresentationReviewStatus,
             requestStatus: ceremony.Status,
-            missingInitiationAnnexes: missingAnnexes,
+            missingAnnexes: missingAnnexes,
             treasuryReviewStatus: treasuryReview,
             hospitalariaReviewStatus: hospitalariaReview);
 
