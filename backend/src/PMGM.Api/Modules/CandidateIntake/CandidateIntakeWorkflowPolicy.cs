@@ -78,6 +78,8 @@ public static class CandidateIntakeWorkflowPolicy
             $"El expediente contiene {completedInterviews} entrevistas, el Cuestionario Confidencial y la autobiografía.");
     }
 
+    public const int MaximumBlackBallotsToApprove = 3;
+
     public static CandidateWorkflowDecision EvaluateThirdDegreeOpenVote(
         int presentVoters,
         int votesInFavor,
@@ -90,13 +92,17 @@ public static class CandidateIntakeWorkflowPolicy
         if (votesInFavor < 0 || votesAgainst < 0 || abstentions < 0 || votesInFavor + votesAgainst + abstentions != presentVoters)
             return CandidateWorkflowDecision.Blocked("third_degree_review.vote_totals", "La suma de votos favorables, desfavorables y abstenciones debe coincidir con la asistencia registrada.");
 
-        return approved
+        // Votación abierta = a mano alzada, sin balotas: se aprueba solo por unanimidad de los asistentes.
+        var unanimous = votesInFavor == presentVoters;
+        return approved && unanimous
             ? CandidateWorkflowDecision.Allowed(
                 "third_degree_review.approved",
-                "La votación abierta de tercer grado fue favorable.")
+                "La votación abierta de tercer grado fue unánime entre los asistentes.")
             : CandidateWorkflowDecision.Rejected(
                 "third_degree_review.rejected",
-                "La votación abierta de tercer grado no fue favorable.");
+                unanimous
+                    ? "La votación abierta de tercer grado no fue favorable."
+                    : "La votación abierta de tercer grado requiere unanimidad de los asistentes.");
     }
 
     public static CandidateWorkflowDecision EvaluateFinalBallot(
@@ -144,9 +150,16 @@ public static class CandidateIntakeWorkflowPolicy
         if (rounds.Any(x => x.EligibleVoters <= 0 || x.WhiteBallots < 0 || x.BlackBallots < 0 || x.WhiteBallots + x.BlackBallots != x.EligibleVoters))
             return CandidateWorkflowDecision.Blocked("first_degree_ballot.counts", "En cada trámite, la suma de balotas blancas y negras debe coincidir con las personas habilitadas.");
 
-        return approved
+        // Reglamento: tres o más balotas negras en el trámite definitivo equivalen a rechazo.
+        var definitive = rounds.OrderByDescending(x => x.ProcedureNumber).First();
+        var blackLimitReached = definitive.BlackBallots >= MaximumBlackBallotsToApprove;
+        return approved && !blackLimitReached
             ? CandidateWorkflowDecision.Allowed("first_degree_ballot.approved", "El balotaje definitivo fue favorable.")
-            : CandidateWorkflowDecision.Rejected("first_degree_ballot.rejected", "El balotaje definitivo fue desfavorable.");
+            : CandidateWorkflowDecision.Rejected(
+                "first_degree_ballot.rejected",
+                blackLimitReached
+                    ? $"El trámite definitivo registró {definitive.BlackBallots} balotas negras; tres o más equivalen a rechazo."
+                    : "El balotaje definitivo fue desfavorable.");
     }
 
     public static CandidateWorkflowDecision EvaluateInitiationRequestSubmission(
