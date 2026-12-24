@@ -1392,6 +1392,23 @@ public static class CeremonyEndpoints
                 ceremony, today, db, lodgeDb, documentsDb, cancellationToken)
             : null;
 
+        IReadOnlyList<string>? missingAnnexes = null;
+        if (ceremony.CeremonyType == CeremonyCodes.Type.Initiation)
+        {
+            var org = await db.Organizations.AsNoTracking().Where(x => x.Id == ceremony.OrganizationId)
+                .Select(x => new { x.Country, x.OrienteCode }).SingleOrDefaultAsync(cancellationToken);
+            var annexNotes = await db.CeremonyValidations.AsNoTracking()
+                .Where(x => x.CeremonyRequestId == requestId && x.ValidationType == GrandSecretariat.CeremonyProtocolPolicy.AnnexValidationType)
+                .OrderByDescending(x => x.RecordedAtUtc).Select(x => x.Notes).FirstOrDefaultAsync(cancellationToken);
+            var registered = GrandSecretariat.CeremonyProtocolPolicy.Parse(annexNotes);
+            var uploaded = await db.CeremonyAnnexDocuments.AsNoTracking()
+                .Where(x => x.CeremonyRequestId == requestId).Select(x => x.AnnexCode).ToListAsync(cancellationToken);
+            missingAnnexes = GrandSecretariat.CeremonyProtocolPolicy
+                .RequiredAnnexes(org?.Country, org?.OrienteCode, ceremony.CeremonyType)
+                .Where(a => a.Required && !uploaded.Contains(a.Code) && !(registered.TryGetValue(a.Code, out var st) && st.Present))
+                .Select(a => a.Label).ToList();
+        }
+
         var decision = CeremonyEligibilityPolicy.Evaluate(
             ceremony.CeremonyType,
             internalAffairs?.Status,
@@ -1403,7 +1420,8 @@ public static class CeremonyEndpoints
             advancement: advancement?.Decision,
             candidateFinalBallotStatus: finalBallotStatus,
             candidateRePresentationReviewStatus: rePresentationReviewStatus,
-            requestStatus: ceremony.Status);
+            requestStatus: ceremony.Status,
+            missingInitiationAnnexes: missingAnnexes);
 
         return new EligibilityContext(ceremony, internalAffairs, treasury, hospitalaria, grandMaster, publicationSnapshot,
             right?.Amount, right?.Currency, right?.SourceReference, rightPaid, rightBalance, decision, today, advancement);

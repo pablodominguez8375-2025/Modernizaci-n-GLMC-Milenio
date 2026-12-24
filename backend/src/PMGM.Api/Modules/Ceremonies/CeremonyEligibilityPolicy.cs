@@ -33,7 +33,8 @@ public static class CeremonyEligibilityPolicy
         AdvancementEligibilityDecision? advancement = null,
         string? candidateFinalBallotStatus = null,
         string? candidateRePresentationReviewStatus = null,
-        string? requestStatus = null)
+        string? requestStatus = null,
+        IReadOnlyList<string>? missingInitiationAnnexes = null)
     {
         var requirements = new List<CeremonyRequirementResult>
         {
@@ -50,6 +51,10 @@ public static class CeremonyEligibilityPolicy
             requirements.Add(EvaluateFinalBallot(candidateFinalBallotStatus));
             if (candidateRePresentationReviewStatus is not null)
                 requirements.Add(EvaluateRePresentationReview(candidateRePresentationReviewStatus));
+            // Decisión del Sponsor (24-dic-2026): los anexos de la Plancha de iniciación son obligatorios.
+            // null = quien llama no evaluó anexos (se conserva el comportamiento previo).
+            if (missingInitiationAnnexes is not null)
+                requirements.Add(EvaluateInitiationAnnexes(missingInitiationAnnexes));
         }
 
         if (ceremonyType is CeremonyCodes.Type.WageIncrease or CeremonyCodes.Type.Exaltation)
@@ -205,6 +210,16 @@ public static class CeremonyEligibilityPolicy
             CeremonyCodes.ValidationStatus.Observed,
             "Se requiere registrar un balotaje de primer grado aprobado; sin resultado vigente no puede autorizarse la Iniciación.");
     }
+
+    public const string InitiationAnnexesRequirementCode = "anexos_iniciacion";
+
+    private static CeremonyRequirementResult EvaluateInitiationAnnexes(IReadOnlyList<string> missingLabels)
+        => missingLabels.Count == 0
+            ? new(InitiationAnnexesRequirementCode, "Anexos de la Plancha de iniciación",
+                CeremonyCodes.ValidationStatus.Approved, "Todos los anexos obligatorios fueron adjuntados.")
+            : new(InitiationAnnexesRequirementCode, "Anexos de la Plancha de iniciación",
+                CeremonyCodes.ValidationStatus.Observed,
+                "Faltan anexos obligatorios: " + string.Join("; ", missingLabels) + ". El Taller debe adjuntarlos antes de autorizar la Iniciación.");
 
     private static CeremonyRequirementResult EvaluateRePresentationReview(string status)
     {
