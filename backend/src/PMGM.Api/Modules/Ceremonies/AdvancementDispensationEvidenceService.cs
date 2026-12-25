@@ -92,10 +92,15 @@ public static class AdvancementDispensationEvidenceService
         var seniorityReduction = reductionByCode.GetValueOrDefault(AdvancementDispensationReductionPolicy.SeniorityMonths);
         var meetingsReduction = reductionByCode.GetValueOrDefault(AdvancementRequirementCodes.MeetingAttendance);
         var instructionsReduction = reductionByCode.GetValueOrDefault(AdvancementRequirementCodes.InstructionAttendance);
+        var papersReduction = reductionByCode.GetValueOrDefault(AdvancementRequirementCodes.WorkPapers);
         if (reductionByCode.Keys.Any(x => x is not AdvancementDispensationReductionPolicy.SeniorityMonths
                 and not AdvancementRequirementCodes.MeetingAttendance
-                and not AdvancementRequirementCodes.InstructionAttendance) ||
+                and not AdvancementRequirementCodes.InstructionAttendance
+                and not AdvancementRequirementCodes.WorkPapers) ||
             reductions.All(x => x.AuthorizedReduction == 0) ||
+            !AdvancementDispensationReductionPolicy.TryCalculateEffectiveMinimum(
+                AdvancementRequirementCodes.WorkPapers,
+                countRule.Thresholds.MinimumWorkPapers, papersReduction, out _) ||
             !AdvancementDispensationReductionPolicy.TryCalculateEffectiveMinimum(
                 AdvancementDispensationReductionPolicy.SeniorityMonths,
                 seniorityRule.MinimumCompleteMonths, seniorityReduction, out var effectiveSeniority) ||
@@ -105,7 +110,7 @@ public static class AdvancementDispensationEvidenceService
             !AdvancementDispensationReductionPolicy.TryCalculateEffectiveMinimum(
                 AdvancementRequirementCodes.InstructionAttendance,
                 countRule.Thresholds.MinimumInstructionAttendance, instructionsReduction, out var effectiveInstructions))
-            return Invalid("La reducción no respeta los requisitos dispensables ni el máximo del cincuenta por ciento.");
+            return Invalid("La reducción no respeta los requisitos dispensables (asistencia, permanencia o trabajos) ni el máximo del cincuenta por ciento.");
 
         if (!chronology.MembershipDateCoverageComplete || chronology.HasInstitutionalInterruption ||
             chronology.CompleteCalendarMonths < effectiveSeniority ||

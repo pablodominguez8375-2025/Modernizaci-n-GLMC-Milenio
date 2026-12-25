@@ -18,6 +18,22 @@ public static class AdvancementDispensationEndpoints
         group.MapPost("/solicitudes/{requestId:guid}/avance/dispensa/resolver", ResolveAsync);
     }
 
+    private static string Label(string code) => code switch
+    {
+        AdvancementDispensationReductionPolicy.SeniorityMonths => "Permanencia en el grado (meses)",
+        AdvancementRequirementCodes.MeetingAttendance => "Asistencia a Tenidas",
+        AdvancementRequirementCodes.InstructionAttendance => "Asistencia a Cámaras de Instrucción",
+        AdvancementRequirementCodes.WorkPapers => "Trabajos",
+        _ => code
+    };
+
+    /// <summary>Qué requisitos se dispensan y cuánto: queda escrito en el expediente y se muestra a quien lo revisa.</summary>
+    private static IReadOnlyList<object> DispensedSummary(string reductionsJson)
+        => (JsonSerializer.Deserialize<List<AdvancementDispensationReduction>>(reductionsJson) ?? [])
+            .Where(x => x.AuthorizedReduction > 0)
+            .Select(x => (object)new { requirementCode = x.RequirementCode, label = Label(x.RequirementCode), reduction = x.AuthorizedReduction })
+            .ToList();
+
     private static DateOnly Today() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(
         DateTimeOffset.UtcNow, "America/Santiago").DateTime);
     private static string? Actor(HttpContext context) => context.User.FindFirst("sub")?.Value ??
@@ -38,6 +54,7 @@ public static class AdvancementDispensationEndpoints
             requestId, row.Id, row.Foundation, row.MeetingId, row.FullMinuteId, row.BallotId,
             row.EligibleCount, row.PositiveCount, row.NegativeCount, row.Status, row.RatifiedAtUtc,
             reductions = JsonSerializer.Deserialize<List<AdvancementDispensationReduction>>(row.ReductionsJson),
+            dispensed = DispensedSummary(row.ReductionsJson),
             row.SubmittedAtUtc, row.ResolvedAtUtc, row.ResolutionReference, row.ResolutionNotes
         });
     }
@@ -123,7 +140,7 @@ public static class AdvancementDispensationEndpoints
         row.Status = AdvancementDispensationCaseStatuses.CouncilApproved;
         row.RatifiedBySubject = actor; row.RatifiedAtUtc = DateTimeOffset.UtcNow;
         audit.Add(http, "ceremony.advancement.dispensation.ratified", nameof(AdvancementDispensationCase),
-            row.Id.ToString(), row.OrganizationId, AuditResults.Success, new { requestId, row.RatifiedAtUtc });
+            row.Id.ToString(), row.OrganizationId, AuditResults.Success, new { requestId, row.RatifiedAtUtc, dispensed = DispensedSummary(row.ReductionsJson) });
         await db.SaveChangesAsync(ct);
         return Results.Ok(new { row.Id, row.Status, row.RatifiedAtUtc });
     }
