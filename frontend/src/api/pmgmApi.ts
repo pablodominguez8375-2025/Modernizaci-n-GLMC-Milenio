@@ -505,7 +505,8 @@ export class PmgmApiClient {
   // QA only: uploaded interview files live in browser memory for this session.
   private readonly mockInterviewDocuments = new Map<string, { file: Blob; fileName: string; metadata: CandidateInterviewEvidence }>()
   private readonly mockCeremonies = defaultMockCeremonies.map(item => ({ ...item }))
-  private readonly mockReviewCeremonies = defaultMockReviewCeremonies.map(cloneCeremonyQueueItem)
+  // Decisión del Sponsor (25-dic-2026): la validación humana de Gran Tesorería y Gran Hospitalaria es obligatoria para autorizar.
+  private readonly mockReviewCeremonies = defaultMockReviewCeremonies.map(item => withMockDepartmentReviews(cloneCeremonyQueueItem(item)))
   private readonly mockCeremonyRightPayments = new Map<string, { payload: string; receiptNumber: string; paidTotal: number; balance: number }>()
   private readonly mockTreasury = new Map<string, WorkshopRegularitySnapshot>([[defaultMockOrganizations[0].id, { id: 'treasury-demo-1', organizationId: defaultMockOrganizations[0].id, scope: 'organization', status: 'up_to_date', asOfDate: '2026-09-08', sourceReference: 'TES-DEMO-001', notes: null, recordedAtUtc: '2026-09-08T12:00:00Z' }]])
   private readonly mockTreasuryStatements = new Map<string, TreasuryStatement>()
@@ -1214,7 +1215,13 @@ export class PmgmApiClient {
       const item = this.mockReviewCeremonies.find(x => x.id === ceremonyRequestId)
       if (!item) throw new Error('La solicitud no existe.')
       const returned = decision !== 'validate'
-      if (returned) { item.status = 'observed'; item.actions = { ...item.actions, canAuthorize: false } }
+      const requirement = item.eligibility.requirements.find(value => value.code === (department === 'treasury' ? 'treasury_review' : 'hospitalaria_review'))
+      if (requirement) {
+        requirement.status = returned ? 'observed' : 'approved'
+        requirement.reason = returned ? 'El departamento pidió correcciones: el Taller debe subsanar y el departamento volver a validar.' : 'El departamento validó la solicitud.'
+      }
+      if (returned) item.status = 'observed'
+      recomputeMockEligibility(item)
       return { id: `mock-department-review-${ceremonyRequestId}`, requestStatus: item.status, decision, returnedToLodge: returned, noticesCreated: returned ? 2 : 0 }
     }
     const path = department === 'treasury' ? 'gran-tesoreria' : 'gran-hospitalaria'
@@ -1805,6 +1812,18 @@ function mockTreasuryStatement(organizationId: string, payload: CreateTreasurySt
 function recalculateMockTreasury(statement: TreasuryStatement) { statement.expectedAmount = statement.lines.reduce((total, line) => total + line.payableAmount, 0); statement.transferAmount = statement.payments.filter(payment => payment.paymentMethod === 'transfer').reduce((total, payment) => total + payment.amount, 0); statement.depositAmount = statement.payments.filter(payment => payment.paymentMethod === 'deposit').reduce((total, payment) => total + payment.amount, 0); statement.paidAmount = statement.transferAmount + statement.depositAmount; statement.differenceAmount = statement.expectedAmount - statement.paidAmount; statement.feeBreakdown=Array.from(statement.lines.reduce((map,line)=>{const current=map.get(line.contributionType)??{feeType:line.contributionType,members:0,amount:0};current.members++;current.amount+=line.payableAmount;map.set(line.contributionType,current);return map},new Map<LodgeFeeType,TreasuryFeeBreakdown>()).values()) }
 function cloneTreasuryStatement(statement: TreasuryStatement): TreasuryStatement { return { ...statement, feeBreakdown:statement.feeBreakdown.map(item=>({...item})), lines: statement.lines.map(line => ({ ...line })), payments: statement.payments.map(payment => ({ ...payment })) } }
 function cloneCeremonyQueueItem(item: CeremonyReviewQueueItem): CeremonyReviewQueueItem { return { ...item, eligibility: { ...item.eligibility, publication: item.eligibility.publication ? { ...item.eligibility.publication } : null, ceremonyRight: item.eligibility.ceremonyRight ? { ...item.eligibility.ceremonyRight } : null, requirements: item.eligibility.requirements.map(value => ({ ...value })) }, actions: { ...item.actions } } }
+const mockDepartmentReviewRequirements = [
+  { code: 'treasury_review', name: 'Revisión de Gran Tesorería', department: 'Gran Tesorería' },
+  { code: 'hospitalaria_review', name: 'Revisión de Gran Hospitalaria', department: 'Gran Hospitalaria' },
+] as const
+function withMockDepartmentReviews(item: CeremonyReviewQueueItem) {
+  if (['authorized', 'completed', 'rejected'].includes(item.status)) return item
+  for (const entry of mockDepartmentReviewRequirements)
+    if (!item.eligibility.requirements.some(value => value.code === entry.code))
+      item.eligibility.requirements.push({ code: entry.code, name: entry.name, status: 'observed', reason: `Falta la validación de ${entry.department}: debe revisar la solicitud y validarla antes de que Gran Secretaría la autorice.` })
+  recomputeMockEligibility(item)
+  return item
+}
 function recomputeMockEligibility(item: CeremonyReviewQueueItem) { const blocked = item.eligibility.requirements.some(value => value.status === 'rejected'); const observed = item.eligibility.requirements.some(value => value.status === 'observed'); item.eligibility.canAuthorize = !blocked && !observed; item.eligibility.status = item.eligibility.canAuthorize ? 'complies' : observed ? 'observed' : 'does_not_comply'; item.actions.canAuthorize = item.eligibility.canAuthorize }
 function mockRegimenSummary(filters: { organizationId?: string; asOf?: string; from?: string }): RegimenInteriorSummary {
   const asOf = filters.asOf ?? '2026-09-08'

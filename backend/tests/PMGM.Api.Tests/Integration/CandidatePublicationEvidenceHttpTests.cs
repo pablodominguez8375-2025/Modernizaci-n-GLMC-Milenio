@@ -151,7 +151,8 @@ public sealed class CandidatePublicationEvidenceHttpTests
             Assert.Equal(PhotoA, await client.GetByteArrayAsync(photoUrl, ct));
             var publication = await db.CandidatePublications.SingleAsync(x => x.Id == publicationId, ct);
             publication.PublishedFromUtc = DateTimeOffset.UtcNow.AddDays(-(publication.RequiredDays + 5));
-            foreach (var type in new[] { CeremonyCodes.ValidationType.InternalAffairs, CeremonyCodes.ValidationType.GrandMaster })
+            foreach (var type in new[] { CeremonyCodes.ValidationType.InternalAffairs, CeremonyCodes.ValidationType.GrandMaster,
+                CeremonyCodes.ValidationType.TreasuryReview, CeremonyCodes.ValidationType.HospitalariaReview })
                 db.Add(new CeremonyValidation { CeremonyRequestId = ceremony.Id, ValidationType = type,
                     Status = CeremonyCodes.ValidationStatus.Approved, AsOfDate = Today });
             db.Add(new FinancialRegularitySnapshot { OrganizationId = workshop.Id, Scope = TreasuryCodes.RegularityScope.Organization,

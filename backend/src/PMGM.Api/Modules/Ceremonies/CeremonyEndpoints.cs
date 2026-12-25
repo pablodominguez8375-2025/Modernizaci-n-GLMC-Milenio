@@ -1446,7 +1446,8 @@ public static class CeremonyEndpoints
             requestStatus: ceremony.Status,
             missingAnnexes: missingAnnexes,
             treasuryReviewStatus: treasuryReview,
-            hospitalariaReviewStatus: hospitalariaReview);
+            hospitalariaReviewStatus: hospitalariaReview,
+            requireDepartmentReviews: true);
 
         return new EligibilityContext(ceremony, internalAffairs, treasury, hospitalaria, grandMaster, publicationSnapshot,
             right?.Amount, right?.Currency, right?.SourceReference, rightPaid, rightBalance, decision, today, advancement);

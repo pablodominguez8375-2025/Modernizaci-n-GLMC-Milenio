@@ -279,7 +279,8 @@ public static class CeremonyReviewQueueEndpoints
                     annexNotesByRequest.GetValueOrDefault(ceremony.Id),
                     annexFilesByRequest.GetValueOrDefault(ceremony.Id) ?? []),
                 treasuryReviewStatus: reviewByRequest.GetValueOrDefault((ceremony.Id, CeremonyCodes.ValidationType.TreasuryReview)),
-                hospitalariaReviewStatus: reviewByRequest.GetValueOrDefault((ceremony.Id, CeremonyCodes.ValidationType.HospitalariaReview)));
+                hospitalariaReviewStatus: reviewByRequest.GetValueOrDefault((ceremony.Id, CeremonyCodes.ValidationType.HospitalariaReview)),
+                requireDepartmentReviews: true);
 
             var isFinal = !CeremonyAuthorizationStatePolicy.CanAttemptAuthorization(ceremony.Status);
             var activePublication = publication is not null &&

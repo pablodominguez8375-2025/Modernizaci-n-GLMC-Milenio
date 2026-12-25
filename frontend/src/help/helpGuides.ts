@@ -702,7 +702,7 @@ export const helpGuides: HelpGuide[] = [
       'Al pedir corrección o rechazar, la solicitud vuelve al Taller como «Observada» y se avisa a su Venerable Maestro y a su Secretaría. El Taller corrige y la reenvía.',
       'Solo Gran Secretaría rechaza de forma definitiva. La decisión de un departamento nunca cierra el expediente.',
     ],
-    tip: 'Mientras una corrección esté vigente, la solicitud no se puede autorizar; vuelve a validar cuando el Taller subsane.',
+    tip: 'Sin tu validación no se puede autorizar ninguna ceremonia; tras una corrección, vuelve a validar.',
     target: { view: 'secretariat', label: 'Abrir Gran Secretaría' },
     keywords: 'ceremonias revision departamento gran tesoreria gran hospitalaria validar corregir devolver taller anexos aviso',
   },
