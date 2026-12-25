@@ -29,6 +29,7 @@ public static class AdmissionCeremonyEndpoints
         PmgmDbContext coreDb,
         IInstitutionalAccessService access,
         IAuditService audit,
+        Notifications.IInstitutionalNotificationService notifications,
         CancellationToken cancellationToken)
     {
         var admissionCase = await admissionsDb.AdmissionCases
@@ -122,6 +123,12 @@ public static class AdmissionCeremonyEndpoints
 
         await coreDb.SaveChangesAsync(cancellationToken);
         await ReconcileCaseLinkAsync(admissionCase, ceremony.Id, admissionsDb, cancellationToken);
+        var workshopName = await coreDb.Organizations.AsNoTracking().Where(x => x.Id == ceremony.OrganizationId)
+            .Select(x => x.Name).SingleOrDefaultAsync(cancellationToken) ?? "Taller";
+        var noticesCreated = await CeremonyDepartmentNotices.TryAsync(httpContext, "solicitud enviada a revisión", () =>
+            CeremonyDepartmentNotices.NotifyReviewRequestedAsync(coreDb, notifications,
+                new CeremonyDepartmentNotices.CeremonyRequestInfo(ceremony.Id, ceremony.OrganizationId, ceremony.CeremonyType, workshopName, Guid.NewGuid().ToString("N")),
+                httpContext.TraceIdentifier, cancellationToken));
 
         return Results.Created($"/api/ceremonias/solicitudes/{ceremony.Id}", new
         {
@@ -133,6 +140,7 @@ public static class AdmissionCeremonyEndpoints
             ceremony.ProposedDate,
             ceremony.Status,
             alreadyCreated = false,
+            noticesCreated,
             eligibility = projection.Decision
         });
     }

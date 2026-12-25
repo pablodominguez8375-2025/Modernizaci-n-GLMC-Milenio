@@ -29,6 +29,7 @@ public static class CeremonyDepartmentNotices
         CeremonyCodes.Type.WageIncrease => "Aumento de Salario",
         CeremonyCodes.Type.Exaltation => "Exaltación",
         CeremonyCodes.Type.Affiliation => "Afiliación",
+        CeremonyCodes.Type.Incorporation => "Incorporación",
         _ => "ceremonia"
     };
 
