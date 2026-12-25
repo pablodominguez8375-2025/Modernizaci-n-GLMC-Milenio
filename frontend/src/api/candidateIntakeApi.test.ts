@@ -238,6 +238,16 @@ describe('CandidateIntakeApiClient demo workflow', () => {
     })
     expect((await api.getWorkflow(requestId)).finalBallot?.status).toBe('approved')
 
+    // Reglamento 1.1: un candidato menor de 18 años a la fecha de la ceremonia no puede enviarse.
+    const profiles = (api as unknown as { mockProfiles: Map<string, { birthDate: string | null }> }).mockProfiles
+    const profile = profiles.get(requestId)
+    if (profile) {
+      const original = profile.birthDate
+      profile.birthDate = '2009-10-11'
+      await expect(api.submitInitiationRequest(requestId, { submissionDate: '2026-09-16', proposedCeremonyDate: '2026-10-10', venerableApproval: true, secretaryDisplayName: 'H∴ Secretario Demostrativo', sourceReference: 'SOL-INIT-DEMO-001' })).rejects.toThrow(/Reglamento \(1\.1\)/)
+      profile.birthDate = original
+    }
+
     await api.submitInitiationRequest(requestId, {
       submissionDate: '2026-09-16',
       proposedCeremonyDate: '2026-10-10',

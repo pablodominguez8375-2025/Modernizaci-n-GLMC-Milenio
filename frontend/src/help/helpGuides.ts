@@ -323,7 +323,7 @@ export const helpGuides: HelpGuide[] = [
       'Acepta PDF, Word, JPG o PNG de hasta 15 MB. Para corregir un documento, súbelo de nuevo: reemplaza al anterior.',
       'Gran Secretaría, Régimen Interior, Tesorería y Hospitalaria descargan los documentos desde la solicitud para dar su visto bueno.',
     ],
-    tip: 'Los documentos obligatorios son requisito: mientras falte alguno, la ceremonia aparece «Observada» y Gran Secretaría no puede autorizarla.',
+    tip: 'Los documentos obligatorios son requisito: mientras falte alguno, la ceremonia aparece «Observada». El candidato debe tener 18 años cumplidos a la fecha de la ceremonia.',
     target: { view: 'candidates', label: 'Abrir Insinuados' },
     keywords: 'iniciacion protocolo 2026 documentos anexos formulario solicitud ceremonias cuadro taller comprobante fondo defuncion hospitalidad antecedentes cedula subir archivo',
   },

@@ -491,6 +491,7 @@ public static class CandidateWorkflowEndpoints
         SubmitInitiationRequest request,
         HttpContext httpContext,
         PmgmDbContext coreDb,
+        CandidateIntakeDbContext intakeDb,
         IInstitutionalAccessService access,
         IAuditService audit,
         CancellationToken cancellationToken)
@@ -530,6 +531,11 @@ public static class CandidateWorkflowEndpoints
             coreDb, ceremony, ChileToday(), cancellationToken);
         if (!sponsorDecision.CanProceed)
             return CandidateFormalSponsorGate.Conflict(sponsorDecision);
+
+        var birthDate = await intakeDb.CandidateIntakeProfiles.AsNoTracking()
+            .Where(x => x.CeremonyRequestId == requestId).Select(x => x.BirthDate).SingleOrDefaultAsync(cancellationToken);
+        if (!CandidateAgePolicy.IsAdultOn(birthDate, request.ProposedCeremonyDate))
+            return Results.Conflict(new { code = CandidateAgePolicy.UnderageCode, message = CandidateAgePolicy.Message(birthDate!.Value, request.ProposedCeremonyDate) });
 
         if (await Ceremonies.CeremonyCapacityPolicy.WouldExceedAsync(coreDb, ceremony.OrganizationId, ceremony.CeremonyType, request.ProposedCeremonyDate, ceremony.Id, cancellationToken))
             return Results.Conflict(new { code = Ceremonies.CeremonyCapacityPolicy.ErrorCode, message = Ceremonies.CeremonyCapacityPolicy.Message(ceremony.CeremonyType) });

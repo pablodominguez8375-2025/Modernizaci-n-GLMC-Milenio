@@ -1193,6 +1193,13 @@ export class CandidateIntakeApiClient {
     if (this.useMocks) {
       const workflow = this.mockWorkflow(requestId)
       if (workflow.finalBallot?.status !== 'approved') throw new CandidateIntakeApiHttpError(409, 'El balotaje definitivo debe estar aprobado.')
+      // Reglamento 1.1: 18 años cumplidos a la fecha de la ceremonia (sin fecha de nacimiento no se puede verificar).
+      const birthDate = this.mockProfiles.get(requestId)?.birthDate
+      if (birthDate && payload.proposedCeremonyDate) {
+        const birth = new Date(`${birthDate}T00:00:00`), on = new Date(`${payload.proposedCeremonyDate}T00:00:00`)
+        const age = on.getFullYear() - birth.getFullYear() - (on < new Date(on.getFullYear(), birth.getMonth(), birth.getDate()) ? 1 : 0)
+        if (age < 18) throw new CandidateIntakeApiHttpError(409, `El candidato tendrá ${age} años a la fecha de la ceremonia; el Reglamento (1.1) exige al menos 18. Proponga una fecha posterior a su cumpleaños 18.`)
+      }
       workflow.initiationRequest = demoStage('approved', payload.submissionDate, payload.sourceReference, `Solicitud preparada por ${payload.secretaryDisplayName}.`)
       workflow.status = 'under_review'
       const row = this.mockWorkshopQueue.find(item => item.ceremonyRequestId === requestId)
