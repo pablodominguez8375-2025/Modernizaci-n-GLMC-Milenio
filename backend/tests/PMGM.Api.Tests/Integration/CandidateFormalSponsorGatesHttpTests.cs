@@ -140,6 +140,8 @@ public sealed class CandidateFormalSponsorGatesHttpTests
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
         await db.Database.MigrateAsync(ct);
+        // El envío de la solicitud de iniciación consulta la fecha de nacimiento del expediente de insinuación (Reglamento 1.1).
+        await scope.ServiceProvider.GetRequiredService<PMGM.Api.Modules.CandidateIntake.CandidateIntakeDbContext>().Database.MigrateAsync(ct);
         var suffix = Guid.NewGuid().ToString("N")[..10];
         var workshop = new Organization {
             Name = "Taller receptor patrocinio " + suffix, Type = "workshop"
