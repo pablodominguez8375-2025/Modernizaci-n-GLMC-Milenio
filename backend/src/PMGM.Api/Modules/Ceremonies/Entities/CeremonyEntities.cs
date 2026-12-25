@@ -156,4 +156,7 @@ public sealed class AdvancementDispensationCase
     public DateTimeOffset? ResolvedAtUtc { get; set; }
     public string? ResolutionReference { get; set; }
     public string? ResolutionNotes { get; set; }
+    /// <summary>Venerable Maestro que ratificó el acuerdo a mano alzada de la Cámara del Medio (Art. 3.4).</summary>
+    public string? RatifiedBySubject { get; set; }
+    public DateTimeOffset? RatifiedAtUtc { get; set; }
 }

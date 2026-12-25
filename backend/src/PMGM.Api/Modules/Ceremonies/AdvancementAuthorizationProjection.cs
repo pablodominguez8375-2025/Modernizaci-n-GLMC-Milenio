@@ -92,6 +92,7 @@ public static class AdvancementAuthorizationProjection
             attendance.Snapshot.Instructions.Present,
             papers.Count);
         DispensationEvidence? dispensation = null;
+        var papersReduction = 0;
         var dispensationCase = await db.AdvancementDispensationCases.AsNoTracking()
             .SingleOrDefaultAsync(x => x.CeremonyRequestId == ceremony.Id, ct);
         if (dispensationCase is not null)
@@ -99,14 +100,22 @@ public static class AdvancementAuthorizationProjection
             var check = await AdvancementDispensationEvidenceService.ValidateAsync(
                 dispensationCase, ceremony, asOf, countRule, seniorityRule,
                 attendance.Snapshot, chronology, db, lodgeDb, ct);
-            if (check.Valid) dispensation = check.Evidence;
+            if (check.Valid)
+            {
+                dispensation = check.Evidence;
+                papersReduction = check.Reductions
+                    .FirstOrDefault(x => x.RequirementCode == AdvancementRequirementCodes.WorkPapers)?.AuthorizedReduction ?? 0;
+            }
         }
         var decision = AdvancementEligibilityPolicy.Evaluate(
             ceremony.CeremonyType, countRule.Thresholds, evidence, dispensation);
         // El mínimo parametrizable se aplica, y adicionalmente deben existir
         // los dos trabajos institucionales de clases diferentes. Las fechas
         // de membresía no se convierten automáticamente en un certificado.
-        if (!papers.TwoRequiredKinds || (!continuityCertified &&
+        // Si la Cámara dispensó trabajos, basta con alcanzar el mínimo reducido (sin exigir las dos clases).
+        var papersWaived = decision.Mode == AdvancementEligibilityModes.Dispensation && papersReduction > 0 &&
+            papers.Count >= Math.Max(0, countRule.Thresholds.MinimumWorkPapers - papersReduction);
+        if ((!papers.TwoRequiredKinds && !papersWaived) || (!continuityCertified &&
             decision.Mode != AdvancementEligibilityModes.Dispensation))
             decision = decision with { CanProceed = false,
                 Mode = AdvancementEligibilityModes.Blocked };

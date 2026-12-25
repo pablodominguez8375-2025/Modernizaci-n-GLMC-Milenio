@@ -10,6 +10,8 @@ public sealed class AdvancementDispensationReductionPolicyTests
     [InlineData(AdvancementRequirementCodes.MeetingAttendance, 30, 15, 15)]
     [InlineData(AdvancementRequirementCodes.InstructionAttendance, 10, 5, 5)]
     [InlineData(AdvancementRequirementCodes.MeetingAttendance, 5, 2, 3)]
+    [InlineData(AdvancementRequirementCodes.WorkPapers, 2, 1, 1)]
+    [InlineData(AdvancementRequirementCodes.WorkPapers, 2, 0, 2)]
     public void AuthorizedReductions_RespectHalfOfOriginalMinimum(
         string code, int minimum, int reduction, int expected)
     {
@@ -22,7 +24,6 @@ public sealed class AdvancementDispensationReductionPolicyTests
     [InlineData(AdvancementDispensationReductionPolicy.SeniorityMonths, 24, 13)]
     [InlineData(AdvancementRequirementCodes.MeetingAttendance, 30, 16)]
     [InlineData(AdvancementRequirementCodes.InstructionAttendance, 5, 3)]
-    [InlineData(AdvancementRequirementCodes.WorkPapers, 2, 1)]
     [InlineData("unknown_requirement", 10, 1)]
     [InlineData(AdvancementRequirementCodes.MeetingAttendance, -1, 0)]
     [InlineData(AdvancementRequirementCodes.MeetingAttendance, 10, -1)]
@@ -34,14 +35,15 @@ public sealed class AdvancementDispensationReductionPolicyTests
     }
 
     [Fact]
-    public void WorkPapers_CannotBeReducedEvenByCouncil()
+    public void WorkPapers_CanBeReducedUpToHalfButNotBeyond()
     {
         Assert.True(AdvancementDispensationReductionPolicy.TryCalculateEffectiveMinimum(
-            AdvancementRequirementCodes.WorkPapers, 2, 0, out var unchanged));
-        Assert.Equal(2, unchanged);
+            AdvancementRequirementCodes.WorkPapers, 2, 1, out var effective));
+        Assert.Equal(1, effective);
 
+        // No se pueden dispensar los dos trabajos completos (más del 50 %).
         Assert.False(AdvancementDispensationReductionPolicy.TryCalculateEffectiveMinimum(
-            AdvancementRequirementCodes.WorkPapers, 2, 1, out _));
+            AdvancementRequirementCodes.WorkPapers, 2, 2, out _));
     }
 
     [Fact]
