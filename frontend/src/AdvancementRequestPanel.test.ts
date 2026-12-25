@@ -67,3 +67,11 @@ it('el Venerable ve todas las solicitudes del Taller con las pendientes de confi
   ] as never)
   expect(list.map(item => item.id)).toEqual(['b', 'a', 'c'])
 })
+
+it('la demo limita a tres los graduantes por ceremonia (mismo tipo y fecha propuesta)', async () => {
+  const api = new PmgmApiClient({ useMocks: true })
+  const dated = { ...base, proposedDate: '2027-02-10' }
+  for (const memberId of ['t1', 't2', 't3']) await api.createAdvancementRequest({ ...dated, memberId })
+  await expect(api.createAdvancementRequest({ ...dated, memberId: 't4' })).rejects.toThrow(/3 graduantes/)
+  await api.createAdvancementRequest({ ...dated, memberId: 't4', proposedDate: '2027-02-17' })
+})
