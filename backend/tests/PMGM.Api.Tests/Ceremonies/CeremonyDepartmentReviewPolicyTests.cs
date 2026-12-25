@@ -79,6 +79,8 @@ public sealed class CeremonyDepartmentNoticesTests
     [InlineData(CeremonyCodes.Type.Initiation, "Iniciación")]
     [InlineData(CeremonyCodes.Type.WageIncrease, "Aumento de Salario")]
     [InlineData(CeremonyCodes.Type.Exaltation, "Exaltación")]
+    [InlineData(CeremonyCodes.Type.Affiliation, "Afiliación")]
+    [InlineData(CeremonyCodes.Type.Incorporation, "Incorporación")]
     [InlineData("otra", "ceremonia")]
     public void La_etiqueta_de_la_ceremonia_es_legible(string type, string expected)
         => Assert.Equal(expected, CeremonyDepartmentNotices.CeremonyLabel(type));

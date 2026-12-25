@@ -494,6 +494,7 @@ public static class CandidateWorkflowEndpoints
         CandidateIntakeDbContext intakeDb,
         IInstitutionalAccessService access,
         IAuditService audit,
+        Notifications.IInstitutionalNotificationService notifications,
         CancellationToken cancellationToken)
     {
         var ceremony = await GetInitiationAsync(requestId, coreDb, cancellationToken);
@@ -550,6 +551,12 @@ public static class CandidateWorkflowEndpoints
             ceremony.Id.ToString(), ceremony.OrganizationId, AuditResults.Success,
             new { request.SubmissionDate, request.ProposedCeremonyDate, request.VenerableApproval, validation.Id });
         await coreDb.SaveChangesAsync(cancellationToken);
+        var workshopName = await coreDb.Organizations.AsNoTracking().Where(x => x.Id == ceremony.OrganizationId)
+            .Select(x => x.Name).SingleOrDefaultAsync(cancellationToken) ?? "Taller";
+        var noticesCreated = await Ceremonies.CeremonyDepartmentNotices.TryAsync(httpContext, "solicitud enviada a revisión", () =>
+            Ceremonies.CeremonyDepartmentNotices.NotifyReviewRequestedAsync(coreDb, notifications,
+                new Ceremonies.CeremonyDepartmentNotices.CeremonyRequestInfo(ceremony.Id, ceremony.OrganizationId, ceremony.CeremonyType, workshopName, Guid.NewGuid().ToString("N")),
+                httpContext.TraceIdentifier, cancellationToken));
 
         return Results.Ok(new
         {
@@ -557,7 +564,8 @@ public static class CandidateWorkflowEndpoints
             validationStatus = validation.Status,
             ceremony.ProposedDate,
             ceremonyStatus = ceremony.Status,
-            alreadySubmitted = false
+            alreadySubmitted = false,
+            noticesCreated
         });
     }
 
