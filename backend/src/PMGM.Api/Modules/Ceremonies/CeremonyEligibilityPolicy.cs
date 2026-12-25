@@ -36,7 +36,8 @@ public static class CeremonyEligibilityPolicy
         string? requestStatus = null,
         IReadOnlyList<string>? missingAnnexes = null,
         string? treasuryReviewStatus = null,
-        string? hospitalariaReviewStatus = null)
+        string? hospitalariaReviewStatus = null,
+        bool requireDepartmentReviews = false)
     {
         var requirements = new List<CeremonyRequirementResult>
         {
@@ -48,10 +49,12 @@ public static class CeremonyEligibilityPolicy
         };
 
         // Decisión humana del departamento (si existe): una corrección o rechazo vigente bloquea hasta que valide de nuevo.
-        if (treasuryReviewStatus is not null)
-            requirements.Add(EvaluateDepartmentReview(CeremonyCodes.ValidationType.TreasuryReview, "Revisión de Gran Tesorería", treasuryReviewStatus));
-        if (hospitalariaReviewStatus is not null)
-            requirements.Add(EvaluateDepartmentReview(CeremonyCodes.ValidationType.HospitalariaReview, "Revisión de Gran Hospitalaria", hospitalariaReviewStatus));
+        // Decisión del Sponsor (25-dic-2026): la validación humana de Gran Tesorería y Gran Hospitalaria es obligatoria en las cinco ceremonias.
+        // Quien llama con requireDepartmentReviews=false (pruebas de política) conserva el comportamiento previo: sólo cuenta si hay decisión.
+        if (requireDepartmentReviews || treasuryReviewStatus is not null)
+            requirements.Add(EvaluateDepartmentReview(CeremonyCodes.ValidationType.TreasuryReview, "Revisión de Gran Tesorería", treasuryReviewStatus, "Gran Tesorería"));
+        if (requireDepartmentReviews || hospitalariaReviewStatus is not null)
+            requirements.Add(EvaluateDepartmentReview(CeremonyCodes.ValidationType.HospitalariaReview, "Revisión de Gran Hospitalaria", hospitalariaReviewStatus, "Gran Hospitalaria"));
 
         if (ceremonyType == CeremonyCodes.Type.Initiation)
         {
@@ -220,11 +223,14 @@ public static class CeremonyEligibilityPolicy
             "Se requiere registrar un balotaje de primer grado aprobado; sin resultado vigente no puede autorizarse la Iniciación.");
     }
 
-    private static CeremonyRequirementResult EvaluateDepartmentReview(string code, string name, string status)
-        => status == CeremonyCodes.ValidationStatus.Approved
-            ? new(code, name, CeremonyCodes.ValidationStatus.Approved, "El departamento validó la solicitud.")
-            : new(code, name, CeremonyCodes.ValidationStatus.Observed,
-                "El departamento pidió correcciones: el Taller debe subsanar y el departamento volver a validar.");
+    private static CeremonyRequirementResult EvaluateDepartmentReview(string code, string name, string? status, string department)
+        => status is null
+            ? new(code, name, CeremonyCodes.ValidationStatus.Observed,
+                $"Falta la validación de {department}: debe revisar la solicitud y validarla antes de que Gran Secretaría la autorice.")
+            : status == CeremonyCodes.ValidationStatus.Approved
+                ? new(code, name, CeremonyCodes.ValidationStatus.Approved, "El departamento validó la solicitud.")
+                : new(code, name, CeremonyCodes.ValidationStatus.Observed,
+                    "El departamento pidió correcciones: el Taller debe subsanar y el departamento volver a validar.");
 
     public const string AnnexesRequirementCode = "anexos_solicitud";
 

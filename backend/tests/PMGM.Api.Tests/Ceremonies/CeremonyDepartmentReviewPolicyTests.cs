@@ -32,6 +32,34 @@ public sealed class CeremonyDepartmentReviewPolicyTests
         Assert.DoesNotContain(decision.Requirements, x => x.Code is CeremonyCodes.ValidationType.TreasuryReview or CeremonyCodes.ValidationType.HospitalariaReview);
     }
 
+    [Theory]
+    [InlineData(CeremonyCodes.Type.Initiation)]
+    [InlineData(CeremonyCodes.Type.Affiliation)]
+    [InlineData(CeremonyCodes.Type.WageIncrease)]
+    [InlineData(CeremonyCodes.Type.Exaltation)]
+    [InlineData(CeremonyCodes.Type.Incorporation)]
+    public void Con_validacion_obligatoria_sin_decision_la_ceremonia_queda_observada(string type)
+    {
+        var decision = CeremonyEligibilityPolicy.Evaluate(type, "approved", "approved", "approved", "approved", null, requireDepartmentReviews: true);
+        foreach (var code in new[] { CeremonyCodes.ValidationType.TreasuryReview, CeremonyCodes.ValidationType.HospitalariaReview })
+        {
+            var requirement = Assert.Single(decision.Requirements, x => x.Code == code);
+            Assert.Equal(CeremonyCodes.ValidationStatus.Observed, requirement.Status);
+            Assert.Contains("Falta la validación", requirement.Reason);
+        }
+        Assert.False(decision.CanAuthorize);
+    }
+
+    [Fact]
+    public void Con_validacion_obligatoria_y_ambas_validadas_el_requisito_queda_aprobado()
+    {
+        var decision = CeremonyEligibilityPolicy.Evaluate(CeremonyCodes.Type.Affiliation, "approved", "approved", "approved", "approved", null,
+            treasuryReviewStatus: CeremonyCodes.ValidationStatus.Approved, hospitalariaReviewStatus: CeremonyCodes.ValidationStatus.Approved,
+            requireDepartmentReviews: true);
+        Assert.All(decision.Requirements.Where(x => x.Code is CeremonyCodes.ValidationType.TreasuryReview or CeremonyCodes.ValidationType.HospitalariaReview),
+            x => Assert.Equal(CeremonyCodes.ValidationStatus.Approved, x.Status));
+    }
+
     [Fact]
     public void Una_correccion_vigente_bloquea_y_una_validacion_nueva_la_levanta()
     {

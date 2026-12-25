@@ -25,6 +25,9 @@ describe('Derechos de ceremonia en Tesorería', () => {
     api.demoAccessSubject='demo:treasury'
     const item = (await api.getCeremonyReviewQueue()).items[0]
     await api.recordCeremonyRightPayment(item.id, { amount: 21000, paymentMethod: 'transfer', paymentDate: '2026-09-24', reference: 'TRX-DEMO-002', idempotencyKey: 'demo-right-payment-full' })
+    expect((await api.getCeremonyReviewQueue()).items.find(value => value.id === item.id)!.eligibility.canAuthorize).toBe(false)
+    await api.recordCeremonyDepartmentReview(item.id, 'treasury', 'validate', '')
+    await api.recordCeremonyDepartmentReview(item.id, 'hospitalaria', 'validate', '')
     const current = (await api.getCeremonyReviewQueue()).items.find(value => value.id === item.id)!
     expect(current.eligibility.ceremonyRight).toMatchObject({ paid: 31000, balance: 0 })
     expect(current.eligibility.requirements.find(value => value.code === 'ceremony_right_payment')?.status).toBe('approved')
