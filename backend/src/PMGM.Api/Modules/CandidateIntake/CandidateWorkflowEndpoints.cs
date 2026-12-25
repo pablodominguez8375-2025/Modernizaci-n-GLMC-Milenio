@@ -523,7 +523,25 @@ public static class CandidateWorkflowEndpoints
             .OrderByDescending(x => x.RecordedAtUtc)
             .FirstOrDefaultAsync(cancellationToken);
         if (existing is not null)
-            return Results.Ok(new { existing.Id, validationStatus = existing.Status, ceremony.ProposedDate, ceremonyStatus = ceremony.Status, alreadySubmitted = true });
+        {
+            // Un organismo devolvió la solicitud al Taller (Observada): reenviarla la vuelve a poner en revisión y avisa de nuevo.
+            var resubmitted = ceremony.Status == CeremonyCodes.RequestStatus.Observed;
+            var resubmitNotices = 0;
+            if (resubmitted)
+            {
+                ceremony.Status = CeremonyCodes.RequestStatus.UnderReview;
+                audit.Add(httpContext, "candidate.workflow.initiation_request.resubmitted", nameof(CeremonyRequest),
+                    ceremony.Id.ToString(), ceremony.OrganizationId, AuditResults.Success, new { existing.Id });
+                await coreDb.SaveChangesAsync(cancellationToken);
+                var lodgeName = await coreDb.Organizations.AsNoTracking().Where(x => x.Id == ceremony.OrganizationId)
+                    .Select(x => x.Name).SingleOrDefaultAsync(cancellationToken) ?? "Taller";
+                resubmitNotices = await Ceremonies.CeremonyDepartmentNotices.TryAsync(httpContext, "solicitud reenviada a revisión", () =>
+                    Ceremonies.CeremonyDepartmentNotices.NotifyReviewRequestedAsync(coreDb, notifications,
+                        new Ceremonies.CeremonyDepartmentNotices.CeremonyRequestInfo(ceremony.Id, ceremony.OrganizationId, ceremony.CeremonyType, lodgeName, Guid.NewGuid().ToString("N")),
+                        httpContext.TraceIdentifier, cancellationToken));
+            }
+            return Results.Ok(new { existing.Id, validationStatus = existing.Status, ceremony.ProposedDate, ceremonyStatus = ceremony.Status, alreadySubmitted = !resubmitted, resubmitted, noticesCreated = resubmitNotices });
+        }
 
         // La aprobación del balotaje y un patrocinio registrado meses antes
         // no sustituyen la acreditación de Maestro/a vigente al presentar

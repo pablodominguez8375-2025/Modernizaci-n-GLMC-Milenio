@@ -49,9 +49,27 @@ public static class AdmissionCeremonyEndpoints
             .SingleOrDefaultAsync(x => x.AdmissionCaseId == caseId, cancellationToken);
         if (existing is not null)
         {
+            // Un organismo devolvió la solicitud al Taller (Observada): reenviarla la vuelve a poner en revisión y avisa de nuevo.
+            var resubmitted = existing.Status == CeremonyCodes.RequestStatus.Observed;
+            var resubmitNotices = 0;
+            if (resubmitted)
+            {
+                existing.Status = CeremonyCodes.RequestStatus.UnderReview;
+                audit.Add(httpContext, "admission.ceremony_request.resubmitted", nameof(CeremonyRequest), existing.Id.ToString(),
+                    existing.OrganizationId, AuditResults.Success, new { existing.CeremonyType });
+                await coreDb.SaveChangesAsync(cancellationToken);
+                var lodgeName = await coreDb.Organizations.AsNoTracking().Where(x => x.Id == existing.OrganizationId)
+                    .Select(x => x.Name).SingleOrDefaultAsync(cancellationToken) ?? "Taller";
+                resubmitNotices = await CeremonyDepartmentNotices.TryAsync(httpContext, "solicitud reenviada a revisión", () =>
+                    CeremonyDepartmentNotices.NotifyReviewRequestedAsync(coreDb, notifications,
+                        new CeremonyDepartmentNotices.CeremonyRequestInfo(existing.Id, existing.OrganizationId, existing.CeremonyType, lodgeName, Guid.NewGuid().ToString("N")),
+                        httpContext.TraceIdentifier, cancellationToken));
+            }
             await ReconcileCaseLinkAsync(admissionCase, existing.Id, admissionsDb, cancellationToken);
             return Results.Ok(new
             {
+                resubmitted,
+                noticesCreated = resubmitNotices,
                 existing.Id,
                 existing.AdmissionCaseId,
                 existing.OrganizationId,
@@ -59,7 +77,7 @@ public static class AdmissionCeremonyEndpoints
                 existing.MemberId,
                 existing.ProposedDate,
                 existing.Status,
-                alreadyCreated = true
+                alreadyCreated = !resubmitted
             });
         }
 
