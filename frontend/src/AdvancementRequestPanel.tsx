@@ -3,6 +3,7 @@ import { type AdvancementAnnexSubmission, type AdvancementRequestItem, type Pmgm
 import { type MemberDirectoryItem, type MembershipApiClient } from './api/membershipApi'
 import { ActionDrawer } from './actionKit'
 import { ceremonyTypeLabel } from './ceremonyTypes'
+import { evaluateChamberVote } from './chamberVote'
 
 type AdvancementType = 'wage_increase' | 'exaltation'
 
@@ -73,6 +74,9 @@ export default function AdvancementRequestPanel({ api, membershipApi, mode }: { 
   const [memberId, setMemberId] = useState('')
   const [agreement, setAgreement] = useState('')
   const [chamberDate, setChamberDate] = useState('')
+  const [presentMasters, setPresentMasters] = useState('')
+  const [votesInFavor, setVotesInFavor] = useState('')
+  const [votesAgainst, setVotesAgainst] = useState('')
   const [proposedDate, setProposedDate] = useState('')
   const [notes, setNotes] = useState('')
 
@@ -119,9 +123,10 @@ export default function AdvancementRequestPanel({ api, membershipApi, mode }: { 
       await api.createAdvancementRequest({
         organizationId, ceremonyType: type, memberId: selected.memberId, memberName: selected.displayName,
         proposedDate: proposedDate || null, notes: notes.trim() || null, lodgeAgreementReference: agreement.trim(), chamberApprovalDate: chamberDate,
+        presentMasters: Number(presentMasters), votesInFavor: Number(votesInFavor), votesAgainst: Number(votesAgainst),
         currentDegree: DEGREE_NUMBER[type], memberStartDate: selected.startDate,
       })
-      setMemberId(''); setAgreement(''); setChamberDate(''); setProposedDate(''); setNotes('')
+      setMemberId(''); setAgreement(''); setChamberDate(''); setPresentMasters(''); setVotesInFavor(''); setVotesAgainst(''); setProposedDate(''); setNotes('')
     }, 'Solicitud guardada como borrador. Falta la confirmación del Venerable Maestro para poder enviarla.')
   }
 
@@ -152,6 +157,12 @@ export default function AdvancementRequestPanel({ api, membershipApi, mode }: { 
           <p className="muted">Grado actual: {type === 'wage_increase' ? 'Aprendiz' : 'Compañero'} · grado solicitado: {type === 'wage_increase' ? 'Compañero' : 'Maestro'}.</p>
           <label className="field"><span>Fecha de aprobación en Cámara del Medio</span>
             <input required type="date" value={chamberDate} onChange={event => setChamberDate(event.target.value)} /></label>
+          <fieldset className="field chamber-vote"><legend>Votación a mano alzada en Cámara del Medio (2/3 de los Maestros asistentes)</legend>
+            <label><span>Maestros presentes</span><input required type="number" min={1} value={presentMasters} onChange={event => setPresentMasters(event.target.value)} /></label>
+            <label><span>Votos a favor</span><input required type="number" min={0} value={votesInFavor} onChange={event => setVotesInFavor(event.target.value)} /></label>
+            <label><span>Votos en contra</span><input required type="number" min={0} value={votesAgainst} onChange={event => setVotesAgainst(event.target.value)} /></label>
+            {presentMasters !== '' && votesInFavor !== '' && votesAgainst !== '' && (() => { const vote = evaluateChamberVote(Number(presentMasters), Number(votesInFavor), Number(votesAgainst)); return <small role="status" className={vote.valid && vote.approved ? 'requirement-ok' : 'requirement-blocked'}>{vote.reason}</small> })()}
+          </fieldset>
           <label className="field"><span>Acta n.° / referencia del acuerdo del Taller</span>
             <input required minLength={3} maxLength={500} value={agreement} onChange={event => setAgreement(event.target.value)} placeholder="Ej.: Acta de tenida regular del 12 de diciembre" /></label>
           <label className="field"><span>Fecha propuesta (opcional)</span>
@@ -171,7 +182,7 @@ export default function AdvancementRequestPanel({ api, membershipApi, mode }: { 
         {visible.map(item => <li key={item.id}>
           <div>
             <strong>{item.memberName}</strong> · {ceremonyTypeLabel(item.ceremonyType)}
-            <div className="muted">{advancementStatusLabel(item.status)}{item.agreementReference ? ` · ${item.agreementReference}` : ''}{item.chamberApprovalDate ? ` · Cámara del Medio ${item.chamberApprovalDate}` : ''}{dispensationLabel(item.dispensationStatus)}{item.status === 'draft' ? (item.venerableConfirmed ? ' · acuerdo confirmado por el Venerable' : ' · falta confirmación del Venerable') : ''}</div>
+            <div className="muted">{advancementStatusLabel(item.status)}{item.agreementReference ? ` · ${item.agreementReference}` : ''}{item.chamberApprovalDate ? ` · Cámara del Medio ${item.chamberApprovalDate}` : ''}{item.chamberVote ? ` · votos ${item.chamberVote.votesInFavor} a favor, ${item.chamberVote.votesAgainst} en contra de ${item.chamberVote.presentMasters} Maestros` : ''}{dispensationLabel(item.dispensationStatus)}{item.status === 'draft' ? (item.venerableConfirmed ? ' · acuerdo confirmado por el Venerable' : ' · falta confirmación del Venerable') : ''}</div>
           </div>
           <div className="row-actions">
             {mode === 'venerable' && item.status === 'draft' && !item.venerableConfirmed &&

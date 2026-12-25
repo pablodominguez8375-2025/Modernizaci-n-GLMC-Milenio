@@ -39,6 +39,10 @@ public sealed class CeremonyValidation
     public DateOnly AsOfDate { get; set; }
     public string? SourceReference { get; set; }
     public string? Notes { get; set; }
+    /// <summary>Votación de la Cámara del Medio (Reglamento 3.3): Maestros presentes y votos. Nulos si no aplica.</summary>
+    public int? PresentVoters { get; set; }
+    public int? VotesInFavor { get; set; }
+    public int? VotesAgainst { get; set; }
     public DateTimeOffset RecordedAtUtc { get; init; } = DateTimeOffset.UtcNow;
 }
 
