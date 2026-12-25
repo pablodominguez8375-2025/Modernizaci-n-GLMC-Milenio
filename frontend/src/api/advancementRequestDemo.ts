@@ -34,6 +34,9 @@ export class AdvancementRequestDemo {
     const expected = payload.ceremonyType === 'wage_increase' ? 1 : 2
     if ((payload.currentDegree ?? expected) !== expected) throw new Error(expected === 1 ? 'El Aumento de Salario corresponde a un Aprendiz (grado 1).' : 'La Exaltación corresponde a un Compañero (grado 2): primero debe tener el Aumento de Salario.')
     if (this.items.some(item => item.memberId === payload.memberId && item.ceremonyType === payload.ceremonyType && item.status !== 'rejected' && item.status !== 'completed')) throw new Error('Ya existe una solicitud activa de este tipo para el Hermano.')
+    // Reglamento 3.5: hasta tres graduantes por ceremonia (mismo Taller, tipo y fecha propuesta).
+    if (payload.proposedDate && this.items.filter(item => item.ceremonyType === payload.ceremonyType && item.proposedDate === payload.proposedDate && item.status !== 'rejected' && item.status !== 'completed').length >= 3)
+      throw new Error('Esa ceremonia ya tiene 3 graduantes para la misma fecha (Reglamento 3.5). Proponga otra fecha.')
     const id = `adv-demo-${this.items.length + 1}`
     this.items.unshift({ id, ceremonyType: payload.ceremonyType, memberId: payload.memberId, memberName: payload.memberName ?? 'Hermano', proposedDate: payload.proposedDate, status: 'draft', notes: payload.notes, chamberVote: { presentMasters: payload.presentMasters, votesInFavor: payload.votesInFavor, votesAgainst: payload.votesAgainst }, annexesStatus: 'not_registered', annexes: DEMO_ANNEXES.map(a => ({ ...a, present: false, reference: null })), reviewNote: null, reviewAction: null, requirementsPending: demoRequirementsPending(payload.memberStartDate), createdAtUtc: new Date().toISOString(), agreementReference: reference, venerableConfirmed: false, chamberApprovalDate: payload.chamberApprovalDate, dispensationStatus: 'not_requested' })
     return { id }

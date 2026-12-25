@@ -77,6 +77,9 @@ public static class AdmissionCeremonyEndpoints
             });
         }
 
+        if (await Ceremonies.CeremonyCapacityPolicy.WouldExceedAsync(coreDb, admissionCase.OrganizationId, admissionCase.AdmissionType, request.ProposedDate, null, cancellationToken))
+            return Results.Conflict(new { code = Ceremonies.CeremonyCapacityPolicy.ErrorCode, message = Ceremonies.CeremonyCapacityPolicy.Message(admissionCase.AdmissionType) });
+
         var ceremony = new CeremonyRequest
         {
             OrganizationId = admissionCase.OrganizationId,

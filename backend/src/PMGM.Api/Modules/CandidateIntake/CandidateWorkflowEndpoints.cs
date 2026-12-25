@@ -531,6 +531,9 @@ public static class CandidateWorkflowEndpoints
         if (!sponsorDecision.CanProceed)
             return CandidateFormalSponsorGate.Conflict(sponsorDecision);
 
+        if (await Ceremonies.CeremonyCapacityPolicy.WouldExceedAsync(coreDb, ceremony.OrganizationId, ceremony.CeremonyType, request.ProposedCeremonyDate, ceremony.Id, cancellationToken))
+            return Results.Conflict(new { code = Ceremonies.CeremonyCapacityPolicy.ErrorCode, message = Ceremonies.CeremonyCapacityPolicy.Message(ceremony.CeremonyType) });
+
         ceremony.ProposedDate = request.ProposedCeremonyDate;
         ceremony.Status = CeremonyCodes.RequestStatus.UnderReview;
         var validation = AddValidation(coreDb, requestId, CeremonyCodes.ValidationType.CandidateCeremonySubmission,

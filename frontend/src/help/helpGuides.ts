@@ -672,7 +672,7 @@ export const helpGuides: HelpGuide[] = [
       'En cada solicitud marca los anexos del protocolo que adjuntas (comprobante de cuota, derecho de ceremonia, Fondo de Defunción, antecedentes y cédula) con su referencia, y pulsa «Guardar anexos». Gran Secretaría los verifica.',
       'Si Gran Secretaría observa la solicitud o pide antecedentes, verás el motivo en la misma tarjeta: corrige y pulsa «Reenviar a Gran Secretaría».',
     ],
-    tip: 'Para la Exaltación el Hermano debe tener primero el Aumento de Salario. Solo la Secretaría crea y envía; solo el Venerable confirma el acuerdo.',
+    tip: 'Máximo 3 graduantes por ceremonia (misma fecha). Para la Exaltación el Hermano debe tener primero el Aumento de Salario. Solo la Secretaría crea y envía; solo el Venerable confirma el acuerdo.',
     keywords: 'aumento salario exaltacion ascenso compañero maestro solicitud ceremonia autorizacion secretaria venerable acta acuerdo',
   },
   {

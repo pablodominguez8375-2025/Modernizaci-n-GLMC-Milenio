@@ -367,6 +367,9 @@ public static class CeremonyEndpoints
             }
         }
 
+        if (await CeremonyCapacityPolicy.WouldExceedAsync(db, request.OrganizationId, request.CeremonyType, request.ProposedDate, null, cancellationToken))
+            return Results.Conflict(new { code = CeremonyCapacityPolicy.ErrorCode, message = CeremonyCapacityPolicy.Message(request.CeremonyType) });
+
         var entity = new CeremonyRequest
         {
             OrganizationId = request.OrganizationId,
