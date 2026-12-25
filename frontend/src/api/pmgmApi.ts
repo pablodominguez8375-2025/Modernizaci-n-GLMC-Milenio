@@ -1148,6 +1148,7 @@ export class PmgmApiClient {
         requirement.status = approved ? 'approved' : payload.status
         requirement.reason = approved ? 'Aprobación vigente registrada.' : payload.status === 'observed' ? 'La solicitud tiene observaciones pendientes de Régimen Interior.' : 'No existe una aprobación habilitante de Régimen Interior.'
       }
+      if (payload.status === 'observed' || payload.status === 'rejected') item.status = 'observed'
       recomputeMockEligibility(item)
       return { status: payload.status }
     }

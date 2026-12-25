@@ -28,6 +28,7 @@ public static class GrandMasterCeremonyEndpoints
         PmgmDbContext db,
         IInstitutionalAccessService access,
         IAuditService audit,
+        Notifications.IInstitutionalNotificationService notifications,
         CancellationToken cancellationToken)
     {
         if (!access.CanProvideGrandMasterApproval(httpContext.User)) return Results.Forbid();
@@ -55,6 +56,9 @@ public static class GrandMasterCeremonyEndpoints
         };
 
         db.CeremonyValidations.Add(validation);
+        // Observar o rechazar devuelve la solicitud al Taller; solo Gran Secretaría rechaza de forma definitiva.
+        var returned = request.Status != CeremonyCodes.ValidationStatus.Approved;
+        if (returned) ceremony.Status = CeremonyAuthorizationStatePolicy.AfterUnmetRequirements(ceremony.Status);
         audit.Add(
             httpContext,
             "ceremony.grand_master_validation.recorded",
@@ -65,6 +69,11 @@ public static class GrandMasterCeremonyEndpoints
             new { validation.Status, validation.AsOfDate, validation.SourceReference });
 
         await db.SaveChangesAsync(cancellationToken);
+        var noticesCreated = returned
+            ? await CeremonyDepartmentNotices.NotifyLodgeOfReturnAsync(httpContext, db, notifications,
+                new(ceremony.Id, ceremony.OrganizationId, ceremony.CeremonyType), "Gran Maestría",
+                request.Notes ?? request.SourceReference, validation.Id.ToString("N"), cancellationToken)
+            : 0;
         return Results.Ok(new
         {
             validation.Id,
@@ -73,7 +82,10 @@ public static class GrandMasterCeremonyEndpoints
             validation.Status,
             validation.AsOfDate,
             validation.SourceReference,
-            validation.RecordedAtUtc
+            validation.RecordedAtUtc,
+            requestStatus = ceremony.Status,
+            returnedToLodge = returned,
+            noticesCreated
         });
     }
 

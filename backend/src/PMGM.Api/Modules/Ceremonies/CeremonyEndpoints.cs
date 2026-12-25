@@ -519,6 +519,7 @@ public static class CeremonyEndpoints
         PmgmDbContext db,
         IInstitutionalAccessService access,
         IAuditService audit,
+        IInstitutionalNotificationService notifications,
         CancellationToken cancellationToken)
     {
         var canValidate = access.HasOrderScope(httpContext.User) &&
@@ -572,6 +573,9 @@ public static class CeremonyEndpoints
         };
 
         db.CeremonyValidations.Add(validation);
+        // Observar o rechazar devuelve la solicitud al Taller; solo Gran Secretaría rechaza de forma definitiva.
+        var returned = request.Status is CeremonyCodes.ValidationStatus.Observed or CeremonyCodes.ValidationStatus.Rejected;
+        if (returned) ceremony.Status = CeremonyAuthorizationStatePolicy.AfterUnmetRequirements(ceremony.Status);
         audit.Add(
             httpContext,
             "ceremony.internal_affairs_validation.recorded",
@@ -587,6 +591,11 @@ public static class CeremonyEndpoints
             });
 
         await db.SaveChangesAsync(cancellationToken);
+        var noticesCreated = returned
+            ? await CeremonyDepartmentNotices.NotifyLodgeOfReturnAsync(httpContext, db, notifications,
+                new(ceremony.Id, ceremony.OrganizationId, ceremony.CeremonyType), "Régimen Interior",
+                request.Notes ?? request.SourceReference, validation.Id.ToString("N"), cancellationToken)
+            : 0;
 
         return Results.Ok(new
         {
@@ -595,7 +604,10 @@ public static class CeremonyEndpoints
             validation.ValidationType,
             validation.Status,
             validation.AsOfDate,
-            validation.SourceReference
+            validation.SourceReference,
+            requestStatus = ceremony.Status,
+            returnedToLodge = returned,
+            noticesCreated
         });
     }
 

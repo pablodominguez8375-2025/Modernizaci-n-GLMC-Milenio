@@ -1,0 +1,5 @@
+# Devolución al Taller por Régimen Interior y Gran Maestría + reenvío (25-dic-2026)
+
+- Régimen Interior (`/validaciones/regimen-interior`) y Gran Maestría (`/validaciones/gran-maestria`): al registrar `observed` o `rejected` la solicitud pasa a «Observada» (vuelve al Taller; solo Gran Secretaría rechaza definitivamente) y se avisa al Venerable Maestro y Secretaría con `NotifyLodgeOfReturnAsync` (mismo aviso `ceremony.department.returned` que Tesorería/Hospitalaria). La respuesta agrega `requestStatus`, `returnedToLodge`, `noticesCreated`. `approved`/`exception_approved` no cambian el estado.
+- Reenvío: antes una solicitud de iniciación o de afiliación/incorporación devuelta (Observada) no podía volver a revisión (el envío devolvía «ya enviada»). Ahora reenviar con estado Observada la pasa a `under_review`, audita `*.resubmitted` y avisa de nuevo a los organismos (`resubmitted`, `noticesCreated`). Aumento/Exaltación ya tenían `/enviar`.
+- Demo: la validación mock de Régimen Interior observada/rechazada deja la solicitud Observada. Sin migración.

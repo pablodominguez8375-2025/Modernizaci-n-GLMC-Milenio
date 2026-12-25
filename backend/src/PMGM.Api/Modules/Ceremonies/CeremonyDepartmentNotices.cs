@@ -58,6 +58,21 @@ public static class CeremonyDepartmentNotices
             request, departmentName, reason, correlationId, $"ceremony-returned:{request.Id}:{decisionKey}", ct);
     }
 
+    /// <summary>Aviso común a todo organismo (Régimen Interior, Gran Maestría, Tesorería, Hospitalaria) que devuelve la solicitud al Taller.</summary>
+    public static async Task<int> NotifyLodgeOfReturnAsync(
+        HttpContext http, PmgmDbContext db, IInstitutionalNotificationService notifications, CeremonyRequestBasics ceremony,
+        string departmentName, string? reason, string decisionKey, CancellationToken ct)
+    {
+        var workshop = await db.Organizations.AsNoTracking().Where(x => x.Id == ceremony.OrganizationId)
+            .Select(x => x.Name).SingleOrDefaultAsync(ct) ?? "Taller";
+        var info = new CeremonyRequestInfo(ceremony.Id, ceremony.OrganizationId, ceremony.CeremonyType, workshop, decisionKey);
+        var text = string.IsNullOrWhiteSpace(reason) ? "Sin motivo indicado; consulte con el departamento." : reason.Trim();
+        return await TryAsync(http, "devolución al Taller", () =>
+            NotifyReturnedToLodgeAsync(db, notifications, info, departmentName, text, http.TraceIdentifier, decisionKey, ct));
+    }
+
+    public sealed record CeremonyRequestBasics(Guid Id, Guid OrganizationId, string CeremonyType);
+
     /// <summary>Los avisos son best-effort: un fallo de notificación no debe deshacer la decisión ya guardada.</summary>
     public static async Task<int> TryAsync(HttpContext http, string what, Func<Task<int>> action)
     {
