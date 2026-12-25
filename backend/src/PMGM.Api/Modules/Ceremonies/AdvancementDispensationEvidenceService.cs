@@ -53,16 +53,22 @@ public static class AdvancementDispensationEvidenceService
         var minute = await lodgeDb.LodgeMinutes.AsNoTracking().SingleOrDefaultAsync(x =>
             x.Id == row.FullMinuteId && x.MeetingId == meeting.Id &&
             x.Status == LodgeManagementCodes.MinuteStatus.Approved, ct);
-        var ballot = await lodgeDb.LodgeAnonymousBallots.AsNoTracking().SingleOrDefaultAsync(x =>
-            x.Id == row.BallotId && x.MeetingId == meeting.Id &&
-            x.Status == LodgeManagementCodes.BallotStatus.Closed, ct);
-        if (minute is null || ballot is null ||
-            ballot.Subject != $"dispensation:{ceremony.Id:N}" ||
-            ballot.EligibleCount != participantIds.Count ||
-            ballot.PositiveCount != ballot.EligibleCount || ballot.NegativeCount != 0 ||
-            row.EligibleCount != ballot.EligibleCount || row.PositiveCount != ballot.PositiveCount ||
-            row.NegativeCount != ballot.NegativeCount)
-            return Invalid("No consta acta aprobada y votación unánime vinculada a esta dispensa.");
+        // Acuerdo a mano alzada (BallotId vacío) o, en expedientes anteriores, votación cerrada vinculada.
+        var unanimous = row.EligibleCount == participantIds.Count &&
+            row.PositiveCount == row.EligibleCount && row.NegativeCount == 0;
+        if (row.BallotId != Guid.Empty)
+        {
+            var ballot = await lodgeDb.LodgeAnonymousBallots.AsNoTracking().SingleOrDefaultAsync(x =>
+                x.Id == row.BallotId && x.MeetingId == meeting.Id &&
+                x.Status == LodgeManagementCodes.BallotStatus.Closed, ct);
+            unanimous = ballot is not null && ballot.Subject == $"dispensation:{ceremony.Id:N}" &&
+                ballot.EligibleCount == participantIds.Count &&
+                ballot.PositiveCount == ballot.EligibleCount && ballot.NegativeCount == 0 &&
+                row.EligibleCount == ballot.EligibleCount && row.PositiveCount == ballot.PositiveCount &&
+                row.NegativeCount == ballot.NegativeCount;
+        }
+        if (minute is null || !unanimous)
+            return Invalid("No consta acta aprobada y acuerdo unánime de los Maestros asistentes vinculado a esta dispensa.");
 
         var attendanceRows = await lodgeDb.LodgeAttendanceRecords.AsNoTracking()
             .Where(x => x.MeetingId == meeting.Id).OrderByDescending(x => x.RecordedAtUtc)

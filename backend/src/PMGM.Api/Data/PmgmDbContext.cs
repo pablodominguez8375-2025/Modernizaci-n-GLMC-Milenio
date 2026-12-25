@@ -974,6 +974,7 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
             entity.Property(x => x.ResolvedBySubject).HasMaxLength(320);
             entity.Property(x => x.ResolutionReference).HasMaxLength(500);
             entity.Property(x => x.ResolutionNotes).HasMaxLength(2000);
+            entity.Property(x => x.RatifiedBySubject).HasMaxLength(320);
             entity.HasOne<CeremonyRequest>().WithMany().HasForeignKey(x => x.CeremonyRequestId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => x.CeremonyRequestId).IsUnique();
             entity.HasIndex(x => new { x.OrganizationId, x.Status });

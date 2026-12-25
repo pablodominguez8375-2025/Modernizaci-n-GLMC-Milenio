@@ -64,7 +64,7 @@ public sealed class AdvancementDispensationHttpTests
                     AdvancementDispensationReductionPolicy.SeniorityMonths, 1)
             }),
             EligibleCount = 1, PositiveCount = 1, NegativeCount = 0,
-            Status = AdvancementDispensationCaseStatuses.CouncilApproved,
+            Status = AdvancementDispensationCaseStatuses.AwaitingVenerable,
             SubmittedBySubject = "secretaria-ci"
         };
 
@@ -90,18 +90,38 @@ public sealed class AdvancementDispensationHttpTests
             Assert.Equal(HttpStatusCode.OK, read.StatusCode);
             Assert.True(read.Headers.CacheControl?.NoStore);
             var body = await read.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
-            Assert.Equal(AdvancementDispensationCaseStatuses.CouncilApproved,
+            Assert.Equal(AdvancementDispensationCaseStatuses.AwaitingVenerable,
                 body.GetProperty("status").GetString());
             Assert.False(body.TryGetProperty("eligibleMasterIds", out _));
             Assert.False(body.TryGetProperty("submittedBySubject", out _));
             Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(
                 route + "/resolver", new { approved = false, resolutionReference = "RI-CI-1" }, ct)).StatusCode);
 
-            client.DefaultRequestHeaders.Remove("X-Dispensation-Role");
-            client.DefaultRequestHeaders.Remove("X-Dispensation-Subject");
-            client.DefaultRequestHeaders.Add("X-Dispensation-Role", InstitutionalRoles.RegimenInterior);
+            void Act(string role, string subject)
+            {
+                client.DefaultRequestHeaders.Remove("X-Dispensation-Role");
+                client.DefaultRequestHeaders.Remove("X-Dispensation-Subject");
+                client.DefaultRequestHeaders.Add("X-Dispensation-Role", role);
+                client.DefaultRequestHeaders.Add("X-Dispensation-Subject", subject);
+            }
+
+            // La Secretaria que comunicó el acuerdo no puede ratificarlo; solo el Venerable de ese Taller.
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(route + "/ratificar", null, ct)).StatusCode);
+            Act(InstitutionalRoles.TallerVenerable, "secretaria-ci");
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(route + "/ratificar", null, ct)).StatusCode);
+
+            // Régimen Interior no puede resolver mientras el Venerable no haya ratificado.
+            Act(InstitutionalRoles.RegimenInterior, "regimen-interior-ci");
             client.DefaultRequestHeaders.Add("X-Dispensation-Scope", "order");
-            client.DefaultRequestHeaders.Add("X-Dispensation-Subject", "secretaria-ci");
+            Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(
+                route + "/resolver", new { approved = false, resolutionReference = "RI-CI-0" }, ct)).StatusCode);
+
+            Act(InstitutionalRoles.TallerVenerable, "venerable-ci");
+            var ratified = await client.PostAsync(route + "/ratificar", null, ct);
+            Assert.Equal(HttpStatusCode.OK, ratified.StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync(route + "/ratificar", null, ct)).StatusCode);
+
+            Act(InstitutionalRoles.RegimenInterior, "secretaria-ci");
             Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(
                 route + "/resolver", new { approved = false, resolutionReference = "RI-CI-1" }, ct)).StatusCode);
 
@@ -119,6 +139,10 @@ public sealed class AdvancementDispensationHttpTests
                 .SingleAsync(x => x.Id == caseRow.Id, ct);
             Assert.Equal(AdvancementDispensationCaseStatuses.Rejected, stored.Status);
             Assert.Equal("regimen-interior-ci", stored.ResolvedBySubject);
+            Assert.Equal("venerable-ci", stored.RatifiedBySubject);
+            Assert.True(await db.AuditEvents.AsNoTracking().AnyAsync(x =>
+                x.EntityId == caseRow.Id.ToString() &&
+                x.Action == "ceremony.advancement.dispensation.ratified", ct));
             Assert.True(await db.AuditEvents.AsNoTracking().AnyAsync(x =>
                 x.EntityId == caseRow.Id.ToString() &&
                 x.Action == "ceremony.advancement.dispensation.resolved", ct));

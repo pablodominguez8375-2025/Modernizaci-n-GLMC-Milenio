@@ -47,6 +47,9 @@ public sealed record AdvancementDispensationReduction(string RequirementCode, in
 
 public static class AdvancementDispensationCaseStatuses
 {
+    /// <summary>Acuerdo a mano alzada comunicado por la Secretaria; falta la ratificación del Venerable Maestro.</summary>
+    public const string AwaitingVenerable = "awaiting_venerable";
+    /// <summary>Ratificado por el Venerable; falta la resolución de Régimen Interior.</summary>
     public const string CouncilApproved = "council_approved";
     public const string Approved = "approved";
     public const string Rejected = "rejected";

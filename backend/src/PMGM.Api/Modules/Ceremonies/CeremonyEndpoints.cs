@@ -245,7 +245,8 @@ public static class CeremonyEndpoints
         // Con un expediente de dispensa real (Cámara de Maestros, acta y votación unánime) el Taller puede enviar:
         // Régimen Interior resuelve la dispensa en la revisión. Una declaración sin ese expediente no habilita el envío.
         var hasDispensation = await db.AdvancementDispensationCases.AnyAsync(x =>
-            x.CeremonyRequestId == requestId && x.Status != AdvancementDispensationCaseStatuses.Rejected, cancellationToken);
+            x.CeremonyRequestId == requestId && (x.Status == AdvancementDispensationCaseStatuses.CouncilApproved ||
+                x.Status == AdvancementDispensationCaseStatuses.Approved), cancellationToken);
         if (!hasDispensation && (advancement is null || advancement.Status != CeremonyCodes.ValidationStatus.Approved))
             return Results.Conflict(new { code = "advancement_requirements_pending",
                 message = "Faltan requisitos del Taller (asistencia, instrucciones o planchas). Puede conservar el borrador y completarlos.",
