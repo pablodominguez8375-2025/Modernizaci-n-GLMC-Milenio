@@ -67,6 +67,9 @@ public static class AdmissionMaterialization
             if (!projection.Decision.CanProceed)
                 return Results.Conflict(new { message = "El expediente no cumple los requisitos vigentes.", projection.Decision.Requirements });
 
+            if (!entity.Evidence.Any(x => x.EvidenceType == AdmissionWorkflowCodes.EvidenceType.SignedAffiliationOath))
+                return Results.Conflict(new { message = "Falta subir al expediente el Juramento de afiliación firmado." });
+
             var ceremony = await coreDb.CeremonyRequests.SingleOrDefaultAsync(x => x.AdmissionCaseId == caseId, ct);
             if (ceremony is null || ceremony.Status != CeremonyCodes.RequestStatus.Authorized ||
                 ceremony.OrganizationId != entity.OrganizationId || ceremony.CeremonyType != entity.AdmissionType ||

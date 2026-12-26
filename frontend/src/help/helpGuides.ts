@@ -344,6 +344,20 @@ export const helpGuides: HelpGuide[] = [
   },
 
   {
+    id: 'juramento-afiliacion', novelty: '2026-12-26', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Subir el Juramento de afiliación firmado',
+    summary: 'En afiliaciones e incorporaciones, el juramento se hace en el formato oficial de la Orden. Al subirlo firmado al expediente se cierra el proceso y el Hermano queda activo.',
+    steps: [
+      'La Secretaría completa el «Juramento de afiliación 2026» tal cual está en la carpeta «Documentos Oficiales de la Orden» (formato y logos oficiales).',
+      'El Hermano lo firma en Tenida.',
+      'En «Adjuntar evidencia» elige «Juramento de afiliación firmado», indica la fecha de la Tenida y sube el archivo.',
+      'Al subirlo, el expediente se cierra y la pertenencia queda activa.',
+    ],
+    tip: 'Sin el juramento firmado no se puede cerrar el expediente. Lo ven el Taller propio y los revisores de la Orden.',
+    target: { view: 'lodge', label: 'Abrir Secretaría del Taller' },
+    keywords: 'juramento afiliacion incorporacion firmado respaldo subir cerrar hermano activo',
+  },
+  {
     id: 'comision-informe-admision', novelty: '2026-12-26', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Registrar la conclusión de la comisión de tres Maestros',
     summary: 'En incorporaciones y afiliaciones por activación, el informe de la comisión queda en el Taller; a la Orden solo se registra si fue favorable o no.',
