@@ -518,6 +518,20 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'historia hermano cargos registrar editar vence dos años fecha iniciación aumento salario exaltación corregir completar ficha secretaria venerable taller',
   },
   {
+    id: 'reintegro-retiro-forzoso', novelty: '2026-12-26', topic: 'Gran Logia', needs: 'regimen',
+    title: 'Revisar el reintegro de un hermano con Carta de Retiro Forzoso',
+    summary: 'Si el hermano que pide afiliarse o volver tiene una Carta de Retiro Forzoso, Régimen Interior registra la revisión del artículo 2.2 en su expediente.',
+    steps: [
+      'Abre el expediente en «Afiliaciones e incorporaciones» y entra a «Tramitación y decisiones».',
+      'En «Registrar actuación» elige «Reintegro tras Retiro Forzoso (art. 2.2)».',
+      'Indica la causa de la carta y su fecha. Inasistencia: debe haber pasado un año. Falta de pago: marca que las cuotas están canceladas. Falta de espíritu masónico: marca la resolución favorable de la Cámara del Medio que emitió la carta.',
+      'Escribe la carta, acta o resolución que lo respalda y registra. El sistema muestra de inmediato si se cumple y, si no, qué falta.',
+    ],
+    tip: 'Pasados dos años desde la carta, si el Taller que la emitió ya no está en actividad, basta la autorización del Gran Maestro, que la registra él mismo en este mismo paso.',
+    target: { view: 'regimen', label: 'Abrir Régimen Interior' },
+    keywords: 'reintegro retiro forzoso articulo 2.2 carta inasistencia falta de pago espiritu masonico camara del medio gran maestro afiliacion',
+  },
+  {
     id: 'alta-hermano-regimen', novelty: '2026-12-06', topic: 'Gran Logia', needs: 'regimen',
     title: 'Resolver las altas de hermanos que piden los Talleres',
     summary: 'Régimen Interior aprueba o rechaza las altas solicitadas por las Secretarías de los Talleres.',
