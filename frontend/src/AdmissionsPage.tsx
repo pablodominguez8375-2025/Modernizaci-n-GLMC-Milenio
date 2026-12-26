@@ -166,15 +166,6 @@ function AdmissionDocumentPanel({ api, membershipApi, documentApi, demoProfileKe
       }
     } catch (reason) { setError(toMessage(reason)) } finally { setWorking(false) }
   }
-  const downloadOath = async () => {
-    if (!caseDetail) return
-    setWorking(true); setError(null); setMessage(null)
-    try {
-      const blob = await api.downloadAdmissionAffiliationOath(caseDetail.id)
-      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'juramento-de-afiliacion.pdf'; a.click(); URL.revokeObjectURL(url)
-      setMessage('Juramento listo para imprimir y firmar. Una vez firmado, cárguelo como «Juramento de afiliación firmado».')
-    } catch (reason) { setError(toMessage(reason)) } finally { setWorking(false) }
-  }
   const reviewEvidence = async (event: FormEvent) => {
     event.preventDefault(); if (!caseDetail || !reviewTarget) return
     setWorking(true); setError(null); setMessage(null)
@@ -199,7 +190,7 @@ function AdmissionDocumentPanel({ api, membershipApi, documentApi, demoProfileKe
     <div className="page-heading"><div><p className="eyebrow">Secretaría · gestión documental</p><h2 id="admission-documents-title">Evidencias del expediente</h2><p>Carga privada, análisis de seguridad, versión trazable y revisión institucional. La API conserva la autoridad final.</p></div><span className="count-badge">{caseDetail ? caseDetail.evidence.length + ' evidencia(s)' : 'Sin expediente cargado'}</span></div>
     <div className="form-grid"><label>Estado<select value={caseStatus} onChange={event => setCaseStatus(event.target.value)}><option value="">Todos</option><option value="under_review">En revisión</option><option value="observed">Observado</option><option value="eligible">Elegible</option></select></label><label>Expediente<select value={caseId} onChange={event => onCaseIdChange(event.target.value)}><option value="">Seleccione…</option>{cases.map(item => <option key={item.id} value={item.id}>{item.admissionType === 'affiliation' ? 'Afiliación' : 'Incorporación'} · {item.status} · {item.evidenceCount} evidencia(s)</option>)}</select></label><button className="secondary-button" type="button" disabled={working || !caseId.trim()} onClick={() => void loadCase()}>Cargar expediente</button></div>
     {error && <div className="error-banner" role="alert">{error}</div>}{message && <div className="success-banner" role="status">{message}</div>}
-    {caseDetail && <>{['eligible', 'resolved'].includes(caseDetail.status) && <button className="secondary-button" disabled={working} type="button" onClick={() => void downloadOath()}>Descargar juramento de afiliación</button>}<ActionDrawer label="Adjuntar evidencia" keepOpen><form className="admissions-evidence-form" onSubmit={event => void addEvidence(event)}>
+    {caseDetail && <><ActionDrawer label="Adjuntar evidencia" keepOpen><form className="admissions-evidence-form" onSubmit={event => void addEvidence(event)}>
       <label>Tipo<select value={evidenceType} onChange={event => setEvidenceType(event.target.value)}><option value="withdrawal_letter">Carta de Retiro Voluntario</option><option value="affiliation_request_letter">Carta de solicitud del Hermano al Taller</option><option value="ceremony_request_form">Formulario de Solicitud de Ceremonias 2026</option><option value="legalized_initiation_evidence">Iniciación legalizada</option><option value="legalized_wage_increase_evidence">Aumento de salario legalizado</option><option value="legalized_exaltation_evidence">Exaltación legalizada</option><option value="degree_evidence">Grado declarado</option><option value="signed_affiliation_oath">Juramento de afiliación firmado</option></select></label>
       <label>Archivo<input required type="file" accept={evidenceType === 'withdrawal_letter' ? 'application/pdf' : '.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document'} onChange={event => setFile(event.target.files?.[0] ?? null)} /></label>
       <label>Fecha del documento<input type="date" value={evidenceDate} onChange={event => setEvidenceDate(event.target.value)} /></label><label>Fuente institucional<input required maxLength={500} value={sourceReference} onChange={event => setSourceReference(event.target.value)} /></label><label>Notas<input maxLength={4000} value={notes} onChange={event => setNotes(event.target.value)} /></label>

@@ -1522,13 +1522,6 @@ export class PmgmApiClient {
     if(!response.ok){ if(response.status===401) await this.onUnauthorized?.(); throw new PmgmApiHttpError(response.status, response.status===403?'Su cuenta no tiene permiso para descargar este extracto.':`La API respondió ${response.status} ${response.statusText}.`) }
     return response.blob()
   }
-  async downloadAdmissionAffiliationOath(caseId: string): Promise<Blob> {
-    if (this.useMocks) return new Blob(['Juramento de afiliación demostrativo'], { type: 'application/pdf' })
-    const headers = new Headers({ Accept: 'application/pdf' }); const token = await this.getAccessToken?.(); if (!token) throw new Error('Debe ingresar para descargar el juramento.'); headers.set('Authorization', `Bearer ${token}`)
-    const response = await fetch(`${this.baseUrl}/api/admisiones/expedientes/${encodeURIComponent(caseId)}/juramento`, { credentials: 'omit', redirect: 'error', cache: 'no-store', headers })
-    if (!response.ok) { if (response.status === 401) await this.onUnauthorized?.(); throw new PmgmApiHttpError(response.status, response.status === 403 ? 'Su cuenta no tiene permiso para descargar este juramento.' : response.status === 409 ? 'El juramento se genera cuando el expediente está aprobado.' : `La API respondió ${response.status} ${response.statusText}.`) }
-    return response.blob()
-  }
   async getSecretariatCeremonyQueue(): Promise<GrandSecretariatCeremonyQueueResponse> { if (this.useMocks) return { total: this.mockCeremonies.length, items: this.mockCeremonies.map(item => ({ ...item })) }; return this.request<GrandSecretariatCeremonyQueueResponse>('/api/institutional/gran-secretaria/ceremonias-autorizadas') }
   /** Reservas del período (qué Taller reservó qué espacio y cuándo). Solo Gran Secretaría; incluye las canceladas: filtrar por estado. */
   async getSecretariatReservations(fromUtc: string, toUtc: string): Promise<SpaceReservationDetail[]> {
