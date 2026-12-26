@@ -456,6 +456,7 @@ const defaultMockReviewCeremonies: CeremonyReviewQueueItem[] = [
       { code: 'regimen_interior', name: 'Régimen Interior', status: 'approved', reason: 'Aprobación vigente registrada.' },
       { code: 'gran_tesoreria', name: 'Gran Tesorería', status: 'approved', reason: 'El Taller se encuentra al día para la fecha evaluada.' },
       { code: 'gran_hospitalaria', name: 'Gran Hospitalaria', status: 'approved', reason: 'El Taller se encuentra al día en reposiciones u obligaciones hospitalarias.' },
+      { code: 'graduate_treasury_standing', name: 'Graduante a plomo con el Tesoro del Taller', status: 'approved', reason: 'El graduante no tiene cuotas vencidas con el Tesoro del Taller (Reglamento Art. 3.2 a).' },
       { code: 'ceremony_right_payment', name: 'Derecho de ceremonia', status: 'rejected', reason: 'El derecho de ceremonia registra saldo pendiente en Tesorería.' },
     ] },
     actions: { canValidateInternalAffairs: true, canPublishCandidate: false, canAuthorize: false, canReviewTreasury: true, canReviewHospitalaria: true },

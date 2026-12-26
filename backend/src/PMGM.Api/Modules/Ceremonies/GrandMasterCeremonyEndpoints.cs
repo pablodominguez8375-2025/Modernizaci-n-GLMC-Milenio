@@ -234,6 +234,10 @@ public static class GrandMasterCeremonyEndpoints
                 .Select(x => x.Status).FirstOrDefaultAsync(cancellationToken)
             : null;
 
+        var graduateDues = ceremony.CeremonyType is CeremonyCodes.Type.WageIncrease or CeremonyCodes.Type.Exaltation
+            ? await GraduateDuesStandingReader.ReadAsync(db, ceremony.OrganizationId, ceremony.MemberId, today, cancellationToken)
+            : null;
+
         var decision = CeremonyEligibilityPolicy.Evaluate(
             ceremony.CeremonyType,
             internalAffairs?.Status,
@@ -245,7 +249,8 @@ public static class GrandMasterCeremonyEndpoints
             advancement: advancement?.Decision,
             candidateFinalBallotStatus: finalBallot?.Status,
             candidateRePresentationReviewStatus: rePresentationReviewStatus,
-            requestStatus: ceremony.Status);
+            requestStatus: ceremony.Status,
+            graduateDues: graduateDues);
 
         var requirements = decision.Requirements;
         var overall = decision.Status;

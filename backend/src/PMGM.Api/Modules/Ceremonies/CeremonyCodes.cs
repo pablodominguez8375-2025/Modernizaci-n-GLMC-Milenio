@@ -42,6 +42,7 @@ public static class CeremonyCodes
         public const string SpaceAvailability = "space_availability";
         public const string CeremonyRightPayment = "ceremony_right_payment";
         public const string AdvancementEligibility = "advancement_eligibility";
+        public const string GraduateTreasuryStanding = "graduate_treasury_standing";
         public const string LodgeAgreement = "lodge_agreement";
     }
 

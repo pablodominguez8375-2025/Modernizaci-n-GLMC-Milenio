@@ -37,7 +37,8 @@ public static class CeremonyEligibilityPolicy
         IReadOnlyList<string>? missingAnnexes = null,
         string? treasuryReviewStatus = null,
         string? hospitalariaReviewStatus = null,
-        bool requireDepartmentReviews = false)
+        bool requireDepartmentReviews = false,
+        GraduateDuesStanding? graduateDues = null)
     {
         var requirements = new List<CeremonyRequirementResult>
         {
@@ -72,6 +73,10 @@ public static class CeremonyEligibilityPolicy
         if (ceremonyType is CeremonyCodes.Type.WageIncrease or CeremonyCodes.Type.Exaltation)
         {
             requirements.Add(EvaluateAdvancement(ceremonyType, advancement));
+            // Reglamento Art. 3.2 a: el graduante debe estar a plomo con el Tesoro de la Logia.
+            // null = quien llama no evaluó la regularidad personal (se conserva el comportamiento previo).
+            if (graduateDues is not null)
+                requirements.Add(EvaluateGraduateDues(graduateDues));
         }
 
         var stateRequirement = CeremonyAuthorizationStatePolicy.EvaluateRequirement(requestStatus);
@@ -124,6 +129,27 @@ public static class CeremonyEligibilityPolicy
         return new(CeremonyCodes.ValidationType.AdvancementEligibility,
             "Asistencia, instrucciones y planchas", CeremonyCodes.ValidationStatus.Rejected,
             "No se cumplen los mínimos configurados de asistencia, instrucciones y planchas o falta una dispensa institucional validada.");
+    }
+
+    private static CeremonyRequirementResult EvaluateGraduateDues(GraduateDuesStanding dues)
+    {
+        const string label = "Graduante a plomo con el Tesoro del Taller";
+        if (!dues.GraduateIdentified)
+        {
+            return new(CeremonyCodes.ValidationType.GraduateTreasuryStanding, label, CeremonyCodes.ValidationStatus.Observed,
+                "La solicitud no identifica al graduante; no se puede verificar que esté a plomo con el Tesoro del Taller.");
+        }
+
+        if (dues.OverduePeriods == 0)
+        {
+            return new(CeremonyCodes.ValidationType.GraduateTreasuryStanding, label, CeremonyCodes.ValidationStatus.Approved,
+                "El graduante no tiene cuotas vencidas con el Tesoro del Taller (Reglamento Art. 3.2 a).");
+        }
+
+        return new(CeremonyCodes.ValidationType.GraduateTreasuryStanding, label, CeremonyCodes.ValidationStatus.Observed,
+            dues.OverduePeriods == 1
+                ? "El graduante tiene 1 cuota mensual vencida con el Tesoro del Taller; debe regularizarla (Reglamento Art. 3.2 a)."
+                : $"El graduante tiene {dues.OverduePeriods} cuotas mensuales vencidas con el Tesoro del Taller; debe regularizarlas (Reglamento Art. 3.2 a).");
     }
 
     private static CeremonyRequirementResult EvaluateCeremonyRight(string ceremonyType, bool paid)
@@ -296,3 +322,6 @@ public sealed record CeremonyEligibilityDecision(
     string Status,
     bool CanAuthorize,
     IReadOnlyList<CeremonyRequirementResult> Requirements);
+
+/// <summary>Regularidad personal del graduante en la tesorería de su Taller: cuotas de meses ya vencidos sin pagar.</summary>
+public sealed record GraduateDuesStanding(bool GraduateIdentified, int OverduePeriods);
