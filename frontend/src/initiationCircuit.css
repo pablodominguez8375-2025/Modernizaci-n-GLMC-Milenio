@@ -13,3 +13,5 @@
 }
 nav.workspace-tabs[aria-label="Secciones de Insinuaciones e Iniciación"] { min-width: 0; max-width: 100%; }
 nav.workspace-tabs[aria-label="Secciones de Insinuaciones e Iniciación"] > [role="tablist"] { min-width: 0; }
+
+.initiation-hero h1{color:#fff}
