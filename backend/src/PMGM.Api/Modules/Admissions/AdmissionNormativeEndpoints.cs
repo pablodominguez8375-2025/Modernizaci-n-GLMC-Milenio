@@ -136,24 +136,27 @@ public static class AdmissionNormativeEndpoints
         if (!access.CanManageLodgeSecretariat(context.User, admissionCase.OrganizationId)) return Results.Forbid();
         if (admissionCase.Status == AdmissionWorkflowCodes.CaseStatus.Resolved) return Results.Conflict(new { message = "El expediente ya está resuelto." });
         if (request.AsOfDate > ChileToday()) return Results.BadRequest(new { message = "La conclusión no puede registrarse con fecha futura." });
-        if (string.IsNullOrWhiteSpace(request.SourceReference)) return Results.BadRequest(new { message = "Debe indicar el informe o acta de la comisión." });
         var appointment = await admissionsDb.AdmissionDecisions.AsNoTracking()
             .Where(x => x.AdmissionCaseId == caseId && x.DecisionType == AdmissionWorkflowCodes.DecisionType.InformationCommissionAppointed)
             .OrderByDescending(x => x.RecordedAtUtc).FirstOrDefaultAsync(ct);
         if (appointment is null) return Results.Conflict(new { message = "Debe existir un nombramiento vigente de comisión antes de registrar su conclusión." });
         if (request.AsOfDate < appointment.AsOfDate) return Results.BadRequest(new { message = "La conclusión no puede ser anterior al nombramiento vigente." });
 
+        // El informe de la comisión (Art. 2.5) queda solo en el Taller: al registro de la Orden llega únicamente si fue favorable o no.
+        // Nunca se guarda su contenido (sin observaciones) y la referencia es opcional.
         var decision = NewDecision(caseId, AdmissionWorkflowCodes.DecisionType.InformationCommissionCompleted,
-            request.Completed ? CeremonyCodes.ValidationStatus.Approved : CeremonyCodes.ValidationStatus.Rejected,
-            request.AsOfDate, request.SourceReference, request.Notes, Subject(context.User));
+            request.Favorable ? CeremonyCodes.ValidationStatus.Approved : CeremonyCodes.ValidationStatus.Rejected,
+            request.AsOfDate, string.IsNullOrWhiteSpace(request.SourceReference) ? CommissionReportKeptByLodge : request.SourceReference, null, Subject(context.User));
         admissionsDb.AdmissionDecisions.Add(decision);
         await admissionsDb.SaveChangesAsync(ct);
         audit.Add(context, "admission.information_commission.completed", nameof(AdmissionDecision), decision.Id.ToString(),
-            admissionCase.OrganizationId, request.Completed ? AuditResults.Success : AuditResults.Rejected,
-            new { request.Completed, appointmentDecisionId = appointment.Id });
+            admissionCase.OrganizationId, AuditResults.Success,
+            new { request.Favorable, appointmentDecisionId = appointment.Id });
         await coreDb.SaveChangesAsync(ct);
         return Results.Ok(ToDto(decision));
     }
+
+    private const string CommissionReportKeptByLodge = "Informe en poder del Taller";
 
     private static AdmissionDecision NewDecision(Guid caseId, string type, string status, DateOnly asOfDate, string source, string? notes, string subject)
         => new() { AdmissionCaseId = caseId, DecisionType = type, Status = status, AsOfDate = asOfDate,
@@ -169,5 +172,5 @@ public static class AdmissionNormativeEndpoints
 public sealed record Article23ReviewRequest(bool HasRayamiento, bool HasTribunalForcedWithdrawal, DateOnly AsOfDate, string SourceReference, string? Notes, bool? OriginObedienceRecognized = null);
 public sealed record AdmissionAuthorityDecisionRequest(bool Approved, DateOnly AsOfDate, string SourceReference, string? Notes);
 public sealed record AppointAdmissionCommissionRequest(IReadOnlyCollection<Guid>? MemberIds, DateOnly AppointmentDate, string SourceReference);
-public sealed record CompleteAdmissionCommissionRequest(bool Completed, DateOnly AsOfDate, string SourceReference, string? Notes);
+public sealed record CompleteAdmissionCommissionRequest(bool Favorable, DateOnly AsOfDate, string? SourceReference);
 public sealed record MaterializeAdmissionRequest(DateOnly EffectiveDate, string EvidenceReference);
