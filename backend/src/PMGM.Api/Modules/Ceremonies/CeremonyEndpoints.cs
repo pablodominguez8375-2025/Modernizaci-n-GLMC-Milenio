@@ -1445,6 +1445,10 @@ public static class CeremonyEndpoints
             missingAnnexes = CeremonyRequiredAnnexes.MissingLabels(ceremony.CeremonyType, org?.Country, org?.OrienteCode, annexNotes, uploaded);
         }
 
+        var graduateDues = ceremony.CeremonyType is CeremonyCodes.Type.WageIncrease or CeremonyCodes.Type.Exaltation
+            ? await GraduateDuesStandingReader.ReadAsync(db, ceremony.OrganizationId, ceremony.MemberId, today, cancellationToken)
+            : null;
+
         var decision = CeremonyEligibilityPolicy.Evaluate(
             ceremony.CeremonyType,
             internalAffairs?.Status,
@@ -1460,7 +1464,8 @@ public static class CeremonyEndpoints
             missingAnnexes: missingAnnexes,
             treasuryReviewStatus: treasuryReview,
             hospitalariaReviewStatus: hospitalariaReview,
-            requireDepartmentReviews: true);
+            requireDepartmentReviews: true,
+            graduateDues: graduateDues);
 
         return new EligibilityContext(ceremony, internalAffairs, treasury, hospitalaria, grandMaster, publicationSnapshot,
             right?.Amount, right?.Currency, right?.SourceReference, rightPaid, rightBalance, decision, today, advancement);
