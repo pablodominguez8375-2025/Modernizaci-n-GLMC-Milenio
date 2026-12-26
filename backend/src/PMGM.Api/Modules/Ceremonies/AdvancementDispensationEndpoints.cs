@@ -8,13 +8,15 @@ using PMGM.Api.Modules.Ceremonies.Entities;
 
 namespace PMGM.Api.Modules.Ceremonies;
 
+/// <summary>
+/// Dispensa del Art. 3.4: la declara el Taller en texto plano y la resuelve Régimen Interior. El trámite antiguo con Tenida, acta,
+/// nómina y ratificación del Venerable se retiró (26-12-2026); aquí solo se leen y resuelven los casos que ya existían.
+/// </summary>
 public static class AdvancementDispensationEndpoints
 {
     public static void Map(IEndpointRouteBuilder group)
     {
         group.MapGet("/solicitudes/{requestId:guid}/avance/dispensa", GetAsync);
-        group.MapPost("/solicitudes/{requestId:guid}/avance/dispensa", SubmitAsync);
-        group.MapPost("/solicitudes/{requestId:guid}/avance/dispensa/ratificar", RatifyAsync);
         group.MapPost("/solicitudes/{requestId:guid}/avance/dispensa/resolver", ResolveAsync);
         AdvancementDispensationDeclarations.Map(group);
     }
@@ -64,92 +66,6 @@ public static class AdvancementDispensationEndpoints
         });
     }
 
-    private static async Task<IResult> SubmitAsync(Guid requestId, DispensationSubmission input,
-        HttpContext http, PmgmDbContext db, LodgeManagementDbContext lodgeDb,
-        IInstitutionalAccessService access, IAuditService audit, CancellationToken ct)
-    {
-        var ceremony = await db.CeremonyRequests.AsNoTracking().SingleOrDefaultAsync(x => x.Id == requestId, ct);
-        if (ceremony is null) return Results.NotFound();
-        if (!access.CanManageLodgeSecretariat(http.User, ceremony.OrganizationId)) return Results.Forbid();
-        var actor = Actor(http);
-        if (string.IsNullOrWhiteSpace(actor)) return Results.Forbid();
-        if (ceremony.Status == CeremonyCodes.RequestStatus.Authorized ||
-            ceremony.CeremonyType is not (CeremonyCodes.Type.WageIncrease or CeremonyCodes.Type.Exaltation) ||
-            ceremony.MemberId is null) return Results.Conflict(new { message = "El expediente no admite dispensa." });
-        if (string.IsNullOrWhiteSpace(input.Foundation) || input.Foundation.Trim().Length is < 20 or > 2000 ||
-            input.MeetingId == Guid.Empty || input.FullMinuteId == Guid.Empty ||
-            input.EligibleMasterIds is null || input.Reductions is null)
-            return Results.BadRequest(new { message = "Fundamento, Tenida, acta, nómina y reducciones son obligatorios." });
-        // Acuerdo a mano alzada (no hay balotaje): el Art. 3.4 exige la unanimidad de los Maestros asistentes.
-        var present = input.EligibleMasterIds.Distinct().Count();
-        if (input.PresentMasters != present || input.VotesInFavor != input.PresentMasters || input.VotesAgainst != 0)
-            return Results.Conflict(new { code = "dispensation_not_unanimous",
-                message = "La dispensa exige el acuerdo unánime de los Maestros asistentes a la Cámara del Medio: todos a favor y ninguno en contra." });
-        if (await db.AdvancementDispensationCases.AnyAsync(x => x.CeremonyRequestId == requestId, ct))
-            return Results.Conflict(new { message = "La solicitud de dispensa ya existe y es inmutable." });
-
-        var asOf = Today();
-        var codes = new[] { AdvancementRulePolicy.CodeFor(ceremony.CeremonyType)!,
-            AdvancementSeniorityRulePolicy.CodeFor(ceremony.CeremonyType)!,
-            AdvancementDispensationRulePolicy.Code };
-        var rules = await db.InstitutionalRuleSettings.AsNoTracking().Where(x =>
-            codes.Contains(x.Code) && x.Status == "active" && x.EffectiveFrom <= asOf &&
-            (x.EffectiveTo == null || x.EffectiveTo >= asOf)).ToListAsync(ct);
-        var countRule = AdvancementRulePolicy.Resolve(ceremony.CeremonyType, asOf, rules);
-        var seniorityRule = AdvancementSeniorityRulePolicy.Resolve(ceremony.CeremonyType, asOf, rules);
-        var dispensationRule = AdvancementDispensationRulePolicy.Resolve(asOf, rules);
-        var attendance = await AdvancementAttendanceProjection.GetAsync(ceremony.OrganizationId,
-            ceremony.MemberId.Value, ceremony.CeremonyType, asOf, db, lodgeDb, ct);
-        if (countRule is null || seniorityRule is null || dispensationRule is null ||
-            attendance.Status != "ready" || attendance.Snapshot is null)
-            return Results.Conflict(new { message = "Faltan reglas vigentes o evidencia institucional del grado." });
-        var chronology = await AdvancementSeniorityProjection.GetAsync(ceremony.MemberId.Value,
-            attendance.Snapshot.GradeStartDate, asOf, db, ct);
-        var row = new AdvancementDispensationCase {
-            CeremonyRequestId = requestId, OrganizationId = ceremony.OrganizationId,
-            MemberId = ceremony.MemberId.Value, InstitutionalRuleId = dispensationRule.RuleId,
-            AdvancementRuleId = countRule.RuleId, SeniorityRuleId = seniorityRule.RuleId,
-            Foundation = input.Foundation.Trim(), MeetingId = input.MeetingId,
-            FullMinuteId = input.FullMinuteId, BallotId = Guid.Empty,
-            EligibleMasterIdsJson = JsonSerializer.Serialize(input.EligibleMasterIds.Distinct().Order().ToArray()),
-            ReductionsJson = JsonSerializer.Serialize(input.Reductions),
-            EligibleCount = input.PresentMasters, PositiveCount = input.VotesInFavor,
-            NegativeCount = input.VotesAgainst, Status = AdvancementDispensationCaseStatuses.AwaitingVenerable,
-            SubmittedBySubject = actor
-        };
-        var check = await AdvancementDispensationEvidenceService.ValidateAsync(row, ceremony, asOf,
-            countRule, seniorityRule, attendance.Snapshot, chronology, db, lodgeDb, ct);
-        if (!check.Valid) return Results.Conflict(new { message = check.Reason });
-        db.AdvancementDispensationCases.Add(row);
-        audit.Add(http, "ceremony.advancement.dispensation.submitted",
-            nameof(AdvancementDispensationCase), row.Id.ToString(), row.OrganizationId,
-            AuditResults.Success, new { requestId, row.MeetingId, row.FullMinuteId,
-                row.EligibleCount, row.PositiveCount, row.NegativeCount, reductions = input.Reductions });
-        await db.SaveChangesAsync(ct);
-        return Results.Created($"/api/ceremonias/solicitudes/{requestId}/avance/dispensa",
-            new { row.Id, row.Status });
-    }
-
-    /// <summary>El Venerable Maestro del Taller ratifica el acuerdo a mano alzada comunicado por la Secretaria.</summary>
-    private static async Task<IResult> RatifyAsync(Guid requestId, HttpContext http, PmgmDbContext db,
-        IInstitutionalAccessService access, IAuditService audit, CancellationToken ct)
-    {
-        var ceremony = await db.CeremonyRequests.AsNoTracking().SingleOrDefaultAsync(x => x.Id == requestId, ct);
-        var row = await db.AdvancementDispensationCases.SingleOrDefaultAsync(x => x.CeremonyRequestId == requestId, ct);
-        if (ceremony is null || row is null) return Results.NotFound();
-        if (!access.CanConfirmLodgeCeremonyAgreement(http.User, ceremony.OrganizationId)) return Results.Forbid();
-        var actor = Actor(http);
-        if (string.IsNullOrWhiteSpace(actor) || row.SubmittedBySubject == actor) return Results.Forbid();
-        if (row.Status != AdvancementDispensationCaseStatuses.AwaitingVenerable)
-            return Results.Conflict(new { message = "La dispensa no está pendiente de ratificación del Venerable Maestro." });
-        row.Status = AdvancementDispensationCaseStatuses.CouncilApproved;
-        row.RatifiedBySubject = actor; row.RatifiedAtUtc = DateTimeOffset.UtcNow;
-        audit.Add(http, "ceremony.advancement.dispensation.ratified", nameof(AdvancementDispensationCase),
-            row.Id.ToString(), row.OrganizationId, AuditResults.Success, new { requestId, row.RatifiedAtUtc, dispensed = DispensedSummary(row.ReductionsJson) });
-        await db.SaveChangesAsync(ct);
-        return Results.Ok(new { row.Id, row.Status, row.RatifiedAtUtc });
-    }
-
     private static async Task<IResult> ResolveAsync(Guid requestId, DispensationResolution input,
         HttpContext http, PmgmDbContext db, LodgeManagementDbContext lodgeDb,
         IInstitutionalAccessService access, IAuditService audit, CancellationToken ct)
@@ -160,7 +76,8 @@ public static class AdvancementDispensationEndpoints
         var ceremony = await db.CeremonyRequests.AsNoTracking().SingleOrDefaultAsync(x => x.Id == requestId, ct);
         var row = await db.AdvancementDispensationCases.SingleOrDefaultAsync(x => x.CeremonyRequestId == requestId, ct);
         if (ceremony is null || row is null) return Results.NotFound();
-        if (row.Status != AdvancementDispensationCaseStatuses.CouncilApproved)
+        // Los casos del trámite antiguo (Tenida, acta y ratificación del Venerable) ya no se crean; los que existan se resuelven aquí.
+        if (row.Status is not (AdvancementDispensationCaseStatuses.CouncilApproved or AdvancementDispensationCaseStatuses.AwaitingVenerable))
             return Results.Conflict(new { message = "La resolución es inmutable." });
         if (row.SubmittedBySubject == actor) return Results.Forbid();
         var reference = input.ResolutionReference?.Trim();
@@ -200,7 +117,4 @@ public static class AdvancementDispensationEndpoints
     }
 }
 
-public sealed record DispensationSubmission(string Foundation, Guid MeetingId, Guid FullMinuteId,
-    int PresentMasters, int VotesInFavor, int VotesAgainst, IReadOnlyList<Guid> EligibleMasterIds,
-    IReadOnlyList<AdvancementDispensationReduction> Reductions);
 public sealed record DispensationResolution(bool Approved, string ResolutionReference, string? ResolutionNotes);
