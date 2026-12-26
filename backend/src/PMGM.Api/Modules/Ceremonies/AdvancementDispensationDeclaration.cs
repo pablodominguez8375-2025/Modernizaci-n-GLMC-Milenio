@@ -133,6 +133,6 @@ public static class AdvancementDispensationDeclarations
         audit.Add(http, "ceremony.advancement.dispensation.withdrawn", nameof(AdvancementDispensationCase), row.Id.ToString(),
             row.OrganizationId, AuditResults.Success, new { requestId });
         await db.SaveChangesAsync(ct);
-        return Results.NoContent();
+        return Results.Ok(new { removed = true });
     }
 }

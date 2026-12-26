@@ -1,5 +1,5 @@
 import { evaluateChamberVote } from '../chamberVote'
-import type { AdvancementAnnexSubmission, AdvancementRequestAnnex, AdvancementRequestItem, CreateAdvancementRequestPayload } from './pmgmApi'
+import type { AdvancementAnnexSubmission, AdvancementDispensationDeclarationPayload, AdvancementDispensationView, AdvancementRequestAnnex, AdvancementRequestItem, CreateAdvancementRequestPayload } from './pmgmApi'
 
 /** Simulación de la demo: el servidor real evalúa asistencias, instrucciones y planchas; aquí se usa la antigüedad de membresía. */
 const DEMO_MIN_MEMBERSHIP_MONTHS = 12
@@ -61,6 +61,47 @@ export class AdvancementRequestDemo {
     item.annexes = DEMO_ANNEXES.map(a => { const given = annexes.find(x => x.code === a.code); return { ...a, present: given?.present ?? false, reference: given?.reference?.trim() || null } })
     item.annexesStatus = 'pending'
     return { annexes: item.annexes }
+  }
+  private dispensations = new Map<string, AdvancementDispensationView>()
+  private editable(id: string) {
+    const item = this.items.find(x => x.id === id)
+    if (!item) throw new Error('La solicitud no existe.')
+    if (!['draft', 'observed'].includes(item.status)) throw new Error('La dispensa solo se declara o corrige mientras la solicitud está en borrador u observada.')
+    return item
+  }
+  getDispensation(id: string): AdvancementDispensationView {
+    return { ...(this.dispensations.get(id) ?? { requestId: id, status: 'not_requested' }) }
+  }
+  declareDispensation(id: string, p: AdvancementDispensationDeclarationPayload) {
+    const item = this.editable(id)
+    const existing = this.dispensations.get(id)
+    if (existing?.status === 'approved') throw new Error('La dispensa ya fue aprobada por Régimen Interior y no puede cambiarse.')
+    if (p.instance.trim().length < 3) throw new Error('Indique la instancia que otorgó la dispensa (por ejemplo, Cámara del Medio).')
+    if (!p.actaNumber.trim()) throw new Error('Indique el número del acta.')
+    if (!p.approvalDate) throw new Error('Indique la fecha de la dispensa.')
+    if (p.types.length === 0) throw new Error('Indique qué tipo de requisito se dispensa.')
+    if (p.requirementAndReduction.trim().length < 5) throw new Error('Indique el requisito dispensado y la reducción autorizada.')
+    this.dispensations.set(id, { requestId: id, status: 'council_approved', plainText: true, instance: p.instance.trim(), actaNumber: p.actaNumber.trim(), approvalDate: p.approvalDate, types: p.types, text: p.requirementAndReduction.trim() })
+    item.dispensationStatus = 'council_approved'
+    return { status: 'council_approved' }
+  }
+  withdrawDispensation(id: string) {
+    const item = this.editable(id)
+    const existing = this.dispensations.get(id)
+    if (!existing) throw new Error('La solicitud no tiene una dispensa declarada.')
+    if (existing.status === 'approved') throw new Error('Esta dispensa no puede retirarse.')
+    this.dispensations.delete(id); item.dispensationStatus = 'not_requested'
+    return { removed: true }
+  }
+  resolveDispensation(id: string, p: { approved: boolean; resolutionReference: string; resolutionNotes?: string | null }) {
+    const item = this.items.find(x => x.id === id)
+    const existing = this.dispensations.get(id)
+    if (!item || !existing || existing.status !== 'council_approved') throw new Error('La resolución es inmutable o no hay dispensa pendiente.')
+    if (!p.resolutionReference.trim()) throw new Error('La resolución requiere una referencia formal.')
+    const status = p.approved ? 'approved' : 'rejected'
+    this.dispensations.set(id, { ...existing, status, resolutionReference: p.resolutionReference.trim(), resolutionNotes: p.resolutionNotes ?? null })
+    item.dispensationStatus = status
+    return { status }
   }
   recordReview(id: string, decision: string, notes: string) {
     const item = this.items.find(x => x.id === id)

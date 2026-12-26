@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import {
   type AdvancementLiveEligibility,
   type AdvancementPaperAttestation,
+  type AdvancementDispensationView,
   type AdvancementPaperAttestationCandidate,
   type CeremonyDepartment,
   type CeremonyDepartmentDecision,
@@ -14,7 +15,7 @@ import {
 import './ceremonies.css'
 import { ActionDrawer } from './actionKit'
 import { ceremonyTypeLabel } from './ceremonyTypes'
-import AdvancementRequestPanel from './AdvancementRequestPanel'
+import AdvancementRequestPanel, { dispensationTypesLabel } from './AdvancementRequestPanel'
 import { type MembershipApiClient } from './api/membershipApi'
 import { organizationDisplayName } from './displayFormat'
 import { type CandidateIntakeApiClient } from './api/candidateIntakeApi'
@@ -179,6 +180,8 @@ function CeremonyCard({ item, api, candidateIntakeApi, working, execute }: {
     {isAdvancement && !final && (item.actions.canSubmitAdvancementEvidence || item.actions.canReviewAdvancementEvidence) &&
       <AdvancementEvidencePanel item={item} api={api} working={working} onUpdated={() => setLiveEligibility(null)} />}
 
+    {isAdvancement && !final && <AdvancementDispensationReview item={item} api={api} working={working} onUpdated={() => setLiveEligibility(null)} />}
+
     {item.eligibility.publication && <PublicationProgress item={item} />}
 
     {item.eligibility.ceremonyRight && <section className="ceremony-right-summary" aria-label="Derecho de ceremonia">
@@ -214,6 +217,39 @@ function AdvancementReviewActions({ item, api, working, execute }: { item: Cerem
     {protocol && <div className="ceremony-actions"><button className="secondary-action" type="button" disabled={working || !notes.trim() || protocol.missingAnnexes.length > 0} onClick={() => void execute(() => api.verifyAdvancementCeremonyAnnexes(item.id, true, notes), 'Anexos verificados por Gran Secretaría.')}>Verificar anexos</button><button className="secondary-action" type="button" disabled={working || !notes.trim()} onClick={() => void execute(() => api.verifyAdvancementCeremonyAnnexes(item.id, false, notes), 'Anexos observados y devueltos para corrección.')}>Observar anexos</button></div>}
     {protocol && <div className="requirement-grid">{protocol.annexes.map(a => <div className="requirement-card" key={a.code}><strong>{a.label}</strong><span className={a.present ? 'requirement-ok' : a.required ? 'requirement-blocked' : 'requirement-observed'}>{a.present ? 'Presentado' : a.required ? 'Faltante' : 'Condicional'}</span><p>{a.condition ?? a.reference ?? 'Protocolo 2026'}</p></div>)}</div>}
     {history && <div aria-label="Historial de revisión">{history.items.length === 0 ? <p>No hay observaciones registradas.</p> : history.items.map(h => <p key={h.id}>{h.action} · {h.occurredAtUtc}</p>)}{(history.notes ?? []).map(n => <p key={n.recordedAtUtc}><strong>Motivo:</strong> {n.notes}</p>)}</div>}
+  </section>
+}
+
+/** Dispensa del art. 3.4 declarada por el Taller en la solicitud (texto plano): Régimen Interior la aprueba o la rechaza con su referencia. */
+function AdvancementDispensationReview({ item, api, working, onUpdated }: { item: CeremonyReviewQueueItem; api: PmgmApiClient; working: boolean; onUpdated: () => void }) {
+  const [view, setView] = useState<AdvancementDispensationView | null>(null)
+  const [reference, setReference] = useState('')
+  const [notes, setNotes] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const load = async () => { try { setView(await api.getAdvancementDispensation(item.id)) } catch (reason) { setError(toMessage(reason)) } }
+  useEffect(() => { void load() }, [item.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!view || view.status === 'not_requested' || !view.plainText) return null
+  const resolve = async (approved: boolean) => {
+    setBusy(true); setError(null)
+    try { await api.resolveAdvancementDispensation(item.id, { approved, resolutionReference: reference, resolutionNotes: notes.trim() || null }); setReference(''); setNotes(''); await load(); onUpdated() }
+    catch (reason) { setError(toMessage(reason)) } finally { setBusy(false) }
+  }
+  const canResolve = !!item.actions.canReviewAdvancementEvidence && view.status === 'council_approved'
+  return <section className="panel" aria-label="Dispensa del artículo 3.4">
+    <strong>Dispensa declarada por el Taller (art. 3.4)</strong>
+    <p className="muted">{view.instance} · acta {view.actaNumber} · {view.approvalDate} · {dispensationTypesLabel(view.types)}</p>
+    <p>{view.text}</p>
+    <p className="muted">Estado: {view.status === 'approved' ? 'aprobada por Régimen Interior' : view.status === 'rejected' ? 'rechazada por Régimen Interior' : 'pendiente de revisión de Régimen Interior'}.{view.resolutionReference ? ` Resolución: ${view.resolutionReference}.` : ''}</p>
+    {error && <p role="alert">{error}</p>}
+    {canResolve && <div className="ceremony-filters">
+      <label className="field"><span>Referencia de la resolución</span><input value={reference} maxLength={500} onChange={e => setReference(e.target.value)} placeholder="Resolución o referencia formal" /></label>
+      <label className="field"><span>Observaciones (opcional)</span><input value={notes} maxLength={2000} onChange={e => setNotes(e.target.value)} /></label>
+      <div className="ceremony-actions">
+        <button className="secondary-action" type="button" disabled={busy || working || !reference.trim()} onClick={() => void resolve(true)}>Aprobar dispensa</button>
+        <button className="secondary-action" type="button" disabled={busy || working || !reference.trim()} onClick={() => void resolve(false)}>Rechazar dispensa</button>
+      </div>
+    </div>}
   </section>
 }
 

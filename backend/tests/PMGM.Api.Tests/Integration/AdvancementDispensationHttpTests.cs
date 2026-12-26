@@ -164,6 +164,107 @@ public sealed class AdvancementDispensationHttpTests
                 .ExecuteDeleteAsync(CancellationToken.None);
         }
     }
+
+    [Fact]
+    public async Task PlainTextDeclaration_IsEditableAndInternalAffairsResolvesWithoutEvidence()
+    {
+        var connection = Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");
+        if (string.IsNullOrWhiteSpace(connection)) return;
+        var ct = TestContext.Current.CancellationToken;
+        using var root = new PmgmWebApplicationFactory(connection);
+        using var factory = root.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddAuthentication(options =>
+            {
+                options.DefaultAuthenticateScheme = DispensationTestAuthentication.SchemeName;
+                options.DefaultChallengeScheme = DispensationTestAuthentication.SchemeName;
+                options.DefaultForbidScheme = DispensationTestAuthentication.SchemeName;
+            }).AddScheme<AuthenticationSchemeOptions, DispensationTestAuthentication>(
+                DispensationTestAuthentication.SchemeName, _ => { });
+        }));
+        using var client = factory.CreateClient();
+
+        var organization = new Organization { Name = "Taller CI dispensa texto", Type = "workshop" };
+        var person = new Person { FirstNames = "Hermano", LastNames = "Dispensa Texto CI" };
+        var member = new Member { Person = person, PersonId = person.Id, CurrentDegree = "apprentice" };
+        var ceremony = new CeremonyRequest
+        {
+            Organization = organization, OrganizationId = organization.Id,
+            Member = member, MemberId = member.Id,
+            CeremonyType = CeremonyCodes.Type.WageIncrease,
+            Status = CeremonyCodes.RequestStatus.Draft
+        };
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
+            await db.Database.MigrateAsync(ct);
+            db.AddRange(organization, person, member, ceremony);
+            await db.SaveChangesAsync(ct);
+        }
+
+        try
+        {
+            var route = $"/api/ceremonias/solicitudes/{ceremony.Id}/avance/dispensa";
+            void Act(string role, string subject, bool orderScope = false)
+            {
+                foreach (var name in new[] { "X-Dispensation-Role", "X-Dispensation-Subject", "X-Dispensation-Scope", "X-Dispensation-Organization" })
+                    client.DefaultRequestHeaders.Remove(name);
+                client.DefaultRequestHeaders.Add("X-Dispensation-Role", role);
+                client.DefaultRequestHeaders.Add("X-Dispensation-Subject", subject);
+                if (orderScope) client.DefaultRequestHeaders.Add("X-Dispensation-Scope", "order");
+                else client.DefaultRequestHeaders.Add("X-Dispensation-Organization", organization.Id.ToString());
+            }
+            var declaration = new
+            {
+                instance = "Cámara del Medio", actaNumber = "ACTA-CI-1", approvalDate = "2026-12-01",
+                types = new[] { "meeting_attendance" }, requirementAndReduction = "Se dispensa la asistencia a tenidas a un 50 %"
+            };
+
+            Act(InstitutionalRoles.TallerSecretaria, "secretaria-texto-ci");
+            // Datos incompletos: sin tipo de requisito.
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(route + "/declaracion",
+                new { declaration.instance, declaration.actaNumber, declaration.approvalDate, types = Array.Empty<string>(), declaration.requirementAndReduction }, ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync(route + "/declaracion", declaration, ct)).StatusCode);
+
+            var read = await (await client.GetAsync(route, ct)).Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+            Assert.True(read.GetProperty("plainText").GetBoolean());
+            Assert.Equal(AdvancementDispensationCaseStatuses.CouncilApproved, read.GetProperty("status").GetString());
+            Assert.Equal("ACTA-CI-1", read.GetProperty("actaNumber").GetString());
+
+            // Se puede corregir mientras la solicitud sigue en borrador.
+            Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(route + "/declaracion",
+                new { declaration.instance, actaNumber = "ACTA-CI-2", declaration.approvalDate, declaration.types, declaration.requirementAndReduction }, ct)).StatusCode);
+
+            // Solo Régimen Interior resuelve, y no recalcula evidencia del sistema.
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(route + "/resolver",
+                new { approved = true, resolutionReference = "RI-TEXTO-1" }, ct)).StatusCode);
+            Act(InstitutionalRoles.RegimenInterior, "regimen-interior-texto-ci", orderScope: true);
+            Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(route + "/resolver",
+                new { approved = true, resolutionReference = "RI-TEXTO-1" }, ct)).StatusCode);
+
+            // Aprobada: ni se corrige ni se retira.
+            Act(InstitutionalRoles.TallerSecretaria, "secretaria-texto-ci");
+            Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(route + "/declaracion", declaration, ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync(route + "/declaracion", ct)).StatusCode);
+
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
+            var stored = await db.AdvancementDispensationCases.AsNoTracking().SingleAsync(x => x.CeremonyRequestId == ceremony.Id, ct);
+            Assert.Equal(AdvancementDispensationCaseStatuses.Approved, stored.Status);
+            Assert.Equal("RI-TEXTO-1", stored.ResolutionReference);
+            Assert.True(AdvancementDispensationDeclarations.IsPlain(stored));
+        }
+        finally
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
+            await db.AdvancementDispensationCases.Where(x => x.CeremonyRequestId == ceremony.Id).ExecuteDeleteAsync(CancellationToken.None);
+            await db.CeremonyRequests.Where(x => x.Id == ceremony.Id).ExecuteDeleteAsync(CancellationToken.None);
+            await db.Members.Where(x => x.Id == member.Id).ExecuteDeleteAsync(CancellationToken.None);
+            await db.People.Where(x => x.Id == person.Id).ExecuteDeleteAsync(CancellationToken.None);
+            await db.Organizations.Where(x => x.Id == organization.Id).ExecuteDeleteAsync(CancellationToken.None);
+        }
+    }
 }
 
 internal sealed class DispensationTestAuthentication(

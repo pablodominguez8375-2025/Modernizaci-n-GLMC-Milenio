@@ -168,6 +168,10 @@ export interface AdmissionProcedurePayload { presentVoters?: number; votesInFavo
 export interface MaterializeAdmissionRequest { effectiveDate: string; evidenceReference: string }
 export interface MaterializeAdmissionResponse { idempotent: boolean; membershipId?: string; admissionCaseId?: string; memberId?: string; effectiveDate?: string | null; membership?: { id: string; memberId: string; organizationId: string; startDate: string | null; status: string } }
 export interface AdvancementRequestItem { id: string; ceremonyType: 'wage_increase' | 'exaltation'; memberId: string | null; memberName: string; proposedDate: string | null; status: string; notes: string | null; createdAtUtc: string; agreementReference: string | null; venerableConfirmed: boolean; chamberApprovalDate?: string | null; chamberVote?: { presentMasters: number; votesInFavor: number; votesAgainst: number } | null; dispensationStatus?: string | null; reviewNote?: string | null; reviewAction?: string | null; /** Solo la demo: simulación de requisitos del Taller pendientes. */ requirementsPending?: boolean; annexesStatus?: string; annexes?: AdvancementRequestAnnex[] }
+export type AdvancementDispensationType = 'meeting_attendance' | 'instruction_attendance' | 'work_papers' | 'seniority_months'
+export interface AdvancementDispensationDeclarationPayload { instance: string; actaNumber: string; approvalDate: string; types: AdvancementDispensationType[]; requirementAndReduction: string }
+/** Dispensa del Art. 3.4 en texto plano: la declara el Taller y la revisa Régimen Interior. */
+export interface AdvancementDispensationView { requestId: string; status: string; plainText?: boolean; instance?: string; actaNumber?: string; approvalDate?: string; types?: AdvancementDispensationType[]; text?: string; resolutionReference?: string | null; resolutionNotes?: string | null }
 export interface AdvancementRequestAnnex { code: string; label: string; required: boolean; condition: string | null; present: boolean; reference: string | null }
 export interface AdvancementAnnexSubmission { code: string; present: boolean; reference: string | null }
 export interface CreateAdvancementRequestPayload { organizationId: string; ceremonyType: 'wage_increase' | 'exaltation'; memberId: string; proposedDate: string | null; notes: string | null; lodgeAgreementReference: string; chamberApprovalDate: string; /** Votación de la Cámara del Medio (Reglamento 3.3, 2/3 de los Maestros asistentes); el servidor calcula el resultado. */ presentMasters: number; votesInFavor: number; votesAgainst: number; /** Solo la demo: el servidor real calcula el grado actual. */ currentDegree?: number; /** Solo la demo: fecha de ingreso para simular los requisitos del Taller. */ memberStartDate?: string | null }
@@ -1062,6 +1066,22 @@ export class PmgmApiClient {
   async registerAdvancementAnnexes(requestId: string, annexes: AdvancementAnnexSubmission[]): Promise<unknown> {
     if (this.useMocks) return (await this.advancementDemo()).registerAnnexes(requestId, annexes)
     return this.postJson(`/api/gran-secretaria/ceremonias/${encodeURIComponent(requestId)}/anexos`, { annexes })
+  }
+  async getAdvancementDispensation(requestId: string): Promise<AdvancementDispensationView> {
+    if (this.useMocks) return (await this.advancementDemo()).getDispensation(requestId)
+    return this.request<AdvancementDispensationView>(`/api/ceremonias/solicitudes/${encodeURIComponent(requestId)}/avance/dispensa`)
+  }
+  async declareAdvancementDispensation(requestId: string, payload: AdvancementDispensationDeclarationPayload): Promise<unknown> {
+    if (this.useMocks) return (await this.advancementDemo()).declareDispensation(requestId, payload)
+    return this.postJson(`/api/ceremonias/solicitudes/${encodeURIComponent(requestId)}/avance/dispensa/declaracion`, payload)
+  }
+  async withdrawAdvancementDispensation(requestId: string): Promise<unknown> {
+    if (this.useMocks) return (await this.advancementDemo()).withdrawDispensation(requestId)
+    return this.request(`/api/ceremonias/solicitudes/${encodeURIComponent(requestId)}/avance/dispensa/declaracion`, { method: 'DELETE' })
+  }
+  async resolveAdvancementDispensation(requestId: string, payload: { approved: boolean; resolutionReference: string; resolutionNotes?: string | null }): Promise<unknown> {
+    if (this.useMocks) return (await this.advancementDemo()).resolveDispensation(requestId, payload)
+    return this.postJson(`/api/ceremonias/solicitudes/${encodeURIComponent(requestId)}/avance/dispensa/resolver`, payload)
   }
   async getCeremonyEligibility(ceremonyRequestId: string): Promise<AdvancementLiveEligibility> {
     if (this.useMocks) {
