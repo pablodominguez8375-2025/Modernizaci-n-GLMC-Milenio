@@ -23,7 +23,7 @@ namespace PMGM.Api.Tests.Integration;
 public sealed class AdvancementDispensationHttpTests
 {
     [Fact]
-    public async Task Dossier_IsPrivateAndOnlyInternalAffairsCanResolveOnce()
+    public async Task LegacyDossier_IsPrivateAndOnlyInternalAffairsCanResolveOnce()
     {
         var connection = Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");
         if (string.IsNullOrWhiteSpace(connection)) return;
@@ -105,21 +105,12 @@ public sealed class AdvancementDispensationHttpTests
                 client.DefaultRequestHeaders.Add("X-Dispensation-Subject", subject);
             }
 
-            // La Secretaria que comunicó el acuerdo no puede ratificarlo; solo el Venerable de ese Taller.
-            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(route + "/ratificar", null, ct)).StatusCode);
-            Act(InstitutionalRoles.TallerVenerable, "secretaria-ci");
-            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync(route + "/ratificar", null, ct)).StatusCode);
+            // El trámite antiguo ya no admite presentar ni ratificar: solo se lee y se resuelve lo existente.
+            Assert.Contains((await client.PostAsync(route, null, ct)).StatusCode, new[] { HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed });
+            Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync(route + "/ratificar", null, ct)).StatusCode);
 
-            // Régimen Interior no puede resolver mientras el Venerable no haya ratificado.
             Act(InstitutionalRoles.RegimenInterior, "regimen-interior-ci");
             client.DefaultRequestHeaders.Add("X-Dispensation-Scope", "order");
-            Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(
-                route + "/resolver", new { approved = false, resolutionReference = "RI-CI-0" }, ct)).StatusCode);
-
-            Act(InstitutionalRoles.TallerVenerable, "venerable-ci");
-            var ratified = await client.PostAsync(route + "/ratificar", null, ct);
-            Assert.Equal(HttpStatusCode.OK, ratified.StatusCode);
-            Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync(route + "/ratificar", null, ct)).StatusCode);
 
             Act(InstitutionalRoles.RegimenInterior, "secretaria-ci");
             Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(
@@ -139,10 +130,6 @@ public sealed class AdvancementDispensationHttpTests
                 .SingleAsync(x => x.Id == caseRow.Id, ct);
             Assert.Equal(AdvancementDispensationCaseStatuses.Rejected, stored.Status);
             Assert.Equal("regimen-interior-ci", stored.ResolvedBySubject);
-            Assert.Equal("venerable-ci", stored.RatifiedBySubject);
-            Assert.True(await db.AuditEvents.AsNoTracking().AnyAsync(x =>
-                x.EntityId == caseRow.Id.ToString() &&
-                x.Action == "ceremony.advancement.dispensation.ratified", ct));
             Assert.True(await db.AuditEvents.AsNoTracking().AnyAsync(x =>
                 x.EntityId == caseRow.Id.ToString() &&
                 x.Action == "ceremony.advancement.dispensation.resolved", ct));
