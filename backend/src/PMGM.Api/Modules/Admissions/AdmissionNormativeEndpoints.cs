@@ -23,6 +23,7 @@ public static class AdmissionNormativeEndpoints
             .WithTags("Afiliaciones e incorporaciones - controles reglamentarios")
             .RequireAuthorization();
 
+        group.MapPost("/expedientes/{caseId:guid}/declaracion-retiro-forzoso", DeclareForcedWithdrawalAsync);
         group.MapPost("/expedientes/{caseId:guid}/revision-articulo-2-2", RecordArticle22ReviewAsync);
         group.MapPost("/expedientes/{caseId:guid}/revision-articulo-2-3", RecordArticle23ReviewAsync);
         group.MapPost("/expedientes/{caseId:guid}/decisiones/indulto-gran-maestria", RecordGrandMasterPardonAsync);
@@ -46,6 +47,33 @@ public static class AdmissionNormativeEndpoints
         => RecordAuthorityDecisionAsync(caseId, AdmissionWorkflowCodes.DecisionType.GrandMasterRegularityRecognition,
             "admission.grand_master.regularity_recognition.recorded", request, context, admissionsDb, coreDb, access, audit, ct,
             requireIncorporation: true);
+
+    /// <summary>La Secretaría del Taller declara si la persona tiene Carta de Retiro Forzoso; con ella, el art. 2.2 pasa a ser exigible.</summary>
+    private static async Task<IResult> DeclareForcedWithdrawalAsync(Guid caseId, ForcedWithdrawalDeclarationRequest request,
+        HttpContext context, AdmissionsDbContext admissionsDb, PmgmDbContext coreDb,
+        IInstitutionalAccessService access, IAuditService audit, CancellationToken ct)
+    {
+        var admissionCase = await admissionsDb.AdmissionCases.AsNoTracking().SingleOrDefaultAsync(x => x.Id == caseId, ct);
+        if (admissionCase is null) return Results.NotFound();
+        if (!access.CanManageLodgeSecretariat(context.User, admissionCase.OrganizationId)) return Results.Forbid();
+        if (admissionCase.Status == AdmissionWorkflowCodes.CaseStatus.Resolved) return Results.Conflict(new { message = "El expediente ya está resuelto." });
+        var today = ChileToday();
+        if (request.HasForcedWithdrawal)
+        {
+            if (!ForcedWithdrawalCause.IsValid(request.Cause)) return Results.BadRequest(new { message = "Indique la causa de la Carta de Retiro Forzoso." });
+            if (request.LetterDate is null || request.LetterDate > today) return Results.BadRequest(new { message = "Indique la fecha de la carta; no puede ser futura." });
+        }
+        if (string.IsNullOrWhiteSpace(request.SourceReference)) return Results.BadRequest(new { message = "Indique la carta o el documento que respalda la declaración." });
+        var decision = NewDecision(caseId, AdmissionWorkflowCodes.DecisionType.ForcedWithdrawalDeclared,
+            request.HasForcedWithdrawal ? CeremonyCodes.ValidationStatus.Approved : CeremonyCodes.ValidationStatus.Rejected,
+            today, request.SourceReference, JsonSerializer.Serialize(new { request.Cause, request.LetterDate, request.HasForcedWithdrawal }), Subject(context.User));
+        admissionsDb.AdmissionDecisions.Add(decision);
+        await admissionsDb.SaveChangesAsync(ct);
+        audit.Add(context, "admission.forced_withdrawal.declared", nameof(AdmissionDecision), decision.Id.ToString(), admissionCase.OrganizationId,
+            AuditResults.Success, new { request.HasForcedWithdrawal, request.Cause });
+        await coreDb.SaveChangesAsync(ct);
+        return Results.Ok(ToDto(decision));
+    }
 
     private static async Task<IResult> RecordArticle22ReviewAsync(Guid caseId, Article22ReviewRequest request,
         HttpContext context, AdmissionsDbContext admissionsDb, PmgmDbContext coreDb,
@@ -199,6 +227,7 @@ public static class AdmissionNormativeEndpoints
     private static DateOnly ChileToday() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, "America/Santiago").DateTime);
 }
 
+public sealed record ForcedWithdrawalDeclarationRequest(bool HasForcedWithdrawal, string? Cause, DateOnly? LetterDate, string SourceReference);
 public sealed record Article22ReviewRequest(string Cause, DateOnly LetterDate, DateOnly AsOfDate, string SourceReference, bool? DuesPaid = null, bool? ChamberFavorableResolution = null, bool? IssuingLodgeActive = null, bool GrandMasterAuthorization = false, string? Notes = null);
 public sealed record Article23ReviewRequest(bool HasRayamiento, bool HasTribunalForcedWithdrawal, DateOnly AsOfDate, string SourceReference, string? Notes, bool? OriginObedienceRecognized = null);
 public sealed record AdmissionAuthorityDecisionRequest(bool Approved, DateOnly AsOfDate, string SourceReference, string? Notes);

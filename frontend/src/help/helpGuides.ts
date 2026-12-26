@@ -518,6 +518,20 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'historia hermano cargos registrar editar vence dos años fecha iniciación aumento salario exaltación corregir completar ficha secretaria venerable taller',
   },
   {
+    id: 'declarar-retiro-forzoso', novelty: '2026-12-26', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Declarar que la persona tiene una Carta de Retiro Forzoso',
+    summary: 'Si quien pide afiliarse o incorporarse fue retirado antes con una Carta de Retiro Forzoso, la Secretaría lo declara en el expediente para que Régimen Interior revise el artículo 2.2.',
+    steps: [
+      'Abre el expediente y entra a «Tramitación y decisiones».',
+      'En «Registrar actuación» elige «Declarar Carta de Retiro Forzoso (art. 2.2)».',
+      'Marca que la persona tiene la carta, elige la causa (inasistencia, falta de pago o falta de espíritu masónico) e indica la fecha de la carta.',
+      'Escribe la carta o el documento que lo respalda y registra. Si te equivocaste, vuelve a registrar la declaración desmarcando la carta.',
+    ],
+    tip: 'Mientras Régimen Interior no apruebe la revisión del art. 2.2, el expediente no puede avanzar a la solicitud de ceremonia.',
+    target: { view: 'lodge', label: 'Abrir Secretaría del Taller' },
+    keywords: 'carta retiro forzoso declarar reintegro articulo 2.2 afiliacion incorporacion causa fecha secretaria taller',
+  },
+  {
     id: 'reintegro-retiro-forzoso', novelty: '2026-12-26', topic: 'Gran Logia', needs: 'regimen',
     title: 'Revisar el reintegro de un hermano con Carta de Retiro Forzoso',
     summary: 'Si el hermano que pide afiliarse o volver tiene una Carta de Retiro Forzoso, Régimen Interior registra la revisión del artículo 2.2 en su expediente.',
