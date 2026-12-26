@@ -72,7 +72,8 @@ public static class CeremonyReviewQueueEndpoints
                     : x.Member != null
                         ? (x.Member.Person.FirstNames + " " + x.Member.Person.LastNames).Trim()
                         : "Persona no asociada",
-                x.CreatedAtUtc))
+                x.CreatedAtUtc,
+                x.MemberId))
             .Take(500)
             .ToListAsync(cancellationToken);
 
@@ -222,6 +223,11 @@ public static class CeremonyReviewQueueEndpoints
         foreach (var ceremony in ceremonies)
             rights[ceremony.Id] = await GrandTreasuryTariff.ResolveCeremonyAsync(db, ceremony.Id, ceremony.OrganizationId, ceremony.CeremonyType, today, cancellationToken);
 
+        // Reglamento Art. 3.2 a: en Aumento y Exaltación el graduante debe estar a plomo con el Tesoro del Taller (misma regla que /autorizar).
+        var duesByRequest = new Dictionary<Guid, GraduateDuesStanding>();
+        foreach (var ceremony in ceremonies.Where(x => x.CeremonyType is CeremonyCodes.Type.WageIncrease or CeremonyCodes.Type.Exaltation))
+            duesByRequest[ceremony.Id] = await GraduateDuesStandingReader.ReadAsync(db, ceremony.OrganizationId, ceremony.MemberId, today, cancellationToken);
+
         var items = ceremonies.Select(ceremony =>
         {
             internalAffairsByRequest.TryGetValue(ceremony.Id, out var regimenStatus);
@@ -280,7 +286,8 @@ public static class CeremonyReviewQueueEndpoints
                     annexFilesByRequest.GetValueOrDefault(ceremony.Id) ?? []),
                 treasuryReviewStatus: reviewByRequest.GetValueOrDefault((ceremony.Id, CeremonyCodes.ValidationType.TreasuryReview)),
                 hospitalariaReviewStatus: reviewByRequest.GetValueOrDefault((ceremony.Id, CeremonyCodes.ValidationType.HospitalariaReview)),
-                requireDepartmentReviews: true);
+                requireDepartmentReviews: true,
+                graduateDues: duesByRequest.GetValueOrDefault(ceremony.Id));
 
             var isFinal = !CeremonyAuthorizationStatePolicy.CanAttemptAuthorization(ceremony.Status);
             var activePublication = publication is not null &&
@@ -354,7 +361,8 @@ public static class CeremonyReviewQueueEndpoints
         DateOnly? ProposedDate,
         string Status,
         string SubjectDisplayName,
-        DateTimeOffset CreatedAtUtc);
+        DateTimeOffset CreatedAtUtc,
+        Guid? MemberId);
 
     private sealed record CandidatePublicationRow(
         Guid CeremonyRequestId,
