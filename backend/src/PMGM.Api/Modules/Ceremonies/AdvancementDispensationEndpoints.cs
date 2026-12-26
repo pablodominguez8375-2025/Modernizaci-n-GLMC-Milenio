@@ -16,6 +16,7 @@ public static class AdvancementDispensationEndpoints
         group.MapPost("/solicitudes/{requestId:guid}/avance/dispensa", SubmitAsync);
         group.MapPost("/solicitudes/{requestId:guid}/avance/dispensa/ratificar", RatifyAsync);
         group.MapPost("/solicitudes/{requestId:guid}/avance/dispensa/resolver", ResolveAsync);
+        AdvancementDispensationDeclarations.Map(group);
     }
 
     private static string Label(string code) => code switch
@@ -50,6 +51,10 @@ public static class AdvancementDispensationEndpoints
             .SingleOrDefaultAsync(x => x.CeremonyRequestId == requestId, ct);
         http.Response.Headers.CacheControl = "private, no-store";
         if (row is null) return Results.Ok(new { requestId, status = "not_requested" });
+        if (AdvancementDispensationDeclarations.Read(row) is { } plain)
+            return Results.Ok(new { requestId, row.Id, row.Status, plainText = true, instance = plain.Instance, actaNumber = plain.ActaNumber,
+                approvalDate = plain.ApprovalDate, types = plain.Types, text = row.Foundation,
+                row.SubmittedAtUtc, row.ResolvedAtUtc, row.ResolutionReference, row.ResolutionNotes });
         return Results.Ok(new {
             requestId, row.Id, row.Foundation, row.MeetingId, row.FullMinuteId, row.BallotId,
             row.EligibleCount, row.PositiveCount, row.NegativeCount, row.Status, row.RatifiedAtUtc,
@@ -162,7 +167,8 @@ public static class AdvancementDispensationEndpoints
         if (string.IsNullOrWhiteSpace(reference) || reference.Length > 500 ||
             input.ResolutionNotes is { Length: > 2000 })
             return Results.BadRequest(new { message = "La resolución requiere referencia formal y observaciones válidas." });
-        if (input.Approved)
+        // La dispensa en texto plano no tiene evidencia del sistema que recalcular: Régimen Interior la revisa contra el formulario.
+        if (input.Approved && !AdvancementDispensationDeclarations.IsPlain(row))
         {
             var asOf = Today();
             var codes = new[] { AdvancementRulePolicy.CodeFor(ceremony.CeremonyType)!,

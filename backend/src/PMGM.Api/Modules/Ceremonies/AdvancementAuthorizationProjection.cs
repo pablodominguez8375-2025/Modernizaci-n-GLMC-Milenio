@@ -95,7 +95,15 @@ public static class AdvancementAuthorizationProjection
         var papersReduction = 0;
         var dispensationCase = await db.AdvancementDispensationCases.AsNoTracking()
             .SingleOrDefaultAsync(x => x.CeremonyRequestId == ceremony.Id, ct);
-        if (dispensationCase is not null)
+        var plainDispensation = dispensationCase is null ? null : AdvancementDispensationDeclarations.Read(dispensationCase);
+        if (dispensationCase is not null && plainDispensation is not null)
+        {
+            // Dispensa en texto plano: solo cuenta cuando Régimen Interior la aprobó con su resolución formal.
+            if (dispensationCase.Status == AdvancementDispensationCaseStatuses.Approved)
+                dispensation = new DispensationEvidence(true, $"{plainDispensation.Instance} · acta {plainDispensation.ActaNumber}",
+                    CeremonyCodes.ValidationStatus.ExceptionApproved, dispensationCase.ResolutionReference);
+        }
+        else if (dispensationCase is not null)
         {
             var check = await AdvancementDispensationEvidenceService.ValidateAsync(
                 dispensationCase, ceremony, asOf, countRule, seniorityRule,
@@ -113,8 +121,9 @@ public static class AdvancementAuthorizationProjection
         // los dos trabajos institucionales de clases diferentes. Las fechas
         // de membresía no se convierten automáticamente en un certificado.
         // Si la Cámara dispensó trabajos, basta con alcanzar el mínimo reducido (sin exigir las dos clases).
-        var papersWaived = decision.Mode == AdvancementEligibilityModes.Dispensation && papersReduction > 0 &&
-            papers.Count >= Math.Max(0, countRule.Thresholds.MinimumWorkPapers - papersReduction);
+        var papersWaived = decision.Mode == AdvancementEligibilityModes.Dispensation && (papersReduction > 0 &&
+            papers.Count >= Math.Max(0, countRule.Thresholds.MinimumWorkPapers - papersReduction) ||
+            plainDispensation?.Types.Contains(AdvancementRequirementCodes.WorkPapers) == true);
         if ((!papers.TwoRequiredKinds && !papersWaived) || (!continuityCertified &&
             decision.Mode != AdvancementEligibilityModes.Dispensation))
             decision = decision with { CanProceed = false,
