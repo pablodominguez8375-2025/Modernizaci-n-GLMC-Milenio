@@ -35,3 +35,4 @@ Cambiar este archivo en dev pide imagenes de actualizacion manual (qa-manual-<sh
 2026-12-22 Templos y salas: reserva automatica de templo al registrar la Tenida, disponibilidad y reservas (#1253); migracion AddLodgeMeetingSpaceReservation
 2026-12-23 Acta solo archivos (#1255), Plancha de Autorizacion PDF firmado (#1256, migracion AddSecretariatDocumentSignedFile), correo en Fichas para Gran Secretaria (#1257), #1217 con tema Keycloak y ayuda #1258 (opcion A del Sponsor)
 2026-12-23 Retiro y admisiones: cartas adjuntas por la Secretaria del Taller (#1260); migracion AddMemberWithdrawalDocuments
+2026-12-25 Protocolo 2026 admisiones y ceremonias (#1262-#1283): documentos obligatorios, votaciones, revision Gran Tesoreria/Gran Hospitalaria, devoluciones, topes, dispensa Art. 3.4; migraciones AddCeremonyAnnexDocuments, AddAdmissionDecisionVoteCounts, AddCeremonyDepartmentNotificationTemplates, AddCeremonyValidationVoteCounts, AddDispensationVenerableRatification
