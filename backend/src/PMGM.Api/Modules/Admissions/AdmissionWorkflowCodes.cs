@@ -34,6 +34,7 @@ public static class AdmissionWorkflowCodes
         public const string LodgeThirdDegreeApproval = "lodge_third_degree_approval";
         public const string LodgeFirstDegreeBallot = "lodge_first_degree_ballot";
         public const string GrandMasterSpecialAcceptance = "grand_master_special_acceptance";
+        public const string ForcedWithdrawalDeclared = "forced_withdrawal_declared";
         public const string Article22Review = "article_2_2_review";
         public const string Article23Review = "article_2_3_review";
         public const string GrandMasterPardon = "grand_master_pardon";

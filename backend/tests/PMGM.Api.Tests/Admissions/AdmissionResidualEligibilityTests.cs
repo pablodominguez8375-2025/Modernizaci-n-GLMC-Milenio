@@ -32,6 +32,11 @@ public sealed class AdmissionResidualEligibilityTests
     [InlineData("valid")]
     [InlineData("pardoned")]
     [InlineData("unfavorable_commission")]
+    [InlineData("forced_declared_unreviewed")]
+    [InlineData("forced_declared_reviewed")]
+    [InlineData("forced_declared_review_rejected")]
+    [InlineData("forced_review_before_declaration")]
+    [InlineData("forced_declaration_withdrawn")]
     public void Residual_controls_are_consumed_by_the_common_projection(string scenario)
     {
         var date = AdmissionWithdrawalEvidencePolicy.ChileDate(DateTimeOffset.UtcNow);
@@ -56,6 +61,15 @@ public sealed class AdmissionResidualEligibilityTests
         if (scenario != "missing_reading") Add("lodge_first_degree_presentation", date.AddDays(-4));
         Add("lodge_third_degree_approval", date.AddDays(-2), source: scenario == "missing_source" ? null : "synthetic");
         Add("lodge_first_degree_ballot", scenario == "same_day_ballot" ? date.AddDays(-2) : scenario == "earlier_ballot" ? date.AddDays(-3) : date.AddDays(-1));
+        if (scenario.StartsWith("forced_", StringComparison.Ordinal))
+        {
+            var declared = scenario == "forced_review_before_declaration" ? created.AddHours(5) : created.AddHours(3);
+            var reviewed = scenario == "forced_review_before_declaration" ? created.AddHours(4) : created.AddHours(4);
+            Add("forced_withdrawal_declared", date.AddDays(-1), recorded: declared);
+            if (scenario == "forced_declaration_withdrawn") Add("forced_withdrawal_declared", date, "rejected", recorded: created.AddHours(6));
+            if (scenario is "forced_declared_reviewed" or "forced_review_before_declaration") Add("article_2_2_review", date, recorded: reviewed);
+            if (scenario == "forced_declared_review_rejected") Add("article_2_2_review", date, "rejected", recorded: reviewed);
+        }
         if (scenario.StartsWith("regular_", StringComparison.Ordinal) || scenario == "replaced_legal_doc")
         {
             c.AdmissionType = "incorporation"; c.HasPeaceAndFriendshipPact = true;
@@ -68,7 +82,7 @@ public sealed class AdmissionResidualEligibilityTests
             if (scenario == "replaced_legal_doc") c.Evidence.Add(new AdmissionEvidence { EvidenceType = "legalized_initiation_evidence", ReviewStatus = "pending",
                 CreatedAtUtc = created.AddHours(1), CreatedBySubject = "synthetic" });
         }
-        Assert.Equal(scenario is "valid" or "pardoned" or "unfavorable_commission" or "regular_known" or "regular_accepted", AdmissionCaseEligibilityProjector.Evaluate(c).Decision.CanProceed);
+        Assert.Equal(scenario is "valid" or "pardoned" or "unfavorable_commission" or "regular_known" or "regular_accepted" or "forced_declared_reviewed" or "forced_declaration_withdrawn", AdmissionCaseEligibilityProjector.Evaluate(c).Decision.CanProceed);
     }
 
     [Fact]
