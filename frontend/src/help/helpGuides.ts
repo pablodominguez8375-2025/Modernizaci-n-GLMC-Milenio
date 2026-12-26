@@ -358,6 +358,20 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'dispensa articulo 3.4 aumento de salario exaltacion camara del medio requisito reduccion regimen interior',
   },
   {
+    id: 'seguimiento-circuito-iniciacion', novelty: '2026-12-26', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Seguir el Circuito de Iniciación de un insinuado',
+    summary: 'El Circuito de Iniciación muestra, etapa por etapa, el avance real del expediente de cada insinuado: deliberación, publicación, entrevistas, 3.er grado, balotaje, aprobaciones de los departamentos, plancha y ceremonia.',
+    steps: [
+      'En el menú, abre «Circuito de Iniciación» y elige al insinuado en la lista.',
+      'Revisa la barra de avance y la etapa en curso, marcada en azul.',
+      'Pulsa una etapa para ver quién la resuelve, la evidencia exigida y su situación actual.',
+      'Para registrar una etapa, abre el expediente en «Insinuaciones e Iniciación»: este seguimiento solo muestra el avance.',
+    ],
+    tip: 'Una etapa observada o rechazada detiene el avance hasta que se corrige en el expediente.',
+    target: { view: 'candidates', label: 'Abrir Insinuados' },
+    keywords: 'circuito iniciacion insinuado seguimiento expediente etapas avance publicacion entrevistas balotaje plancha',
+  },
+  {
     id: 'juramento-afiliacion', novelty: '2026-12-26', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Subir el Juramento de afiliación firmado',
     summary: 'En afiliaciones e incorporaciones, el juramento se hace en el formato oficial de la Orden. Al subirlo firmado al expediente se cierra el proceso y el Hermano queda activo.',
