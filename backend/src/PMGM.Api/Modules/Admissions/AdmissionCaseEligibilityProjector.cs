@@ -62,6 +62,10 @@ public static class AdmissionCaseEligibilityProjector
         Require("lodge_first_degree_presentation", Recorded(presentation) && presentation!.Status == CeremonyCodes.ValidationStatus.Approved &&
             thirdDegree is not null && presentation.AsOfDate <= thirdDegree.AsOfDate,
             "La solicitud escrita y sus antecedentes deben constar como leídos en primer grado antes de la decisión de tercer grado (art. 2.4).");
+        var article22 = LatestDecision(admissionCase, AdmissionWorkflowCodes.DecisionType.Article22Review);
+        if (Recorded(article22))
+            Require("article_2_2_review", article22!.Status == CeremonyCodes.ValidationStatus.Approved,
+                "Reintegro tras Carta de Retiro Forzoso (art. 2.2): se exige el año de espera, el pago de cuotas o la resolución de la Cámara del Medio según la causa; o la autorización del Gran Maestro a los dos años si el Taller emisor no está en actividad.");
         var article23 = LatestDecision(admissionCase, AdmissionWorkflowCodes.DecisionType.Article23Review);
         var pardon = LatestDecision(admissionCase, AdmissionWorkflowCodes.DecisionType.GrandMasterPardon);
         Require("article_2_3_review", Recorded(article23) &&

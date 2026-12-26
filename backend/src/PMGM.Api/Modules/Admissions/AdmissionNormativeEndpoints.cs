@@ -23,6 +23,7 @@ public static class AdmissionNormativeEndpoints
             .WithTags("Afiliaciones e incorporaciones - controles reglamentarios")
             .RequireAuthorization();
 
+        group.MapPost("/expedientes/{caseId:guid}/revision-articulo-2-2", RecordArticle22ReviewAsync);
         group.MapPost("/expedientes/{caseId:guid}/revision-articulo-2-3", RecordArticle23ReviewAsync);
         group.MapPost("/expedientes/{caseId:guid}/decisiones/indulto-gran-maestria", RecordGrandMasterPardonAsync);
         group.MapPost("/expedientes/{caseId:guid}/decisiones/reconocimiento-regularidad", RecordGrandMasterRegularityRecognitionAsync);
@@ -45,6 +46,35 @@ public static class AdmissionNormativeEndpoints
         => RecordAuthorityDecisionAsync(caseId, AdmissionWorkflowCodes.DecisionType.GrandMasterRegularityRecognition,
             "admission.grand_master.regularity_recognition.recorded", request, context, admissionsDb, coreDb, access, audit, ct,
             requireIncorporation: true);
+
+    private static async Task<IResult> RecordArticle22ReviewAsync(Guid caseId, Article22ReviewRequest request,
+        HttpContext context, AdmissionsDbContext admissionsDb, PmgmDbContext coreDb,
+        IInstitutionalAccessService access, IAuditService audit, CancellationToken ct)
+    {
+        var allowed = request.GrandMasterAuthorization
+            ? access.CanProvideGrandMasterApproval(context.User)
+            : access.CanValidateCeremonyInternalAffairs(context.User);
+        if (!allowed) return Results.Forbid();
+        var today = ChileToday();
+        if (request.AsOfDate > today) return Results.BadRequest(new { message = "La revisión no puede registrarse con fecha futura." });
+        if (string.IsNullOrWhiteSpace(request.SourceReference)) return Results.BadRequest(new { message = "Debe indicar la carta, acta o resolución que respalda la revisión del art. 2.2." });
+        if (!ForcedWithdrawalCause.IsValid(request.Cause)) return Results.BadRequest(new { message = "Indique la causa de la Carta de Retiro Forzoso: inasistencia injustificada, falta de pago o falta de espíritu masónico." });
+        var admissionCase = await admissionsDb.AdmissionCases.AsNoTracking().SingleOrDefaultAsync(x => x.Id == caseId, ct);
+        if (admissionCase is null) return Results.NotFound();
+        if (admissionCase.Status == AdmissionWorkflowCodes.CaseStatus.Resolved) return Results.Conflict(new { message = "El expediente ya está resuelto." });
+        var result = ForcedWithdrawalReinstatementPolicy.Evaluate(new ForcedWithdrawalReinstatementInput(
+            request.Cause, request.LetterDate, request.DuesPaid, request.ChamberFavorableResolution, request.IssuingLodgeActive, request.GrandMasterAuthorization), request.AsOfDate);
+        var status = result.Complies ? CeremonyCodes.ValidationStatus.Approved : CeremonyCodes.ValidationStatus.Rejected;
+        var decision = NewDecision(caseId, AdmissionWorkflowCodes.DecisionType.Article22Review, status, request.AsOfDate, request.SourceReference,
+            JsonSerializer.Serialize(new { request.Cause, request.LetterDate, request.DuesPaid, request.ChamberFavorableResolution, request.IssuingLodgeActive, request.GrandMasterAuthorization, result.Reason, request.Notes }),
+            Subject(context.User));
+        admissionsDb.AdmissionDecisions.Add(decision);
+        await admissionsDb.SaveChangesAsync(ct);
+        audit.Add(context, "admission.article_2_2.reviewed", nameof(AdmissionDecision), decision.Id.ToString(), admissionCase.OrganizationId,
+            result.Complies ? AuditResults.Success : AuditResults.Rejected, new { request.Cause, request.GrandMasterAuthorization, decision.Status });
+        await coreDb.SaveChangesAsync(ct);
+        return Results.Ok(new { decision.Id, decision.AdmissionCaseId, decision.DecisionType, decision.Status, decision.AsOfDate, decision.SourceReference, decision.Notes, decision.RecordedBySubject, decision.RecordedAtUtc, complies = result.Complies, reason = result.Reason });
+    }
 
     private static async Task<IResult> RecordArticle23ReviewAsync(Guid caseId, Article23ReviewRequest request,
         HttpContext context, AdmissionsDbContext admissionsDb, PmgmDbContext coreDb,
@@ -169,6 +199,7 @@ public static class AdmissionNormativeEndpoints
     private static DateOnly ChileToday() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, "America/Santiago").DateTime);
 }
 
+public sealed record Article22ReviewRequest(string Cause, DateOnly LetterDate, DateOnly AsOfDate, string SourceReference, bool? DuesPaid = null, bool? ChamberFavorableResolution = null, bool? IssuingLodgeActive = null, bool GrandMasterAuthorization = false, string? Notes = null);
 public sealed record Article23ReviewRequest(bool HasRayamiento, bool HasTribunalForcedWithdrawal, DateOnly AsOfDate, string SourceReference, string? Notes, bool? OriginObedienceRecognized = null);
 public sealed record AdmissionAuthorityDecisionRequest(bool Approved, DateOnly AsOfDate, string SourceReference, string? Notes);
 public sealed record AppointAdmissionCommissionRequest(IReadOnlyCollection<Guid>? MemberIds, DateOnly AppointmentDate, string SourceReference);
