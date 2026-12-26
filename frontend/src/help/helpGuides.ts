@@ -344,6 +344,20 @@ export const helpGuides: HelpGuide[] = [
   },
 
   {
+    id: 'declarar-dispensa-ascenso', novelty: '2026-12-26', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Declarar la dispensa del artículo 3.4 en una solicitud de ascenso',
+    summary: 'Si la Cámara del Medio otorgó una dispensa en un Aumento de Salario o una Exaltación, se declara en la solicitud como en el Formulario oficial, y Régimen Interior la revisa.',
+    steps: [
+      'En la solicitud (borrador u observada), pulsa «Declarar dispensa».',
+      'Indica la instancia (Cámara del Medio), el acta, la fecha y el tipo de requisito dispensado.',
+      'Escribe el requisito dispensado y la reducción autorizada, por ejemplo «Se dispensa la asistencia a tenidas a un 50 %».',
+      'Con la dispensa declarada puedes enviar la solicitud aunque falten asistencias o planchas. Mientras no se apruebe, puedes corregirla o retirarla.',
+    ],
+    tip: 'La dispensa solo cuenta cuando Régimen Interior la aprueba. Si la rechaza, corrígela o retírala y vuelve a enviar.',
+    target: { view: 'lodge', label: 'Abrir Secretaría del Taller' },
+    keywords: 'dispensa articulo 3.4 aumento de salario exaltacion camara del medio requisito reduccion regimen interior',
+  },
+  {
     id: 'juramento-afiliacion', novelty: '2026-12-26', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Subir el Juramento de afiliación firmado',
     summary: 'En afiliaciones e incorporaciones, el juramento se hace en el formato oficial de la Orden. Al subirlo firmado al expediente se cierra el proceso y el Hermano queda activo.',

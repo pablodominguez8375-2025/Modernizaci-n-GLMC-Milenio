@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
-import { type AdvancementAnnexSubmission, type AdvancementRequestItem, type PmgmApiClient } from './api/pmgmApi'
+import { type AdvancementAnnexSubmission, type AdvancementDispensationType, type AdvancementDispensationView, type AdvancementRequestItem, type PmgmApiClient } from './api/pmgmApi'
 import { type MemberDirectoryItem, type MembershipApiClient } from './api/membershipApi'
 import { ActionDrawer } from './actionKit'
 import { ceremonyTypeLabel } from './ceremonyTypes'
@@ -16,7 +16,7 @@ const DEGREE_NUMBER: Record<AdvancementType, number> = { wage_increase: 1, exalt
 
 export function dispensationLabel(status?: string | null) {
   if (!status || status === 'not_requested') return ''
-  const label: Record<string, string> = { council_approved: 'aprobada por la Cámara de Maestros, pendiente de Régimen Interior', approved: 'aprobada', rejected: 'rechazada' }
+  const label: Record<string, string> = { council_approved: 'declarada por el Taller, pendiente de Régimen Interior', approved: 'aprobada por Régimen Interior', rejected: 'rechazada por Régimen Interior' }
   return ` · dispensa art. 3.4 ${label[status] ?? status}`
 }
 
@@ -56,6 +56,64 @@ function AnnexChecklist({ item, working, onSave }: { item: AdvancementRequestIte
 function toMessage(reason: unknown) {
   if (reason instanceof Error) return reason.message
   return 'No fue posible completar la operación.'
+}
+
+
+export const DISPENSATION_TYPE_LABEL: Record<AdvancementDispensationType, string> = {
+  meeting_attendance: 'Asistencia a tenidas', instruction_attendance: 'Asistencia a instrucciones',
+  work_papers: 'Planchas de trabajo', seniority_months: 'Permanencia en el grado',
+}
+export function dispensationTypesLabel(types?: AdvancementDispensationType[]) { return (types ?? []).map(x => DISPENSATION_TYPE_LABEL[x] ?? x).join(', ') }
+
+/** Dispensa del Art. 3.4 como dato de texto de la solicitud (Formulario oficial): la declara la Secretaría y la revisa Régimen Interior. */
+function DispensationBox({ item, api, working, onChanged }: { item: AdvancementRequestItem; api: PmgmApiClient; working: boolean; onChanged: () => Promise<void> }) {
+  const [view, setView] = useState<AdvancementDispensationView | null>(null)
+  const [open, setOpen] = useState(false)
+  const [instance, setInstance] = useState('Cámara del Medio')
+  const [actaNumber, setActaNumber] = useState('')
+  const [approvalDate, setApprovalDate] = useState('')
+  const [types, setTypes] = useState<AdvancementDispensationType[]>([])
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const load = useCallback(async () => { try { setView(await api.getAdvancementDispensation(item.id)) } catch (reason) { setError(toMessage(reason)) } }, [api, item.id])
+  useEffect(() => { void load() }, [load, item.dispensationStatus])
+  const declared = !!view && view.status !== 'not_requested'
+  const startEdit = () => {
+    if (view?.plainText) { setInstance(view.instance ?? 'Cámara del Medio'); setActaNumber(view.actaNumber ?? ''); setApprovalDate(view.approvalDate ?? ''); setTypes(view.types ?? []); setText(view.text ?? '') }
+    setOpen(true)
+  }
+  const act = async (action: () => Promise<unknown>) => {
+    setBusy(true); setError(null)
+    try { await action(); setOpen(false); await onChanged(); await load() } catch (reason) { setError(toMessage(reason)) } finally { setBusy(false) }
+  }
+  const toggle = (type: AdvancementDispensationType) => setTypes(current => current.includes(type) ? current.filter(x => x !== type) : [...current, type])
+  const save = (event: FormEvent) => { event.preventDefault(); void act(() => api.declareAdvancementDispensation(item.id, { instance, actaNumber, approvalDate, types, requirementAndReduction: text })) }
+  const statusText = view?.status === 'approved' ? 'aprobada por Régimen Interior' : view?.status === 'rejected' ? 'rechazada por Régimen Interior: corríjala o retírela' : 'pendiente de revisión de Régimen Interior'
+  return <div className="dispensation-box" aria-label="Dispensa del artículo 3.4">
+    <strong>Dispensa (art. 3.4 del Reglamento)</strong>
+    {error && <p role="alert" className="error-banner">{error}</p>}
+    {declared && view?.plainText && !open && <>
+      <p className="muted">{view.instance} · acta {view.actaNumber} · {view.approvalDate} · {dispensationTypesLabel(view.types)}</p>
+      <p>{view.text}</p>
+      <p className="muted">Estado: {statusText}.{view.resolutionReference ? ` Resolución: ${view.resolutionReference}.` : ''}</p>
+      {view.status !== 'approved' && <div className="row-actions">
+        <button className="secondary-action" type="button" disabled={busy || working} onClick={startEdit}>Corregir dispensa</button>
+        <button className="secondary-action" type="button" disabled={busy || working} onClick={() => void act(() => api.withdrawAdvancementDispensation(item.id))}>Retirar dispensa</button></div>}
+    </>}
+    {!declared && !open && <><p className="muted">¿La Cámara del Medio otorgó una dispensa? Decláresela aquí, igual que en el Formulario de Solicitud de Ceremonias; Régimen Interior la revisa.</p>
+      <button className="secondary-action" type="button" disabled={busy || working} onClick={startEdit}>Declarar dispensa</button></>}
+    {open && <form className="stack" onSubmit={save}>
+      <label className="field"><span>Instancia que la otorgó</span><input required minLength={3} maxLength={100} value={instance} onChange={event => setInstance(event.target.value)} /></label>
+      <label className="field"><span>Acta n.°</span><input required maxLength={50} value={actaNumber} onChange={event => setActaNumber(event.target.value)} /></label>
+      <label className="field"><span>Fecha de la dispensa</span><input required type="date" value={approvalDate} onChange={event => setApprovalDate(event.target.value)} /></label>
+      <fieldset className="field"><legend>Tipo de requisito dispensado</legend>
+        {(Object.keys(DISPENSATION_TYPE_LABEL) as AdvancementDispensationType[]).map(type => <label key={type}><input type="checkbox" checked={types.includes(type)} onChange={() => toggle(type)} /> {DISPENSATION_TYPE_LABEL[type]}</label>)}</fieldset>
+      <label className="field"><span>Requisito dispensado y reducción autorizada</span><textarea required minLength={5} maxLength={2000} rows={3} value={text} onChange={event => setText(event.target.value)} placeholder="Ej.: Se dispensa la asistencia a tenidas a un 50 %" /></label>
+      <div className="row-actions"><button className="primary-button" type="submit" disabled={busy || working || types.length === 0}>Guardar dispensa</button>
+        <button className="secondary-action" type="button" disabled={busy} onClick={() => setOpen(false)}>Cancelar</button></div>
+    </form>}
+  </div>
 }
 
 /**
@@ -169,7 +227,7 @@ export default function AdvancementRequestPanel({ api, membershipApi, mode }: { 
             <input type="date" value={proposedDate} onChange={event => setProposedDate(event.target.value)} /></label>
           <label className="field"><span>Observaciones (opcional)</span>
             <textarea rows={3} maxLength={500} value={notes} onChange={event => setNotes(event.target.value)} /></label>
-          <p className="muted">Asistencias, instrucciones y planchas se revisan automáticamente antes de enviar. Si falta algo, la solicitud queda en borrador, salvo que exista una dispensa del artículo 3.4 aprobada por la Cámara de Maestros y tramitada en el flujo de dispensa de la solicitud, que Régimen Interior resuelve. Los comprobantes y anexos del protocolo se agregan en la etapa de revisión.</p>
+          <p className="muted">Asistencias, instrucciones y planchas se revisan automáticamente antes de enviar. Si falta algo, la solicitud queda en borrador, salvo que declares una dispensa del artículo 3.4 otorgada por la Cámara del Medio (la declaras en la solicitud ya creada), que Régimen Interior revisa. Los comprobantes y anexos del protocolo se agregan en la etapa de revisión.</p>
           <button className="primary-button" type="submit" disabled={working || !selected}>Guardar borrador</button>
         </form>
       </ActionDrawer>}
@@ -193,6 +251,8 @@ export default function AdvancementRequestPanel({ api, membershipApi, mode }: { 
               <button className="primary-button" type="button" disabled={working || !item.venerableConfirmed} onClick={() => void run(() => api.submitAdvancementRequest(item.id), 'Solicitud enviada a Gran Secretaría.')}>Enviar a Gran Secretaría</button>}
           </div>
           {item.status === 'observed' && item.reviewNote && <p role="alert" className="advancement-observation"><strong>{item.reviewAction === 'request_antecedents' ? 'Gran Secretaría solicita antecedentes:' : 'Gran Secretaría observó la solicitud:'}</strong> {item.reviewNote}</p>}
+          {mode === 'secretary' && ['draft', 'observed'].includes(item.status) &&
+            <DispensationBox item={item} api={api} working={working} onChanged={async () => { if (organizationId) await load(organizationId) }} />}
           {mode === 'secretary' && !['rejected', 'authorized', 'completed'].includes(item.status) &&
             <AnnexChecklist key={`${item.id}-${item.annexesStatus}`} item={item} working={working}
               onSave={annexes => void run(() => api.registerAdvancementAnnexes(item.id, annexes), 'Anexos guardados.')} />}

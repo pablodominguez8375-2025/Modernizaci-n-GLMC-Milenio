@@ -75,3 +75,25 @@ it('la demo limita a tres los graduantes por ceremonia (mismo tipo y fecha propu
   await expect(api.createAdvancementRequest({ ...dated, memberId: 't4' })).rejects.toThrow(/3 graduantes/)
   await api.createAdvancementRequest({ ...dated, memberId: 't4', proposedDate: '2027-02-17' })
 })
+
+const declaration = { instance: 'Cámara del Medio', actaNumber: 'ACTA-DEMO-1', approvalDate: '2026-12-01', types: ['meeting_attendance' as const], requirementAndReduction: 'Se dispensa la asistencia a tenidas a un 50 %' }
+
+it('la demo declara la dispensa en texto, la corrige, la retira y Régimen Interior la resuelve', async () => {
+  const api = new PmgmApiClient({ useMocks: true })
+  const { id } = await api.createAdvancementRequest({ ...base, memberId: 'm-disp' })
+  expect((await api.getAdvancementDispensation(id)).status).toBe('not_requested')
+  await expect(api.declareAdvancementDispensation(id, { ...declaration, types: [] })).rejects.toThrow(/tipo de requisito/)
+  await expect(api.declareAdvancementDispensation(id, { ...declaration, requirementAndReduction: 'no' })).rejects.toThrow(/reducción/)
+  await api.declareAdvancementDispensation(id, declaration)
+  await api.declareAdvancementDispensation(id, { ...declaration, actaNumber: 'ACTA-DEMO-2' })
+  const view = await api.getAdvancementDispensation(id)
+  expect(view).toMatchObject({ status: 'council_approved', plainText: true, actaNumber: 'ACTA-DEMO-2' })
+  expect((await api.getAdvancementRequests('org')).items.find(x => x.id === id)?.dispensationStatus).toBe('council_approved')
+  await api.withdrawAdvancementDispensation(id)
+  expect((await api.getAdvancementDispensation(id)).status).toBe('not_requested')
+  await api.declareAdvancementDispensation(id, declaration)
+  await expect(api.resolveAdvancementDispensation(id, { approved: true, resolutionReference: ' ' })).rejects.toThrow(/referencia/)
+  await api.resolveAdvancementDispensation(id, { approved: true, resolutionReference: 'RI-DEMO-1' })
+  expect((await api.getAdvancementDispensation(id)).status).toBe('approved')
+  await expect(api.resolveAdvancementDispensation(id, { approved: false, resolutionReference: 'RI-DEMO-2' })).rejects.toThrow(/inmutable/)
+})

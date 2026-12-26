@@ -66,9 +66,10 @@ public static class CeremonyProtocolEndpoints
             file = files.Where(f => f.AnnexCode == x.Code).Select(f => new { f.FileName, f.SizeBytes, f.UploadedAtUtc }).FirstOrDefault()
         }).ToList();
 
-        var dispensationStatus = await db.AdvancementDispensationCases.AsNoTracking()
-            .Where(x => x.CeremonyRequestId == requestId).OrderByDescending(x => x.SubmittedAtUtc)
-            .Select(x => x.Status).FirstOrDefaultAsync(ct) ?? "not_requested";
+        var dispensationRow = await db.AdvancementDispensationCases.AsNoTracking()
+            .Where(x => x.CeremonyRequestId == requestId).OrderByDescending(x => x.SubmittedAtUtc).FirstOrDefaultAsync(ct);
+        var dispensationStatus = dispensationRow?.Status ?? "not_requested";
+        var plainDispensation = dispensationRow is null ? null : Ceremonies.AdvancementDispensationDeclarations.Read(dispensationRow);
 
         http.Response.Headers.CacheControl = "private, no-store";
         return Results.Ok(new
@@ -89,7 +90,11 @@ public static class CeremonyProtocolEndpoints
             dispensation = new
             {
                 status = dispensationStatus,
-                note = "La dispensa del art. 3.4 se tramita en el flujo avance/dispensa (Cámara de Maestros y Régimen Interior)."
+                plainText = plainDispensation is not null,
+                instance = plainDispensation?.Instance, actaNumber = plainDispensation?.ActaNumber,
+                approvalDate = plainDispensation?.ApprovalDate, types = plainDispensation?.Types,
+                text = plainDispensation is null ? null : dispensationRow!.Foundation,
+                note = "La dispensa del art. 3.4 la declara el Taller en la solicitud y Régimen Interior la revisa."
             },
             canIssuePlancha = CanIssue(latest, annexResult.All(x => !x.Required || x.present))
         });

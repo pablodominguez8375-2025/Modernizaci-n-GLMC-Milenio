@@ -242,8 +242,8 @@ public static class CeremonyEndpoints
 
         var context = await BuildEligibilityContextAsync(requestId, db, lodgeDb, documentsDb, cancellationToken);
         var advancement = context?.Decision.Requirements.FirstOrDefault(x => x.Code == CeremonyCodes.ValidationType.AdvancementEligibility);
-        // Con un expediente de dispensa real (Cámara de Maestros, acta y votación unánime) el Taller puede enviar:
-        // Régimen Interior resuelve la dispensa en la revisión. Una declaración sin ese expediente no habilita el envío.
+        // Con una dispensa declarada en la solicitud (texto del Formulario oficial: instancia, acta, requisito y reducción) o con un
+        // expediente de dispensa del trámite anterior, el Taller puede enviar: Régimen Interior resuelve la dispensa en la revisión.
         var hasDispensation = await db.AdvancementDispensationCases.AnyAsync(x =>
             x.CeremonyRequestId == requestId && (x.Status == AdvancementDispensationCaseStatuses.CouncilApproved ||
                 x.Status == AdvancementDispensationCaseStatuses.Approved), cancellationToken);
