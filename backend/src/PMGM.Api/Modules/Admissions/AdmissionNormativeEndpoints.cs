@@ -29,7 +29,31 @@ public static class AdmissionNormativeEndpoints
         group.MapPost("/expedientes/{caseId:guid}/comision-informacion", AppointInformationCommissionAsync);
         group.MapPost("/expedientes/{caseId:guid}/comision-informacion/conclusion", CompleteInformationCommissionAsync);
         group.MapPost("/expedientes/{caseId:guid}/materializar", AdmissionMaterialization.MaterializeAsync);
+        group.MapGet("/expedientes/{caseId:guid}/juramento", GetAffiliationOathAsync);
         return endpoints;
+    }
+
+    /// <summary>PMGM-REQ-001.42: Juramento de afiliación 2026 generado desde el expediente aprobado (afiliación e incorporación).</summary>
+    private static async Task<IResult> GetAffiliationOathAsync(Guid caseId, HttpContext context, AdmissionsDbContext admissionsDb,
+        PmgmDbContext coreDb, IInstitutionalAccessService access, IAuditService audit, CancellationToken ct)
+    {
+        var admissionCase = await admissionsDb.AdmissionCases.AsNoTracking().SingleOrDefaultAsync(x => x.Id == caseId, ct);
+        if (admissionCase is null) return Results.NotFound();
+        if (!access.CanReadOrganization(context.User, admissionCase.OrganizationId) && !access.CanEvaluateCeremonies(context.User)) return Results.Forbid();
+        if (admissionCase.AdmissionType is not ("affiliation" or "incorporation"))
+            return Results.Conflict(new { message = "El juramento de afiliación solo aplica a afiliaciones e incorporaciones." });
+        if (admissionCase.Status is not (AdmissionWorkflowCodes.CaseStatus.Eligible or AdmissionWorkflowCodes.CaseStatus.Resolved))
+            return Results.Conflict(new { message = "El juramento se genera cuando el expediente está aprobado." });
+
+        var person = await coreDb.People.AsNoTracking().SingleOrDefaultAsync(x => x.Id == admissionCase.PersonId, ct);
+        var lodge = await coreDb.Organizations.AsNoTracking().SingleOrDefaultAsync(x => x.Id == admissionCase.OrganizationId, ct);
+        if (person is null || lodge is null) return Results.NotFound();
+
+        var file = AdmissionAffiliationOathPdf.Render(lodge.City ?? lodge.OrienteCode ?? "", $"{person.FirstNames} {person.LastNames}".Trim(), lodge.Name, lodge.Number);
+        audit.Add(context, "admission.affiliation_oath.generated", nameof(AdmissionCase), admissionCase.Id.ToString(), admissionCase.OrganizationId,
+            AuditResults.Success, new { admissionCase.AdmissionType });
+        await coreDb.SaveChangesAsync(ct);
+        return Results.File(file, "application/pdf", "juramento-de-afiliacion.pdf");
     }
 
     private static Task<IResult> RecordGrandMasterPardonAsync(Guid caseId, AdmissionAuthorityDecisionRequest request,

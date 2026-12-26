@@ -344,6 +344,20 @@ export const helpGuides: HelpGuide[] = [
   },
 
   {
+    id: 'juramento-afiliacion', novelty: '2026-12-26', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Descargar y respaldar el Juramento de afiliación',
+    summary: 'En afiliaciones e incorporaciones aprobadas se genera el Juramento de afiliación 2026 con el nombre del Hermano, el Taller, el número y el Oriente. Una vez firmado en Tenida, se sube al expediente y con eso se cierra.',
+    steps: [
+      'Con el expediente aprobado, la Secretaría pulsa «Descargar juramento de afiliación», lo imprime y lo completa.',
+      'El Hermano lo firma en Tenida.',
+      'En «Adjuntar evidencia» elige «Juramento de afiliación firmado», indica la fecha de la Tenida y sube el archivo.',
+      'Al subirlo, el expediente se cierra y la pertenencia queda materializada.',
+    ],
+    tip: 'Sin el juramento firmado no se puede cerrar el expediente. Lo ven el Taller propio y los revisores de la Orden.',
+    target: { view: 'lodge', label: 'Abrir Secretaría del Taller' },
+    keywords: 'juramento afiliacion incorporacion firmado respaldo pdf descargar',
+  },
+  {
     id: 'comision-informe-admision', novelty: '2026-12-26', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Registrar la conclusión de la comisión de tres Maestros',
     summary: 'En incorporaciones y afiliaciones por activación, el informe de la comisión queda en el Taller; a la Orden solo se registra si fue favorable o no.',

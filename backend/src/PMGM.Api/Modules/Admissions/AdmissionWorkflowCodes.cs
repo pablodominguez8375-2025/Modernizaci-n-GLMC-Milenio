@@ -20,9 +20,11 @@ public static class AdmissionWorkflowCodes
         public const string Degree = "degree_evidence";
         public const string AffiliationRequestLetter = "affiliation_request_letter";
         public const string CeremonyRequestForm = "ceremony_request_form";
+        /// <summary>Juramento de afiliación firmado: respaldo del acto, visible para el Taller propio y los revisores (no bloquea la materialización).</summary>
+        public const string SignedAffiliationOath = "signed_affiliation_oath";
 
         public static bool IsValid(string value)
-            => value is WithdrawalLetter or LegalizedInitiation or LegalizedWageIncrease or LegalizedExaltation or Degree or AffiliationRequestLetter or CeremonyRequestForm;
+            => value is WithdrawalLetter or LegalizedInitiation or LegalizedWageIncrease or LegalizedExaltation or Degree or AffiliationRequestLetter or CeremonyRequestForm or SignedAffiliationOath;
     }
 
     public static class DecisionType
