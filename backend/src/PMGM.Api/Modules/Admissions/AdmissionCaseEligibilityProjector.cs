@@ -94,10 +94,10 @@ public static class AdmissionCaseEligibilityProjector
             var appointment = LatestDecision(admissionCase, AdmissionWorkflowCodes.DecisionType.InformationCommissionAppointed);
             var conclusion = LatestDecision(admissionCase, AdmissionWorkflowCodes.DecisionType.InformationCommissionCompleted);
             Require("information_commission", Recorded(appointment) && Recorded(conclusion) &&
-                appointment!.Status == CeremonyCodes.ValidationStatus.Approved && conclusion!.Status == CeremonyCodes.ValidationStatus.Approved &&
-                conclusion.RecordedAtUtc >= appointment.RecordedAtUtc && conclusion.AsOfDate >= appointment.AsOfDate &&
+                appointment!.Status == CeremonyCodes.ValidationStatus.Approved &&
+                conclusion!.RecordedAtUtc >= appointment.RecordedAtUtc && conclusion.AsOfDate >= appointment.AsOfDate &&
                 thirdDegree is not null && conclusion.AsOfDate <= thirdDegree.AsOfDate,
-                "Comisión de tres Maestros concluida tras el último nombramiento y antes de la decisión de tercer grado (art. 2.5).");
+                "Comisión de tres Maestros concluida tras el último nombramiento y antes de la decisión de tercer grado (art. 2.5). El informe queda en el Taller; a la Orden solo llega si fue favorable o no, y un informe desfavorable es solo informativo.");
         }
         var rejected = requirements.Any(x => x.Status == CeremonyCodes.ValidationStatus.Rejected);
         var observed = requirements.Any(x => x.Status == CeremonyCodes.ValidationStatus.Observed);

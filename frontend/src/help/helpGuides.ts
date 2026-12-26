@@ -344,6 +344,19 @@ export const helpGuides: HelpGuide[] = [
   },
 
   {
+    id: 'comision-informe-admision', novelty: '2026-12-26', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Registrar la conclusión de la comisión de tres Maestros',
+    summary: 'En incorporaciones y afiliaciones por activación, el informe de la comisión queda en el Taller; a la Orden solo se registra si fue favorable o no.',
+    steps: [
+      'En el expediente, nombra la comisión con «Nombrar comisión de tres Maestros».',
+      'Cuando entregue su informe, elige «Registrar conclusión de comisión» y marca «Informe favorable» o «Informe desfavorable».',
+      'El acta es opcional y no hay observaciones: el contenido del informe no se sube al sistema.',
+    ],
+    tip: 'Un informe desfavorable es solo informativo: la Cámara de Tercer Grado igual decide por dos tercios.',
+    target: { view: 'lodge', label: 'Abrir Secretaría del Taller' },
+    keywords: 'comision tres maestros informe favorable desfavorable afiliacion incorporacion art 2.5',
+  },
+  {
     id: 'requisitos-tesoreria-admision', novelty: '2026-12-24', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Ver los requisitos de Tesorería de una afiliación o incorporación',
     summary: 'El expediente de admisión muestra si el Taller está a plomo y si el derecho de ceremonia está pagado.',
