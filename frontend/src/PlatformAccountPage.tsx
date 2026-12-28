@@ -21,7 +21,7 @@ export default function PlatformAccountPage({ api, demoKind = 'master' }: { api:
   const save = async () => {
     setBusy(true); setMsg(''); setError('')
     try {
-      const saved = api.useMocks ? { displayName: name.trim(), mobilePhone: phone.trim() } : await api.updatePlatformAccount({ displayName: name, mobilePhone: phone })
+      const saved = api.useMocks ? { displayName: name.trim(), mobilePhone: phone.trim() } : await api.updatePlatformAccount({ displayName: name.trim(), mobilePhone: phone.trim() })
       setAccount(a => a && { ...a, displayName: saved.displayName, mobilePhone: saved.mobilePhone }); setName(saved.displayName); setPhone(saved.mobilePhone)
       setMsg(api.useMocks ? 'Datos actualizados. (Demostración: no se guardan.)' : 'Datos actualizados.')
     } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo guardar.') } finally { setBusy(false) }

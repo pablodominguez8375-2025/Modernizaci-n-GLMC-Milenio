@@ -432,7 +432,8 @@ public sealed class KeycloakAccountIdentityProvider(HttpClient http, IOptions<Ac
             try { using var doc=JsonDocument.Parse(await update.Content.ReadAsStringAsync(ct)); reason=doc.RootElement.TryGetProperty("errorMessage",out var m)?m.GetString()??"":""; } catch(JsonException) { }
             throw new AccountDeliveryException{Detail=$"keycloak_{(int)update.StatusCode}"+(reason.Length is > 0 and <= 80 && reason.All(c=>char.IsLetterOrDigit(c)||c is '-' or '_' or '.' or ' ')?":"+reason:"")};
         }
-        await LogoutAsync(actorSubject,ct);
+        // El correo ya cambió: un fallo al cerrar sesiones no debe reportarse como error del cambio.
+        try { await LogoutAsync(actorSubject,ct); } catch(Exception e) when(e is AccountDeliveryException or HttpRequestException or TaskCanceledException) { }
         return new MasterEmailChangeResult(previous,false);
     }
     private async Task LogoutAsync(string subject,CancellationToken ct)

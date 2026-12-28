@@ -615,7 +615,15 @@ public static class UserAccountEndpoints
         audit.Add(ctx,"system.users.platform_profile_updated","UserAccount",own,null,AuditResults.Success,
             new { accountKind=master?"master":"superuser",self=true,nameChanged,phoneChanged,
                   previousPhone=PlatformAccountProfileRules.MaskPhone(previousPhone),currentPhone=PlatformAccountProfileRules.MaskPhone(phone) });
-        await db.SaveChangesAsync(ct);
+        try { await db.SaveChangesAsync(ct); }
+        catch(DbUpdateException) when(!db.Entry(row).IsKeySet || db.Entry(row).State==EntityState.Added)
+        {
+            // Dos primeros guardados simultáneos: el otro creó la fila; se actualiza esa.
+            db.ChangeTracker.Clear();
+            var existing=await db.PlatformAccountProfiles.SingleAsync(x=>x.Subject==own,ct);
+            existing.DisplayName=name;existing.MobilePhone=phone;existing.UpdatedAtUtc=DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(ct);
+        }
         return Results.Ok(new { displayName=name,mobilePhone=phone??"" });
     }
 
@@ -652,11 +660,12 @@ public static class UserAccountEndpoints
         {
             var result=await commands.ChangeMasterEmailAsync(subject,email,ct);
             if(result is null) return await Reject(StatusCodes.Status403Forbidden,"No se pudo verificar la cuenta Máster en el sistema de ingreso.","master_not_verified");
-            if(result.Unchanged) return await Reject(StatusCodes.Status400BadRequest,"El correo nuevo es igual al actual.","same_email");
+            // Idempotente: si el correo ya quedó puesto (p. ej. un reintento tras fallar el guardado local), se registra la auditoría y se responde OK.
             audit.Add(ctx,"system.users.email_changed","UserAccount",subject,null,AuditResults.Success,
-                new { accountKind="master",self=true,previous=result.Previous.Length==0?"":MaskEmail(result.Previous),current=MaskEmail(email),reason="Cambio de correo por el propio Máster",sessionsClosed=true,loginNameKept=true });
+                new { accountKind="master",self=true,previous=result.Previous.Length==0?"":MaskEmail(result.Previous),current=MaskEmail(email),reason="Cambio de correo por el propio Máster",
+                      sessionsClosed=!result.Unchanged,loginNameKept=true,alreadyApplied=result.Unchanged });
             await db.SaveChangesAsync(ct);
-            return Results.Ok(new { subject,email=email.ToLowerInvariant(),loginIdentifier=(string?)null,loginNameChanged=false,sessionsClosed=true });
+            return Results.Ok(new { subject,email=email.ToLowerInvariant(),loginIdentifier=(string?)null,loginNameChanged=false,sessionsClosed=!result.Unchanged });
         }
         catch(AccountConflictException)
         {

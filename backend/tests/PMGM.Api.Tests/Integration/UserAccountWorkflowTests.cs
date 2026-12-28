@@ -352,7 +352,10 @@ public sealed class UserAccountWorkflowTests
             Assert.Contains("a***@pmgm.invalid",row.MetadataJson);
         }
 
-        Assert.Equal(HttpStatusCode.BadRequest,(await master.PostAsJsonAsync(P,new{email="master.real@example.invalid"},ct)).StatusCode); // igual al actual
+        // Reintento con el mismo correo (ya aplicado): idempotente, responde OK y no cierra sesiones de nuevo.
+        var retry=await master.PostAsJsonAsync(P,new{email="master.real@example.invalid"},ct);
+        Assert.Equal(HttpStatusCode.OK,retry.StatusCode);
+        Assert.Contains("\"sessionsClosed\":false",await retry.Content.ReadAsStringAsync(ct));
         identity.MasterConflict=true;
         var duplicate=await master.PostAsJsonAsync(P,new{email="duplicado@example.invalid"},ct);
         Assert.Equal(HttpStatusCode.Conflict,duplicate.StatusCode);
