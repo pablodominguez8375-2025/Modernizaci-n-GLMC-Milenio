@@ -53,6 +53,8 @@ public static class SpaceRequestEndpoints
             return "La solicitud debe tener inicio futuro.";
         if (body.SpaceType is not (GrandSecretariatCodes.SpaceType.Temple or GrandSecretariatCodes.SpaceType.SecretariatRoom))
             return "Tipo de espacio no permitido.";
+        if (body.PreferredSpaceId is null)
+            return "Elija el templo o la sala que necesita reservar.";
         if (body.Purpose is not ("tenida" or "docencia" or "ceremonia" or "otro"))
             return "Tipo de actividad no permitido.";
         if (body.Purpose == "ceremonia" && body.CeremonyRequestId is null)
@@ -89,10 +91,10 @@ public static class SpaceRequestEndpoints
             .AnyAsync(x => x.Id == lodgeId && x.Type == "workshop", ct))
             return Results.Forbid();
 
-        if (body.PreferredSpaceId is not null)
+        if (body.PreferredSpaceId is { } requestedSpaceId)
         {
             var space = await db.InstitutionalSpaces.AsNoTracking()
-                .SingleOrDefaultAsync(x => x.Id == body.PreferredSpaceId.Value, ct);
+                .SingleOrDefaultAsync(x => x.Id == requestedSpaceId, ct);
             if (space is null || space.Status != GrandSecretariatCodes.SpaceStatus.Active ||
                 space.SpaceType != body.SpaceType)
                 return Results.BadRequest(new { message = "El espacio solicitado no está habilitado para ese tipo." });
@@ -100,6 +102,10 @@ public static class SpaceRequestEndpoints
                 .Where(x => x.Id == lodgeId).Select(x => x.City).SingleOrDefaultAsync(ct);
             if (!SpaceCityPolicy.IsVisibleTo(space.City, requesterCity))
                 return Results.BadRequest(new { message = "El espacio solicitado no está en la ciudad de su Taller." });
+            if (await db.SpaceReservations.AsNoTracking().AnyAsync(x =>
+                    x.SpaceId == requestedSpaceId && x.Status == GrandSecretariatCodes.ReservationStatus.Reserved &&
+                    x.StartsAtUtc < body.EndsAtUtc && x.EndsAtUtc > body.StartsAtUtc, ct))
+                return Results.Conflict(new { message = "Ese espacio ya está reservado en ese horario. Elija otro espacio u otro horario." });
         }
         if (body.CeremonyRequestId is not null &&
             !await institutions.CeremonyRequests.AsNoTracking()
