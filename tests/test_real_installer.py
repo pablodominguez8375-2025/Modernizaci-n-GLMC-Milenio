@@ -89,6 +89,16 @@ class RealInstallerRenderTest(unittest.TestCase):
         self.assertIn('[ "$MODE" = verify ] || ensure_smtp_key', installer)
         self.assertIn("PMGM_SMTP_ENCRYPTION_KEY=\n", example)
 
+    def test_offsite_copy_only_uploads_encrypted_backups_and_verifies_size(self):
+        backup = (ROOT / "scripts/real/respaldar.sh").read_text(encoding="utf-8")
+        self.assertIn("--conectar-drive", backup)
+        self.assertIn("IFS= read -r -s token", backup)
+        self.assertIn("IFS= read -r -s client_secret", backup)
+        self.assertIn("respaldo NO está cifrado", backup)
+        self.assertIn("COPIA_EXTERNA_OK", backup)
+        self.assertIn("la copia externa no coincide en tamaño", backup)
+        self.assertNotIn("echo \"$token\"", backup)
+
     def test_silo_uses_the_glibc_patched_image_built_from_the_vendor_digest(self):
         compose = (ROOT / "infrastructure/real/docker-compose.real.yml").read_text(encoding="utf-8")
         dockerfile = (ROOT / "infrastructure/real/silo/Dockerfile").read_text(encoding="utf-8")

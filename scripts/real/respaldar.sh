@@ -3,6 +3,11 @@
 #
 #   sudo bash scripts/real/respaldar.sh                      # crea un respaldo completo
 #   sudo bash scripts/real/respaldar.sh --programar 03:30    # respaldo diario con systemd (hora local)
+#   sudo bash scripts/real/respaldar.sh --conectar-drive ID  # 1 vez: copia externa a una carpeta de Google Drive
+#
+# Copia externa: si existe /etc/pmgm/rclone.conf con el remoto «respaldo» (lo crea --conectar-drive),
+# cada respaldo CIFRADO se sube también allí y se verifica su tamaño; se conservan los últimos
+# PMGM_REAL_BACKUP_REMOTE_KEEP (30). Un respaldo sin cifrar nunca sale del servidor.
 #
 # Incluye: bases pmgm y pmgm_keycloak (pg_dump), documentos de Silo (usuario de respaldo,
 # nunca la raíz) y /etc/pmgm/real.env, sin el cual no se puede restaurar (Máster, recibos HMAC,
@@ -18,6 +23,43 @@ die(){ echo "RESPALDO_BLOQUEADO: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "ejecutar con sudo"
 [ -f "$ENV_FILE" ] || die "no existe $ENV_FILE"
 [ "$(stat -c '%U:%a' "$ENV_FILE")" = "root:600" ] || die "$ENV_FILE debe ser root y 0600"
+
+RCLONE_CONF="${PMGM_REAL_RCLONE_CONF:-/etc/pmgm/rclone.conf}"
+rc(){ rclone --config "$RCLONE_CONF" "$@"; }
+
+if [ "${1:-}" = --conectar-drive ]; then
+  carpeta="${2:-}"
+  [[ "$carpeta" =~ ^[A-Za-z0-9_-]{10,}$ ]] || die "uso: --conectar-drive ID_DE_CARPETA (el ID que va después de /folders/ en el enlace)"
+  command -v rclone >/dev/null || die "falta rclone (sudo apt-get install -y rclone)"
+  # Cliente OAuth propio (Google Cloud de la cuenta institucional, tipo «App de escritorio», pantalla
+  # de consentimiento «Interna»): evita el límite compartido del cliente de rclone (403 rate_limit_exceeded).
+  echo "Client ID del cliente OAuth propio (termina en .apps.googleusercontent.com; Enter = cliente de rclone):"
+  IFS= read -r client_id
+  client_secret=""
+  if [ -n "$client_id" ]; then
+    [[ "$client_id" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] || die "el Client ID no tiene el formato esperado"
+    echo "Client secret (no se muestra en pantalla):"
+    IFS= read -r -s client_secret; echo
+    [ -n "$client_secret" ] || die "falta el Client secret"
+  fi
+  echo "Pegue el token que mostró «rclone authorize» (empieza con { y termina con }) y presione Enter."
+  echo "No se muestra en pantalla."
+  IFS= read -r -s token; echo
+  printf %s "$token" | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("refresh_token") and d.get("access_token") else 1)' \
+    || die "el token no es válido (debe ser el JSON completo, con refresh_token)"
+  install -d -m 750 -o root -g root "$(dirname "$RCLONE_CONF")"
+  tmp="$(mktemp)"; chmod 600 "$tmp"
+  printf '[respaldo]\ntype = drive\nscope = drive\nroot_folder_id = %s\ntoken = %s\n' "$carpeta" "$token" > "$tmp"
+  if [ -n "$client_id" ]; then printf 'client_id = %s\nclient_secret = %s\n' "$client_id" "$client_secret" >> "$tmp"; fi
+  unset token client_secret
+  install -m 600 -o root -g root "$tmp" "$RCLONE_CONF"; rm -f "$tmp"
+  marca=".centenario-conexion-$(date -u +%Y%m%dT%H%M%SZ)"
+  printf 'prueba de conexión\n' | rc rcat "respaldo:$marca"
+  rc lsf "respaldo:" --include "$marca" | grep -qx "$marca" || die "no se pudo escribir en la carpeta de Drive"
+  rc deletefile "respaldo:$marca"
+  echo "DRIVE_CONECTADO carpeta=${carpeta:0:6}… (config en $RCLONE_CONF, root 0600; NO GUARDAR: se puede volver a conectar)"
+  exit 0
+fi
 
 if [ "${1:-}" = --programar ]; then
   hora="${2:-03:30}"
@@ -127,4 +169,18 @@ mapfile -t old < <(ls -1t "$BACKUP_DIR"/centenario-real-respaldo-*.tar.gz* 2>/de
 for f in "${old[@]}"; do rm -f -- "$f" "$f.sha256"; done
 
 echo "RESPALDO_OK $out filas_pmgm=${rows[pmgm]} filas_keycloak=${rows[pmgm_keycloak]} objetos_silo=$objects sha256=$(cut -c1-16 "$out.sha256")…"
-echo "GUARDAR FUERA DEL SERVIDOR: el respaldo incluye real.env (claves). Copiarlo a un destino seguro."
+if [ -f "$RCLONE_CONF" ]; then
+  case "$out" in *.enc) ;; *) die "copia externa configurada, pero el respaldo NO está cifrado (falta PMGM_REAL_BACKUP_PASSPHRASE): no se sube" ;; esac
+  command -v rclone >/dev/null || die "copia externa configurada, pero falta rclone"
+  base="$(basename "$out")"
+  rc copyto "$out" "respaldo:$base"
+  rc copyto "$out.sha256" "respaldo:$base.sha256"
+  remoto="$(rc lsjson "respaldo:$base" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d[0]["Size"] if d else -1)')"
+  [ "$remoto" = "$(stat -c %s "$out")" ] || die "la copia externa no coincide en tamaño (local $(stat -c %s "$out"), remoto $remoto)"
+  RKEEP="${PMGM_REAL_BACKUP_REMOTE_KEEP:-30}"
+  mapfile -t viejos < <(rc lsf "respaldo:" --include 'centenario-real-respaldo-*.tar.gz.enc' | sort -r | tail -n +"$((RKEEP + 1))")
+  for f in "${viejos[@]}"; do rc deletefile "respaldo:$f"; rc deletefile "respaldo:$f.sha256" 2>/dev/null || true; done
+  echo "COPIA_EXTERNA_OK $base tamaño=$remoto conservados=$(rc lsf "respaldo:" --include 'centenario-real-respaldo-*.tar.gz.enc' | wc -l)"
+else
+  echo "GUARDAR FUERA DEL SERVIDOR: el respaldo incluye real.env (claves). Copiarlo a un destino seguro (o usar --conectar-drive)."
+fi
