@@ -378,7 +378,8 @@ public sealed class UserAccountWorkflowTests
             var db=scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
             var row=await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.Action=="system.users.platform_profile_updated"&&x.EntityId==masterSubject,ct);
             Assert.DoesNotContain("+56912345678",row.MetadataJson);
-            Assert.Contains("***678",row.MetadataJson);
+            Assert.DoesNotContain("56912345678",row.MetadataJson);
+            Assert.Contains("\"phoneChanged\": true",row.MetadataJson);
         }
         // El celular es opcional: vacío lo borra.
         var cleared=await master.PutAsJsonAsync("/api/session/platform-account",new{displayName="Máster Ficticio",mobilePhone=""},ct);

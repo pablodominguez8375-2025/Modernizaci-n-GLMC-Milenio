@@ -610,11 +610,9 @@ public static class UserAccountEndpoints
         var row=await db.PlatformAccountProfiles.SingleOrDefaultAsync(x=>x.Subject==own,ct);
         var nameChanged=row?.DisplayName!=name;var phoneChanged=(row?.MobilePhone??"")!=(phone??"");
         if(row is null){row=new PlatformAccountProfile{Subject=own};db.PlatformAccountProfiles.Add(row);}
-        var previousPhone=row.MobilePhone;
         row.DisplayName=name;row.MobilePhone=phone;row.UpdatedAtUtc=DateTimeOffset.UtcNow;
         audit.Add(ctx,"system.users.platform_profile_updated","UserAccount",own,null,AuditResults.Success,
-            new { accountKind=master?"master":"superuser",self=true,nameChanged,phoneChanged,
-                  previousPhone=PlatformAccountProfileRules.MaskPhone(previousPhone),currentPhone=PlatformAccountProfileRules.MaskPhone(phone) });
+            new { accountKind=master?"master":"superuser",self=true,nameChanged,phoneChanged }); // el auditor censura todo campo «phone»: solo se registra que cambió
         try { await db.SaveChangesAsync(ct); }
         catch(DbUpdateException) when(!db.Entry(row).IsKeySet || db.Entry(row).State==EntityState.Added)
         {
