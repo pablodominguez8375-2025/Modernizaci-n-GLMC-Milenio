@@ -44,6 +44,7 @@ sudo bash scripts/real/restaurar.sh /var/backups/centenario-real/centenario-real
 - Queda en `/var/backups/centenario-real` como root 0600. Se conservan los últimos 7 (`PMGM_REAL_BACKUP_KEEP`).
 - **Incluye `real.env`**, sin el cual no se restaura (Máster, recibos HMAC, claves de base de datos): **GUARDAR FUERA DEL SERVIDOR** en un destino seguro.
 - Con `PMGM_REAL_BACKUP_PASSPHRASE` en `real.env`, el archivo sale cifrado (AES-256, PBKDF2 600.000) como `.tar.gz.enc`. Esa frase se guarda en Bitwarden, aparte del respaldo.
+- **Copia externa a Google Drive (cifrada):** una sola vez, `sudo apt-get install -y rclone` y `sudo bash scripts/real/respaldar.sh --conectar-drive ID_DE_CARPETA`. El token sale de `rclone authorize "drive"`, que se corre en un PC con navegador entrando con la cuenta dueña de la carpeta; se pega en la terminal sin que se vea. Queda en `/etc/pmgm/rclone.conf` (root 0600). Desde ahí, cada respaldo cifrado se sube a esa carpeta, se compara su tamaño (`COPIA_EXTERNA_OK`) y se conservan los últimos 30 (`PMGM_REAL_BACKUP_REMOTE_KEEP`). Si el respaldo no está cifrado, no se sube.
 - **Restauración:**
   - verifica huella y MANIFEST;
   - instala el `real.env` del respaldo (si ya existe uno distinto, se detiene);
@@ -69,6 +70,5 @@ sudo bash scripts/real/restaurar.sh /var/backups/centenario-real/centenario-real
 ## Puertas abiertas
 
 - Silo: queda CVE-2026-39414 (s3select, sin corrección publicada; la aplicación no usa S3 Select). Falta SBOM/procedencia.
-- Respaldo fuera del servidor: falta definir el destino (otro equipo o almacenamiento externo).
 - Actualizador manual parametrizado para el proyecto `centenario-real`: siguiente PR.
 - Paridad fina con `glmdch`: se ajusta con el inventario solo lectura pedido en #1155.
