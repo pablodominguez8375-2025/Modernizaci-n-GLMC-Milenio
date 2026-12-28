@@ -126,6 +126,14 @@ public static class SessionEndpoints
                 CanManageLodgeCouncilSummaryAccess = canManageLodgeSummaryAccess
             }
         };
+        if (access.IsPlatformOperator(httpContext.User))
+        {
+            // El Máster y los Superusuarios administran su propio nombre en «Mi cuenta de plataforma».
+            var ownSubject = httpContext.User.FindFirstValue("sub") ?? httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
+            var own = ownSubject.Length == 0 ? null : await db.PlatformAccountProfiles.AsNoTracking()
+                .Where(x => x.Subject == ownSubject).Select(x => x.DisplayName).SingleOrDefaultAsync(cancellationToken);
+            if (!string.IsNullOrWhiteSpace(own)) profile = profile with { DisplayName = own };
+        }
         audit.Add(httpContext, "identity.session.started", "Session", httpContext.TraceIdentifier, null, AuditResults.Success,
             new { profile.AccessScope });
         await db.SaveChangesAsync(cancellationToken);
@@ -264,6 +272,6 @@ public static class SessionProfileBuilder
                 CanManageLodgeInventory: organizationId is not null && access.CanManageLodgeInventory(user, organizationId.Value),
                 CanEditLodgeOffices: organizationId is not null && access.CanEditLodgeOffices(user, organizationId.Value),
                 CanEditOrderOffices: access.CanEditOrderOffices(user)),
-            CanChangeOwnEmail: access.IsPlatformSuperUser(user));
+            CanChangeOwnEmail: access.IsPlatformOperator(user));
     }
 }

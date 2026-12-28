@@ -78,6 +78,7 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
     public DbSet<CeremonyAnnexDocument> CeremonyAnnexDocuments => Set<CeremonyAnnexDocument>();
     public DbSet<CandidatePublication> CandidatePublications => Set<CandidatePublication>();
     public DbSet<InstitutionalRuleSetting> InstitutionalRuleSettings => Set<InstitutionalRuleSetting>();
+    public DbSet<PMGM.Api.Modules.UserAccounts.PlatformAccountProfile> PlatformAccountProfiles => Set<PMGM.Api.Modules.UserAccounts.PlatformAccountProfile>();
     public DbSet<DynamicAccessSnapshot> DynamicAccessSnapshots => Set<DynamicAccessSnapshot>();
     public DbSet<FormSchemaVersion> FormSchemaVersions => Set<FormSchemaVersion>();
     public DbSet<CandidateFormCapture> CandidateFormCaptures => Set<CandidateFormCapture>();
@@ -1076,6 +1077,16 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
             entity.HasOne(x => x.Organization).WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => new { x.PersonId, x.PublishedFromUtc });
             entity.HasIndex(x => new { x.OrganizationId, x.Status });
+        });
+
+        modelBuilder.Entity<PMGM.Api.Modules.UserAccounts.PlatformAccountProfile>(entity =>
+        {
+            entity.ToTable("platform_account_profiles");
+            entity.HasKey(x => x.Subject);
+            entity.Property(x => x.Subject).HasMaxLength(320);
+            entity.Property(x => x.DisplayName).HasMaxLength(120);
+            entity.Property(x => x.MobilePhone).HasMaxLength(20);
+            entity.Property(x => x.UpdatedAtUtc).IsRequired();
         });
 
         modelBuilder.Entity<InstitutionalRuleSetting>(entity =>

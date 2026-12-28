@@ -44,6 +44,7 @@ import ViewErrorBoundary from './ViewErrorBoundary'
 // Cada módulo se descarga recién cuando se abre (carga inicial más liviana).
 const ReportsHub = lazy(() => import('./ReportsHub'))
 const PrivacyPage = lazy(() => import('./PrivacyPage'))
+const PlatformAccountPage = lazy(() => import('./PlatformAccountPage'))
 const NewFeaturesCard = lazy(() => import('./NewFeaturesCard'))
 const HelpCenterPage = lazy(() => import('./HelpCenterPage'))
 const InventoryPage = lazy(() => import('./InventoryPage'))
@@ -81,7 +82,7 @@ const SystemConfigurationPage = lazy(() => import('./SystemConfigurationPage'))
 const WorkbenchPage = lazy(() => import('./WorkbenchPage'))
 const OrderOfficePage = lazy(() => import('./OrderOfficePage'))
 
-type View = 'interviews' | 'admissions' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'dashboard' | 'bootstrap' | 'system' | 'candidates' | 'candidateProfile' | 'initiationCircuit' | 'members' | 'lodgeProfile' | 'reporting' | 'memberControl' | 'dataQuality' | 'caseQueue' | 'calendar' | 'notifications' | 'ceremonies' | 'regimen' | 'reports' | 'treasury' | 'lodgeTreasury' | 'hospitalaria' | 'secretariat' | 'lodge' | 'lodgeInstruction' | 'orderInstructionReport' | 'library' | 'documents' | 'grandArchive' | 'officialDocuments' | 'workbench' | 'privacy' | 'help' | 'orderOffices' | 'inventory'
+type View = 'interviews' | 'admissions' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'dashboard' | 'bootstrap' | 'system' | 'candidates' | 'candidateProfile' | 'initiationCircuit' | 'members' | 'lodgeProfile' | 'reporting' | 'memberControl' | 'dataQuality' | 'caseQueue' | 'calendar' | 'notifications' | 'ceremonies' | 'regimen' | 'reports' | 'treasury' | 'lodgeTreasury' | 'hospitalaria' | 'secretariat' | 'lodge' | 'lodgeInstruction' | 'orderInstructionReport' | 'library' | 'documents' | 'grandArchive' | 'officialDocuments' | 'workbench' | 'privacy' | 'platformAccount' | 'help' | 'orderOffices' | 'inventory'
 type ExtendedCapabilities = SessionProfile['capabilities'] & { canBootstrapInstitutional?: boolean; canConfigureSystem?: boolean; canManageAccessProfiles?: boolean; canManageLodgeOperations?: boolean; canReadLodgeSecretariat?: boolean; canManageLodgeSecretariat?: boolean; canManageDocuments?: boolean; canReadLibrary?: boolean; canReadOfficialDocuments?: boolean; canPublishOfficialDocuments?: boolean; canManageGrandArchive?: boolean; canReadLodgeHospitalaria?: boolean; canManageLodgeHospitalaria?: boolean; canApproveLodgeExpenses?: boolean; canConfirmCeremonyAgreement?: boolean; canReadLodgeCouncilSummary?: boolean; canManageLodgeCouncilSummaryAccess?: boolean; canManageAnyWorkshopProfile?: boolean; canEditOrderOffices?: boolean }
 
 interface AppProps {
@@ -324,6 +325,8 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
   const openMembersSearch = (query: string) => { setMemberQuery(query); setMemberQueryRevision(revision => revision + 1); setView('members') }
 
   const supportViewEnabled = api.useMocks ? demoProfileKey === 'systemAdmin' || demoProfileKey === 'supportUser' : canConfigureSystem
+  // «Mi cuenta de plataforma»: solo Máster y Superusuarios de soporte (en la demo, sus perfiles).
+  const canPlatformAccount = api.useMocks ? demoProfileKey === 'systemAdmin' || demoProfileKey === 'supportUser' : profile?.canChangeOwnEmail === true
   const helpAccess: HelpAccess = {
     everyone: true, member: canMemberPortal, calendar: canCalendar, notifications: canNotifications,
     lodgeSecretariat: isLodgeSecretaryWorkspace && canLodge, grandSecretariat: canSecretariat, systemAdmin: canConfigureSystem,
@@ -340,6 +343,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
       case 'lodge': return canLodge
       case 'secretariat': return canSecretariat
       case 'system': return canConfigureSystem
+      case 'platformAccount': return canPlatformAccount
       case 'library': return canLibrary
       case 'regimen': return canRegimen
       case 'inventory': return canInventory
@@ -364,6 +368,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
       ...entry(canCalendar, 'calendar', 'Agenda', 'Portal del Hermano', 'calendar', 'agenda tenidas eventos'),
       ...entry(canNotifications, 'notifications', 'Avisos', 'Portal del Hermano', 'bell', 'avisos alertas'),
       ...entry(canConfigureSystem, 'system', 'Parámetros del sistema', 'Sistema', 'settings', 'configuracion plazos reglas'),
+      ...entry(canPlatformAccount, 'platformAccount', 'Mi cuenta de plataforma', 'Sistema', 'member', 'mi cuenta nombre correo celular telefono master superusuario soporte datos propios'),
       ...entry(canBootstrap && !canConfigureSystem, 'bootstrap', 'Configuración inicial', 'Sistema', 'settings', 'carga institucional'),
       ...entry(initiationEntry !== null, initiationEntry ?? 'candidates', 'Insinuaciones e Iniciación', 'Procesos', 'candidate', `insinuados publicados publicacion${canCandidateProfile ? ' carga revision insinuacion expediente' : ''}${canCandidateProfile || canCeremonies ? ' circuito iniciacion entrevistas balotaje plancha' : ''}`),
       ...entry(canMembers, 'members', 'Fichas de miembros', 'Gestión institucional', 'members', 'hermanos cuadro'),
@@ -444,6 +449,8 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
         <ModuleAccess icon="calendar" label="Agenda" inTabbar allowed={canCalendar} active={view === 'calendar'} onOpen={canCalendar ? () => setView('calendar') : undefined} />
         <ModuleAccess icon="bell" label="Avisos" inTabbar badge={unreadCount} allowed={canNotifications} active={view === 'notifications'} onOpen={canNotifications ? () => setView('notifications') : undefined} />
         {(canBootstrap||canConfigureSystem) && <><div className="nav-section">Sistema</div><ModuleAccess icon="settings" label={canConfigureSystem ? 'Parámetros del sistema' : 'Configuración inicial'} allowed active={view === 'system' || view === 'bootstrap'} onOpen={() => setView(canConfigureSystem ? 'system' : 'bootstrap')} /></>}
+        {canPlatformAccount && !(canBootstrap||canConfigureSystem) && <div className="nav-section">Sistema</div>}
+        {canPlatformAccount && <ModuleAccess icon="member" label="Mi cuenta de plataforma" allowed active={view === 'platformAccount'} onOpen={() => setView('platformAccount')} />}
         {useWorkbench && <><div className="nav-section">Gestión</div><ModuleAccess icon="tasks" label="Mi mesa de trabajo" allowed active={workbenchViews.includes(view)} onOpen={() => setView('workbench')} /></>}
         {!useWorkbench && <div className="nav-section">Trámites</div>}
         {!useWorkbench && <ModuleAccess icon="candidate" label="Insinuaciones e Iniciación" allowed={initiationEntry !== null} active={isInitiationView} onOpen={initiationEntry ? () => setView(initiationEntry) : undefined} />}
@@ -499,7 +506,8 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
            <button type="button" className="secondary" onClick={() => setView('dashboard')}>Volver a Inicio</button>
          </section>}
         {view === 'help' && <HelpCenterPage key={helpGuide.revision} initialGuideId={helpGuide.id} access={helpAccess} canOpen={helpCanOpen} onOpenView={target => setView(target)} build={{ demo: api.useMocks, versionLabel, sha: import.meta.env.VITE_BUILD_SHA || import.meta.env.VITE_SHOWCASE_SHA, environment: import.meta.env.VITE_APP_ENV }} />}
-        {view === 'privacy' && <PrivacyPage contactEmail={privacyEmail} corrections={supportCorrections} api={profile?.canChangeOwnEmail ? api : undefined} onOpenProfile={canMemberPortal ? () => setView('memberPortal') : undefined} />}
+        {view === 'platformAccount' && canPlatformAccount && <Suspense fallback={null}><PlatformAccountPage api={api} demoKind={demoProfileKey === 'supportUser' ? 'superuser' : 'master'} /></Suspense>}
+        {view === 'privacy' && <PrivacyPage contactEmail={privacyEmail} corrections={supportCorrections} onOpenProfile={canMemberPortal ? () => setView('memberPortal') : undefined} />}
         {activeViewAllowed && (view === 'memberPortal' || view === 'memberPayments' || view === 'memberAttendance') && canMemberPortal && <MemberPortalPage section={view === 'memberPayments' ? 'pagos' : view === 'memberAttendance' ? 'asistencias' : 'datos'} profile={effectiveProfile} useMocks={api.useMocks} membershipApi={membershipApi} documentApi={documentApi} onOpenCalendar={canCalendar ? () => setView('calendar') : undefined} onOpenNotifications={canNotifications ? () => setView('notifications') : undefined} onOpenLodge={canLodge ? () => setView('lodge') : undefined} />}
         {view === 'dashboard' && <Suspense fallback={null}><NewFeaturesCard access={helpAccess} seeAll={canConfigureSystem || supportViewEnabled} canOpen={helpCanOpen} onOpenView={target => setView(target)} onOpenHelp={() => setView('help')} /></Suspense>}
         {view === 'dashboard' && <DashboardPage membershipApi={membershipApi} pendingTasks={pendingTasks} operational={operational} administrator={isSystemAdministrator(pendingFlags)} onOpenPending={openPendingTarget} portal={portal} systemInfo={systemInfo} profile={effectiveProfile} loading={loading} calendarApi={calendarApi} notificationApi={notificationApi} onOpenCandidates={() => setView('candidates')} onOpenCalendar={() => setView('calendar')} onOpenNotifications={() => setView('notifications')} onOpenSecretariat={canSecretariat ? () => setView('secretariat') : undefined} onOpenLodge={canLodge ? () => setView('lodge') : undefined} />}
