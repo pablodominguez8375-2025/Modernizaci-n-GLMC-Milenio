@@ -2,7 +2,7 @@
 .candidate-print-sheet { display: none; }
 
 @media print {
-  body > *:not(.candidate-print-sheet) { display: none !important; }
+  body > *:not(.candidate-print-sheet):not(.debt-print-sheet) { display: none !important; }
   html, body { background: #fff !important; }
   .candidate-print-sheet { display: block; color: #111; font: 11pt/1.3 Arial, Helvetica, sans-serif; padding: 0; }
   .candidate-print-head { display: flex; justify-content: space-between; gap: 16pt; align-items: flex-start; border-bottom: 2pt solid #123a6b; padding-bottom: 8pt; margin-bottom: 10pt; }

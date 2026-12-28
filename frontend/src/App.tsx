@@ -329,6 +329,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
     lodgeSecretariat: isLodgeSecretaryWorkspace && canLodge, grandSecretariat: canSecretariat, systemAdmin: canConfigureSystem,
     supportView: supportViewEnabled, library: canLibrary, regimen: canRegimen,
     inventory: canInventory, orderOffices: canOrderOffices,
+    lodgeTreasury: canOpenLodgeTreasury, lodgeHospitalaria: canOpenLodgeHospitalaria && !canOpenGrandHospitalaria,
     calendarPublish: canCalendar && (canSecretariat || (capabilities?.canManageCommunications ?? false) || canManageLodgeSecretariat),
   }
   const helpCanOpen = (target: HelpTarget): boolean => {
@@ -342,6 +343,8 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
       case 'library': return canLibrary
       case 'regimen': return canRegimen
       case 'inventory': return canInventory
+      case 'lodgeTreasury': return canOpenLodgeTreasury
+      case 'hospitalaria': return canHospitalariaWorkspace
       case 'candidates': return initiationEntry !== null
       default: return true
     }

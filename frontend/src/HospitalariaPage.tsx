@@ -18,6 +18,8 @@ import {
 import './regularity.css'
 import './treasuryStatement.css'
 import { organizationDisplayName } from './displayFormat'
+import DebtCollectionReport from './DebtCollectionReport'
+import type { DebtColumn, DebtRow } from './debtCollectionReport'
 import { useHospitalariaAccess } from './useHospitalariaAccess'
 import { useGrandHospitalariaAccess } from './useGrandHospitalariaAccess'
 
@@ -195,6 +197,7 @@ export default function HospitalariaPage({api,canReadLocal,canManageLocal,canApp
   const submit=()=>submission&&execute(()=>api.submitHospitalariaMonthlySubmission(submission.id),'Rendición agregada enviada a Gran Hospitalaria.')
   const setRate=()=>execute(()=>api.setHospitalariaReplenishmentRate({amountPerActiveMember:rateAmount,effectiveFrom:rateDate,sourceReference:rateReference,decreeNumber,decreeDate}),'Tarifa de reposición actualizada con vigencia.')
 
+  const [showDebtReport,setShowDebtReport]=useState(false)
   const [localTab,setLocalTab]=useState<'resumen'|'movimientos'|'reposiciones'|'rendicion'|'regularidad'>('resumen')
   const [grandTab,setGrandTab]=useState<'bandeja'|'reposicion'|'regularidad'|'padron'>('bandeja')
   const pendingExpenses=useMemo(()=>summary?.items.filter(x=>x.movementType==='expense'&&x.approvalStatus==='pending_approval')??[],[summary])
@@ -283,7 +286,7 @@ export default function HospitalariaPage({api,canReadLocal,canManageLocal,canApp
     </WorkspacePanel>
     <WorkspacePanel id="reposiciones" active={localTab==='reposiciones'}>
     {canManageLocal&&localReplenishments&&<section className="panel">
-      <p className="eyebrow">Hospitalaria del Taller · obligaciones individuales</p><h2>Reposiciones por fallecimiento</h2>{localCreate&&<RegisterHospitalariaDeath key={`${accessKey}:defuncion`} api={api} organizationId={organizationId} onRecorded={refreshLocal} />}<p>El cobro se genera por cada hermano activo del Taller. Registra cada abono con su comprobante; al pagarse todo el caso, se habilita la transferencia a Gran Hospitalaria.</p>
+      <p className="eyebrow">Hospitalaria del Taller · obligaciones individuales</p><h2>Reposiciones por fallecimiento</h2>{localCreate&&<RegisterHospitalariaDeath key={`${accessKey}:defuncion`} api={api} organizationId={organizationId} onRecorded={refreshLocal} />}<p>El cobro se genera por cada hermano activo del Taller. Registra cada abono con su comprobante; al pagarse todo el caso, se habilita la transferencia a Gran Hospitalaria.</p><div className="action-bar"><button type="button" className="regularity-secondary" aria-expanded={showDebtReport} onClick={()=>setShowDebtReport(v=>!v)}>{showDebtReport?'Ocultar reporte de cobro':'Reporte de cobro por hermano'}</button></div>{showDebtReport&&<DebtCollectionReport title="Reposiciones pendientes por hermano" organizationName={organizations.find(x=>x.id===organizationId)?organizationDisplayName(organizations.find(x=>x.id===organizationId)!.name,organizations.find(x=>x.id===organizationId)!.number):'Taller'} periodLabel={`Al ${formatDate(todayInChile())}`} itemsLabel="Reposiciones pendientes" {...hospitalariaDebtMatrix(localReplenishments.items)} emptyText="No hay reposiciones pendientes de cobro." />}
       {localReplenishments.cases.map(item=><article className="hospitalaria-submission-card" key={item.caseId}><div><h3>{item.deceasedDisplayName}</h3><p>Defunción {formatDate(item.deathDate)}</p></div><div><strong>{money.format(item.paidAmount)} / {money.format(item.dueAmount)}</strong><small>{item.allPaid?'Cobro completo':'Cobro pendiente'}</small></div>{localWrite&&item.allPaid&&(!item.transfer||item.transfer.status==='observed')&&<TransferForm busy={busy} amount={item.dueAmount} onSubmit={payload=>void execute(()=>api.submitDeathReplenishmentTransfer(item.caseId,organizationId,payload),'Transferencia enviada a Gran Hospitalaria para conciliación.')} />}{item.transfer&&<small>Última transferencia: {money.format(item.transfer.amount)} · {item.transfer.reference} · {statusLabel(item.transfer.status)}{item.transfer.status==='observed'?' · Puede registrar una nueva transferencia corregida.':''}</small>}</article>)}
       <div className="table-scroll"><table className="treasury-table"><thead><tr><th>Hermano obligado</th><th>Hermano fallecido</th><th>Reposición</th><th>Pagado</th><th>Saldo / registro</th></tr></thead><tbody>{localReplenishments.items.map(item=><tr key={item.id}><td>{item.memberDisplayName}</td><td>{item.deceasedDisplayName}</td><td>{money.format(item.amountDue)}</td><td>{money.format(item.paidAmount)}</td><td>{item.balance>0&&localWrite?<ReplenishmentPaymentForm item={item} busy={busy} onSubmit={payload=>void execute(()=>api.addDeathReplenishmentPayment(item.id,organizationId,payload),'Pago de reposición registrado y asociado al hermano fallecido.')}/>:<span>{item.balance>0?'Pendiente':'Pagado'} · {item.payments.map(x=>x.receiptNumber).join(', ')}</span>}</td></tr>)}</tbody></table></div>
     </section>}
@@ -323,4 +326,18 @@ function ReplenishmentPaymentForm({item,busy,onSubmit}:{item:WorkshopDeathReplen
 function TransferForm({busy,amount,onSubmit}:{busy:boolean;amount:number;onSubmit:(payload:{amount:number;transferDate:string;reference:string})=>void}){
   const [transferDate,setTransferDate]=useState(todayInChile());const [reference,setReference]=useState('')
   return <ActionDrawer label="Registrar transferencia" tone="secondary" description="Transferencia del total de reposiciones a Gran Hospitalaria." confirmMessage="Se registrará la transferencia a Gran Hospitalaria."><form className="replenishment-inline-form" onSubmit={event=>{event.preventDefault();onSubmit({amount,transferDate,reference})}}><strong>Transferir {money.format(amount)} a Gran Hospitalaria</strong><input aria-label="Fecha de transferencia" type="date" value={transferDate} onChange={e=>setTransferDate(e.target.value)}/><input aria-label="Comprobante transferencia a Gran Hospitalaria" required value={reference} onChange={e=>setReference(e.target.value)} placeholder="Referencia de transferencia"/><button className="regularity-primary" disabled={busy||!reference.trim()}>Enviar transferencia para visto bueno</button></form></ActionDrawer>
+}
+
+/** Reposiciones por fallecimiento con saldo: columnas = hermanos fallecidos, filas = hermanos obligados. */
+function hospitalariaDebtMatrix(items:{memberId:string;memberDisplayName:string;caseId:string;deceasedDisplayName:string;deathDate:string;balance:number}[]):{columns:DebtColumn[];rows:DebtRow[]}{
+  const columns=new Map<string,{column:DebtColumn;date:string}>()
+  const rows=new Map<string,DebtRow>()
+  for(const item of items){
+    if(item.balance<=0)continue
+    if(!columns.has(item.caseId))columns.set(item.caseId,{column:{key:item.caseId,label:item.deceasedDisplayName,sublabel:formatDate(item.deathDate)},date:item.deathDate})
+    const row=rows.get(item.memberId)??{id:item.memberId,name:item.memberDisplayName,amounts:{}}
+    row.amounts[item.caseId]=(row.amounts[item.caseId]??0)+item.balance
+    rows.set(item.memberId,row)
+  }
+  return{columns:[...columns.values()].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>x.column),rows:[...rows.values()]}
 }

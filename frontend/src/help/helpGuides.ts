@@ -4,13 +4,13 @@
 
 export type HelpAccessKey =
   | 'everyone' | 'member' | 'calendar' | 'notifications' | 'lodgeSecretariat' | 'grandSecretariat'
-  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices'
+  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'lodgeHospitalaria'
 
-export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices'>, boolean> & { orderOffices?: boolean }
+export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'lodgeTreasury' | 'lodgeHospitalaria'>, boolean> & { orderOffices?: boolean; lodgeTreasury?: boolean; lodgeHospitalaria?: boolean }
 
 export type HelpTarget =
   | 'dashboard' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'calendar' | 'notifications'
-  | 'privacy' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices'
+  | 'privacy' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'hospitalaria'
 
 export type HelpTopic = 'Primeros pasos' | 'Mi espacio' | 'Mi Taller' | 'Gran Logia' | 'Sistema'
 
@@ -804,6 +804,34 @@ export const helpGuides: HelpGuide[] = [
     tip: 'La Plancha de Autorización es emitida por Gran Secretaría; Secretaría del Taller solo la selecciona y la vincula al registro de la Tenida.',
     target: { view: 'secretariat', label: 'Abrir Secretaría del Taller' },
     keywords: 'tenida aumento salario exaltacion plancha extracto pdf cerrar remitir gran secretaria hermano',
+  },
+  {
+    id: 'reporte-cobro-tesoreria', novelty: '2026-12-28', topic: 'Mi Taller', needs: 'lodgeTreasury',
+    title: 'Imprimir el reporte de cuotas adeudadas por hermano',
+    summary: 'Tesorería del Taller imprime, en carta horizontal, los meses que debe cada hermano para usarlo en el cobro.',
+    steps: [
+      'Entra a «Tesorería» y abre la sección «Reportes».',
+      'Elige el mes hasta el cual quieres cobrar y pulsa «Reporte de cobro por hermano».',
+      'Revisa la vista previa: cada fila es un hermano con deuda y cada columna un mes adeudado.',
+      'Pulsa «Imprimir o guardar PDF horizontal». Si prefieres un archivo, elige «Guardar como PDF» en el diálogo de impresión.',
+    ],
+    tip: 'Solo aparecen hermanos con cuotas vencidas o del mes con saldo; las cuotas futuras no se cobran. Si hay más de seis meses adeudados, el reporte sigue en más hojas («Parte 1 de 2»).',
+    target: { view: 'lodgeTreasury', label: 'Abrir Tesorería' },
+    keywords: 'reporte cobro cuotas adeudadas meses deuda hermano imprimir carta horizontal pdf tesoreria morosos',
+  },
+  {
+    id: 'reporte-cobro-hospitalaria', novelty: '2026-12-28', topic: 'Mi Taller', needs: 'lodgeHospitalaria',
+    title: 'Imprimir el reporte de reposiciones pendientes por hermano',
+    summary: 'Hospitalaria del Taller imprime, en carta horizontal, lo que debe cada hermano por cada hermano fallecido.',
+    steps: [
+      'Entra a «Hospitalaria del Taller» y abre la pestaña «Reposiciones».',
+      'Pulsa «Reporte de cobro por hermano».',
+      'Revisa la vista previa: cada fila es un hermano obligado y cada columna un hermano fallecido con su fecha.',
+      'Pulsa «Imprimir o guardar PDF horizontal» o elige «Guardar como PDF» en el diálogo de impresión.',
+    ],
+    tip: 'Al registrar un abono con su comprobante, la deuda baja y el hermano deja de aparecer cuando queda al día.',
+    target: { view: 'hospitalaria', label: 'Abrir Hospitalaria' },
+    keywords: 'reporte cobro reposiciones fallecido defuncion hermano deuda imprimir carta horizontal pdf hospitalaria',
   },
 ]
 

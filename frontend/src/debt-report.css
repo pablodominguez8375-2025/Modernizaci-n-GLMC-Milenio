@@ -1,0 +1,34 @@
+/* Reporte de cobro por hermano (carta horizontal). La hoja de impresión solo existe al imprimir. */
+.debt-print-sheet { display: none; }
+.debt-toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0 12px; }
+.debt-preview { overflow-x: auto; display: grid; gap: 16px; }
+.debt-page { background: #fff; color: #111; border: 1px solid #d9d4c4; padding: 16px; font: 0.8125rem/1.3 Arial, Helvetica, sans-serif; min-width: 760px; }
+.debt-head { display: flex; justify-content: space-between; gap: 16px; border-bottom: 2px solid #a8842c; padding-bottom: 6px; margin-bottom: 10px; }
+.debt-head h2 { margin: 0; font: 700 1.375rem Georgia, 'Times New Roman', serif; color: #6b5316; }
+.debt-head p { margin: 2px 0 0; }
+.debt-head-meta { display: grid; text-align: right; font-size: 0.75rem; }
+.debt-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+.debt-kpis > div { border-left: 4px solid #a8842c; background: #f1eee4; padding: 6px 10px; display: grid; }
+.debt-kpis span { font-size: 0.75rem; color: #444; }
+.debt-kpis strong { font-size: 1.125rem; }
+.debt-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.75rem; }
+.debt-table th, .debt-table td { border: 1px solid #555; padding: 4px 5px; text-align: center; }
+.debt-table th { background: #e8e3d3; }
+.debt-table th small { display: block; font-weight: 400; }
+.debt-table th:first-child, .debt-table td:first-child { text-align: left; width: 22%; }
+.debt-owed { color: #a40e0e; font-weight: 700; background: #fff5f5; }
+.debt-none { color: #777; }
+.debt-sum, .debt-total td { font-weight: 700; }
+.debt-total td { background: #f1eee4; }
+.debt-legend, .debt-part { margin: 6px 0 0; font-size: 0.75rem; color: #444; }
+.debt-part { text-align: right; }
+
+@page debtreport { size: letter landscape; margin: 10mm; }
+@media print {
+  body > *:not(.debt-print-sheet) { display: none !important; }
+  html, body { background: #fff !important; }
+  .debt-print-sheet { display: block; page: debtreport; }
+  .debt-print-sheet .debt-page { border: 0; padding: 0; min-width: 0; break-after: page; page-break-after: always; }
+  .debt-print-sheet .debt-page:last-child { break-after: auto; page-break-after: auto; }
+  .debt-print-sheet .debt-table tr { break-inside: avoid; }
+}
