@@ -4,7 +4,7 @@
 #   sudo bash scripts/real/respaldar.sh                      # crea un respaldo completo
 #   sudo bash scripts/real/respaldar.sh --programar 03:30    # respaldo diario con systemd (hora local)
 #   sudo bash scripts/real/respaldar.sh --conectar-drive ID  # 1 vez: copia externa a una carpeta de Google Drive
-#   sudo bash scripts/real/respaldar.sh --configurar-alerta  # 1 vez: correo de alerta si un respaldo falla
+#   sudo bash scripts/real/respaldar.sh --probar-alerta      # envía una alerta de prueba (usa el correo del software)
 #
 # Copia externa: si existe /etc/pmgm/rclone.conf con el remoto «respaldo» (lo crea --conectar-drive),
 # cada respaldo CIFRADO se sube también allí y se verifica su tamaño; se conservan los últimos
@@ -62,31 +62,14 @@ if [ "${1:-}" = --conectar-drive ]; then
   exit 0
 fi
 
-if [ "${1:-}" = --configurar-alerta ]; then
-  conf="${PMGM_REAL_ALERT_CONF:-/etc/pmgm/alerta.conf}"
-  url="${PMGM_REAL_ALERT_URL:-smtps://smtp.gmail.com:465}"
-  # Los destinatarios NO se cargan a mano: alertar.sh los lee en cada alerta desde las cuentas
-  # Máster y Superusuario del sistema (con correo real). Aquí solo se pide la cuenta que envía.
-  echo "Cuenta remitente de Google (la misma del correo del sistema):"; IFS= read -r de
-  [[ "$de" =~ ^[^[:space:]@]+@[^[:space:]@]+$ ]] || die "cuenta remitente inválida"
-  clave=""
-  case "$url" in smtp://127.0.0.1*|smtp://localhost*) ;; *)
-    echo "Contraseña de aplicación de Google para esa cuenta (no se muestra en pantalla):"
-    IFS= read -r -s clave; echo; clave="${clave// /}"
-    [ -n "$clave" ] || die "falta la contraseña de aplicación" ;;
-  esac
-  for v in "$de" "$clave" "$url"; do case "$v" in *\"*|*\'*|*\$*|*\`*|*\\*) die "valor con caracteres no permitidos" ;; esac; done
-  tmp="$(mktemp)"; chmod 600 "$tmp"
-  { printf 'ALERTA_DE="%s"\nALERTA_URL="%s"\n' "$de" "$url"
-    if [ -n "$clave" ]; then printf 'ALERTA_USUARIO="%s"\nALERTA_CLAVE="%s"\n' "$de" "$clave"; fi; } > "$tmp"
-  unset clave
-  install -d -m 750 -o root -g root "$(dirname "$conf")"
-  install -m 600 -o root -g root "$tmp" "$conf"; rm -f "$tmp"
-  PMGM_REAL_ALERT_CONF="$conf" bash "$ROOT/scripts/real/alertar.sh" "Prueba de alerta: si recibe este correo, las alertas del respaldo funcionan" </dev/null \
-    || die "no se pudo enviar el correo de prueba (revise la contraseña de aplicación)"
-  n="$(PMGM_REAL_ALERT_CONF="$conf" bash "$ROOT/scripts/real/alertar.sh" --destinatarios)"
-  echo "ALERTA_CONFIGURADA destinatarios_automaticos=$n (Máster y Superusuarios con correo real; config en $conf, root 0600; prueba enviada)"
-  [ "$n" != 0 ] || echo "AVISO: ninguna cuenta Máster o Superusuario tiene correo real; las alertas irán a $de hasta que lo tengan."
+if [ "${1:-}" = --probar-alerta ]; then
+  # La alerta usa el mismo correo del software (Parámetros del sistema › Correo electrónico); no se configura aparte.
+  command -v python3 >/dev/null && python3 -c 'import cryptography' 2>/dev/null \
+    || { DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-cryptography </dev/null >/dev/null || die "no se pudo instalar python3-cryptography"; }
+  salida="$(bash "$ROOT/scripts/real/alertar.sh" "Prueba de alerta: si recibe este correo, las alertas del respaldo funcionan")" || die "no se pudo enviar la prueba de alerta"
+  echo "$salida"
+  case "$salida" in ALERTA_ENVIADA*) ;; *) die "la prueba no se envió (configure el correo en Parámetros del sistema › Correo electrónico)" ;; esac
+  echo "ALERTA_LISTA destinatarios_automaticos=$(bash "$ROOT/scripts/real/alertar.sh" --destinatarios) (Máster y Superusuarios con correo real; si no hay, la cuenta del sistema)"
   exit 0
 fi
 
