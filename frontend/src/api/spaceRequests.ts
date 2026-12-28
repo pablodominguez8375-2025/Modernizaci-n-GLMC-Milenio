@@ -71,6 +71,9 @@ export const mockSpaceRequests = {
   create(organizationId: string, payload: CreateSpaceRequestPayload): SpaceRequest {
     if (payload.purpose === 'ceremonia' && !payload.ceremonyRequestId) throw new Error('La solicitud de ceremonia requiere un expediente de ceremonia.')
     if (new Date(payload.startsAtUtc) <= new Date()) throw new Error('La solicitud debe tener inicio futuro.')
+    if (!payload.preferredSpaceId) throw new Error('Elija el templo o la sala que necesita reservar.')
+    const taken = demoSpaceOptionsFor(payload.startsAtUtc, payload.endsAtUtc).find(x => x.id === payload.preferredSpaceId)
+    if (taken && !taken.isAvailable) throw new Error('Ese espacio ya está reservado en ese horario. Elija otro espacio u otro horario.')
     const item: SpaceRequest = { id: crypto.randomUUID(), organizationId, preferredSpaceType: payload.spaceType, preferredSpaceId: payload.preferredSpaceId, startsAtUtc: payload.startsAtUtc, endsAtUtc: payload.endsAtUtc, purpose: payload.purpose, ceremonyRequestId: payload.ceremonyRequestId, notes: payload.notes, expectedAttendees: payload.expectedAttendees, equipmentRequest: payload.equipmentRequest, equipmentResponsible: payload.equipmentResponsible, vmApprovalReference: payload.vmApprovalReference, status: 'pending', responseReason: null, spaceReservationId: null, createdAtUtc: new Date().toISOString(), decidedAtUtc: null }
     store.unshift(item); return { ...item }
   },

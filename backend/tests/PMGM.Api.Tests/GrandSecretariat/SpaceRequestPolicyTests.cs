@@ -40,8 +40,14 @@ public sealed class SpaceRequestPolicyTests
     private static CreateWorkshopSpaceRequest Valid(DateTimeOffset? start = null)
     {
         var from = start ?? new DateTimeOffset(2035, 10, 20, 10, 0, 0, TimeSpan.Zero);
-        return new CreateWorkshopSpaceRequest("temple", null, from, from.AddHours(2),
+        return new CreateWorkshopSpaceRequest("temple", Guid.NewGuid(), from, from.AddHours(2),
             "tenida", null, "Sesión de prueba", 30, null, null, null);
+    }
+
+    [Fact]
+    public void Request_without_space_is_rejected()
+    {
+        Assert.NotNull(SpaceRequestEndpoints.Validate(Valid() with { PreferredSpaceId = null }));
     }
 
     [Fact]
