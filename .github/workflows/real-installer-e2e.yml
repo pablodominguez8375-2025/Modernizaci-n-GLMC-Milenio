@@ -112,6 +112,19 @@ jobs:
           sudo sed -i '/^PMGM_REAL_BACKUP_PASSPHRASE=/d' /etc/pmgm/real.env
           if sudo bash scripts/real/respaldar.sh > /tmp/sin-cifrar.log 2>&1; then echo "debió negarse" >&2; exit 1; fi
           grep -q 'NO está cifrado' /tmp/sin-cifrar.log
+      - name: Alerta por correo cuando falla el respaldo (SMTP local de prueba)
+        run: |
+          nohup python3 scripts/real/ci/smtp-sumidero.py 2525 /tmp/sumidero >/tmp/sumidero.log 2>&1 &
+          sleep 1
+          printf 'alertas@prueba.invalid\nsistema@prueba.invalid\n' | sudo env PMGM_REAL_ALERT_URL=smtp://127.0.0.1:2525 bash scripts/real/respaldar.sh --configurar-alerta | tee /tmp/alerta.log
+          grep -q '^ALERTA_CONFIGURADA' /tmp/alerta.log
+          sudo bash scripts/real/respaldar.sh --programar 03:30
+          grep -q 'OnFailure=centenario-real-alerta@%n.service' /etc/systemd/system/centenario-real-respaldo.service
+          # El respaldo sin frase falla (la copia externa sigue configurada) y systemd debe mandar la alerta.
+          if sudo systemctl start centenario-real-respaldo.service; then echo "debió fallar" >&2; exit 1; fi
+          for i in $(seq 1 30); do grep -ls 'FALLÓ el respaldo' /tmp/sumidero/*.eml >/dev/null 2>&1 && break; sleep 2; done
+          grep -l 'FALLÓ el respaldo' /tmp/sumidero/*.eml
+          grep -h 'NO está cifrado' /tmp/sumidero/*.eml
 
   install:
     name: Instalar y probar en Ubuntu 24.04 limpio

@@ -4,6 +4,7 @@
 #   sudo bash scripts/real/respaldar.sh                      # crea un respaldo completo
 #   sudo bash scripts/real/respaldar.sh --programar 03:30    # respaldo diario con systemd (hora local)
 #   sudo bash scripts/real/respaldar.sh --conectar-drive ID  # 1 vez: copia externa a una carpeta de Google Drive
+#   sudo bash scripts/real/respaldar.sh --configurar-alerta  # 1 vez: correo de alerta si un respaldo falla
 #
 # Copia externa: si existe /etc/pmgm/rclone.conf con el remoto «respaldo» (lo crea --conectar-drive),
 # cada respaldo CIFRADO se sube también allí y se verifica su tamaño; se conservan los últimos
@@ -61,6 +62,32 @@ if [ "${1:-}" = --conectar-drive ]; then
   exit 0
 fi
 
+if [ "${1:-}" = --configurar-alerta ]; then
+  conf="${PMGM_REAL_ALERT_CONF:-/etc/pmgm/alerta.conf}"
+  url="${PMGM_REAL_ALERT_URL:-smtps://smtp.gmail.com:465}"
+  echo "Correo(s) que reciben la alerta (separados por coma):"; IFS= read -r para
+  echo "Cuenta remitente de Google (la misma del correo del sistema):"; IFS= read -r de
+  [[ "$para" =~ ^[^[:space:]@]+@[^[:space:]@]+(,[[:space:]]*[^[:space:]@]+@[^[:space:]@]+)*$ ]] || die "correo(s) de destino inválido(s)"
+  [[ "$de" =~ ^[^[:space:]@]+@[^[:space:]@]+$ ]] || die "cuenta remitente inválida"
+  clave=""
+  case "$url" in smtp://127.0.0.1*|smtp://localhost*) ;; *)
+    echo "Contraseña de aplicación de Google para esa cuenta (no se muestra en pantalla):"
+    IFS= read -r -s clave; echo; clave="${clave// /}"
+    [ -n "$clave" ] || die "falta la contraseña de aplicación" ;;
+  esac
+  for v in "$para" "$de" "$clave" "$url"; do case "$v" in *\"*|*\'*|*\$*|*\`*|*\\*) die "valor con caracteres no permitidos" ;; esac; done
+  tmp="$(mktemp)"; chmod 600 "$tmp"
+  { printf 'ALERTA_PARA="%s"\nALERTA_DE="%s"\nALERTA_URL="%s"\n' "$para" "$de" "$url"
+    if [ -n "$clave" ]; then printf 'ALERTA_USUARIO="%s"\nALERTA_CLAVE="%s"\n' "$de" "$clave"; fi; } > "$tmp"
+  unset clave
+  install -d -m 750 -o root -g root "$(dirname "$conf")"
+  install -m 600 -o root -g root "$tmp" "$conf"; rm -f "$tmp"
+  PMGM_REAL_ALERT_CONF="$conf" bash "$ROOT/scripts/real/alertar.sh" "Prueba de alerta: si recibe este correo, las alertas del respaldo funcionan" </dev/null \
+    || die "no se pudo enviar el correo de prueba (revise la contraseña de aplicación)"
+  echo "ALERTA_CONFIGURADA (config en $conf, root 0600; prueba enviada)"
+  exit 0
+fi
+
 if [ "${1:-}" = --programar ]; then
   hora="${2:-03:30}"
   [[ "$hora" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || die "hora inválida (HH:MM)"
@@ -69,11 +96,20 @@ if [ "${1:-}" = --programar ]; then
 Description=Proyecto Centenario - respaldo del servidor real
 After=docker.service
 Requires=docker.service
+OnFailure=centenario-real-alerta@%n.service
 
 [Service]
 Type=oneshot
 Environment=PMGM_REAL_ENV_FILE=$ENV_FILE
 ExecStart=/usr/bin/env bash $ROOT/scripts/real/respaldar.sh
+UNIT
+  cat > /etc/systemd/system/centenario-real-alerta@.service <<UNIT
+[Unit]
+Description=Proyecto Centenario - alerta por correo (%i falló)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env bash $ROOT/scripts/real/alertar.sh "FALLÓ el respaldo del servidor real" %i
 UNIT
   cat > /etc/systemd/system/centenario-real-respaldo.timer <<UNIT
 [Unit]

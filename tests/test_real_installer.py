@@ -99,6 +99,15 @@ class RealInstallerRenderTest(unittest.TestCase):
         self.assertIn("la copia externa no coincide en tamaño", backup)
         self.assertNotIn("echo \"$token\"", backup)
 
+    def test_failed_backup_sends_an_email_alert_without_exposing_the_password(self):
+        backup = (ROOT / "scripts/real/respaldar.sh").read_text(encoding="utf-8")
+        alert = (ROOT / "scripts/real/alertar.sh").read_text(encoding="utf-8")
+        self.assertIn("OnFailure=centenario-real-alerta@%n.service", backup)
+        self.assertIn("--configurar-alerta", backup)
+        self.assertIn("IFS= read -r -s clave", backup)
+        self.assertIn("-K \"$cfg\"", alert)
+        self.assertNotIn("--user", alert)
+
     def test_silo_uses_the_glibc_patched_image_built_from_the_vendor_digest(self):
         compose = (ROOT / "infrastructure/real/docker-compose.real.yml").read_text(encoding="utf-8")
         dockerfile = (ROOT / "infrastructure/real/silo/Dockerfile").read_text(encoding="utf-8")
