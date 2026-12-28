@@ -386,6 +386,55 @@ public sealed class KeycloakAccountIdentityProvider(HttpClient http, IOptions<Ac
         await LogoutAsync(subject,ct);
         return loginNameChanged;
     }
+    public async Task<MasterEmailChangeResult?> ChangeMasterEmailAsync(string actorSubject,string newEmail,CancellationToken ct)
+    {
+        if(!Guid.TryParse(actorSubject,out var id)) return null;
+        System.Text.Json.Nodes.JsonObject representation;
+        using(var current=await Send(HttpMethod.Get,$"users/{id}",null,ct))
+        {
+            if(current.StatusCode==HttpStatusCode.NotFound) return null;
+            Success(current);
+            representation=System.Text.Json.Nodes.JsonNode.Parse(await current.Content.ReadAsStringAsync(ct)) as System.Text.Json.Nodes.JsonObject ?? throw new AccountDeliveryException{Detail="keycloak_user_unreadable"};
+        }
+        // Solo el Máster vivo: mismo id que el solicitante, habilitado y con el rol platform_superadmin en Keycloak.
+        if(!Guid.TryParse(representation["id"]?.GetValue<string>(),out var observed) || observed!=id ||
+           representation["enabled"]?.GetValue<bool>()!=true) return null;
+        using(var rolesResponse=await Send(HttpMethod.Get,$"users/{id}/role-mappings/realm/composite",null,ct))
+        {
+            Success(rolesResponse);
+            using var roles=JsonDocument.Parse(await rolesResponse.Content.ReadAsStringAsync(ct));
+            if(roles.RootElement.ValueKind!=JsonValueKind.Array) throw new AccountDeliveryException();
+            var isMaster=roles.RootElement.EnumerateArray().Any(r=>r.ValueKind==JsonValueKind.Object &&
+                r.TryGetProperty("name",out var n) && n.ValueKind==JsonValueKind.String &&
+                string.Equals(n.GetString(),"platform_superadmin",StringComparison.OrdinalIgnoreCase));
+            if(!isMaster) return null;
+        }
+        var normalized=newEmail.Trim().ToLowerInvariant();
+        var previous=representation["email"]?.GetValue<string>()??"";
+        if(string.Equals(previous,normalized,StringComparison.OrdinalIgnoreCase)) return new MasterEmailChangeResult(previous,true);
+        // Un correo no puede estar en uso por otra cuenta aunque el realm admita duplicados.
+        using(var inUse=await Send(HttpMethod.Get,$"users?email={Uri.EscapeDataString(normalized)}&exact=true",null,ct))
+        {
+            Success(inUse);
+            using var found=JsonDocument.Parse(await inUse.Content.ReadAsStringAsync(ct));
+            if(found.RootElement.ValueKind!=JsonValueKind.Array) throw new AccountDeliveryException();
+            if(found.RootElement.EnumerateArray().Any(u=>!(u.TryGetProperty("id",out var other) && Guid.TryParse(other.GetString(),out var otherId) && otherId==id)))
+                throw new AccountConflictException();
+        }
+        // Se devuelve la representación completa (perfil de usuario declarativo de Keycloak); el usuario de ingreso
+        // («admin») y el id NO se tocan: InitialLoad__MasterSubject y el rol platform_superadmin siguen válidos.
+        representation["email"]=normalized;
+        using var update=await Send(HttpMethod.Put,$"users/{id}",representation,ct);
+        if(update.StatusCode==HttpStatusCode.Conflict) throw new AccountConflictException();
+        if(!update.IsSuccessStatusCode)
+        {
+            var reason="";
+            try { using var doc=JsonDocument.Parse(await update.Content.ReadAsStringAsync(ct)); reason=doc.RootElement.TryGetProperty("errorMessage",out var m)?m.GetString()??"":""; } catch(JsonException) { }
+            throw new AccountDeliveryException{Detail=$"keycloak_{(int)update.StatusCode}"+(reason.Length is > 0 and <= 80 && reason.All(c=>char.IsLetterOrDigit(c)||c is '-' or '_' or '.' or ' ')?":"+reason:"")};
+        }
+        await LogoutAsync(actorSubject,ct);
+        return new MasterEmailChangeResult(previous,false);
+    }
     private async Task LogoutAsync(string subject,CancellationToken ct)
     {
         using var response=await Send(HttpMethod.Post,$"users/{Uri.EscapeDataString(subject)}/logout",null,ct);

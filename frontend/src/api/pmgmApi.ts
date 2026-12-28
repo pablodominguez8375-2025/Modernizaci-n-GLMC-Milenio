@@ -67,6 +67,7 @@ export interface SessionCapabilities {
   canEditOrderOffices?: boolean
 }
 /** `retired_workshop` (#1035 T2c): todos sus ámbitos de Taller están dados de baja; sin ámbito operativo, solo consulta histórica propia. */
+export interface PlatformAccount { accountType: 'master' | 'superuser'; displayName: string; mobilePhone: string; loginName: string; email: string; loginNameFollowsEmail: boolean }
 export interface SessionProfile { displayName: string; accessScope: 'order' | 'organization' | 'authenticated' | 'retired_workshop'; capabilities: SessionCapabilities; canChangeOwnEmail?: boolean }
 export interface OrderOffice { id:string; memberId:string; officeType:string; period:string; startDate:string|null; endDate:string|null; reason?:string|null; supportType?:string|null; supportReference?:string|null; supportDate?:string|null; supportAuthority?:string|null; member?:string }
 export interface OrderOfficeCatalog { offices:OrderOffice[]; officeOptions:{code:string;name:string;category:string;isAdjunct:boolean;multiHolder?:boolean}[] }
@@ -544,6 +545,8 @@ export class PmgmApiClient {
   async getUserAccountInventory():Promise<{items:AccountInventoryItem[];configured:boolean}>{if(this.useMocks)return this.userAccountsDemo.inventory();return this.request('/api/system/user-accounts/inventory')}
   async getUserAccountLifecyclePolicy():Promise<AccountLifecyclePolicy>{if(this.useMocks)return this.userAccountsDemo.lifecyclePolicy();return this.request('/api/system/user-accounts/lifecycle-policy')}
   async runUserAccountLifecycle(subject:string,action:AccountLifecycleAction,request:AccountLifecycleRequest):Promise<AccountLifecycleResult>{if(this.useMocks)return this.userAccountsDemo.lifecycleAction(subject,action,request);return this.postJson<AccountLifecycleResult>(`/api/system/user-accounts/${encodeURIComponent(subject)}/${action}`,request)}
+  getPlatformAccount():Promise<PlatformAccount>{return this.request('/api/session/platform-account')}
+  updatePlatformAccount(b:{displayName:string;mobilePhone:string}):Promise<{displayName:string;mobilePhone:string}>{return this.request('/api/session/platform-account',{method:'PUT',body:JSON.stringify(b)})}
   changeOwnEmail(email:string):Promise<{email:string}>{return this.request('/api/session/my-email',{method:'POST',body:JSON.stringify({email})})}
   changeSuperuserAccountEmail(s:string,r:ChangeAccountEmailRequest):Promise<ChangeAccountEmailResult>{return this.request(`/api/system/user-accounts/${encodeURIComponent(s)}/change-email`,{method:'POST',body:JSON.stringify(r)})}
   async resetUserAccountAccess(subject:string,request:AccessResetRequest):Promise<AccessResetResult>{if(this.useMocks)return this.userAccountsDemo.resetAccess(subject,request);return this.request(`/api/system/user-accounts/${encodeURIComponent(subject)}/password-recovery`,{method:'POST',body:JSON.stringify(request)})}

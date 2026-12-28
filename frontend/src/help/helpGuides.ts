@@ -10,7 +10,7 @@ export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'lodgeTr
 
 export type HelpTarget =
   | 'dashboard' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'calendar' | 'notifications'
-  | 'privacy' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'hospitalaria'
+  | 'privacy' | 'platformAccount' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'hospitalaria'
 
 export type HelpTopic = 'Primeros pasos' | 'Mi espacio' | 'Mi Taller' | 'Gran Logia' | 'Sistema'
 
@@ -643,17 +643,17 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'cambiar correo superusuario soporte email duplicado cuenta ingreso máster',
   },
   {
-    id: 'cambiar-mi-correo-soporte', novelty: '2026-12-11', topic: 'Sistema', needs: 'supportView',
-    title: 'Cambiar mi propio correo (Superusuario de soporte)',
-    summary: 'Un Superusuario de soporte cambia el correo con el que ingresa.',
+    id: 'cambiar-mi-correo-soporte', novelty: '2026-12-28', topic: 'Sistema', needs: 'supportView',
+    title: 'Mi cuenta de plataforma: nombre, correo y celular (Máster y Superusuario)',
+    summary: 'El Máster y los Superusuarios de soporte administran sus propios datos en una ficha propia, distinta de la ficha de Hermano.',
     steps: [
-      'Abre «Privacidad y mis datos» desde el menú lateral.',
-      'En «Cambiar mi correo de acceso», escribe el correo nuevo y pulsa «Cambiar mi correo».',
-      'Se cierra tu sesión. Ingresa de nuevo con el correo nuevo y tu misma clave.',
+      'Abre «Mi cuenta de plataforma» en el grupo «Sistema» del menú lateral.',
+      'En «Nombre y celular», corrige tu nombre y, si quieres, escribe tu celular (por ejemplo +56 9 1234 5678). Pulsa «Guardar».',
+      'En «Correo de la cuenta», escribe el correo nuevo y pulsa «Cambiar el correo». Se cierra tu sesión: ingresa de nuevo con tu misma clave.',
     ],
-    tip: 'Si el correo ya lo usa otra cuenta (por ejemplo, un Hermano), no se acepta: usa otro, como una variante con +alias. Si te equivocas de correo, pídele al Máster que lo corrija.',
-    target: { view: 'privacy', label: 'Abrir Privacidad y mis datos' },
-    keywords: 'cambiar mi correo superusuario soporte email ingreso cuenta propio',
+    tip: 'El Máster conserva su usuario de ingreso («admin»): solo cambia el correo, que recibe los avisos del sistema (como las alertas de respaldo) y sirve para recuperar el acceso. En un Superusuario, el correo es también su usuario de ingreso. Un correo que ya usa otra cuenta no se acepta.',
+    target: { view: 'platformAccount', label: 'Abrir Mi cuenta de plataforma' },
+    keywords: 'mi cuenta de plataforma cambiar mi correo celular nombre master admin superusuario soporte email ingreso cuenta propio datos',
   },
   {
     id: 'ver-como', topic: 'Sistema', needs: 'supportView',

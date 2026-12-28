@@ -318,6 +318,79 @@ public sealed class UserAccountWorkflowTests
     }
 
     [Fact]
+    public async Task The_master_sets_their_own_email_keeping_the_login_name_with_audit_and_clear_errors()
+    {
+        var connection=Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");if(string.IsNullOrWhiteSpace(connection))return;
+        UserAccountEndpoints.ResetRateLimits();
+        var identity=new Identity();using var factory=Factory(connection,identity,new Mail());await Seed(factory,"active");
+        var ct=TestContext.Current.CancellationToken;
+        const string P="/api/session/my-email";
+        var masterSubject=Guid.NewGuid().ToString();
+        using var master=factory.CreateClient();
+        master.DefaultRequestHeaders.Add("X-Account-Role",InstitutionalRoles.PlatformSuperAdmin);
+        master.DefaultRequestHeaders.Add("X-Test-Subject",masterSubject);
+        Assert.Equal(HttpStatusCode.BadRequest,(await master.PostAsJsonAsync(P,new{email="no-es-correo"},ct)).StatusCode);
+        Assert.Equal(0,identity.MasterEmailChanges);
+
+        var ok=await master.PostAsJsonAsync(P,new{email="Master.Real@Example.Invalid"},ct);
+        Assert.Equal(HttpStatusCode.OK,ok.StatusCode);
+        Assert.Equal(1,identity.MasterEmailChanges);Assert.Equal("Master.Real@Example.Invalid",identity.MasterNewEmail);
+        var json=await ok.Content.ReadFromJsonAsync<JsonElement>(cancellationToken:ct);
+        Assert.False(json.GetProperty("loginNameChanged").GetBoolean());       // el usuario de ingreso («admin») no cambia
+        Assert.Equal(JsonValueKind.Null,json.GetProperty("loginIdentifier").ValueKind);
+        Assert.Equal(masterSubject,json.GetProperty("subject").GetString());   // el id de Keycloak tampoco
+        Assert.Equal(0,identity.EmailChanges);                                 // no usa la vía de Superusuario
+
+        await using(var scope=factory.Services.CreateAsyncScope())
+        {
+            var db=scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
+            var audit=await db.AuditEvents.AsNoTracking().Where(x=>x.Action=="system.users.email_changed"&&x.EntityId==masterSubject).ToListAsync(ct);
+            var row=Assert.Single(audit);
+            Assert.Contains("master",row.MetadataJson);
+            Assert.DoesNotContain("admin@pmgm.invalid",row.MetadataJson);              // anterior enmascarado
+            Assert.DoesNotContain("Master.Real@Example.Invalid",row.MetadataJson);      // nuevo enmascarado
+            Assert.Contains("a***@pmgm.invalid",row.MetadataJson);
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest,(await master.PostAsJsonAsync(P,new{email="master.real@example.invalid"},ct)).StatusCode); // igual al actual
+        identity.MasterConflict=true;
+        var duplicate=await master.PostAsJsonAsync(P,new{email="duplicado@example.invalid"},ct);
+        Assert.Equal(HttpStatusCode.Conflict,duplicate.StatusCode);
+        Assert.Contains("ya está en uso",await duplicate.Content.ReadAsStringAsync(ct));
+        identity.MasterConflict=false;identity.MasterUnverified=true;
+        Assert.Equal(HttpStatusCode.Forbidden,(await master.PostAsJsonAsync(P,new{email="otro@example.invalid"},ct)).StatusCode);
+        Assert.Equal(1,identity.MasterEmailChanges);
+
+        // Ficha «Mi cuenta de plataforma»: solo Máster y Superusuario.
+        Assert.Equal(HttpStatusCode.OK,(await master.GetAsync("/api/session/platform-account",ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await master.PutAsJsonAsync("/api/session/platform-account",new{displayName="A",mobilePhone=""},ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await master.PutAsJsonAsync("/api/session/platform-account",new{displayName="Máster Ficticio",mobilePhone="abc"},ct)).StatusCode);
+        var saved=await master.PutAsJsonAsync("/api/session/platform-account",new{displayName="  Máster Ficticio  ",mobilePhone="+56 9 1234-5678"},ct);
+        Assert.Equal(HttpStatusCode.OK,saved.StatusCode);
+        var savedJson=await saved.Content.ReadFromJsonAsync<JsonElement>(cancellationToken:ct);
+        Assert.Equal("Máster Ficticio",savedJson.GetProperty("displayName").GetString());
+        Assert.Equal("+56912345678",savedJson.GetProperty("mobilePhone").GetString());
+        var reread=await (await master.GetAsync("/api/session/platform-account",ct)).Content.ReadFromJsonAsync<JsonElement>(cancellationToken:ct);
+        Assert.Equal("Máster Ficticio",reread.GetProperty("displayName").GetString());
+        Assert.Equal("master",reread.GetProperty("accountType").GetString());
+        await using(var scope=factory.Services.CreateAsyncScope())
+        {
+            var db=scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
+            var row=await db.AuditEvents.AsNoTracking().SingleAsync(x=>x.Action=="system.users.platform_profile_updated"&&x.EntityId==masterSubject,ct);
+            Assert.DoesNotContain("+56912345678",row.MetadataJson);
+            Assert.Contains("***678",row.MetadataJson);
+        }
+        // El celular es opcional: vacío lo borra.
+        var cleared=await master.PutAsJsonAsync("/api/session/platform-account",new{displayName="Máster Ficticio",mobilePhone=""},ct);
+        Assert.Equal("",(await cleared.Content.ReadFromJsonAsync<JsonElement>(cancellationToken:ct)).GetProperty("mobilePhone").GetString());
+        using var member=factory.CreateClient();member.DefaultRequestHeaders.Add("X-Account-Kind","member");member.DefaultRequestHeaders.Add("X-Test-Subject",Guid.NewGuid().ToString());
+        Assert.Equal(HttpStatusCode.Forbidden,(await member.PostAsJsonAsync(P,new{email="hermano@example.invalid"},ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,(await member.GetAsync("/api/session/platform-account",ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,(await member.PutAsJsonAsync("/api/session/platform-account",new{displayName="Intruso Ficticio",mobilePhone=""},ct)).StatusCode);
+        Assert.Equal(1,identity.MasterEmailChanges);
+    }
+
+    [Fact]
     public async Task Access_reset_is_master_only_audited_and_never_exposes_the_password_outside_the_response()
     {
         var connection=Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");if(string.IsNullOrWhiteSpace(connection))return;
@@ -977,6 +1050,15 @@ public sealed class UserAccountWorkflowTests
     private sealed class Identity:IAccountIdentityProvider,IAccountIdentityInventory,IAccountIdentitySecurityReader,IAccountIdentityLifecycleCommands,IUniqueMasterIdentityVerifier,IAccountIdentityEmailCommands
     {
         public int EmailChanges;public string? NewEmail;public bool EmailConflict;public string? EmailFailure;
+        public int MasterEmailChanges;public string? MasterNewEmail;public string MasterPrevious="admin@pmgm.invalid";public bool MasterUnverified,MasterConflict;
+        public Task<MasterEmailChangeResult?> ChangeMasterEmailAsync(string actorSubject,string newEmail,CancellationToken ct)
+        {
+            if(MasterUnverified) return Task.FromResult<MasterEmailChangeResult?>(null);
+            if(MasterConflict) throw new AccountConflictException();
+            if(string.Equals(MasterPrevious,newEmail,StringComparison.OrdinalIgnoreCase)) return Task.FromResult<MasterEmailChangeResult?>(new(MasterPrevious,true));
+            var previous=MasterPrevious;MasterEmailChanges++;MasterNewEmail=newEmail;MasterPrevious=newEmail;
+            return Task.FromResult<MasterEmailChangeResult?>(new(previous,false));
+        }
         public Task<bool> ChangeSuperuserEmailAsync(string subject,string newEmail,CancellationToken ct){if(EmailConflict)throw new AccountConflictException();if(EmailFailure is not null)throw new AccountDeliveryException{Detail=EmailFailure};EmailChanges++;NewEmail=newEmail;Managed[subject]=Managed[subject] with{Email=newEmail};return Task.FromResult(true);}
         public bool Available=true;public bool Configured=>Available;public string Issuer{get;}=$"https://identity.example.invalid/{Guid.NewGuid():N}";
         public string Subject{get;}=Guid.NewGuid().ToString();public bool Enabled,Removed,EnableFails;public int Prepares;public AccountIdentity? Account;

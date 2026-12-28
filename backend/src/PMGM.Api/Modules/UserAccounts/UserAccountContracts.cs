@@ -65,7 +65,17 @@ public interface IAccountIdentityEmailCommands
 {
     /// <returns>true si también cambió el nombre de ingreso; false si Keycloak lo tiene de solo lectura y se conservó el anterior.</returns>
     Task<bool> ChangeSuperuserEmailAsync(string subject, string newEmail, CancellationToken ct);
+
+    /// <summary>
+    /// El Máster pone o cambia SU PROPIO correo (#1306). Conserva el usuario de ingreso y el id de Keycloak.
+    /// Devuelve null si la cuenta no es el Máster vivo y habilitado de la plataforma.
+    /// </summary>
+    Task<MasterEmailChangeResult?> ChangeMasterEmailAsync(string actorSubject, string newEmail, CancellationToken ct);
 }
+/// <param name="Previous">Correo anterior (puede ser el de relleno del instalador).</param>
+/// <param name="Unchanged">true si el correo nuevo ya era el actual: no se modificó nada.</param>
+public sealed record MasterEmailChangeResult(string Previous, bool Unchanged);
+public sealed record UpdatePlatformAccountRequest(string? DisplayName, string? MobilePhone);
 public sealed record ChangeAccountEmailRequest(string? Email, string? Reason);
 
 public interface IAccountIdentityProvider

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using PMGM.Api.Data;
@@ -48,6 +49,8 @@ public static class UserAccountEndpoints
         group.MapPost("/{subject}/change-email",ChangeSuperuserEmail);
         // Fuera del menú Sistema: un Superusuario no tiene esa vista y la ruta se autoriza por su propia identidad.
         endpoints.MapPost("/api/session/my-email",ChangeOwnEmail).RequireAuthorization().WithTags("Cuentas de usuarios");
+        endpoints.MapGet("/api/session/platform-account",GetPlatformAccount).RequireAuthorization().WithTags("Cuentas de usuarios");
+        endpoints.MapPut("/api/session/platform-account",UpdatePlatformAccount).RequireAuthorization().WithTags("Cuentas de usuarios");
         return endpoints;
     }
     private static async Task<IResult> GetEligibleMembers(HttpContext ctx,PmgmDbContext db,IInstitutionalAccessService access,
@@ -574,17 +577,97 @@ public static class UserAccountEndpoints
         return await ApplyEmailChange(subject,email,reason,false,ctx,db,identity,audit,logs,ct);
     }
 
-    // Un Superusuario cambia su propio correo (inmediato, con su sesión vigente; la app nunca maneja claves).
+    // «Mi cuenta de plataforma» (solo Máster y Superusuario): gestor de sus propios datos (nombre, correo, celular).
+    private static async Task<IResult> GetPlatformAccount(HttpContext ctx,PmgmDbContext db,IInstitutionalAccessService access,CancellationToken ct)
+    {
+        ctx.Response.Headers.CacheControl="private, no-store";
+        var master=access.IsPlatformSuperAdmin(ctx.User);
+        var own=DynamicTreasuryAccess.Subject(ctx.User)??"";
+        if((!master && !access.IsPlatformSuperUser(ctx.User)) || string.IsNullOrWhiteSpace(own)) return Results.Forbid();
+        string Claim(params string[] types)=>types.Select(t=>ctx.User.FindFirstValue(t)).FirstOrDefault(v=>!string.IsNullOrWhiteSpace(v))??"";
+        var row=await db.PlatformAccountProfiles.AsNoTracking().SingleOrDefaultAsync(x=>x.Subject==own,ct);
+        return Results.Ok(new {
+            accountType=master?"master":"superuser",
+            displayName=string.IsNullOrWhiteSpace(row?.DisplayName)?Claim("name","preferred_username"):row!.DisplayName,
+            mobilePhone=row?.MobilePhone??"",
+            loginName=Claim("preferred_username"),
+            email=Claim(ClaimTypes.Email,"email"),
+            loginNameFollowsEmail=!master });
+    }
+
+    private static async Task<IResult> UpdatePlatformAccount(UpdatePlatformAccountRequest request,HttpContext ctx,PmgmDbContext db,
+        IInstitutionalAccessService access,IAuditService audit,CancellationToken ct)
+    {
+        ctx.Response.Headers.CacheControl="private, no-store";
+        var own=DynamicTreasuryAccess.Subject(ctx.User)??"";
+        var master=access.IsPlatformSuperAdmin(ctx.User);
+        if((!master && !access.IsPlatformSuperUser(ctx.User)) || string.IsNullOrWhiteSpace(own)) return Results.Forbid();
+        var nameError=PlatformAccountProfileRules.ValidateName(request.DisplayName);
+        if(nameError is not null) return Results.BadRequest(new { message=nameError });
+        if(!PlatformAccountProfileRules.TryNormalizePhone(request.MobilePhone,out var phone))
+            return Results.BadRequest(new { message="Escriba un celular válido (por ejemplo +56 9 1234 5678)." });
+        var name=request.DisplayName!.Trim();
+        var row=await db.PlatformAccountProfiles.SingleOrDefaultAsync(x=>x.Subject==own,ct);
+        var nameChanged=row?.DisplayName!=name;var phoneChanged=(row?.MobilePhone??"")!=(phone??"");
+        if(row is null){row=new PlatformAccountProfile{Subject=own};db.PlatformAccountProfiles.Add(row);}
+        var previousPhone=row.MobilePhone;
+        row.DisplayName=name;row.MobilePhone=phone;row.UpdatedAtUtc=DateTimeOffset.UtcNow;
+        audit.Add(ctx,"system.users.platform_profile_updated","UserAccount",own,null,AuditResults.Success,
+            new { accountKind=master?"master":"superuser",self=true,nameChanged,phoneChanged,
+                  previousPhone=PlatformAccountProfileRules.MaskPhone(previousPhone),currentPhone=PlatformAccountProfileRules.MaskPhone(phone) });
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new { displayName=name,mobilePhone=phone??"" });
+    }
+
+    // Un Superusuario o el Máster cambia su propio correo (inmediato, con su sesión vigente; la app nunca maneja claves).
     private static async Task<IResult> ChangeOwnEmail(ChangeAccountEmailRequest request,HttpContext ctx,PmgmDbContext db,
         IInstitutionalAccessService access,IAccountIdentityProvider identity,IAuditService audit,ILoggerFactory logs,CancellationToken ct)
     {
         ctx.Response.Headers.CacheControl="private, no-store";
         var own=DynamicTreasuryAccess.Subject(ctx.User)??"";
-        if(!Guid.TryParse(own,out _) || !access.IsPlatformSuperUser(ctx.User)) return Results.Forbid();
+        var master=access.IsPlatformSuperAdmin(ctx.User);
+        if(!Guid.TryParse(own,out _) || (!master && !access.IsPlatformSuperUser(ctx.User))) return Results.Forbid();
         var email=request.Email?.Trim()??"";
         if(!AccountPassword.ValidEmail(email) || email.Length>254)
             return Results.BadRequest(new { message="Escriba un correo válido." });
+        if(master) return await ApplyMasterEmailChange(own,email,ctx,db,identity,audit,logs,ct);
         return await ApplyEmailChange(own,email,"Cambio de correo por el propio Superusuario",true,ctx,db,identity,audit,logs,ct);
+    }
+
+    // #1306: el Máster pone o cambia su propio correo. Conserva el usuario de ingreso («admin») y el id de Keycloak.
+    private static async Task<IResult> ApplyMasterEmailChange(string subject,string email,HttpContext ctx,PmgmDbContext db,
+        IAccountIdentityProvider identity,IAuditService audit,ILoggerFactory logs,CancellationToken ct)
+    {
+        subject=Guid.Parse(subject).ToString();
+        async Task<IResult> Reject(int status,string message,string why)
+        {
+            audit.Add(ctx,"system.users.email_change_denied","UserAccount",subject,null,AuditResults.Rejected,new { reason=why,accountKind="master" });
+            await db.SaveChangesAsync(ct);
+            return Results.Json(new { message },statusCode:status);
+        }
+        if(!identity.Configured || identity is not IAccountIdentityEmailCommands commands) return Failure();
+        if(RateLimited("email-actor:"+subject,10,TimeSpan.FromMinutes(10)) || RateLimited("email-account:"+subject,3,TimeSpan.FromMinutes(10)))
+            return await Reject(StatusCodes.Status429TooManyRequests,"Demasiados intentos. Espere unos minutos antes de reintentar.","rate_limited");
+        try
+        {
+            var result=await commands.ChangeMasterEmailAsync(subject,email,ct);
+            if(result is null) return await Reject(StatusCodes.Status403Forbidden,"No se pudo verificar la cuenta Máster en el sistema de ingreso.","master_not_verified");
+            if(result.Unchanged) return await Reject(StatusCodes.Status400BadRequest,"El correo nuevo es igual al actual.","same_email");
+            audit.Add(ctx,"system.users.email_changed","UserAccount",subject,null,AuditResults.Success,
+                new { accountKind="master",self=true,previous=result.Previous.Length==0?"":MaskEmail(result.Previous),current=MaskEmail(email),reason="Cambio de correo por el propio Máster",sessionsClosed=true,loginNameKept=true });
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { subject,email=email.ToLowerInvariant(),loginIdentifier=(string?)null,loginNameChanged=false,sessionsClosed=true });
+        }
+        catch(AccountConflictException)
+        {
+            return await Reject(StatusCodes.Status409Conflict,"Ese correo ya está en uso por otra cuenta (un Hermano, un Superusuario u otra). Use otro correo.","conflict");
+        }
+        catch(Exception e) when(e is AccountDeliveryException or HttpRequestException or TaskCanceledException)
+        {
+            var detail=(e as AccountDeliveryException)?.Detail ?? e.GetType().Name;
+            logs.CreateLogger("PMGM.UserAccounts").LogWarning("Cambio de correo del Máster fallido en el sistema de ingreso: {Detail}",detail);
+            return await Reject(StatusCodes.Status503ServiceUnavailable,$"No se pudo cambiar el correo en el sistema de ingreso (motivo técnico: {detail}). Avise a soporte con este texto.","identity_failure");
+        }
     }
 
     private static async Task<IResult> ApplyEmailChange(string subject,string email,string reason,bool self,HttpContext ctx,PmgmDbContext db,
