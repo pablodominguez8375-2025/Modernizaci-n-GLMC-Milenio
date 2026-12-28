@@ -93,6 +93,7 @@ class RealInstallerRenderTest(unittest.TestCase):
         backup = (ROOT / "scripts/real/respaldar.sh").read_text(encoding="utf-8")
         self.assertIn("--conectar-drive", backup)
         self.assertIn("IFS= read -r -s token", backup)
+        self.assertIn("IFS= read -r -s client_secret", backup)
         self.assertIn("respaldo NO está cifrado", backup)
         self.assertIn("COPIA_EXTERNA_OK", backup)
         self.assertIn("la copia externa no coincide en tamaño", backup)

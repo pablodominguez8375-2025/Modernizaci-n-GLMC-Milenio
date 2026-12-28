@@ -31,7 +31,18 @@ if [ "${1:-}" = --conectar-drive ]; then
   carpeta="${2:-}"
   [[ "$carpeta" =~ ^[A-Za-z0-9_-]{10,}$ ]] || die "uso: --conectar-drive ID_DE_CARPETA (el ID que va después de /folders/ en el enlace)"
   command -v rclone >/dev/null || die "falta rclone (sudo apt-get install -y rclone)"
-  echo "Pegue el token que mostró «rclone authorize \"drive\"» (empieza con { y termina con }) y presione Enter."
+  # Cliente OAuth propio (Google Cloud de la cuenta institucional, tipo «App de escritorio», pantalla
+  # de consentimiento «Interna»): evita el límite compartido del cliente de rclone (403 rate_limit_exceeded).
+  echo "Client ID del cliente OAuth propio (termina en .apps.googleusercontent.com; Enter = cliente de rclone):"
+  IFS= read -r client_id
+  client_secret=""
+  if [ -n "$client_id" ]; then
+    [[ "$client_id" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] || die "el Client ID no tiene el formato esperado"
+    echo "Client secret (no se muestra en pantalla):"
+    IFS= read -r -s client_secret; echo
+    [ -n "$client_secret" ] || die "falta el Client secret"
+  fi
+  echo "Pegue el token que mostró «rclone authorize» (empieza con { y termina con }) y presione Enter."
   echo "No se muestra en pantalla."
   IFS= read -r -s token; echo
   printf %s "$token" | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("refresh_token") and d.get("access_token") else 1)' \
@@ -39,7 +50,8 @@ if [ "${1:-}" = --conectar-drive ]; then
   install -d -m 750 -o root -g root "$(dirname "$RCLONE_CONF")"
   tmp="$(mktemp)"; chmod 600 "$tmp"
   printf '[respaldo]\ntype = drive\nscope = drive\nroot_folder_id = %s\ntoken = %s\n' "$carpeta" "$token" > "$tmp"
-  unset token
+  if [ -n "$client_id" ]; then printf 'client_id = %s\nclient_secret = %s\n' "$client_id" "$client_secret" >> "$tmp"; fi
+  unset token client_secret
   install -m 600 -o root -g root "$tmp" "$RCLONE_CONF"; rm -f "$tmp"
   marca=".centenario-conexion-$(date -u +%Y%m%dT%H%M%SZ)"
   printf 'prueba de conexión\n' | rc rcat "respaldo:$marca"
