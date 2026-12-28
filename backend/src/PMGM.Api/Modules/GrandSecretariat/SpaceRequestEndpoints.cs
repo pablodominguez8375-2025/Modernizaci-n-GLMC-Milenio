@@ -271,6 +271,10 @@ public static class SpaceRequestEndpoints
             if (space.Status != GrandSecretariatCodes.SpaceStatus.Active ||
                 space.SpaceType != item.PreferredSpaceType)
                 return Results.Conflict(new { message = "El espacio no está habilitado para este tipo de solicitud." });
+            var requesterCity = await institutions.Organizations.AsNoTracking()
+                .Where(x => x.Id == item.OrganizationId).Select(x => x.City).SingleOrDefaultAsync(ct);
+            if (!SpaceCityPolicy.IsVisibleTo(space.City, requesterCity))
+                return Results.Conflict(new { message = "El espacio no está en la ciudad del Taller solicitante." });
             // Decisión del PO (27-10-2026): la Secretaría del Taller pide templo o sala a la Gran Secretaría
             // y esta aprueba o rechaza; no se exige firma del Venerable Maestro. El templo se aprueba igual que una sala.
             if (item.ExpectedAttendees is not null && space.Capacity is not null &&
