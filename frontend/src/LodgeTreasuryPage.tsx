@@ -42,6 +42,6 @@ export default function LodgeTreasuryPage({api,canManage,canApproveExpenses,canR
  {error&&<p role="alert">{error}</p>}
  {organizationId&&!access&&!error&&<p role="status">Comprobando acceso…</p>}
  {access&&!allowed.includes('view')&&<p role="alert">No tiene acceso a Tesorería en este Taller.</p>}
- {allowed.includes('view')&&organizationId&&section!=='statement'&&<LodgeTreasuryPanel api={api} organizationId={organizationId} treasuryTerritory={territories[organizationId]??null} canManage={canManage} readOnly={readOnly} canApproveExpenses={canApproveExpenses} actions={allowed} section={section}/>}
+ {allowed.includes('view')&&organizationId&&section!=='statement'&&<LodgeTreasuryPanel api={api} organizationId={organizationId} organizationName={(()=>{const o=organizations.find(x=>x.id===organizationId);return o?organizationDisplayName(o.name,o.number):undefined})()} treasuryTerritory={territories[organizationId]??null} canManage={canManage} readOnly={readOnly} canApproveExpenses={canApproveExpenses} actions={allowed} section={section}/>}
  {allowed.includes('view')&&(canManage||readOnly)&&section==='statement'&&<TreasuryStatementPage api={api} canPrepare={canManage} actions={readOnly?['view','print'] as typeof allowed:allowed} canReview={false} organizationId={organizationId}/>}</div>
 }
