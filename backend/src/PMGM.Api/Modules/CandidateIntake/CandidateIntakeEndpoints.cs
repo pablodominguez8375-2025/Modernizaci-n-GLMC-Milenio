@@ -203,7 +203,7 @@ public static class CandidateIntakeEndpoints
             .SingleOrDefaultAsync(x => x.CeremonyRequestId == requestId, cancellationToken);
         if (profile is null) return Results.NotFound();
 
-        if (!access.CanManageOrganization(httpContext.User, profile.OrganizationId) &&
+        if (!access.CanReadLodgeCandidates(httpContext.User, profile.OrganizationId) &&
             !access.CanManageGrandSecretariat(httpContext.User))
             return Results.Forbid();
 
