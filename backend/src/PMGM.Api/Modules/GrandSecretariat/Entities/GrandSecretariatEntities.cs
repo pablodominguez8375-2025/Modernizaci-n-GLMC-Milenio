@@ -7,6 +7,8 @@ public sealed class InstitutionalSpace
     public required string Name { get; set; }
     public required string SpaceType { get; set; }
     public string? Location { get; set; }
+    /// <summary>Ciudad del templo o sala. Un Taller solo ve los espacios de su ciudad; vacío = visible para todos.</summary>
+    public string? City { get; set; }
     public int? Capacity { get; set; }
     public required string Status { get; set; }
     public DateTimeOffset CreatedAtUtc { get; init; } = DateTimeOffset.UtcNow;

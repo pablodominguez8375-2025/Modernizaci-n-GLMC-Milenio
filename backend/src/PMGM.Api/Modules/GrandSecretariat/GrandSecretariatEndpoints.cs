@@ -67,6 +67,7 @@ public static class GrandSecretariatEndpoints
             Name = request.Name.Trim(),
             SpaceType = request.SpaceType,
             Location = string.IsNullOrWhiteSpace(request.Location) ? null : request.Location.Trim(),
+            City = SpaceCityPolicy.Normalize(request.City),
             Capacity = request.Capacity,
             Status = GrandSecretariatCodes.SpaceStatus.Active
         };
@@ -90,6 +91,7 @@ public static class GrandSecretariatEndpoints
             space.Name,
             space.SpaceType,
             space.Location,
+            space.City,
             space.Capacity,
             space.Status
         });
@@ -144,6 +146,7 @@ public static class GrandSecretariatEndpoints
                 x.Name,
                 x.SpaceType,
                 x.Location,
+                x.City,
                 x.Capacity,
                 isAvailable = !busy.Contains(x.Id)
             })
@@ -754,7 +757,8 @@ public sealed record CreateInstitutionalSpaceRequest(
     string Name,
     string SpaceType,
     string? Location,
-    int? Capacity);
+    int? Capacity,
+    string? City = null);
 
 public sealed record CreateSpaceReservationRequest(
     Guid SpaceId,

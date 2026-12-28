@@ -108,7 +108,7 @@ export interface RecognizeUnrecoveredDuesRequest { withdrawalRequestId:string;re
 export interface LodgeTreasuryReport { unrecoveredDuesTotal?:number;unrecoveredDues?:UnrecoveredDue[]; organizationId:string; currency?:'CLP'|'USD'; from:string; to:string; openingBalance:number; income:number; authorizedExpenses:number; pendingExpenses:number; closingBalance:number; observedBalance:number|null; difference:number|null; reconciliationHistory?:LodgeTreasuryReconciliation[]; monthlyTotals?:{period:string;type:'ingreso'|'egreso';category:string;debit:number;credit:number;net:number;pendingAmount:number;count:number}[]; movements:{transactionId:string;date:string;type:'ingreso'|'egreso';category:string;description:string;amount:number;status:string;reference:string|null;paymentMethod?:string|null;recordedBySubject:string;recordedAtUtc:string;approvedBySubject:string|null;approvedAtUtc:string|null}[] }
 export interface LodgeTreasuryYearClosure { id:string; organizationId:string; currency?:'CLP'|'USD'; accountingYear:number; openingBalance:number; income:number; authorizedExpenses:number; closingBalance:number; movementCount:number; closedBySubject:string; closedAtUtc:string }
 export interface LodgeTreasuryConfiguration { organizationId:string; currency?:'CLP'|'USD'; openingBalance:number; openingBalanceDate:string; incomeCategories:string; expenseCategories:string }
-export interface InstitutionalSpace { id: string; code: string; name: string; spaceType: 'temple' | 'secretariat_room'; location: string | null; capacity: number | null; status?: string; isAvailable?: boolean }
+export interface InstitutionalSpace { id: string; code: string; name: string; spaceType: 'temple' | 'secretariat_room'; location: string | null; city?: string | null; capacity: number | null; status?: string; isAvailable?: boolean }
 export interface SpaceReservationDetail { id: string; spaceId: string; spaceName: string; organizationId: string; ceremonyRequestId: string | null; purpose: string; startsAtUtc: string; endsAtUtc: string; status: string }
 export interface SpaceAvailabilityResponse { fromUtc: string; toUtc: string; total: number; available: number; items: InstitutionalSpace[] }
 export type SecretariatDocumentType = 'decree' | 'plancha' | 'communication' | 'ceremony_authorization' | 'ceremony_authorization_plancha'
@@ -133,7 +133,7 @@ export interface GrandSecretariatTenidaItem {
   reviewNotes: string | null
 }
 export interface GrandSecretariatTenidasResponse { total: number; items: GrandSecretariatTenidaItem[] }
-export interface CreateSpaceRequest { code: string; name: string; spaceType: 'temple' | 'secretariat_room'; location?: string | null; capacity?: number | null }
+export interface CreateSpaceRequest { code: string; name: string; spaceType: 'temple' | 'secretariat_room'; location?: string | null; city?: string | null; capacity?: number | null }
 export interface CreateReservationRequest { spaceId: string; organizationId: string; ceremonyRequestId?: string | null; purpose: string; startsAtUtc: string; endsAtUtc: string; notes?: string | null }
 export interface IssueDocumentRequest { documentType: 'decree' | 'plancha'; planchaKind?: 'formal_communication' | null; title: string; content: string; organizationId?: string | null }
 export type CeremonyType = 'initiation' | 'affiliation' | 'wage_increase' | 'exaltation' | 'incorporation'
@@ -444,9 +444,10 @@ const defaultMockOrganizations: MockOrganizationOption[] = [1, ...Array.from({ l
   treasuryTerritory: 'santiago',
 }))
 const defaultMockSpaces: InstitutionalSpace[] = [
-  { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', code: 'TEMP-01', name: 'Templo Principal', spaceType: 'temple', location: 'Sede institucional', capacity: 80, status: 'active' },
-  { id: 'cccccccc-cccc-cccc-cccc-cccccccccccc', code: 'TEMP-02', name: 'Templo Anexo', spaceType: 'temple', location: 'Sede institucional', capacity: 40, status: 'active' },
-  { id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', code: 'SEC-01', name: 'Sala de Secretaría', spaceType: 'secretariat_room', location: 'Sede institucional', capacity: 16, status: 'active' },
+  { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', code: 'TEMP-01', name: 'Templo Principal', spaceType: 'temple', location: 'Sede institucional', city: 'Santiago', capacity: 80, status: 'active' },
+  { id: 'cccccccc-cccc-cccc-cccc-cccccccccccc', code: 'TEMP-02', name: 'Templo Anexo', spaceType: 'temple', location: 'Sede institucional', city: 'Santiago', capacity: 40, status: 'active' },
+  { id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', code: 'SEC-01', name: 'Sala de Secretaría', spaceType: 'secretariat_room', location: 'Sede institucional', city: 'Santiago', capacity: 16, status: 'active' },
+  { id: 'dddddddd-dddd-dddd-dddd-dddddddddddd', code: 'TEMP-V01', name: 'Templo Valparaíso', spaceType: 'temple', location: 'Sede regional', city: 'Valparaíso', capacity: 60, status: 'active' },
 ]
 const defaultMockCeremonies: GrandSecretariatCeremonyQueueItem[] = [
   { id: 'cccccccc-1111-1111-1111-111111111111', organizationId: defaultMockOrganizations[1].id, organizationName: defaultMockOrganizations[1].name, organizationNumber: '23', ceremonyType: 'wage_increase', proposedDate: '2026-09-18', status: 'authorized', formalAuthorizationIssued: false, spaceReservationId: null, spaceName: null, reservationStartsAtUtc: null, reservationEndsAtUtc: null, createdAtUtc: '2026-09-07T16:00:00Z' },

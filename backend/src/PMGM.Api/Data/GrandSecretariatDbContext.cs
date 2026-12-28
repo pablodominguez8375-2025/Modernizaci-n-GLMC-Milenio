@@ -24,6 +24,7 @@ public sealed class GrandSecretariatDbContext(DbContextOptions<GrandSecretariatD
             entity.Property(x => x.Name).HasMaxLength(240).IsRequired();
             entity.Property(x => x.SpaceType).HasMaxLength(80).IsRequired();
             entity.Property(x => x.Location).HasMaxLength(500);
+            entity.Property(x => x.City).HasMaxLength(120);
             entity.Property(x => x.Status).HasMaxLength(40).IsRequired();
             entity.Property(x => x.CreatedAtUtc).IsRequired();
             entity.HasIndex(x => x.Code).IsUnique();

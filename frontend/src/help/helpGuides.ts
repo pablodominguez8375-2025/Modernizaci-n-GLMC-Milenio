@@ -453,7 +453,7 @@ export const helpGuides: HelpGuide[] = [
       'Si la Tenida no se hará, selecciónala y pulsa «Cancelar Tenida»: el templo queda libre de inmediato.',
       'Para solo mirar qué hay libre, entra a «Secretaría del Taller» › «Templos y salas» › «Disponibilidad de templos y salas», elige desde/hasta y pulsa «Consultar».',
     ],
-    tip: 'Solo los templos se reservan así. Las salas de Secretaría se siguen pidiendo a la Gran Secretaría con «Solicitar templo o sala». Solo una Tenida programada se puede cancelar.',
+    tip: 'Solo ves los templos y salas de la ciudad de tu Taller; Gran Secretaría asigna la ciudad al crear cada espacio. Solo los templos se reservan así: las salas de Secretaría se siguen pidiendo a la Gran Secretaría con «Solicitar templo o sala». Solo una Tenida programada se puede cancelar.',
     target: { view: 'lodge', label: 'Abrir Gestión Logial' },
     keywords: 'tenida registrar templo reservar reserva automatica hora duracion disponible ocupado cancelar liberar disponibilidad salas',
   },
