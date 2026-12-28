@@ -82,6 +82,13 @@ class RealInstallerRenderTest(unittest.TestCase):
         self.assertIn("Username=pmgm_runtime", text)
         self.assertIn("Authentication__Issuer: ${PMGM_REAL_PUBLIC_URL}/identity/realms/pmgm", text)
 
+    def test_installer_provides_the_smtp_encryption_key_for_the_api(self):
+        installer = (ROOT / "scripts/real/instalar.sh").read_text(encoding="utf-8")
+        example = (ROOT / "infrastructure/real/real.env.example").read_text(encoding="utf-8")
+        self.assertIn("PMGM_SMTP_ENCRYPTION_KEY=$(openssl rand -base64 32)", installer)
+        self.assertIn('[ "$MODE" = verify ] || ensure_smtp_key', installer)
+        self.assertIn("PMGM_SMTP_ENCRYPTION_KEY=\n", example)
+
     def test_silo_uses_the_glibc_patched_image_built_from_the_vendor_digest(self):
         compose = (ROOT / "infrastructure/real/docker-compose.real.yml").read_text(encoding="utf-8")
         dockerfile = (ROOT / "infrastructure/real/silo/Dockerfile").read_text(encoding="utf-8")
