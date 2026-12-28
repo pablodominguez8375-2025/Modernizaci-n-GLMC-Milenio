@@ -2,7 +2,10 @@ import { createPortal } from 'react-dom'
 import { buildDebtMatrix, type DebtColumn, type DebtMatrix, type DebtRow } from './debtCollectionReport'
 import './debt-report.css'
 
-const money = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 })
+const moneyFormats = {
+  CLP: new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }),
+  USD: new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+}
 
 export interface DebtCollectionReportProps {
   title: string
@@ -13,6 +16,8 @@ export interface DebtCollectionReportProps {
   rows: DebtRow[]
   emptyText: string
   note?: string
+  /** Moneda de los montos; por defecto pesos chilenos. */
+  currency?: 'CLP' | 'USD'
 }
 
 function issuedOn() {
@@ -21,11 +26,13 @@ function issuedOn() {
 
 export function DebtReportPages({ props, matrix }: { props: DebtCollectionReportProps; matrix: DebtMatrix }) {
   const issued = issuedOn()
+  const currency = props.currency ?? 'CLP'
+  const money = moneyFormats[currency]
   return <>{matrix.pages.map(page => (
     <section className="debt-page" key={page.index}>
       <header className="debt-head">
         <div><h2>{props.title}</h2><p>{props.organizationName}</p></div>
-        <div className="debt-head-meta"><strong>{props.periodLabel}</strong><span>Emitido: {issued}</span><span>Valores en pesos</span></div>
+        <div className="debt-head-meta"><strong>{props.periodLabel}</strong><span>Emitido: {issued}</span><span>{currency === 'USD' ? 'Valores en dólares (USD)' : 'Valores en pesos'}</span></div>
       </header>
       <div className="debt-kpis">
         <div><span>Hermanos con deuda</span><strong>{matrix.debtors}</strong></div>

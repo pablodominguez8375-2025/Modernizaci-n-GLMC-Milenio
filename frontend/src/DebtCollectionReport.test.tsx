@@ -22,3 +22,13 @@ describe('DebtReportPages', () => {
     expect(html).toContain('Valores en pesos')
   })
 })
+
+describe('DebtReportPages · moneda', () => {
+  it('en dólares conserva los centavos y lo indica', () => {
+    const rows = [{ id: 'a', name: 'Hermano Uno', amounts: { x: 12.5 } }]
+    const html = renderToStaticMarkup(<DebtReportPages props={{ ...props, rows, currency: 'USD' }} matrix={buildDebtMatrix(props.columns, rows)} />)
+    expect(html).toContain('Valores en dólares (USD)')
+    expect(html).toMatch(/12,50/)
+    expect(html).not.toContain('Valores en pesos')
+  })
+})
