@@ -538,6 +538,13 @@ public sealed class GrandSecretariatHttpWorkflowTests
         var grandJson = await grandRows.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
         Assert.Contains(grandJson.GetProperty("items").EnumerateArray(), x => x.GetProperty("id").GetGuid() == requestId);
 
+        // La segunda solicitud se crea antes de aprobar la primera: una vez reservado el espacio,
+        // crear otra sobre el mismo horario se rechaza al enviarla (409).
+        var conflicting = await b.PostAsJsonAsync("/api/secretaria/solicitudes-espacio", body, ct);
+        Assert.Equal(HttpStatusCode.Created, conflicting.StatusCode);
+        var conflictingId = (await conflicting.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct))
+            .GetProperty("id").GetGuid();
+
         var approved = await grand.PostAsJsonAsync("/api/gran-secretaria/solicitudes-espacio/" + requestId + "/aprobar",
             new { spaceId }, ct);
         Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
@@ -574,10 +581,8 @@ public sealed class GrandSecretariatHttpWorkflowTests
             new { spaceId }, ct);
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
 
-        var conflicting = await b.PostAsJsonAsync("/api/secretaria/solicitudes-espacio", body, ct);
-        Assert.Equal(HttpStatusCode.Created, conflicting.StatusCode);
-        var conflictingId = (await conflicting.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct))
-            .GetProperty("id").GetGuid();
+        var lateConflicting = await b.PostAsJsonAsync("/api/secretaria/solicitudes-espacio", body, ct);
+        Assert.Equal(HttpStatusCode.Conflict, lateConflicting.StatusCode);
         var conflictResult = await grand.PostAsJsonAsync(
             "/api/gran-secretaria/solicitudes-espacio/" + conflictingId + "/aprobar", new { spaceId }, ct);
         Assert.Equal(HttpStatusCode.Conflict, conflictResult.StatusCode);
@@ -778,12 +783,23 @@ public sealed class GrandSecretariatHttpWorkflowTests
             await core.SaveChangesAsync(ct);
         }
 
+        var templeId = Guid.NewGuid();
+        await using (var spaceScope = factory.Services.CreateAsyncScope())
+        {
+            var spaces = spaceScope.ServiceProvider.GetRequiredService<GrandSecretariatDbContext>();
+            spaces.InstitutionalSpaces.Add(new InstitutionalSpace {
+                Id = templeId, Code = $"TEMP-{Guid.NewGuid():N}"[..20], Name = "Templo sin receptor",
+                SpaceType = GrandSecretariatCodes.SpaceType.Temple, Status = GrandSecretariatCodes.SpaceStatus.Active
+            });
+            await spaces.SaveChangesAsync(ct);
+        }
+
         try
         {
             using var client = Client(factory, InstitutionalRoles.TallerSecretaria, lodgeId);
             var starts = DateTimeOffset.UtcNow.AddDays(20);
             var body = new {
-                spaceType = "temple", preferredSpaceId = (Guid?)null,
+                spaceType = "temple", preferredSpaceId = (Guid?)templeId,
                 startsAtUtc = starts, endsAtUtc = starts.AddHours(2),
                 purpose = "tenida", ceremonyRequestId = (Guid?)null,
                 notes = "Dato reservado que NO debe quedar guardado",
