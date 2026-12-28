@@ -50,6 +50,11 @@ public static class GrandSecretariatEndpoints
             return Results.BadRequest(new { message = "Código, nombre y tipo de espacio son obligatorios y deben ser válidos." });
         }
 
+        if (SpaceCityPolicy.Normalize(request.City)?.Length > 120)
+        {
+            return Results.BadRequest(new { message = "La ciudad no puede superar los 120 caracteres." });
+        }
+
         if (request.Capacity is <= 0)
         {
             return Results.BadRequest(new { message = "La capacidad debe ser mayor que cero." });
@@ -67,6 +72,7 @@ public static class GrandSecretariatEndpoints
             Name = request.Name.Trim(),
             SpaceType = request.SpaceType,
             Location = string.IsNullOrWhiteSpace(request.Location) ? null : request.Location.Trim(),
+            City = SpaceCityPolicy.Normalize(request.City),
             Capacity = request.Capacity,
             Status = GrandSecretariatCodes.SpaceStatus.Active
         };
@@ -90,6 +96,7 @@ public static class GrandSecretariatEndpoints
             space.Name,
             space.SpaceType,
             space.Location,
+            space.City,
             space.Capacity,
             space.Status
         });
@@ -144,6 +151,7 @@ public static class GrandSecretariatEndpoints
                 x.Name,
                 x.SpaceType,
                 x.Location,
+                x.City,
                 x.Capacity,
                 isAvailable = !busy.Contains(x.Id)
             })
@@ -754,7 +762,8 @@ public sealed record CreateInstitutionalSpaceRequest(
     string Name,
     string SpaceType,
     string? Location,
-    int? Capacity);
+    int? Capacity,
+    string? City = null);
 
 public sealed record CreateSpaceReservationRequest(
     Guid SpaceId,

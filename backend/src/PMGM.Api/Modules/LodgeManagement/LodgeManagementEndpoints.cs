@@ -188,8 +188,10 @@ public static class LodgeManagementEndpoints
         LodgeMeetingSpaceReservation.ReserveResult? reserved = null;
         if (request.SpaceId is not null)
         {
+            var organizationCity = await institutionalDb.Organizations.AsNoTracking()
+                .Where(x => x.Id == organizationId).Select(x => x.City).SingleOrDefaultAsync(cancellationToken);
             reserved = await LodgeMeetingSpaceReservation.ReserveAsync(spacesDb, httpContext, organizationId, request.SpaceId.Value,
-                request.MeetingDate, startsAtUtc!.Value, endsAtUtc!.Value, cancellationToken);
+                request.MeetingDate, startsAtUtc!.Value, endsAtUtc!.Value, cancellationToken, organizationCity);
             if (reserved.Error is not null) return reserved.Error;
         }
 

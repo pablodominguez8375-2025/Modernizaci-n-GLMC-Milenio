@@ -250,15 +250,16 @@ function ReservationPanel({ api, organizations, ceremonies, availability, workin
 }
 
 function SpacePanel({ api, working, execute, refreshAvailability }: { api: PmgmApiClient; working: boolean; execute: (action: () => Promise<void>, success: string) => Promise<void>; refreshAvailability: () => Promise<void> }) {
-  const [code, setCode] = useState(''); const [name, setName] = useState(''); const [type, setType] = useState<'temple' | 'secretariat_room'>('temple'); const [location, setLocation] = useState(''); const [capacity, setCapacity] = useState('')
+  const [code, setCode] = useState(''); const [name, setName] = useState(''); const [type, setType] = useState<'temple' | 'secretariat_room'>('temple'); const [location, setLocation] = useState(''); const [city, setCity] = useState(''); const [capacity, setCapacity] = useState('')
   const submit = (event: FormEvent) => { event.preventDefault(); void execute(async () => {
-    await api.createSecretariatSpace({ code, name, spaceType: type, location: location || null, capacity: capacity ? Number(capacity) : null })
-    setCode(''); setName(''); setLocation(''); setCapacity(''); await refreshAvailability()
+    await api.createSecretariatSpace({ code, name, spaceType: type, location: location || null, city: city.trim() || null, capacity: capacity ? Number(capacity) : null })
+    setCode(''); setName(''); setLocation(''); setCity(''); setCapacity(''); await refreshAvailability()
   }, 'Espacio institucional creado.') }
   return <article className="panel"><p className="eyebrow">Catálogo</p><h2>Nuevo templo o sala</h2><form className="stack-form" onSubmit={submit}>
     <div className="form-grid"><Field label="Código"><input required maxLength={40} value={code} onChange={e => setCode(e.target.value)} placeholder="TEMP-02" /></Field><Field label="Tipo"><select value={type} onChange={e => setType(e.target.value as typeof type)}><option value="temple">Templo</option><option value="secretariat_room">Sala de Secretaría</option></select></Field></div>
     <Field label="Nombre"><input required maxLength={200} value={name} onChange={e => setName(e.target.value)} /></Field>
-    <div className="form-grid"><Field label="Ubicación"><input value={location} onChange={e => setLocation(e.target.value)} /></Field><Field label="Capacidad"><input type="number" min="1" value={capacity} onChange={e => setCapacity(e.target.value)} /></Field></div>
+    <div className="form-grid"><Field label="Ciudad"><input maxLength={120} value={city} onChange={e => setCity(e.target.value)} placeholder="Ej.: Santiago, Valparaíso" /></Field><Field label="Capacidad"><input type="number" min="1" value={capacity} onChange={e => setCapacity(e.target.value)} /></Field></div>
+    <Field label="Ubicación"><input value={location} onChange={e => setLocation(e.target.value)} placeholder="Dirección o referencia" /></Field>
     <button className="primary-action" disabled={working}>Crear espacio</button>
   </form></article>
 }
@@ -278,7 +279,7 @@ function DocumentPanel({ api, organizations, working, execute, refreshDocuments 
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="field"><span>{label}</span>{children}</label> }
-function SpaceRow({ space }: { space: InstitutionalSpace }) { return <div className="space-row"><div><strong>{space.name}</strong><small>{space.code} · {spaceTypeLabel(space.spaceType)}{space.capacity ? ` · ${space.capacity} personas` : ''}</small></div><span className={space.isAvailable ? 'status-pill complete' : 'status-pill active'}>{space.isAvailable ? 'Disponible' : 'Ocupado'}</span></div> }
+function SpaceRow({ space }: { space: InstitutionalSpace }) { return <div className="space-row"><div><strong>{space.name}</strong><small>{space.code} · {spaceTypeLabel(space.spaceType)}{space.city ? ` · ${space.city}` : ''}{space.capacity ? ` · ${space.capacity} personas` : ''}</small></div><span className={space.isAvailable ? 'status-pill complete' : 'status-pill active'}>{space.isAvailable ? 'Disponible' : 'Ocupado'}</span></div> }
 function organizationLabel(o: OrganizationOption) { return `${organizationDisplayName(o.name, o.number)}` }
 function spaceTypeLabel(type: InstitutionalSpace['spaceType']) { return type === 'temple' ? 'Templo' : 'Sala de Secretaría' }
 function documentTypeLabel(document: SecretariatDocument) { if (document.documentType === 'decree') return 'Decreto'; if (document.planchaKind === 'ceremony_authorization' || document.documentType === 'ceremony_authorization' || document.documentType === 'ceremony_authorization_plancha') return 'Plancha · autorización formal'; return 'Plancha · comunicado formal' }

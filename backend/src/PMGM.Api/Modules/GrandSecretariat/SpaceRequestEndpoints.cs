@@ -96,6 +96,10 @@ public static class SpaceRequestEndpoints
             if (space is null || space.Status != GrandSecretariatCodes.SpaceStatus.Active ||
                 space.SpaceType != body.SpaceType)
                 return Results.BadRequest(new { message = "El espacio solicitado no está habilitado para ese tipo." });
+            var requesterCity = await institutions.Organizations.AsNoTracking()
+                .Where(x => x.Id == lodgeId).Select(x => x.City).SingleOrDefaultAsync(ct);
+            if (!SpaceCityPolicy.IsVisibleTo(space.City, requesterCity))
+                return Results.BadRequest(new { message = "El espacio solicitado no está en la ciudad de su Taller." });
         }
         if (body.CeremonyRequestId is not null &&
             !await institutions.CeremonyRequests.AsNoTracking()
@@ -161,21 +165,24 @@ public static class SpaceRequestEndpoints
 
     private static async Task<IResult> AvailabilityAsync(
         DateTimeOffset fromUtc, DateTimeOffset toUtc, HttpContext http,
-        GrandSecretariatDbContext db, IInstitutionalAccessService access, CancellationToken ct)
+        GrandSecretariatDbContext db, PmgmDbContext institutions, IInstitutionalAccessService access, CancellationToken ct)
     {
-        if (!TryLodge(http.User, access, out _)) return Results.Forbid();
+        if (!TryLodge(http.User, access, out var lodgeId)) return Results.Forbid();
         if (toUtc <= fromUtc || toUtc - fromUtc > TimeSpan.FromDays(31))
             return Results.BadRequest(new { message = "Período de consulta inválido o superior a 31 días." });
-        var spaces = await db.InstitutionalSpaces.AsNoTracking()
+        var lodgeCity = await institutions.Organizations.AsNoTracking()
+            .Where(x => x.Id == lodgeId).Select(x => x.City).SingleOrDefaultAsync(ct);
+        var spaces = (await db.InstitutionalSpaces.AsNoTracking()
             .Where(x => x.Status == GrandSecretariatCodes.SpaceStatus.Active)
-            .OrderBy(x => x.Name).ToListAsync(ct);
+            .OrderBy(x => x.Name).ToListAsync(ct))
+            .Where(x => SpaceCityPolicy.IsVisibleTo(x.City, lodgeCity)).ToList();
         var occupied = (await db.SpaceReservations.AsNoTracking()
             .Where(x => x.Status == GrandSecretariatCodes.ReservationStatus.Reserved &&
                 x.StartsAtUtc < toUtc && x.EndsAtUtc > fromUtc)
             .Select(x => x.SpaceId).Distinct().ToListAsync(ct)).ToHashSet();
         http.Response.Headers.CacheControl = "private, no-store";
         return Results.Ok(new { items = spaces.Select(x => new {
-            x.Id, x.Name, x.SpaceType, isAvailable = !occupied.Contains(x.Id) }) });
+            x.Id, x.Name, x.SpaceType, x.City, isAvailable = !occupied.Contains(x.Id) }) });
     }
 
     private static async Task<IResult> ListAllAsync(
@@ -264,6 +271,10 @@ public static class SpaceRequestEndpoints
             if (space.Status != GrandSecretariatCodes.SpaceStatus.Active ||
                 space.SpaceType != item.PreferredSpaceType)
                 return Results.Conflict(new { message = "El espacio no está habilitado para este tipo de solicitud." });
+            var requesterCity = await institutions.Organizations.AsNoTracking()
+                .Where(x => x.Id == item.OrganizationId).Select(x => x.City).SingleOrDefaultAsync(ct);
+            if (!SpaceCityPolicy.IsVisibleTo(space.City, requesterCity))
+                return Results.Conflict(new { message = "El espacio no está en la ciudad del Taller solicitante." });
             // Decisión del PO (27-10-2026): la Secretaría del Taller pide templo o sala a la Gran Secretaría
             // y esta aprueba o rechaza; no se exige firma del Venerable Maestro. El templo se aprueba igual que una sala.
             if (item.ExpectedAttendees is not null && space.Capacity is not null &&

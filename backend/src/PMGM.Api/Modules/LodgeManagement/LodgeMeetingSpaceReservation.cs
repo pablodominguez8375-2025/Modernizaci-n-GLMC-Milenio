@@ -56,11 +56,14 @@ public static class LodgeMeetingSpaceReservation
 
     public static async Task<ReserveResult> ReserveAsync(
         GrandSecretariatDbContext db, HttpContext httpContext, Guid organizationId, Guid spaceId,
-        DateOnly meetingDate, DateTimeOffset startsAtUtc, DateTimeOffset endsAtUtc, CancellationToken cancellationToken)
+        DateOnly meetingDate, DateTimeOffset startsAtUtc, DateTimeOffset endsAtUtc, CancellationToken cancellationToken,
+        string? organizationCity = null)
     {
         var space = await db.InstitutionalSpaces.AsNoTracking().SingleOrDefaultAsync(x => x.Id == spaceId, cancellationToken);
         if (space is null || space.Status != GrandSecretariatCodes.SpaceStatus.Active)
             return new ReserveResult(Results.NotFound(new { message = "El templo elegido no existe o no está disponible." }), null, null);
+        if (!SpaceCityPolicy.IsVisibleTo(space.City, organizationCity))
+            return new ReserveResult(Results.BadRequest(new { message = "El templo elegido no está en la ciudad de su Taller." }), null, null);
         if (space.SpaceType != GrandSecretariatCodes.SpaceType.Temple)
             return new ReserveResult(Results.BadRequest(new { message = "La Tenida solo puede reservar templos. Las salas de Secretaría se piden a la Gran Secretaría." }), null, null);
 
