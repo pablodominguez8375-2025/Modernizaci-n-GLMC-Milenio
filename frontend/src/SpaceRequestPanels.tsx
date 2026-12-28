@@ -101,14 +101,18 @@ function LodgeRequestForm({ organizationId, api, ceremonies, working, submit }: 
   const [attendees, setAttendees] = useState('')
   const [notes, setNotes] = useState('')
   const [localError, setLocalError] = useState<string | null>(null)
-  const [options, setOptions] = useState<SpaceOption[]>([])
+  const [loaded, setLoaded] = useState<{ key: string; items: SpaceOption[] }>({ key: '', items: [] })
+  const windowKey = `${start}|${end}`
   useEffect(() => {
     if (!start || !end) return
     let active = true
-    try { api.getSpaceOptions(santiagoToIso(start), santiagoToIso(end)).then(r => { if (active) setOptions(r) }).catch(() => { if (active) setOptions([]) }) }
+    const key = `${start}|${end}`
+    try { api.getSpaceOptions(santiagoToIso(start), santiagoToIso(end)).then(r => { if (active) setLoaded({ key, items: r }) }).catch(() => { if (active) setLoaded({ key, items: [] }) }) }
     catch { /* fechas incompletas */ }
     return () => { active = false }
   }, [api, start, end])
+  // Solo vale la lista calculada para el horario que está en pantalla: al cambiar las fechas se descarta la anterior.
+  const options = loaded.key === windowKey ? loaded.items : []
   const hasDates = Boolean(start && end && new Date(end) > new Date(start))
   const choices = options.filter(x => x.spaceType === spaceType && x.isAvailable)
   const onSubmit = (event: FormEvent) => {

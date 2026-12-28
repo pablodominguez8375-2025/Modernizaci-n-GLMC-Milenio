@@ -834,6 +834,14 @@ public sealed class GrandSecretariatHttpWorkflowTests
                 core.DynamicAccessSnapshots.Remove(disabled);
                 await core.SaveChangesAsync(ct);
             }
+            // El templo creado para esta prueba no debe quedar para las demás.
+            var spaces = scope.ServiceProvider.GetRequiredService<GrandSecretariatDbContext>();
+            var temple = await spaces.InstitutionalSpaces.SingleOrDefaultAsync(x => x.Id == templeId, ct);
+            if (temple is not null)
+            {
+                spaces.InstitutionalSpaces.Remove(temple);
+                await spaces.SaveChangesAsync(ct);
+            }
         }
     }
 
