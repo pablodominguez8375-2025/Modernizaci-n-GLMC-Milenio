@@ -612,7 +612,7 @@ public static class UserAccountEndpoints
         if(row is null){row=new PlatformAccountProfile{Subject=own};db.PlatformAccountProfiles.Add(row);}
         row.DisplayName=name;row.MobilePhone=phone;row.UpdatedAtUtc=DateTimeOffset.UtcNow;
         audit.Add(ctx,"system.users.platform_profile_updated","UserAccount",own,null,AuditResults.Success,
-            new { accountKind=master?"master":"superuser",self=true,nameChanged,phoneChanged }); // el auditor censura todo campo «phone»: solo se registra que cambió
+            new { accountKind=master?"master":"superuser",self=true,nameChanged,contactChanged=phoneChanged }); // el auditor censura todo campo con «phone»: solo se registra que el contacto cambió
         try { await db.SaveChangesAsync(ct); }
         catch(DbUpdateException) when(!db.Entry(row).IsKeySet || db.Entry(row).State==EntityState.Added)
         {
