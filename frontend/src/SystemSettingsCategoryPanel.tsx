@@ -75,7 +75,7 @@ export default function SystemSettingsCategoryPanel({ api, category, items, onSa
           <button type="button" className="secondary" aria-expanded={historyCode === item.code} onClick={() => void showHistory(item)}>Historial</button></div>
         {historyCode === item.code && <div className="system-history"><h3>Historial y cambios programados</h3>
           {history.length === 0 ? <p>Sin versiones guardadas.</p> : history.map(version => <div className="system-history-row" key={version.id}>
-            <div><strong>{version.effectiveFrom}</strong><span>{version.status === 'scheduled' ? 'Programado' : version.status === 'retired' ? 'Retirado' : 'Vigente'} · {version.sourceReference}</span></div>
+            <div><strong>{version.effectiveFrom}</strong><span>{version.status === 'scheduled' ? 'Programado' : version.status === 'retired' ? 'Retirado' : version.status === 'superseded' ? 'Reemplazado por corrección' : 'Vigente'} · {version.sourceReference}</span></div>
             <button className="secondary" type="button" onClick={() => restore(item, version)}>Restaurar como nueva</button></div>)}</div>}
       </div>)}
     </dl>

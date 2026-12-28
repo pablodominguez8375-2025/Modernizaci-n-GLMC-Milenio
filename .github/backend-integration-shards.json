@@ -108,6 +108,7 @@
       "PrivacyRequestReadAuditPostgreSqlTests",
       "PrivacyContactEmailHttpTests",
       "SystemMailGoogleHttpTests",
+      "SystemSettingSameDateCorrectionHttpTests",
       "PrivacyContactMemberAccessHttpTests",
       "LibraryDegreeAuthorizationTests",
       "AdmissionPersonLookupHttpTests",

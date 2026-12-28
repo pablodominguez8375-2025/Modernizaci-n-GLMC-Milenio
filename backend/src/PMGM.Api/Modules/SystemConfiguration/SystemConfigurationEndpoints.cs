@@ -144,9 +144,27 @@ public static class SystemConfigurationEndpoints
                     x.Code == code && x.EffectiveFrom >= request.EffectiveFrom, cancellationToken))
                 return Results.Conflict(new { message = "La nueva vigencia debe ser posterior a todas las versiones registradas." });
         }
-        var duplicate = await db.InstitutionalRuleSettings.AnyAsync(x => x.Code == code && x.EffectiveFrom == request.EffectiveFrom, cancellationToken);
-        if (duplicate) return Results.Conflict(new { message = "Ya existe una versión del parámetro con esa fecha de vigencia." });
-        var previous = await db.InstitutionalRuleSettings.Where(x => x.Code == code &&
+        // Corregir un valor con la misma fecha de vigencia: la versión anterior de ese día queda «superseded»
+        // (se conserva en el historial) y la nueva toma su lugar. Solo se permite si es la última versión del
+        // parámetro; las políticas con reglas propias (publicación, contacto de privacidad) ya se resolvieron arriba.
+        // Serializa las correcciones del mismo parámetro: dos solicitudes simultáneas no pueden dejar dos versiones vigentes.
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({"system.setting:" + code}))", cancellationToken);
+        var sameDate = await db.InstitutionalRuleSettings
+            .Where(x => x.Code == code && x.EffectiveFrom == request.EffectiveFrom && x.Status != "superseded")
+            .ToListAsync(cancellationToken);
+        var superseded = new List<InstitutionalRuleSetting>();
+        if (sameDate.Count > 0)
+        {
+            if (!sameDate.All(x => x.Status is "active" or "scheduled"))
+                return Results.Conflict(new { message = "Solo se pueden corregir versiones activas o programadas con esa fecha de vigencia." });
+            if (await db.InstitutionalRuleSettings.AnyAsync(x => x.Code == code && x.EffectiveFrom > request.EffectiveFrom &&
+                    x.Status != "superseded", cancellationToken))
+                return Results.Conflict(new { message = "Ya existe una versión del parámetro con esa fecha de vigencia y ya no es la última; registre la corrección con una vigencia posterior." });
+            foreach (var old in sameDate) { old.Status = "superseded"; superseded.Add(old); }
+        }
+        var supersededIds = superseded.Select(x => x.Id).ToList();
+        var previous = await db.InstitutionalRuleSettings.Where(x => x.Code == code && !supersededIds.Contains(x.Id) &&
             ((isPublicationPolicy || isPrivacyContact)
                 ? x.Status == "active" || x.Status == "scheduled" || x.Status == "retired"
                 : x.Status == "active") &&
@@ -155,8 +173,12 @@ public static class SystemConfigurationEndpoints
         var status = request.EffectiveFrom > ((isPublicationPolicy || isPrivacyContact) ? chileToday : DateOnly.FromDateTime(DateTime.UtcNow)) ? "scheduled" : "active";
         var entity = new InstitutionalRuleSetting { Code = code, Value = value, EffectiveFrom = request.EffectiveFrom, Status = status, SourceReference = request.SourceReference.Trim() };
         db.InstitutionalRuleSettings.Add(entity);
+        foreach (var old in superseded)
+            audit.Add(context, "system.setting.version_superseded", nameof(InstitutionalRuleSetting), old.Id.ToString(), null, AuditResults.Success,
+                new { old.Code, previousValue = old.Value, newValue = value, old.EffectiveFrom, previousSourceReference = old.SourceReference, reason = request.SourceReference.Trim(), replacedById = entity.Id });
         audit.Add(context, "system.setting.version_created", nameof(InstitutionalRuleSetting), entity.Id.ToString(), null, AuditResults.Success, new { entity.Code, entity.Value, entity.EffectiveFrom, entity.SourceReference, previousId = previous?.Id });
         await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
         return Results.Created($"/api/system/settings/{Uri.EscapeDataString(code)}", new SystemSettingResponse(code, definition.Category, definition.Label, definition.ValueType, entity.Value, entity.EffectiveFrom, entity.SourceReference, entity.Status));
     }
 
