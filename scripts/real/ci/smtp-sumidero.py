@@ -21,6 +21,7 @@ class Manejador(socketserver.StreamRequestHandler):
                     cuerpo.append(l)
                 continue
             c = l.upper()
+            if c.startswith("RCPT TO:"): cuerpo.append("X-Sumidero-Rcpt: " + l[8:].strip().strip("<>"))
             if c.startswith(("EHLO", "HELO")): w("250 sumidero")
             elif c.startswith("DATA"): datos = True; w("354 fin con .")
             elif c.startswith("QUIT"): w("221 adios"); return

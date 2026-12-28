@@ -65,9 +65,9 @@ fi
 if [ "${1:-}" = --configurar-alerta ]; then
   conf="${PMGM_REAL_ALERT_CONF:-/etc/pmgm/alerta.conf}"
   url="${PMGM_REAL_ALERT_URL:-smtps://smtp.gmail.com:465}"
-  echo "Correo(s) que reciben la alerta (separados por coma):"; IFS= read -r para
+  # Los destinatarios NO se cargan a mano: alertar.sh los lee en cada alerta desde las cuentas
+  # Máster y Superusuario del sistema (con correo real). Aquí solo se pide la cuenta que envía.
   echo "Cuenta remitente de Google (la misma del correo del sistema):"; IFS= read -r de
-  [[ "$para" =~ ^[^[:space:]@]+@[^[:space:]@]+(,[[:space:]]*[^[:space:]@]+@[^[:space:]@]+)*$ ]] || die "correo(s) de destino inválido(s)"
   [[ "$de" =~ ^[^[:space:]@]+@[^[:space:]@]+$ ]] || die "cuenta remitente inválida"
   clave=""
   case "$url" in smtp://127.0.0.1*|smtp://localhost*) ;; *)
@@ -75,16 +75,18 @@ if [ "${1:-}" = --configurar-alerta ]; then
     IFS= read -r -s clave; echo; clave="${clave// /}"
     [ -n "$clave" ] || die "falta la contraseña de aplicación" ;;
   esac
-  for v in "$para" "$de" "$clave" "$url"; do case "$v" in *\"*|*\'*|*\$*|*\`*|*\\*) die "valor con caracteres no permitidos" ;; esac; done
+  for v in "$de" "$clave" "$url"; do case "$v" in *\"*|*\'*|*\$*|*\`*|*\\*) die "valor con caracteres no permitidos" ;; esac; done
   tmp="$(mktemp)"; chmod 600 "$tmp"
-  { printf 'ALERTA_PARA="%s"\nALERTA_DE="%s"\nALERTA_URL="%s"\n' "$para" "$de" "$url"
+  { printf 'ALERTA_DE="%s"\nALERTA_URL="%s"\n' "$de" "$url"
     if [ -n "$clave" ]; then printf 'ALERTA_USUARIO="%s"\nALERTA_CLAVE="%s"\n' "$de" "$clave"; fi; } > "$tmp"
   unset clave
   install -d -m 750 -o root -g root "$(dirname "$conf")"
   install -m 600 -o root -g root "$tmp" "$conf"; rm -f "$tmp"
   PMGM_REAL_ALERT_CONF="$conf" bash "$ROOT/scripts/real/alertar.sh" "Prueba de alerta: si recibe este correo, las alertas del respaldo funcionan" </dev/null \
     || die "no se pudo enviar el correo de prueba (revise la contraseña de aplicación)"
-  echo "ALERTA_CONFIGURADA (config en $conf, root 0600; prueba enviada)"
+  n="$(PMGM_REAL_ALERT_CONF="$conf" bash "$ROOT/scripts/real/alertar.sh" --destinatarios)"
+  echo "ALERTA_CONFIGURADA destinatarios_automaticos=$n (Máster y Superusuarios con correo real; config en $conf, root 0600; prueba enviada)"
+  [ "$n" != 0 ] || echo "AVISO: ninguna cuenta Máster o Superusuario tiene correo real; las alertas irán a $de hasta que lo tengan."
   exit 0
 fi
 

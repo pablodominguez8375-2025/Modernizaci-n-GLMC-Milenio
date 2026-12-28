@@ -107,6 +107,9 @@ class RealInstallerRenderTest(unittest.TestCase):
         self.assertIn("IFS= read -r -s clave", backup)
         self.assertIn("-K \"$cfg\"", alert)
         self.assertNotIn("--user", alert)
+        self.assertIn("platform_superadmin", alert)
+        self.assertIn("pmgm_account_kind", alert)
+        self.assertNotIn("Correo(s) que reciben la alerta", backup)
 
     def test_silo_uses_the_glibc_patched_image_built_from_the_vendor_digest(self):
         compose = (ROOT / "infrastructure/real/docker-compose.real.yml").read_text(encoding="utf-8")
