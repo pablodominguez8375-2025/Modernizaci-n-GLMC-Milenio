@@ -50,6 +50,11 @@ public static class GrandSecretariatEndpoints
             return Results.BadRequest(new { message = "Código, nombre y tipo de espacio son obligatorios y deben ser válidos." });
         }
 
+        if (SpaceCityPolicy.Normalize(request.City)?.Length > 120)
+        {
+            return Results.BadRequest(new { message = "La ciudad no puede superar los 120 caracteres." });
+        }
+
         if (request.Capacity is <= 0)
         {
             return Results.BadRequest(new { message = "La capacidad debe ser mayor que cero." });

@@ -447,7 +447,7 @@ const defaultMockSpaces: InstitutionalSpace[] = [
   { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', code: 'TEMP-01', name: 'Templo Principal', spaceType: 'temple', location: 'Sede institucional', city: 'Santiago', capacity: 80, status: 'active' },
   { id: 'cccccccc-cccc-cccc-cccc-cccccccccccc', code: 'TEMP-02', name: 'Templo Anexo', spaceType: 'temple', location: 'Sede institucional', city: 'Santiago', capacity: 40, status: 'active' },
   { id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', code: 'SEC-01', name: 'Sala de Secretaría', spaceType: 'secretariat_room', location: 'Sede institucional', city: 'Santiago', capacity: 16, status: 'active' },
-  { id: 'dddddddd-dddd-dddd-dddd-dddddddddddd', code: 'TEMP-V01', name: 'Templo Valparaíso', spaceType: 'temple', location: 'Sede regional', city: 'Valparaíso', capacity: 60, status: 'active' },
+  { id: 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', code: 'TEMP-V01', name: 'Templo Valparaíso', spaceType: 'temple', location: 'Sede regional', city: 'Valparaíso', capacity: 60, status: 'active' },
 ]
 const defaultMockCeremonies: GrandSecretariatCeremonyQueueItem[] = [
   { id: 'cccccccc-1111-1111-1111-111111111111', organizationId: defaultMockOrganizations[1].id, organizationName: defaultMockOrganizations[1].name, organizationNumber: '23', ceremonyType: 'wage_increase', proposedDate: '2026-09-18', status: 'authorized', formalAuthorizationIssued: false, spaceReservationId: null, spaceName: null, reservationStartsAtUtc: null, reservationEndsAtUtc: null, createdAtUtc: '2026-09-07T16:00:00Z' },
