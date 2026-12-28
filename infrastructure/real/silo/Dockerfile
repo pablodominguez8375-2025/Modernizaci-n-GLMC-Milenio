@@ -10,7 +10,10 @@
 FROM docker.io/pgsty/silo@sha256:e4c99e238f95c277084ff4ea3d1767cda5cd53739d1405d86f5bb6cfa5022d8f AS vendor
 FROM registry.access.redhat.com/ubi9/ubi:latest@sha256:206b65b8ee0f04b992818c9a51b29081b14974630d4850bc358097d0c44ea156 AS patched
 COPY --from=vendor / /rootfs/
-RUN dnf -y --installroot=/rootfs --releasever=9 \
+# rpm cierra uno por uno todos los descriptores posibles antes de cada scriptlet. Con el límite casi infinito que
+# Docker 29 en Ubuntu 26.04 da a los contenedores (2147483584), el scriptlet de glibc tarda horas (visto en
+# glmdch-intranet el 27-12-2026). Se baja el límite solo para este RUN.
+RUN ulimit -n 1024 && dnf -y --installroot=/rootfs --releasever=9 \
       --setopt=reposdir=/etc/yum.repos.d --setopt=install_weak_deps=False \
       upgrade glibc glibc-common glibc-minimal-langpack && \
     rpm --root /rootfs -q glibc glibc-common glibc-minimal-langpack > /rootfs/licenses/real-runtime-glibc.txt && \
