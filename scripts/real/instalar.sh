@@ -55,9 +55,21 @@ generate_env(){
   sed -i -e "s|^PMGM_REAL_STORAGE_ADMIN_USER=.*|PMGM_REAL_STORAGE_ADMIN_USER=silo-raiz-$(secret | cut -c1-8)|" \
          -e "s|^PMGM_REAL_DOCUMENT_ACCESS_KEY=.*|PMGM_REAL_DOCUMENT_ACCESS_KEY=pmgm-docs-$(secret | cut -c1-8)|" \
          -e "s|^PMGM_REAL_BACKUP_ACCESS_KEY=.*|PMGM_REAL_BACKUP_ACCESS_KEY=pmgm-backup-$(secret | cut -c1-8)|" "$tmp"
+  # Clave AES-256 con que la API cifra en la base la contraseña SMTP que se carga desde la interfaz.
+  sed -i "s|^PMGM_SMTP_ENCRYPTION_KEY=.*|PMGM_SMTP_ENCRYPTION_KEY=$(openssl rand -base64 32)|" "$tmp"
   install -m 600 -o root -g root "$tmp" "$ENV_FILE"; rm -f "$tmp"
   echo "ENV_CREADO $ENV_FILE (root 0600, secretos aleatorios, no se muestran)"
   echo "RESPALDAR: copie $ENV_FILE a Bitwarden como nota segura antes de instalar."
+}
+
+# real.env creados antes de que existiera la clave del correo: se agrega una sola vez, al instalar
+# (nunca con --verificar). Se guarda dentro de real.env, que va en cada respaldo.
+ensure_smtp_key(){
+  [ -f "$ENV_FILE" ] || return 0
+  grep -q '^PMGM_SMTP_ENCRYPTION_KEY=.\+' "$ENV_FILE" && return 0
+  sed -i '/^PMGM_SMTP_ENCRYPTION_KEY=/d' "$ENV_FILE"
+  printf 'PMGM_SMTP_ENCRYPTION_KEY=%s\n' "$(openssl rand -base64 32)" >> "$ENV_FILE"
+  echo "SMTP_KEY_CREADA (no se muestra; RESPALDAR: actualizar la copia de $ENV_FILE en Bitwarden)"
 }
 
 check_env(){
@@ -72,6 +84,9 @@ check_env(){
              PMGM_REAL_STORAGE_ADMIN_PASSWORD PMGM_REAL_DOCUMENT_SECRET_KEY PMGM_REAL_BACKUP_SECRET_KEY; do
     val="${!var:-}"; [ "${#val}" -ge 20 ] || die "$var debe tener al menos 20 caracteres"
   done
+  if [ -n "${PMGM_SMTP_ENCRYPTION_KEY:-}" ]; then
+    [ "$(printf %s "$PMGM_SMTP_ENCRYPTION_KEY" | base64 -d 2>/dev/null | wc -c)" = 32 ] || die "PMGM_SMTP_ENCRYPTION_KEY debe ser base64 de 32 bytes"
+  fi
   kc_policy "$PMGM_REAL_MASTER_PASSWORD" || die "PMGM_REAL_MASTER_PASSWORD no cumple la política del realm (14+, dígito, minúscula, mayúscula, especial; sin $ ni comillas)"
   local dups
   dups="$(for var in PMGM_REAL_MASTER_PASSWORD PMGM_REAL_DB_ADMIN_PASSWORD PMGM_REAL_KC_DB_PASSWORD PMGM_REAL_RUNTIME_DB_PASSWORD \
@@ -111,7 +126,9 @@ if [ "$MODE" = generate ]; then generate_env; exit 0; fi
 
 step "1/6 Comprobaciones"
 check_host
+[ "$MODE" = verify ] || ensure_smtp_key
 check_env
+echo "SMTP_KEY=$([ -n "${PMGM_SMTP_ENCRYPTION_KEY:-}" ] && echo true || echo false)"
 export PMGM_REAL_SOURCE_SHA; PMGM_REAL_SOURCE_SHA="$(source_sha)"
 install -d -m 750 "$PMGM_REAL_STATE_DIR"
 python3 "$ROOT/scripts/real/render-real.py" "$PMGM_REAL_STATE_DIR"
