@@ -78,6 +78,34 @@ public sealed class LodgeManagementAuthorizationTests
         Assert.False(access.CanReadLodgeOperations(treasurer, organizationId));
     }
 
+    [Theory]
+    [InlineData(InstitutionalRoles.TallerVenerable)]
+    [InlineData(InstitutionalRoles.TallerOrador)]
+    [InlineData(InstitutionalRoles.TallerPrimerVigilante)]
+    [InlineData(InstitutionalRoles.TallerSegundoVigilante)]
+    [InlineData(InstitutionalRoles.TallerInmediatoExVenerable)]
+    public void Lodge_officers_read_candidates_of_their_own_workshop_only(string role)
+    {
+        var organizationId = Guid.NewGuid();
+        var principal = Principal(
+            new Claim(InstitutionalClaims.Role, role),
+            new Claim(InstitutionalClaims.Organization, organizationId.ToString()));
+
+        Assert.True(access.CanReadLodgeCandidates(principal, organizationId));
+        Assert.False(access.CanReadLodgeCandidates(principal, Guid.NewGuid()));
+        Assert.False(access.CanManageOrganization(principal, organizationId));
+    }
+
+    [Fact]
+    public void Order_roles_without_workshop_claim_do_not_read_lodge_candidates()
+    {
+        var principal = Principal(
+            new Claim(InstitutionalClaims.Scope, "order"),
+            new Claim(InstitutionalClaims.Role, InstitutionalRoles.GranOrador));
+
+        Assert.False(access.CanReadLodgeCandidates(principal, Guid.NewGuid()));
+    }
+
     private static ClaimsPrincipal Principal(params Claim[] claims)
         => new(new ClaimsIdentity(claims, "test"));
 }

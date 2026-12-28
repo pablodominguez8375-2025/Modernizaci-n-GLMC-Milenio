@@ -203,7 +203,7 @@ public static class CandidateIntakeEndpoints
             .SingleOrDefaultAsync(x => x.CeremonyRequestId == requestId, cancellationToken);
         if (profile is null) return Results.NotFound();
 
-        if (!access.CanManageOrganization(httpContext.User, profile.OrganizationId) &&
+        if (!access.CanReadLodgeCandidates(httpContext.User, profile.OrganizationId) &&
             !access.CanManageGrandSecretariat(httpContext.User))
             return Results.Forbid();
 
@@ -417,7 +417,7 @@ public static class CandidateIntakeEndpoints
         var profile = await intakeDb.CandidateIntakeProfiles.AsNoTracking()
             .SingleOrDefaultAsync(x => x.CeremonyRequestId == requestId, cancellationToken);
         if (profile?.PhotoVersionId is null) return Results.NotFound();
-        if (!access.CanManageOrganization(httpContext.User, profile.OrganizationId) &&
+        if (!access.CanReadLodgeCandidates(httpContext.User, profile.OrganizationId) &&
             !access.CanManageGrandSecretariat(httpContext.User)) return Results.Forbid();
 
         return await StreamPhotoAsync(profile.PhotoVersionId.Value, httpContext, documentDb, objectStore, cancellationToken);

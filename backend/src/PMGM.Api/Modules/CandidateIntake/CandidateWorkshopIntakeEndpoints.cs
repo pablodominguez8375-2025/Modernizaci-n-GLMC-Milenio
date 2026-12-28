@@ -472,7 +472,8 @@ public static class CandidateWorkshopIntakeEndpoints
         IInstitutionalAccessService access,
         CancellationToken cancellationToken)
     {
-        if (!access.CanManageLodgeOperations(httpContext.User) && !access.CanManageGrandSecretariat(httpContext.User))
+        // El Venerable y los demás cargos del Taller consultan los insinuados de su Taller (solo lectura).
+        if (!access.CanViewLodgeManagement(httpContext.User) && !access.CanManageGrandSecretariat(httpContext.User))
             return Results.Forbid();
 
         var candidates = await coreDb.CeremonyRequests
@@ -498,7 +499,7 @@ public static class CandidateWorkshopIntakeEndpoints
             .ToListAsync(cancellationToken);
 
         var allowed = candidates
-            .Where(x => access.CanManageOrganization(httpContext.User, x.OrganizationId) || access.CanManageGrandSecretariat(httpContext.User))
+            .Where(x => access.CanReadLodgeCandidates(httpContext.User, x.OrganizationId) || access.CanManageGrandSecretariat(httpContext.User))
             .ToList();
 
         var requestIds = allowed.Select(x => x.Id).ToArray();

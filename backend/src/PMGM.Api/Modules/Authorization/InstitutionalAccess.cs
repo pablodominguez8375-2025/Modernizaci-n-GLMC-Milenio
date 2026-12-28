@@ -67,6 +67,8 @@ public interface IInstitutionalAccessService
     bool CanViewLodgeManagement(ClaimsPrincipal user);
     /// <summary>Consulta de Tenidas, asistencia y actas del Taller; la escritura sigue siendo de administración y Secretaría.</summary>
     bool CanReadLodgeOperations(ClaimsPrincipal user, Guid organizationId);
+    /// <summary>Consulta de los insinuados del propio Taller: administración y Secretaría, más el Venerable y los demás cargos del Taller (solo lectura).</summary>
+    bool CanReadLodgeCandidates(ClaimsPrincipal user, Guid organizationId);
     bool CanManageLodgeSecretariat(ClaimsPrincipal user, Guid organizationId);
     bool CanEditLodgeOffices(ClaimsPrincipal user, Guid organizationId);
     bool CanEditOrderOffices(ClaimsPrincipal user);
@@ -220,6 +222,10 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
     public bool CanReadLodgeOperations(ClaimsPrincipal user, Guid organizationId)
         => CanManageOrganization(user, organizationId) ||
            (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranOrador)) ||
+           (HasOrganizationClaim(user, organizationId) && HasRole(user, LodgeOfficerRoles));
+
+    public bool CanReadLodgeCandidates(ClaimsPrincipal user, Guid organizationId)
+        => CanManageOrganization(user, organizationId) ||
            (HasOrganizationClaim(user, organizationId) && HasRole(user, LodgeOfficerRoles));
 
     public bool CanManageLodgeSecretariat(ClaimsPrincipal user, Guid organizationId)
