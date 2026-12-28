@@ -67,7 +67,7 @@ public interface IInstitutionalAccessService
     bool CanViewLodgeManagement(ClaimsPrincipal user);
     /// <summary>Consulta de Tenidas, asistencia y actas del Taller; la escritura sigue siendo de administración y Secretaría.</summary>
     bool CanReadLodgeOperations(ClaimsPrincipal user, Guid organizationId);
-    /// <summary>Consulta de los insinuados del propio Taller: administración y Secretaría, más el Venerable y los demás cargos del Taller (solo lectura).</summary>
+    /// <summary>Consulta de los insinuados del propio Taller: administración y Secretaría, más los cargos de oficialidad del Taller (Venerable, Orador, Vigilantes e Inmediato Ex Venerable), solo lectura. No incluye la foto, que es solo de gestión.</summary>
     bool CanReadLodgeCandidates(ClaimsPrincipal user, Guid organizationId);
     bool CanManageLodgeSecretariat(ClaimsPrincipal user, Guid organizationId);
     bool CanEditLodgeOffices(ClaimsPrincipal user, Guid organizationId);

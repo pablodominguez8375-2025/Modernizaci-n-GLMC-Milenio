@@ -10,7 +10,7 @@ El Venerable es la mayor autoridad del Taller y puede ver los menús de los dem�
 
 ## Cambio
 - `IInstitutionalAccessService.CanReadLodgeCandidates(user, orgId)`: administra la organización, o cargo del Taller (Venerable, Orador, Vigilantes, Inmediato Ex Venerable) con claim de esa organización.
-- Lectura admitida en: cola `GET /api/insinuados/taller/solicitudes`, ficha `GET .../solicitudes/{id}/ficha` y foto privada.
+- Lectura admitida en: cola `GET /api/insinuados/taller/solicitudes` y ficha. La foto privada (política ManagementOnly) sigue solo para Administración/Secretaría.
 - Escritura sin cambios (sigue solo Administración/Secretaría del Taller). Roles de la Orden sin claim del Taller no ganan lectura.
 - Pruebas: `LodgeManagementAuthorizationTests`.
 
