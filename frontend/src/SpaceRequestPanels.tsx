@@ -109,15 +109,17 @@ function LodgeRequestForm({ organizationId, api, ceremonies, working, submit }: 
     catch { /* fechas incompletas */ }
     return () => { active = false }
   }, [api, start, end])
-  const choices = options.filter(x => x.spaceType === spaceType)
+  const hasDates = Boolean(start && end && new Date(end) > new Date(start))
+  const choices = options.filter(x => x.spaceType === spaceType && x.isAvailable)
   const onSubmit = (event: FormEvent) => {
     event.preventDefault(); setLocalError(null)
     try {
       const startsAtUtc = santiagoToIso(start); const endsAtUtc = santiagoToIso(end)
       if (new Date(endsAtUtc) <= new Date(startsAtUtc)) return setLocalError('La hora de término debe ser posterior al inicio.')
+      if (!choices.some(x => x.id === spaceId)) return setLocalError('Elija el espacio que va a reservar.')
       if (purpose === 'ceremonia' && !ceremonyId) return setLocalError('Para una ceremonia, elija la ceremonia autorizada.')
       void submit({
-        spaceType, preferredSpaceId: choices.some(x => x.id === spaceId) ? spaceId : null, startsAtUtc, endsAtUtc, purpose,
+        spaceType, preferredSpaceId: spaceId, startsAtUtc, endsAtUtc, purpose,
         ceremonyRequestId: purpose === 'ceremonia' ? ceremonyId : null, notes: notes.trim() || null,
         expectedAttendees: attendees ? Number(attendees) : null, equipmentRequest: null,
         equipmentResponsible: null, /* equipos del templo descartados por el PO (22-12-2026) */ vmApprovalReference: null,
@@ -135,8 +137,13 @@ function LodgeRequestForm({ organizationId, api, ceremonies, working, submit }: 
       <option value="">Elija…</option>{ceremonies.map(c => <option key={c.ceremonyRequestId} value={c.ceremonyRequestId}>{c.label}</option>)}</select></Field>}
     <Field label="Inicio · hora Chile"><input type="datetime-local" required value={start} onChange={e => setStart(e.target.value)} /></Field>
     <Field label="Término · hora Chile"><input type="datetime-local" required value={end} onChange={e => setEnd(e.target.value)} /></Field>
-    {choices.length > 0 && <Field label="Espacio preferido · opcional"><select value={spaceId} onChange={e => setSpaceId(e.target.value)}>
-      <option value="">Sin preferencia</option>{choices.map(x => <option key={x.id} value={x.id}>{x.name}{x.isAvailable ? '' : ' (ocupado en ese horario)'}</option>)}</select></Field>}
+    <Field label="Espacio a reservar">
+      <select required value={choices.some(x => x.id === spaceId) ? spaceId : ''} onChange={e => setSpaceId(e.target.value)} disabled={!hasDates || choices.length === 0}>
+        <option value="">{!hasDates ? 'Primero indique inicio y término' : choices.length === 0 ? 'No hay espacios libres en ese horario' : 'Elija el espacio…'}</option>
+        {choices.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+      <small className="muted">{!hasDates ? 'Se muestran solo los espacios libres en el horario que indique.'
+        : choices.length === 0 ? 'Pruebe otro horario o consulte a Gran Secretaría si su ciudad aún no tiene espacios creados.' : 'Solo aparecen los espacios libres en ese horario.'}</small>
+    </Field>
     <Field label="Personas esperadas · opcional"><input type="number" min={1} inputMode="numeric" value={attendees} onChange={e => setAttendees(e.target.value)} /></Field>
     <Field label="Comentario · opcional"><textarea maxLength={500} rows={3} value={notes} onChange={e => setNotes(e.target.value)} /></Field>
     <button className="primary-action" type="submit" disabled={working}>Enviar solicitud</button>
