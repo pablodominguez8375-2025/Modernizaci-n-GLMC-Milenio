@@ -806,6 +806,20 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'tenida aumento salario exaltacion plancha extracto pdf cerrar remitir gran secretaria hermano',
   },
   {
+    id: 'reporte-asistencia-hermanos', novelty: '2026-12-28', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Imprimir la asistencia a Tenidas por hermano',
+    summary: 'La Secretaría del Taller obtiene, en carta horizontal, una tabla con cada hermano, su asistencia a cada Tenida del período y su porcentaje.',
+    steps: [
+      'Entra a «Gestión Logial» y abre la pestaña «Tenidas y actas».',
+      'Baja hasta «Asistencia a Tenidas por hermano» y elige el período (por defecto, desde el 1 de enero hasta hoy).',
+      'Revisa la vista previa: cada fila es un hermano y cada columna una Tenida realizada, con P (presente), J (justificado) o A (ausente).',
+      'Pulsa «Imprimir o guardar PDF horizontal». Si prefieres un archivo, elige «Guardar como PDF» en el diálogo de impresión.',
+    ],
+    tip: 'Solo cuentan las Tenidas realizadas o cerradas. Un hermano sin registro en una Tenida figura como «—» y cuenta como ausente. El porcentaje es presentes ÷ Tenidas del período; las justificadas se informan aparte. Si hay más de diez Tenidas o dieciséis hermanos, el reporte sigue en más hojas. Los visitantes no se incluyen.',
+    target: { view: 'lodge', label: 'Abrir Gestión Logial' },
+    keywords: 'reporte asistencia tenidas hermano porcentaje presentes ausentes justificados imprimir carta horizontal pdf secretaria',
+  },
+  {
     id: 'reporte-cobro-tesoreria', novelty: '2026-12-28', topic: 'Mi Taller', needs: 'lodgeTreasury',
     title: 'Imprimir el reporte de cuotas adeudadas por hermano',
     summary: 'Tesorería del Taller imprime, en carta horizontal, los meses que debe cada hermano para usarlo en el cobro.',

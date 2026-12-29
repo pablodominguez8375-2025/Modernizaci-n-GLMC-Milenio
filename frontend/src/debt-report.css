@@ -32,3 +32,9 @@
   .debt-print-sheet .debt-page:last-child { break-after: auto; page-break-after: auto; }
   .debt-print-sheet .debt-table tr { break-inside: avoid; }
 }
+
+/* Reporte de asistencia: marcas por Tenida */
+.attendance-present { color: #1b5e20; font-weight: 700; }
+.attendance-excused { color: #0d47a1; font-weight: 700; }
+.attendance-absent { color: #a40e0e; font-weight: 700; background: #fff5f5; }
+.attendance-table th:first-child, .attendance-table td:first-child { width: 20%; }

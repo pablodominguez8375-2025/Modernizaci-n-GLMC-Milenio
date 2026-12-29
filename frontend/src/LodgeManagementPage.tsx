@@ -1,5 +1,5 @@
 import { ActionDrawer, ConfirmAction, HelpNote, WorkspaceTabs, type WorkspaceTab } from './actionKit'
-import { type FormEvent, type ReactElement, type ReactNode, cloneElement, isValidElement, useEffect, useMemo, useState } from 'react'
+import { type FormEvent, type ReactElement, type ReactNode, cloneElement, isValidElement, lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { type OrganizationOption, type PmgmApiClient } from './api/pmgmApi'
 import { type DocumentApiClient } from './api/documentApi'
 import {
@@ -21,6 +21,7 @@ import './regularity.css'
 import './lodgeManagement.css'
 import './lodgeManagementAreas.css'
 import LodgeBallotPanel from './LodgeBallotPanel'
+const AttendanceReportPanel = lazy(() => import('./AttendanceReportPanel'))
 import LodgeWithdrawalsPanel from './LodgeWithdrawalsPanel'
 import MemberRegistrationPanel from './MemberRegistrationPanel'
 import LodgeCouncilPanel from './LodgeCouncilPanel'
@@ -450,6 +451,7 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
           </>}
         </article>
       </section>}
+      {showOperations && canReadSecretariat && selectedOrganization && <Suspense fallback={null}><AttendanceReportPanel lodgeApi={lodgeApi} organizationName={organizationLabel(selectedOrganization)} members={members} meetings={meetings} /></Suspense>}
     </section>
   </div>
 }
