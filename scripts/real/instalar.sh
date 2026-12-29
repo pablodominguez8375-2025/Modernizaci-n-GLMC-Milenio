@@ -57,6 +57,10 @@ generate_env(){
          -e "s|^PMGM_REAL_BACKUP_ACCESS_KEY=.*|PMGM_REAL_BACKUP_ACCESS_KEY=pmgm-backup-$(secret | cut -c1-8)|" "$tmp"
   # Clave AES-256 con que la API cifra en la base la contraseña SMTP que se carga desde la interfaz.
   sed -i "s|^PMGM_SMTP_ENCRYPTION_KEY=.*|PMGM_SMTP_ENCRYPTION_KEY=$(openssl rand -base64 32)|" "$tmp"
+  # Cliente de servicio con que la API administra las cuentas en Keycloak (crear, correo, estado).
+  sed -i -e "s|^PMGM_ACCOUNT_CLIENT_SECRET=.*|PMGM_ACCOUNT_CLIENT_SECRET=$(secret)|" \
+         -e "s|^PMGM_ACCOUNT_IDENTITY_URL=.*|PMGM_ACCOUNT_IDENTITY_URL=http://keycloak:8080/identity|" \
+         -e "s|^PMGM_ACCOUNT_ISSUER=.*|PMGM_ACCOUNT_ISSUER=${NEW_URL%/}/identity/realms/pmgm|" "$tmp"
   install -m 600 -o root -g root "$tmp" "$ENV_FILE"; rm -f "$tmp"
   echo "ENV_CREADO $ENV_FILE (root 0600, secretos aleatorios, no se muestran)"
   echo "RESPALDAR: copie $ENV_FILE a Bitwarden como nota segura antes de instalar."
@@ -70,6 +74,23 @@ ensure_smtp_key(){
   sed -i '/^PMGM_SMTP_ENCRYPTION_KEY=/d' "$ENV_FILE"
   printf 'PMGM_SMTP_ENCRYPTION_KEY=%s\n' "$(openssl rand -base64 32)" >> "$ENV_FILE"
   echo "SMTP_KEY_CREADA (no se muestra; RESPALDAR: actualizar la copia de $ENV_FILE en Bitwarden)"
+}
+
+# real.env creados antes de que el instalador configurara la administración de cuentas: se completan una
+# sola vez al instalar (nunca con --verificar). Sin esto la API no puede crear cuentas ni cambiar correos.
+ensure_account_admin(){
+  [ -f "$ENV_FILE" ] || return 0
+  local url changed=false
+  url="$(sed -n 's/^PMGM_REAL_PUBLIC_URL=//p' "$ENV_FILE" | tail -1)"; url="${url%/}"
+  set_if_empty(){
+    grep -q "^$1=.\+" "$ENV_FILE" && return 0
+    sed -i "/^$1=/d" "$ENV_FILE"; printf '%s=%s\n' "$1" "$2" >> "$ENV_FILE"; changed=true
+  }
+  set_if_empty PMGM_ACCOUNT_CLIENT_ID pmgm-account-admin
+  set_if_empty PMGM_ACCOUNT_CLIENT_SECRET "$(secret)"
+  set_if_empty PMGM_ACCOUNT_IDENTITY_URL http://keycloak:8080/identity
+  set_if_empty PMGM_ACCOUNT_ISSUER "$url/identity/realms/pmgm"
+  [ "$changed" = false ] || echo "CUENTAS_CONFIG_CREADA (no se muestra; RESPALDAR: actualizar la copia de $ENV_FILE en Bitwarden)"
 }
 
 check_env(){
@@ -126,7 +147,7 @@ if [ "$MODE" = generate ]; then generate_env; exit 0; fi
 
 step "1/6 Comprobaciones"
 check_host
-[ "$MODE" = verify ] || ensure_smtp_key
+[ "$MODE" = verify ] || { ensure_smtp_key; ensure_account_admin; }
 check_env
 echo "SMTP_KEY=$([ -n "${PMGM_SMTP_ENCRYPTION_KEY:-}" ] && echo true || echo false)"
 export PMGM_REAL_SOURCE_SHA; PMGM_REAL_SOURCE_SHA="$(source_sha)"
@@ -174,6 +195,28 @@ for _ in $(seq 1 60); do
 done
 [ "$issuer" = "$PMGM_REAL_PUBLIC_URL/identity/realms/pmgm" ] || die "issuer OIDC distinto del esperado ($issuer)"
 echo "OIDC_ISSUER_OK"
+
+# Cliente de servicio «pmgm-account-admin» en el realm pmgm (idempotente, también en realms ya importados):
+# confidencial, solo service account, con view-users/manage-users/view-realm de realm-management.
+"${compose[@]}" exec -T -e PMGM_SECRETO="$PMGM_ACCOUNT_CLIENT_SECRET" -e PMGM_CLIENTE="${PMGM_ACCOUNT_CLIENT_ID:-pmgm-account-admin}" keycloak bash -c '
+set -euo pipefail
+K=/opt/keycloak/bin/kcadm.sh; C=/tmp/kcadm-cuentas.config
+trap "rm -f $C" EXIT
+$K config credentials --config $C --server http://localhost:8080/identity --realm master \
+  --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null
+id="$($K get clients --config $C -r pmgm -q clientId="$PMGM_CLIENTE" --fields id --format csv --noquotes)"
+comun=(-s enabled=true -s publicClient=false -s serviceAccountsEnabled=true -s standardFlowEnabled=false
+       -s directAccessGrantsEnabled=false -s implicitFlowEnabled=false -s clientAuthenticatorType=client-secret -s "secret=$PMGM_SECRETO")
+if [ -z "$id" ]; then $K create clients --config $C -r pmgm -s clientId="$PMGM_CLIENTE" "${comun[@]}" >/dev/null
+else $K update "clients/$id" --config $C -r pmgm "${comun[@]}"; fi
+$K add-roles --config $C -r pmgm --uusername "service-account-$PMGM_CLIENTE" --cclientid realm-management \
+  --rolename view-users --rolename manage-users --rolename view-realm
+' </dev/null || die "no se pudo preparar el cliente de cuentas en Keycloak"
+token_ok="$("${curl_local[@]}" -X POST "$PMGM_REAL_PUBLIC_URL/identity/realms/pmgm/protocol/openid-connect/token" \
+  --data-urlencode grant_type=client_credentials --data-urlencode "client_id=${PMGM_ACCOUNT_CLIENT_ID:-pmgm-account-admin}" \
+  --data-urlencode "client_secret=$PMGM_ACCOUNT_CLIENT_SECRET" 2>/dev/null | python3 -c 'import json,sys;print(bool(json.load(sys.stdin).get("access_token")))' 2>/dev/null || true)"
+[ "$token_ok" = True ] || die "el cliente de cuentas no obtiene token (revise PMGM_ACCOUNT_CLIENT_SECRET)"
+echo "CUENTAS_OK (la API puede crear cuentas y cambiar correos)"
 
 step "6/6 Resumen"
 "${compose[@]}" ps --format 'table {{.Service}}\t{{.State}}\t{{.Status}}'
