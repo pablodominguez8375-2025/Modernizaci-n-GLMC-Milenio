@@ -1,0 +1,85 @@
+import type { MuseumEntry, MuseumEntryInput } from './pmgmApi'
+
+/**
+ * Demo del Museo: mismas reglas y mensajes que la API real (MuseumEndpoints/MuseumRules), con datos sintéticos.
+ * La demo lee como Maestro (ve todo lo publicado); en el sistema real cada Hermano ve lo publicado para su grado.
+ */
+const PERSON_CATEGORIES = ['founder', 'grand_master', 'pioneer', 'benefactor', 'other']
+const KINDS = ['news', 'person', 'milestone']
+
+export function validateMuseumEntry(input: MuseumEntryInput): string | null {
+  if (!input.kind || !KINDS.includes(input.kind)) return 'Elija el tipo de contenido: noticia, personaje o hito.'
+  const title = input.title?.trim() ?? ''
+  if (title.length < 3 || title.length > 200) return 'Escriba un título de 3 a 200 caracteres.'
+  if ((input.summary?.trim().length ?? 0) > 500) return 'El resumen admite hasta 500 caracteres.'
+  if ((input.body?.length ?? 0) > 20000) return 'El texto admite hasta 20.000 caracteres.'
+  const degree = input.minimumDegree ?? 1
+  if (degree < 1 || degree > 3) return 'El grado mínimo debe ser Aprendiz, Compañero o Maestro.'
+  const yearOk = (y?: number | null) => y == null || (y >= 1700 && y <= 2100)
+  if (input.kind === 'person') {
+    if (!input.category || !PERSON_CATEGORIES.includes(input.category)) return 'Elija la categoría del personaje.'
+    if (!yearOk(input.birthYear) || !yearOk(input.deathYear)) return 'Los años deben estar entre 1700 y 2100.'
+    if (input.birthYear != null && input.deathYear != null && input.deathYear < input.birthYear) return 'El año de fallecimiento no puede ser anterior al de nacimiento.'
+  } else if (input.kind === 'milestone') {
+    if (input.eventYear == null || !yearOk(input.eventYear)) return 'Indique el año del hito (1700 a 2100).'
+  }
+  return null
+}
+
+const seed = (e: Partial<MuseumEntry> & Pick<MuseumEntry, 'id' | 'kind' | 'title'>): MuseumEntry => ({
+  summary: null, body: null, sources: null, category: null, birthYear: null, deathYear: null, eventYear: null,
+  minimumDegree: 1, status: 'published', publishedAtUtc: '2026-12-01T12:00:00Z', notifiedAtUtc: null, updatedAtUtc: '2026-12-01T12:00:00Z', ...e,
+})
+
+export class MuseumDemo {
+  private entries: MuseumEntry[] = [
+    seed({ id: 'museo-demo-n1', kind: 'news', title: 'Nueva sala de exposición permanente', summary: 'Texto sintético de demostración sobre la apertura de una sala.', body: 'Contenido de ejemplo. En el sistema real, la persona que administra el Museo redacta aquí la noticia.' }),
+    seed({ id: 'museo-demo-p1', kind: 'person', title: 'Personaje Demo Uno', category: 'founder', birthYear: 1850, deathYear: 1920, summary: 'Biografía sintética de demostración.', body: 'Vida y acciones del personaje (texto de ejemplo, sin datos reales).', sources: 'Fuente de ejemplo' }),
+    seed({ id: 'museo-demo-p2', kind: 'person', title: 'Personaje Demo Dos', category: 'pioneer', birthYear: 1900, summary: 'Visible solo para Maestros.', minimumDegree: 3 }),
+    seed({ id: 'museo-demo-h1', kind: 'milestone', title: 'Fundación de la Orden (hito de ejemplo)', eventYear: 1926, summary: 'Hito sintético de demostración.' }),
+    seed({ id: 'museo-demo-h2', kind: 'milestone', title: 'Primer templo propio (hito de ejemplo)', eventYear: 1950, summary: 'Otro hito sintético.' }),
+    seed({ id: 'museo-demo-d1', kind: 'news', title: 'Borrador de noticia', status: 'draft', publishedAtUtc: null }),
+  ]
+  private next = 1
+
+  list(kind?: string): MuseumEntry[] { return this.entries.filter(x => x.status === 'published' && (!kind || x.kind === kind)).map(x => ({ ...x, body: null, sources: null })) }
+  all(): MuseumEntry[] { return this.entries.map(x => ({ ...x })) }
+  get(id: string): MuseumEntry {
+    const e = this.entries.find(x => x.id === id && x.status === 'published')
+    if (!e) throw new Error('El contenido no existe.')
+    return { ...e }
+  }
+  create(input: MuseumEntryInput): MuseumEntry {
+    const error = validateMuseumEntry(input); if (error) throw new Error(error)
+    const e = seed({ id: `museo-demo-nuevo-${this.next++}`, kind: input.kind!, title: input.title!.trim(), status: 'draft', publishedAtUtc: null })
+    this.apply(e, input); this.entries.unshift(e); return { ...e }
+  }
+  update(id: string, input: MuseumEntryInput): MuseumEntry {
+    const e = this.require(id)
+    if (input.kind && input.kind !== e.kind) throw new Error('No se puede cambiar el tipo de un contenido ya creado.')
+    const error = validateMuseumEntry({ ...input, kind: e.kind }); if (error) throw new Error(error)
+    this.apply(e, input); return { ...e }
+  }
+  publish(id: string, notify: boolean): MuseumEntry {
+    const e = this.require(id)
+    e.status = 'published'; e.publishedAtUtc ??= new Date().toISOString()
+    if (notify && !e.notifiedAtUtc) e.notifiedAtUtc = new Date().toISOString()
+    return { ...e }
+  }
+  unpublish(id: string): MuseumEntry { const e = this.require(id); if (e.status === 'published') e.status = 'unpublished'; return { ...e } }
+  remove(id: string): void {
+    const e = this.require(id)
+    if (e.status === 'published') throw new Error('Despublique el contenido antes de eliminarlo.')
+    this.entries = this.entries.filter(x => x.id !== id)
+  }
+  private require(id: string): MuseumEntry { const e = this.entries.find(x => x.id === id); if (!e) throw new Error('El contenido no existe.'); return e }
+  private apply(e: MuseumEntry, i: MuseumEntryInput) {
+    e.title = i.title!.trim(); e.summary = i.summary?.trim() || null; e.body = i.body?.trim() || null; e.sources = i.sources?.trim() || null
+    e.category = e.kind === 'person' ? i.category ?? null : null
+    e.birthYear = e.kind === 'person' ? i.birthYear ?? null : null; e.deathYear = e.kind === 'person' ? i.deathYear ?? null : null
+    e.eventYear = e.kind === 'milestone' ? i.eventYear ?? null : null
+    e.minimumDegree = i.minimumDegree ?? 1; e.updatedAtUtc = new Date().toISOString()
+  }
+}
+
+export const sharedMuseumDemo = new MuseumDemo()

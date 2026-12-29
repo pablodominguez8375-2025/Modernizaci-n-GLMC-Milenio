@@ -81,8 +81,9 @@ const RegularityPage = lazy(() => import('./RegularityPage'))
 const SystemConfigurationPage = lazy(() => import('./SystemConfigurationPage'))
 const WorkbenchPage = lazy(() => import('./WorkbenchPage'))
 const OrderOfficePage = lazy(() => import('./OrderOfficePage'))
+const MuseumPage = lazy(() => import('./MuseumPage'))
 
-type View = 'interviews' | 'admissions' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'dashboard' | 'bootstrap' | 'system' | 'candidates' | 'candidateProfile' | 'initiationCircuit' | 'members' | 'lodgeProfile' | 'reporting' | 'memberControl' | 'dataQuality' | 'caseQueue' | 'calendar' | 'notifications' | 'ceremonies' | 'regimen' | 'reports' | 'treasury' | 'lodgeTreasury' | 'hospitalaria' | 'secretariat' | 'lodge' | 'lodgeInstruction' | 'orderInstructionReport' | 'library' | 'documents' | 'grandArchive' | 'officialDocuments' | 'workbench' | 'privacy' | 'platformAccount' | 'help' | 'orderOffices' | 'inventory'
+type View = 'museum' | 'interviews' | 'admissions' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'dashboard' | 'bootstrap' | 'system' | 'candidates' | 'candidateProfile' | 'initiationCircuit' | 'members' | 'lodgeProfile' | 'reporting' | 'memberControl' | 'dataQuality' | 'caseQueue' | 'calendar' | 'notifications' | 'ceremonies' | 'regimen' | 'reports' | 'treasury' | 'lodgeTreasury' | 'hospitalaria' | 'secretariat' | 'lodge' | 'lodgeInstruction' | 'orderInstructionReport' | 'library' | 'documents' | 'grandArchive' | 'officialDocuments' | 'workbench' | 'privacy' | 'platformAccount' | 'help' | 'orderOffices' | 'inventory'
 type ExtendedCapabilities = SessionProfile['capabilities'] & { canBootstrapInstitutional?: boolean; canConfigureSystem?: boolean; canManageAccessProfiles?: boolean; canManageLodgeOperations?: boolean; canReadLodgeSecretariat?: boolean; canManageLodgeSecretariat?: boolean; canManageDocuments?: boolean; canReadLibrary?: boolean; canReadOfficialDocuments?: boolean; canPublishOfficialDocuments?: boolean; canManageGrandArchive?: boolean; canReadLodgeHospitalaria?: boolean; canManageLodgeHospitalaria?: boolean; canApproveLodgeExpenses?: boolean; canConfirmCeremonyAgreement?: boolean; canReadLodgeCouncilSummary?: boolean; canManageLodgeCouncilSummaryAccess?: boolean; canManageAnyWorkshopProfile?: boolean; canEditOrderOffices?: boolean }
 
 interface AppProps {
@@ -147,7 +148,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
   const rawCouncilApi = useLodgeCouncilApi()
   const councilApi = useMemo(() => restrictClient(rawCouncilApi, 'lodgeCouncilApi', rawApi, () => accessRef.current), [rawCouncilApi, rawApi])
   const canView = (code: string) => viewAccess?.views[code]?.includes('view') ?? false
-  const viewCodes: Partial<Record<View,string>> = { memberPortal:'member', interviews:'member', memberPayments:'member', memberAttendance:'member', calendar:'calendar', notifications:'notifications', bootstrap:'system', system:'system', candidates:'candidates', candidateProfile:'candidateprofile', initiationCircuit:'initiationcircuit', admissions:'admissions', members:'members', lodge:'lodge', lodgeInstruction:'lodge', orderInstructionReport:'lodge', lodgeProfile:'lodgeprofile', reporting:'regimen', memberControl:'regimen', dataQuality:'regimen', caseQueue:'regimen', regimen:'regimen', ceremonies:'ceremonies', secretariat:'secretariat', orderOffices:'secretariat', library:'library', documents:'documentmanager', grandArchive:'grandarchive', inventory:'inventory' }
+  const viewCodes: Partial<Record<View,string>> = { memberPortal:'member', interviews:'member', memberPayments:'member', memberAttendance:'member', calendar:'calendar', notifications:'notifications', bootstrap:'system', system:'system', candidates:'candidates', candidateProfile:'candidateprofile', initiationCircuit:'initiationcircuit', admissions:'admissions', members:'members', lodge:'lodge', lodgeInstruction:'lodge', orderInstructionReport:'lodge', lodgeProfile:'lodgeprofile', reporting:'regimen', memberControl:'regimen', dataQuality:'regimen', caseQueue:'regimen', regimen:'regimen', ceremonies:'ceremonies', secretariat:'secretariat', orderOffices:'secretariat', library:'library', documents:'documentmanager', grandArchive:'grandarchive', inventory:'inventory', museum:'museum' }
   const activeViewAllowed = !viewCodes[view] || canView(viewCodes[view]!)
   // Una lectura de permisos sin resultado no es una denegación. No expulsar de la vista por un refresh.
   useEffect(() => {
@@ -242,6 +243,8 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
   const canDocuments = (capabilities?.canManageDocuments ?? false) && canView('documentmanager')
   const canGrandArchive = (capabilities?.canManageGrandArchive ?? false) && canView('grandarchive')
   const canOfficialDocuments = effectiveProfile !== null && (capabilities?.canReadOfficialDocuments ?? false)
+  const canMuseum = effectiveProfile !== null && (capabilities?.canReadMuseum ?? false)
+  const canManageMuseum = capabilities?.canManageMuseum ?? false
   const canPublishOfficial = capabilities?.canPublishOfficialDocuments ?? false
   const isLodgeSecretaryWorkspace = canManageLodgeSecretariat && !canSecretariat
   const isGrandSecretaryWorkspace = canSecretariat
@@ -331,7 +334,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
     everyone: true, member: canMemberPortal, calendar: canCalendar, notifications: canNotifications,
     lodgeSecretariat: isLodgeSecretaryWorkspace && canLodge, grandSecretariat: canSecretariat, systemAdmin: canConfigureSystem,
     supportView: supportViewEnabled, library: canLibrary, regimen: canRegimen,
-    inventory: canInventory, orderOffices: canOrderOffices,
+    inventory: canInventory, orderOffices: canOrderOffices, museumManage: canMuseum && canManageMuseum,
     lodgeTreasury: canOpenLodgeTreasury, lodgeHospitalaria: canOpenLodgeHospitalaria && !canOpenGrandHospitalaria,
     calendarPublish: canCalendar && (canSecretariat || (capabilities?.canManageCommunications ?? false) || canManageLodgeSecretariat),
   }
@@ -347,6 +350,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
       case 'library': return canLibrary
       case 'regimen': return canRegimen
       case 'inventory': return canInventory
+      case 'museum': return canMuseum
       case 'lodgeTreasury': return canOpenLodgeTreasury
       case 'hospitalaria': return canHospitalariaWorkspace
       case 'candidates': return initiationEntry !== null
@@ -389,6 +393,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
       ...entry(canOpenLodgeTreasury, 'lodgeTreasury', 'Tesorería', 'Taller', 'treasury', 'egresos cuotas recibos'),
       ...entry(canInventory, 'inventory', 'Inventario del Taller', 'Taller', 'archive', 'bienes altas bajas maestro de ceremonias'),
       ...entry(canLibrary, 'library', 'Biblioteca Virtual', 'Conocimiento', 'library', 'libros planchas'),
+      ...entry(canMuseum, 'museum', 'Museo', 'Conocimiento', 'archive', 'historia personajes biografias linea de tiempo noticias museo masonico'),
       ...entry(canOfficialDocuments, 'officialDocuments', 'Documentos oficiales', 'Conocimiento', 'archive', 'decretos comunicados reglamentos resoluciones'),
       ...entry(canDocuments, 'documents', 'Gestor Documental', 'Conocimiento', 'documents', 'pdf archivos'),
     ]
@@ -485,9 +490,10 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
           <ModuleAccess icon="treasury" label="Tesorería del Taller" badge={badges.lodgeTreasury} allowed={canOpenLodgeTreasury} active={view === 'lodgeTreasury'} onOpen={canOpenLodgeTreasury ? () => setView('lodgeTreasury') : undefined} />
           {canOpenLodgeHospitalaria && !canOpenGrandHospitalaria && <ModuleAccess icon="hospitalaria" label="Hospitalaria del Taller" allowed active={view === 'hospitalaria'} onOpen={() => setView('hospitalaria')} />}
         </>}
-        {(canLibrary || canDocuments || canOfficialDocuments) && <>
+        {(canLibrary || canDocuments || canOfficialDocuments || canMuseum) && <>
           <div className="nav-section">Biblioteca y documentos</div>
           <ModuleAccess icon="library" label="Biblioteca Virtual" allowed={canLibrary} active={view === 'library'} onOpen={canLibrary ? () => setView('library') : undefined} />
+          <ModuleAccess icon="archive" label="Museo" allowed={canMuseum} active={view === 'museum'} onOpen={canMuseum ? () => setView('museum') : undefined} />
           <ModuleAccess icon="archive" label="Documentos oficiales" allowed={canOfficialDocuments} active={view === 'officialDocuments'} onOpen={canOfficialDocuments ? () => setView('officialDocuments') : undefined} />
           <ModuleAccess icon="documents" label="Gestor Documental" allowed={(canDocuments || isLodgeSecretaryWorkspace || isGrandSecretaryWorkspace) && canView('documentmanager')} active={view === 'documents'} onOpen={canDocuments || isLodgeSecretaryWorkspace || isGrandSecretaryWorkspace ? () => setView('documents') : undefined} />
         </>}
@@ -555,6 +561,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
         {view === 'hospitalaria' && canHospitalariaWorkspace && <HospitalariaPage api={api} canReadLocal={canOpenLodgeHospitalaria} canManageLocal={canManageLodgeHospitalaria} canApproveExpenses={canApproveLodgeExpenses} canManageGrand={canOpenGrandHospitalaria} regularitySlot={canOpenGrandHospitalaria ? <RegularityPage api={api} kind="hospitalaria" /> : undefined} />}
         {view === 'secretariat' && canSecretariat && <GrandSecretariatPage api={api} />}
         {view === 'grandArchive' && canGrandArchive && <GrandArchivePage archiveApi={grandArchiveApi} canPublish={canPublishOfficial} />}
+        {view === 'museum' && canMuseum && <MuseumPage api={api} canManage={canManageMuseum} />}
         {view === 'officialDocuments' && canOfficialDocuments && <OfficialDocumentsPage archiveApi={grandArchiveApi} />}
         {view === 'lodge' && canLodge && (capabilities?.canConfirmCeremonyAgreement ?? false) && <Suspense fallback={null}><AdvancementRequestPanel api={api} membershipApi={membershipApi} mode="venerable" /></Suspense>}
         {(view === 'lodge' || (view === 'lodgeProfile' && canLodgeProfile)) && canLodge && <LodgeManagementPage key={view} api={api} lodgeApi={lodgeApi} documentApi={documentApi} canReadSecretariat={canReadLodgeSecretariat} canManageSecretariat={canManageLodgeSecretariat && !isGrandSupervision} instructionGrades={isGrandSupervision ? [] : instructionGrades} pageTitle={isLodgeSecretaryWorkspace ? 'Secretaría del Taller' : lodgeMenuLabel === 'Secretaría' ? 'Gestión Logial' : lodgeMenuLabel} initialTab={view === 'lodgeProfile' ? 'ficha' : undefined} profileSlot={canLodgeProfile ? <LodgeProfilePage api={api} organizationProfileApi={organizationProfileApi} canManageAccess={canManageLodgeSummaryAccess} canEditWorkshopProfile={canManageWorkshopProfile} /> : undefined} />}

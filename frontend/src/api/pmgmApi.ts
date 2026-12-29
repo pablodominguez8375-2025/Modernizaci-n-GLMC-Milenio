@@ -64,6 +64,7 @@ export interface SessionCapabilities {
   canManageMuseum?: boolean
   /** Cualquier Hermano autenticado consulta los documentos oficiales publicados según su grado. */
   canReadOfficialDocuments?: boolean
+  canReadMuseum?: boolean
   /** Solo el perfil Gran Archivero publica y retira publicaciones. */
   canPublishOfficialDocuments?: boolean
   canEditOrderOffices?: boolean
@@ -72,6 +73,9 @@ export interface SessionCapabilities {
 export interface PlatformAccount { accountType: 'master' | 'superuser'; displayName: string; mobilePhone: string; loginName: string; email: string; loginNameFollowsEmail: boolean }
 export interface SessionProfile { displayName: string; accessScope: 'order' | 'organization' | 'authenticated' | 'retired_workshop'; capabilities: SessionCapabilities; canChangeOwnEmail?: boolean }
 export interface OrderOffice { id:string; memberId:string; officeType:string; period:string; startDate:string|null; endDate:string|null; reason?:string|null; supportType?:string|null; supportReference?:string|null; supportDate?:string|null; supportAuthority?:string|null; member?:string }
+export type MuseumKind = 'news' | 'person' | 'milestone'
+export interface MuseumEntry { id:string; kind:MuseumKind|string; title:string; summary:string|null; body:string|null; sources:string|null; category:string|null; birthYear:number|null; deathYear:number|null; eventYear:number|null; minimumDegree:number; status:string; publishedAtUtc:string|null; notifiedAtUtc:string|null; updatedAtUtc:string }
+export interface MuseumEntryInput { kind?:string; title?:string; summary?:string|null; body?:string|null; sources?:string|null; category?:string|null; birthYear?:number|null; deathYear?:number|null; eventYear?:number|null; minimumDegree?:number }
 export interface OrderOfficeCatalog { offices:OrderOffice[]; officeOptions:{code:string;name:string;category:string;isAdjunct:boolean;multiHolder?:boolean}[] }
 export interface OrderOfficeMember { id:string; name:string; institutionalNumber?:string|null; degree?:string|null }
 export type TreasuryTerritory = 'santiago' | 'other_oriente' | 'peru'
@@ -1754,6 +1758,29 @@ export class PmgmApiClient {
   registerOrderOffice(p: Record<string, unknown>): Promise<OrderOffice> { return this.orderOffice('', { method: 'POST', body: JSON.stringify(p) }, d => d.register(p)) }
   updateOrderOffice(id: string, p: Record<string, unknown>): Promise<OrderOffice> { return this.orderOffice(`/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(p) }, d => d.update(id, p)) }
   closeOrderOffice(id: string, p: { endDate?: string | null; reason?: string | null } = {}): Promise<OrderOffice> { return this.orderOffice(`/${encodeURIComponent(id)}/cerrar`, { method: 'POST', body: JSON.stringify(p) }, d => d.close(id, p)) }
+
+  // Museo de la Orden: la demo se carga solo al usarla; la API real filtra por el grado del Hermano.
+  private museum<T>(path: string, init: RequestInit | undefined, demo: (d: import('./museumDemo').MuseumDemo) => T): Promise<T> {
+    if (!this.useMocks) return this.request<T>(`/api/museo${path}`, init)
+    return import('./museumDemo').then(m => demo(m.sharedMuseumDemo))
+  }
+  async getMuseumEntries(kind?: MuseumKind): Promise<MuseumEntry[]> {
+    const r = await this.museum<{ items: MuseumEntry[] } | MuseumEntry[]>(kind ? `?kind=${kind}` : '', undefined, d => d.list(kind))
+    return Array.isArray(r) ? r : r.items
+  }
+  getMuseumEntry(id: string): Promise<MuseumEntry> { return this.museum(`/${encodeURIComponent(id)}`, undefined, d => d.get(id)) }
+  async getMuseumManagement(): Promise<MuseumEntry[]> {
+    const r = await this.museum<{ items: MuseumEntry[] } | MuseumEntry[]>('/gestion', undefined, d => d.all())
+    return Array.isArray(r) ? r : r.items
+  }
+  createMuseumEntry(p: MuseumEntryInput): Promise<MuseumEntry> { return this.museum('', { method: 'POST', body: JSON.stringify(p) }, d => d.create(p)) }
+  updateMuseumEntry(id: string, p: MuseumEntryInput): Promise<MuseumEntry> { return this.museum(`/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(p) }, d => d.update(id, p)) }
+  async publishMuseumEntry(id: string, notify: boolean): Promise<MuseumEntry> {
+    const r = await this.museum<{ entry: MuseumEntry } | MuseumEntry>(`/${encodeURIComponent(id)}/publicar`, { method: 'POST', body: JSON.stringify({ notify }) }, d => d.publish(id, notify))
+    return 'entry' in r ? r.entry : r
+  }
+  unpublishMuseumEntry(id: string): Promise<MuseumEntry> { return this.museum(`/${encodeURIComponent(id)}/despublicar`, { method: 'POST' }, d => d.unpublish(id)) }
+  async deleteMuseumEntry(id: string): Promise<void> { await this.museum(`/${encodeURIComponent(id)}`, { method: 'DELETE' }, d => d.remove(id)) }
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers); headers.set('Accept', 'application/json')

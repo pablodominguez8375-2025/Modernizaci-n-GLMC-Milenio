@@ -19,6 +19,7 @@
       "canReadLodgeCouncilSummary": false,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -50,6 +51,7 @@
       "canReadLodgeSecretariat": true,
       "canReadLodgeTreasury": true,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -74,6 +76,7 @@
       "canReadLodgeInventory": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -98,6 +101,7 @@
       "canReadLodgeCouncilSummary": true,
       "canReadLodgeSecretariat": true,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -122,6 +126,7 @@
       "canReadLodgeHospitalaria": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -147,6 +152,7 @@
       "canReadLodgeSecretariat": true,
       "canReadLodgeTreasury": true,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -168,6 +174,7 @@
       "canReadLodgeInventory": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -191,6 +198,7 @@
       "canReadLodgeCouncilSummary": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -214,6 +222,7 @@
       "canReadLodgeCouncilSummary": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -237,6 +246,7 @@
       "canReadLodgeCouncilSummary": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -256,6 +266,7 @@
       "canReadLibrary": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReadOrderFellowcraftInstructions": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
@@ -276,6 +287,7 @@
       "canReadLibrary": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReadOrderApprenticeInstructions": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
@@ -296,6 +308,7 @@
       "canReadLibrary": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReadOrderMasterInstructions": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
@@ -317,6 +330,7 @@
       "canReadLibrary": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReadOrderApprenticeInstructions": true,
       "canReadOrderFellowcraftInstructions": true,
       "canReadOrderMasterInstructions": true,
@@ -341,6 +355,7 @@
       "canReadLibrary": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": true,
       "canValidateCeremonyInternalAffairs": true
@@ -360,6 +375,7 @@
       "canReadLibrary": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -379,6 +395,7 @@
       "canReadLibrary": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -401,6 +418,7 @@
       "canReadLibrary": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -421,6 +439,7 @@
       "canReadLibrary": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -441,6 +460,7 @@
       "canPublishOfficialDocuments": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -464,6 +484,7 @@
       "canReadLibrary": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -487,6 +508,7 @@
       "canReadLibrary": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -511,6 +533,7 @@
       "canReadLibrary": true,
       "canReadLodgeSecretariat": false,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false
@@ -534,6 +557,7 @@
       "canReadLodgeInventory": true,
       "canReadLodgeSecretariat": true,
       "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false

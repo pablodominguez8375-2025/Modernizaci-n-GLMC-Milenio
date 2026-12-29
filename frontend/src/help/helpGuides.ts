@@ -4,13 +4,13 @@
 
 export type HelpAccessKey =
   | 'everyone' | 'member' | 'calendar' | 'notifications' | 'lodgeSecretariat' | 'grandSecretariat'
-  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'lodgeHospitalaria'
+  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage'
 
-export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'lodgeTreasury' | 'lodgeHospitalaria'>, boolean> & { orderOffices?: boolean; lodgeTreasury?: boolean; lodgeHospitalaria?: boolean }
+export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage'>, boolean> & { orderOffices?: boolean; museumManage?: boolean; lodgeTreasury?: boolean; lodgeHospitalaria?: boolean }
 
 export type HelpTarget =
   | 'dashboard' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'calendar' | 'notifications'
-  | 'privacy' | 'platformAccount' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'hospitalaria'
+  | 'privacy' | 'platformAccount' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'hospitalaria' | 'museum'
 
 export type HelpTopic = 'Primeros pasos' | 'Mi espacio' | 'Mi Taller' | 'Gran Logia' | 'Sistema'
 
@@ -847,6 +847,34 @@ export const helpGuides: HelpGuide[] = [
     tip: 'Al registrar un abono con su comprobante, la deuda baja y el hermano deja de aparecer cuando queda al día.',
     target: { view: 'hospitalaria', label: 'Abrir Hospitalaria' },
     keywords: 'reporte cobro reposiciones fallecido defuncion hermano deuda imprimir carta horizontal pdf hospitalaria',
+  },
+  {
+    id: 'museo-leer', novelty: '2026-12-29', topic: 'Mi espacio', needs: 'member',
+    title: 'Visitar el Museo de la Orden',
+    summary: 'Lea las novedades, los personajes históricos y la línea de tiempo del Museo; usted ve lo publicado para su grado.',
+    steps: [
+      'Abra «Museo» en el menú lateral, bajo «Biblioteca y documentos».',
+      'Elija la sección: «Novedades», «Personajes históricos» o «Línea de tiempo».',
+      'Pulse «Leer», «Ver biografía» o «Ver detalle» para abrir el contenido completo, con sus fuentes.',
+    ],
+    tip: 'El Museo es de solo lectura: no hay comentarios. Si aparece una noticia nueva para su grado, le llegará un aviso a la bandeja.',
+    target: { view: 'museum', label: 'Abrir el Museo' },
+    keywords: 'museo historia personajes biografias linea de tiempo noticias orden masonica',
+  },
+  {
+    id: 'museo-administrar', novelty: '2026-12-29', topic: 'Gran Logia', needs: 'museumManage',
+    title: 'Publicar contenido en el Museo',
+    summary: 'Cree noticias, biografías de personajes históricos e hitos; defina qué grado puede verlos y avise a los Hermanos.',
+    steps: [
+      'Abra «Museo» y entre a la pestaña «Administrar».',
+      'En «Nuevo contenido» elija el tipo, escriba título, resumen, historia y fuentes, y marque desde qué grado puede verse.',
+      'Pulse «Guardar borrador»; el contenido aún no lo ve nadie.',
+      'En «Contenidos del Museo» pulse «Publicar». Si deja marcado el aviso, los Hermanos que pueden verlo reciben una notificación.',
+      'Para retirarlo use «Despublicar»; solo se pueden eliminar borradores y contenidos despublicados.',
+    ],
+    tip: 'Antes de publicar personas vivas o fotografías, confirme su autorización y cite siempre la fuente.',
+    target: { view: 'museum', label: 'Abrir el Museo' },
+    keywords: 'museo administracion publicar noticia personaje historico hito grado aviso despublicar',
   },
 ]
 

@@ -1,0 +1,193 @@
+using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
+using PMGM.Api.Data;
+using PMGM.Api.Modules.Audit;
+using PMGM.Api.Modules.Authorization;
+
+namespace PMGM.Api.Modules.Museum;
+
+/// <summary>
+/// Museo de la Orden. Lectura: todo Hermano activo ve lo publicado para su grado (o inferior). Administración: solo el perfil
+/// «Administración de Museo» (y Gran Logia Admin). Los Hermanos no comentan: es solo lectura.
+/// </summary>
+public static class MuseumEndpoints
+{
+    public static IEndpointRouteBuilder MapMuseumEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("/api/museo").WithTags("Museo").RequireAuthorization();
+        group.MapGet("", ListAsync);
+        group.MapGet("/gestion", ListForManagementAsync);
+        group.MapGet("/{id:guid}", GetAsync);
+        group.MapPost("", CreateAsync);
+        group.MapPut("/{id:guid}", UpdateAsync);
+        group.MapPost("/{id:guid}/publicar", PublishAsync);
+        group.MapPost("/{id:guid}/despublicar", UnpublishAsync);
+        group.MapDelete("/{id:guid}", DeleteAsync);
+        return endpoints;
+    }
+
+    /// <summary>Grado con el que se lee: el efectivo del Hermano; quien administra el Museo ve como Maestro.</summary>
+    private static async Task<int?> ReaderDegreeAsync(
+        HttpContext http, IInstitutionalAccessService access, IInstitutionalMemberContextResolver resolver, CancellationToken ct)
+    {
+        if (access.CanManageMuseum(http.User)) return 3;
+        var context = await resolver.ResolveAsync(http.User, ct);
+        return context?.EffectiveDegree;
+    }
+
+    private static object Card(MuseumEntry x) => new
+    {
+        x.Id, x.Kind, x.Title, x.Summary, x.Category, x.BirthYear, x.DeathYear, x.EventYear,
+        x.MinimumDegree, x.Status, x.PublishedAtUtc
+    };
+
+    private static object Detail(MuseumEntry x) => new
+    {
+        x.Id, x.Kind, x.Title, x.Summary, x.Body, x.Sources, x.Category, x.BirthYear, x.DeathYear, x.EventYear,
+        x.MinimumDegree, x.Status, x.PublishedAtUtc, x.NotifiedAtUtc, x.UpdatedAtUtc
+    };
+
+    private static async Task<IResult> ListAsync(
+        string? kind, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access,
+        IInstitutionalMemberContextResolver resolver, CancellationToken ct)
+    {
+        var degree = await ReaderDegreeAsync(http, access, resolver, ct);
+        if (degree is null) return Results.Forbid();
+        http.Response.Headers.CacheControl = "private, no-store";
+        var query = db.MuseumEntries.AsNoTracking()
+            .Where(x => x.Status == MuseumCodes.Status.Published && x.MinimumDegree <= degree);
+        if (kind is not null)
+        {
+            if (!MuseumCodes.Kind.All.Contains(kind)) return Results.BadRequest(new { message = "Tipo de contenido desconocido." });
+            query = query.Where(x => x.Kind == kind);
+        }
+
+        var rows = await query.OrderByDescending(x => x.PublishedAtUtc).Take(500).ToListAsync(ct);
+        return Results.Ok(new { items = rows.Select(Card) });
+    }
+
+    private static async Task<IResult> ListForManagementAsync(
+        HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
+    {
+        if (!access.CanManageMuseum(http.User)) return Results.Forbid();
+        http.Response.Headers.CacheControl = "private, no-store";
+        var rows = await db.MuseumEntries.AsNoTracking().OrderByDescending(x => x.UpdatedAtUtc).Take(500).ToListAsync(ct);
+        return Results.Ok(new { items = rows.Select(Detail) });
+    }
+
+    private static async Task<IResult> GetAsync(
+        Guid id, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access,
+        IInstitutionalMemberContextResolver resolver, CancellationToken ct)
+    {
+        var degree = await ReaderDegreeAsync(http, access, resolver, ct);
+        if (degree is null) return Results.Forbid();
+        http.Response.Headers.CacheControl = "private, no-store";
+        var entry = await db.MuseumEntries.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
+        var manager = access.CanManageMuseum(http.User);
+        // Un borrador, un contenido retirado o de un grado superior se ve como inexistente para quien no administra.
+        if (entry is null || (!manager && (entry.Status != MuseumCodes.Status.Published || entry.MinimumDegree > degree)))
+            return Results.NotFound(new { message = "El contenido no existe." });
+        return Results.Ok(Detail(entry));
+    }
+
+    private static async Task<IResult> CreateAsync(
+        MuseumEntryRequest request, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
+    {
+        if (!access.CanManageMuseum(http.User)) return Results.Forbid();
+        var error = MuseumRules.Validate(request);
+        if (error is not null) return Results.BadRequest(new { message = error });
+        var subject = http.User.FindFirstValue("sub");
+        var entry = new MuseumEntry { Kind = request.Kind!, Title = request.Title!.Trim(), CreatedBySubject = subject, UpdatedBySubject = subject };
+        MuseumRules.Apply(entry, request);
+        db.MuseumEntries.Add(entry);
+        db.AuditEvents.Add(AuditEventFactory.Create(http, "museo.contenido.creado", nameof(MuseumEntry), entry.Id.ToString(), null, AuditResults.Success,
+            new { entry.Kind, entry.MinimumDegree }));
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(Detail(entry));
+    }
+
+    private static async Task<IResult> UpdateAsync(
+        Guid id, MuseumEntryRequest request, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
+    {
+        if (!access.CanManageMuseum(http.User)) return Results.Forbid();
+        var entry = await db.MuseumEntries.SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (entry is null) return Results.NotFound(new { message = "El contenido no existe." });
+        if (request.Kind is not null && request.Kind != entry.Kind) return Results.BadRequest(new { message = "No se puede cambiar el tipo de un contenido ya creado." });
+        var error = MuseumRules.Validate(request with { Kind = entry.Kind });
+        if (error is not null) return Results.BadRequest(new { message = error });
+        var before = new { entry.MinimumDegree, entry.Status };
+        MuseumRules.Apply(entry, request with { Kind = entry.Kind });
+        entry.UpdatedBySubject = http.User.FindFirstValue("sub");
+        db.AuditEvents.Add(AuditEventFactory.Create(http, "museo.contenido.editado", nameof(MuseumEntry), id.ToString(), null, AuditResults.Success,
+            new { before, after = new { entry.MinimumDegree, entry.Status } }));
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(Detail(entry));
+    }
+
+    private static async Task<IResult> PublishAsync(
+        Guid id, PublishMuseumRequest? request, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access,
+        IMuseumAnnouncer announcer, CancellationToken ct)
+    {
+        if (!access.CanManageMuseum(http.User)) return Results.Forbid();
+        var entry = await db.MuseumEntries.SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (entry is null) return Results.NotFound(new { message = "El contenido no existe." });
+        if (entry.Status != MuseumCodes.Status.Published)
+        {
+            entry.Status = MuseumCodes.Status.Published;
+            entry.PublishedAtUtc ??= DateTimeOffset.UtcNow;
+            entry.UpdatedAtUtc = DateTimeOffset.UtcNow;
+            entry.UpdatedBySubject = http.User.FindFirstValue("sub");
+        }
+
+        var notify = request?.Notify == true && entry.NotifiedAtUtc is null;
+        db.AuditEvents.Add(AuditEventFactory.Create(http, "museo.contenido.publicado", nameof(MuseumEntry), id.ToString(), null, AuditResults.Success,
+            new { entry.Kind, entry.MinimumDegree, notify }));
+        await db.SaveChangesAsync(ct);
+
+        MuseumAnnouncementResult? announced = null;
+        if (notify)
+        {
+            announced = await announcer.AnnounceAsync(entry, ct);
+            entry.NotifiedAtUtc = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(ct);
+        }
+
+        return Results.Ok(new { entry = Detail(entry), announced });
+    }
+
+    private static async Task<IResult> UnpublishAsync(
+        Guid id, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
+    {
+        if (!access.CanManageMuseum(http.User)) return Results.Forbid();
+        var entry = await db.MuseumEntries.SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (entry is null) return Results.NotFound(new { message = "El contenido no existe." });
+        if (entry.Status == MuseumCodes.Status.Published)
+        {
+            entry.Status = MuseumCodes.Status.Unpublished;
+            entry.UpdatedAtUtc = DateTimeOffset.UtcNow;
+            entry.UpdatedBySubject = http.User.FindFirstValue("sub");
+            db.AuditEvents.Add(AuditEventFactory.Create(http, "museo.contenido.despublicado", nameof(MuseumEntry), id.ToString(), null, AuditResults.Success,
+                new { entry.Kind }));
+            await db.SaveChangesAsync(ct);
+        }
+
+        return Results.Ok(Detail(entry));
+    }
+
+    private static async Task<IResult> DeleteAsync(
+        Guid id, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
+    {
+        if (!access.CanManageMuseum(http.User)) return Results.Forbid();
+        var entry = await db.MuseumEntries.SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (entry is null) return Results.NotFound(new { message = "El contenido no existe." });
+        if (entry.Status == MuseumCodes.Status.Published)
+            return Results.Conflict(new { message = "Despublique el contenido antes de eliminarlo." });
+        db.MuseumEntries.Remove(entry);
+        db.AuditEvents.Add(AuditEventFactory.Create(http, "museo.contenido.eliminado", nameof(MuseumEntry), id.ToString(), null, AuditResults.Success,
+            new { entry.Kind }));
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new { deleted = true });
+    }
+}
+
+public sealed record PublishMuseumRequest(bool Notify);
