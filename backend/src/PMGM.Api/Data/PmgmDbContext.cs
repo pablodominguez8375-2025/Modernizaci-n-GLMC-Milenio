@@ -78,6 +78,7 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
     public DbSet<CeremonyAnnexDocument> CeremonyAnnexDocuments => Set<CeremonyAnnexDocument>();
     public DbSet<CandidatePublication> CandidatePublications => Set<CandidatePublication>();
     public DbSet<InstitutionalRuleSetting> InstitutionalRuleSettings => Set<InstitutionalRuleSetting>();
+    public DbSet<PMGM.Api.Modules.Museum.MuseumFile> MuseumFiles => Set<PMGM.Api.Modules.Museum.MuseumFile>();
     public DbSet<PMGM.Api.Modules.Museum.MuseumEntry> MuseumEntries => Set<PMGM.Api.Modules.Museum.MuseumEntry>();
     public DbSet<PMGM.Api.Modules.UserAccounts.PlatformAccountProfile> PlatformAccountProfiles => Set<PMGM.Api.Modules.UserAccounts.PlatformAccountProfile>();
     public DbSet<DynamicAccessSnapshot> DynamicAccessSnapshots => Set<DynamicAccessSnapshot>();
@@ -1078,6 +1079,22 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
             entity.HasOne(x => x.Organization).WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => new { x.PersonId, x.PublishedFromUtc });
             entity.HasIndex(x => new { x.OrganizationId, x.Status });
+        });
+
+        modelBuilder.Entity<PMGM.Api.Modules.Museum.MuseumFile>(entity =>
+        {
+            entity.ToTable("museum_files");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Kind).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Story).HasMaxLength(4000);
+            entity.Property(x => x.Credit).HasMaxLength(300);
+            entity.Property(x => x.ObjectKey).HasMaxLength(300).IsRequired();
+            entity.Property(x => x.ContentType).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.Sha256).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.CreatedBySubject).HasMaxLength(320);
+            entity.HasIndex(x => new { x.EntryId, x.SortOrder });
+            entity.HasOne<PMGM.Api.Modules.Museum.MuseumEntry>().WithMany().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<PMGM.Api.Modules.Museum.MuseumEntry>(entity =>

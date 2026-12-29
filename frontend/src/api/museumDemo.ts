@@ -5,7 +5,7 @@ import type { MuseumEntry, MuseumEntryInput } from './pmgmApi'
  * La demo lee como Maestro (ve todo lo publicado); en el sistema real cada Hermano ve lo publicado para su grado.
  */
 const PERSON_CATEGORIES = ['founder', 'grand_master', 'pioneer', 'benefactor', 'other']
-const KINDS = ['news', 'person', 'milestone']
+const KINDS = ['news', 'person', 'milestone', 'album']
 
 export function validateMuseumEntry(input: MuseumEntryInput): string | null {
   if (!input.kind || !KINDS.includes(input.kind)) return 'Elija el tipo de contenido: noticia, personaje o hito.'
@@ -38,6 +38,7 @@ export class MuseumDemo {
     seed({ id: 'museo-demo-p2', kind: 'person', title: 'Personaje Demo Dos', category: 'pioneer', birthYear: 1900, summary: 'Visible solo para Maestros.', minimumDegree: 3 }),
     seed({ id: 'museo-demo-h1', kind: 'milestone', title: 'Fundación de la Orden (hito de ejemplo)', eventYear: 1926, summary: 'Hito sintético de demostración.' }),
     seed({ id: 'museo-demo-h2', kind: 'milestone', title: 'Primer templo propio (hito de ejemplo)', eventYear: 1950, summary: 'Otro hito sintético.' }),
+    seed({ id: 'museo-demo-g1', kind: 'album', title: 'Galería de ejemplo: los primeros años', summary: 'Fotografías sintéticas con su historia.', body: 'La persona que administra el Museo cuenta aquí la historia de la galería (texto de ejemplo).' }),
     seed({ id: 'museo-demo-d1', kind: 'news', title: 'Borrador de noticia', status: 'draft', publishedAtUtc: null }),
   ]
   private next = 1

@@ -16,4 +16,10 @@
 .museum-status{display:inline-block;margin-left:.6rem;padding:.1rem .6rem;border-radius:999px;font-size:.85rem;font-weight:600;background:#e7eef7;color:#13355f}
 .museum-status.published{background:#e1f3e6;color:#14532d}
 .museum-notify{display:flex;gap:.5rem;align-items:center;margin-bottom:.8rem}
+.museum-files{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:1rem}
+.museum-files img{width:100%;height:auto;border-radius:8px;border:1px solid #d8dee8}
+.museum-files li{display:flex;flex-direction:column;gap:.4rem}
+.museum-files-admin{flex-basis:100%;border-top:1px dashed #d8dee8;padding-top:.8rem}
+.museum-files-admin ul{list-style:none;margin:0 0 .8rem;padding:0;display:flex;flex-direction:column;gap:.4rem}
+.museum-files-admin li{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 @media (max-width:640px){.museum-rows .button-row{width:100%}}
