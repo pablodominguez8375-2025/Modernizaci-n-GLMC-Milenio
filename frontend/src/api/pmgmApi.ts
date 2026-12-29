@@ -60,6 +60,8 @@ export interface SessionCapabilities {
   canManageLibrary?: boolean
   /** Perfil institucional Comunicaciones (revista y Boletín mensual). */
   canManageCommunications?: boolean
+  /** Perfil institucional Administración de Museo (administra el Museo de la Orden). */
+  canManageMuseum?: boolean
   /** Cualquier Hermano autenticado consulta los documentos oficiales publicados según su grado. */
   canReadOfficialDocuments?: boolean
   /** Solo el perfil Gran Archivero publica y retira publicaciones. */

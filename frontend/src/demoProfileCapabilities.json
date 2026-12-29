@@ -411,6 +411,7 @@
     "capabilities": {
       "canApproveTransfers": false,
       "canAuthorizeCeremonies": true,
+      "canEditOrderOffices": true,
       "canEvaluateCeremonies": true,
       "canManageGrandSecretariat": false,
       "canManageHospitalariaRegularity": false,
@@ -481,6 +482,30 @@
       "canManageHospitalariaRegularity": false,
       "canManageLibrary": false,
       "canManageLodgeSecretariat": false,
+      "canManagePrivacy": false,
+      "canManageTreasuryRegularity": false,
+      "canReadLibrary": true,
+      "canReadLodgeSecretariat": false,
+      "canReadOfficialDocuments": true,
+      "canReviewCeremonies": false,
+      "canRunRegimenInteriorReports": false,
+      "canValidateCeremonyInternalAffairs": false
+    }
+  },
+  "museum": {
+    "supportProfile": "administracion-museo",
+    "capabilities": {
+      "canApproveTransfers": false,
+      "canAuthorizeCeremonies": false,
+      "canEvaluateCeremonies": false,
+      "canManageCommunications": false,
+      "canManageDocuments": false,
+      "canManageGrandArchive": false,
+      "canManageGrandSecretariat": false,
+      "canManageHospitalariaRegularity": false,
+      "canManageLibrary": false,
+      "canManageLodgeSecretariat": false,
+      "canManageMuseum": true,
       "canManagePrivacy": false,
       "canManageTreasuryRegularity": false,
       "canReadLibrary": true,

@@ -40,6 +40,7 @@ public static class SupportViewProfiles
         new("gran-archivero", "Gran Archivero", GrandLodge, [InstitutionalRoles.GrandArchivist], true),
         new("bibliotecario", "Bibliotecario", GrandLodge, [InstitutionalRoles.Librarian], true),
         new("comunicaciones", "Comunicaciones", GrandLodge, [InstitutionalRoles.Communications], true),
+        new("administracion-museo", "Administración de Museo", GrandLodge, [InstitutionalRoles.MuseumAdmin], true),
     ];
 
     public static SupportViewProfile? Find(string? key)

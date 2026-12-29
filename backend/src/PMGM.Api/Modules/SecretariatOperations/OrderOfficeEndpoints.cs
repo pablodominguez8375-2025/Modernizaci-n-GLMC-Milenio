@@ -151,7 +151,7 @@ public static class OrderOfficeEndpoints
     { x.Reason = r.Reason?.Trim(); x.SupportType = r.SupportType?.Trim().ToLowerInvariant(); x.SupportReference = r.SupportReference?.Trim(); x.SupportDate = r.SupportDate; x.SupportAuthority = r.SupportAuthority?.Trim(); x.EvidenceReference = x.SupportReference; }
     private static string Period(OrderOfficeRequest r) => string.IsNullOrWhiteSpace(r.Period) ? "Orden" : r.Period.Trim();
     private static object ToDto(OfficeAssignment x) => new { x.Id, x.MemberId, x.OfficeType, x.Period, x.StartDate, x.EndDate, x.Reason, x.SupportType, x.SupportReference, x.SupportDate, x.SupportAuthority };
-    private static IResult Forbidden() => Results.Json(new { message = "Solo el Máster, Régimen Interior y la Gran Secretaría pueden registrar cargos de la Orden." }, statusCode: StatusCodes.Status403Forbidden);
+    private static IResult Forbidden() => Results.Json(new { message = "Solo el Máster, Régimen Interior, la Gran Secretaría y la Gran Maestría pueden registrar cargos de la Orden." }, statusCode: StatusCodes.Status403Forbidden);
     private static IResult SelfAssignment() => Results.BadRequest(new { message = "No puede asignarse un cargo a sí mismo." });
 
     /// <summary>La cuenta que registra no puede ser la del propio Hermano: se compara con el vínculo de identidad vigente del sujeto OIDC.</summary>

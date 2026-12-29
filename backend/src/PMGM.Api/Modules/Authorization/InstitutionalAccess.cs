@@ -31,6 +31,9 @@ public static class InstitutionalRoles
     // Comunicaciones: publica la revista institucional y el Boletín mensual.
     // No administra el resto de la Biblioteca ni Gestión Documental.
     public const string Communications = "communications";
+    // Administración de Museo: publica y administra el Museo de la Orden (noticias, personajes históricos, fotos y documentos).
+    // No concede Biblioteca, Gestión Documental ni Gran Archivo.
+    public const string MuseumAdmin = "museum_admin";
     public const string PrivacyOfficer = "privacy_officer";
     public const string DocumentManager = "document_manager";
     public const string TallerAdmin = "lodge_admin";
@@ -109,6 +112,7 @@ public interface IInstitutionalAccessService
     bool CanManageDocuments(ClaimsPrincipal user, Guid? organizationId);
     bool CanManageLibrary(ClaimsPrincipal user, Guid? organizationId);
     bool CanManageCommunications(ClaimsPrincipal user);
+    bool CanManageMuseum(ClaimsPrincipal user);
     bool CanReadOrganizationLibrary(ClaimsPrincipal user, Guid organizationId);
     bool CanManagePrivacy(ClaimsPrincipal user);
     bool CanConfigureSystem(ClaimsPrincipal user);
@@ -237,11 +241,12 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
         => CanManageLodgeSecretariat(user, organizationId) ||
            (HasOrganizationClaim(user, organizationId) && HasRole(user, InstitutionalRoles.TallerVenerable));
 
-    /// <summary>Registro de cargos de la Orden: solo Máster, Régimen Interior y Gran Secretaría.</summary>
+    /// <summary>Registro de cargos de la Orden: solo Máster, Régimen Interior, Gran Secretaría y Gran Maestría.</summary>
     public bool CanEditOrderOffices(ClaimsPrincipal user)
         => HasOrderScope(user) && (IsPlatformSuperAdmin(user) || HasExplicitRole(user,
             InstitutionalRoles.RegimenInterior,
-            InstitutionalRoles.GranSecretaria));
+            InstitutionalRoles.GranSecretaria,
+            InstitutionalRoles.GranMaestria));
 
     public bool CanReadLodgeSecretariat(ClaimsPrincipal user, Guid organizationId)
         => (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.RegimenInterior, InstitutionalRoles.GranOrador)) ||
@@ -469,6 +474,14 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
     public bool CanManageCommunications(ClaimsPrincipal user)
         => HasOrderScope(user) &&
            HasRole(user, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.Communications);
+
+    /// <summary>
+    /// Perfil institucional Administración de Museo (alcance Orden). Publica y administra el Museo.
+    /// No concede Biblioteca general, Gestión Documental ni Gran Archivo.
+    /// </summary>
+    public bool CanManageMuseum(ClaimsPrincipal user)
+        => HasOrderScope(user) &&
+           HasRole(user, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.MuseumAdmin);
 
     public bool CanReadOrganizationLibrary(ClaimsPrincipal user, Guid organizationId)
     {

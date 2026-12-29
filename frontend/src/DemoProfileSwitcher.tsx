@@ -40,6 +40,7 @@ export default function DemoProfileSwitcher({ value, onChange }: DemoProfileSwit
       <option value="grandArchivist">Gran Archivero</option>
       <option value="librarian">Bibliotecario</option>
       <option value="communications">Comunicaciones</option>
+      <option value="museum">Administración de Museo</option>
       <option value="regimen">Régimen Interior</option>
       <option value="treasury">Gran Tesorero</option>
       <option value="hospitalaria">Gran Hospitalaria</option>

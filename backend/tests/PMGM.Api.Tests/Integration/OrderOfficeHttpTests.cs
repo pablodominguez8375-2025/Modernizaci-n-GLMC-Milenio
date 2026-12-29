@@ -80,10 +80,10 @@ public sealed class OrderOfficeHttpTests
             supportType = "decreto", supportReference = reference, supportDate = "2020-01-01", supportAuthority = "Gran Maestría"
         };
 
-        // Solo Máster, Régimen Interior y Gran Secretaría.
-        foreach (var allowed in new[] { master, interior, secretary })
+        // Solo Máster, Régimen Interior, Gran Secretaría y Gran Maestría.
+        foreach (var allowed in new[] { master, interior, secretary, grandMaster })
             Assert.Equal(HttpStatusCode.OK, (await allowed.GetAsync("/api/orden/cargos", ct)).StatusCode);
-        foreach (var denied in new[] { grandMaster, reader })
+        foreach (var denied in new[] { reader })
         {
             Assert.Equal(HttpStatusCode.Forbidden, (await denied.GetAsync("/api/orden/cargos", ct)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await denied.PostAsJsonAsync("/api/orden/cargos", Body(first, "comunicaciones", "3000-01-01"), ct)).StatusCode);
@@ -92,7 +92,7 @@ public sealed class OrderOfficeHttpTests
 
         // Comunicaciones, Bibliotecario, Docencia y Gran Archivero son cargos de la Orden registrables.
         var options = (await master.GetFromJsonAsync<JsonElement>("/api/orden/cargos", ct)).GetProperty("officeOptions").EnumerateArray().Select(x => x.GetProperty("code").GetString()).ToHashSet();
-        foreach (var code in new[] { "comunicaciones", "bibliotecario", "jefatura_departamento_docencia", "gran_archivero" }) Assert.Contains(code, options);
+        foreach (var code in new[] { "comunicaciones", "bibliotecario", "jefatura_departamento_docencia", "gran_archivero", "administracion_museo" }) Assert.Contains(code, options);
 
         // El buscador devuelve nombre y número, nunca RUT.
         var search = await master.GetStringAsync($"/api/orden/cargos/hermanos?q=Cargo{tag}", ct);

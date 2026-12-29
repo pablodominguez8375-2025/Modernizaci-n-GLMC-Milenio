@@ -102,6 +102,7 @@ public static class BootstrapCodes
         new OfficeSeed("gran_archivero", "Gran Archivero/a", OfficeCategory.Administrative, false, 1090, null, false, GrandLodgeType),
         new OfficeSeed("bibliotecario", "Bibliotecario/a", OfficeCategory.Administrative, false, 1100, null, false, GrandLodgeType),
         new OfficeSeed("comunicaciones", "Comunicaciones", OfficeCategory.Administrative, false, 1110, null, false, GrandLodgeType),
+        new OfficeSeed("administracion_museo", "Administración de Museo", OfficeCategory.Administrative, false, 1115, null, false, GrandLodgeType),
         new OfficeSeed("gran_maestro_de_ceremonias", "Gran Maestro de Ceremonias", OfficeCategory.Ritual, false, 1130, null, false, GrandLodgeType),
         new OfficeSeed("gran_maestro_de_ceremonias_adjunto", "Gran Maestro de Ceremonias Adjunto", OfficeCategory.Ritual, false, 1135, null, true, GrandLodgeType),
         new OfficeSeed("gran_primer_diacono", "Gran Primer Diácono", OfficeCategory.Ritual, false, 1140, null, false, GrandLodgeType),

@@ -57,6 +57,7 @@ public static class OfficeRoleConferral
         ["gran_archivero"] = InstitutionalRoles.GrandArchivist,
         ["bibliotecario"] = InstitutionalRoles.Librarian,
         ["comunicaciones"] = InstitutionalRoles.Communications,
+        ["administracion_museo"] = InstitutionalRoles.MuseumAdmin,
         ["regimen_interior"] = InstitutionalRoles.RegimenInterior,
         ["jefatura_departamento_docencia"] = InstitutionalRoles.JefaturaDepartamentoDocencia,
     };

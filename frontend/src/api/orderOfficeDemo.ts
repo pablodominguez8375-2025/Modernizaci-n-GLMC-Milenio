@@ -9,7 +9,7 @@ const options: OrderOfficeCatalog['officeOptions'] = [
   ['gran_primer_vigilante', 'Gran Primer Vigilante'], ['gran_segundo_vigilante', 'Gran Segundo Vigilante'],
   ['gran_orador', 'Gran Orador/a'], ['gran_secretario', 'Gran Secretario/a'], ['gran_tesorero', 'Gran Tesorero/a'],
   ['gran_hospitalario', 'Gran Hospitalario/a'], ['gran_archivero', 'Gran Archivero/a'],
-  ['bibliotecario', 'Bibliotecario/a'], ['comunicaciones', 'Comunicaciones'],
+  ['bibliotecario', 'Bibliotecario/a'], ['comunicaciones', 'Comunicaciones'], ['administracion_museo', 'Administración de Museo'],
   ['regimen_interior', 'Régimen Interior'], ['jefatura_departamento_docencia', 'Jefe/a del Departamento de Docencia Masónica'],
   ['jefatura_departamento_accion', 'Jefe/a del Departamento de Acción Masónica'],
   ['jefatura_departamento_publicaciones', 'Jefe/a del Departamento de Publicaciones'],
