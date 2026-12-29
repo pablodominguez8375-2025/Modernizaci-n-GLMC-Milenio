@@ -3,16 +3,19 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import MuseumPage, { audienceName, lifeSpan } from './MuseumPage'
 import { MuseumDemo, validateMuseumEntry } from './api/museumDemo'
 import type { PmgmApiClient } from './api/pmgmApi'
+import type { DocumentApiClient } from './api/documentApi'
+import { MuseumFilesClient, validateMuseumUpload } from './api/museumFiles'
 
 describe('Museo', () => {
   it('muestra las secciones de lectura y solo agrega «Administrar» a quien administra el Museo', () => {
     const api = { useMocks: true } as unknown as PmgmApiClient
-    const reader = renderToStaticMarkup(<MuseumPage api={api} canManage={false} />)
+    const documentApi = { museumFiles: () => new Promise(() => undefined) } as unknown as DocumentApiClient
+    const reader = renderToStaticMarkup(<MuseumPage api={api} documentApi={documentApi} canManage={false} />)
     expect(reader).toContain('Museo de la Orden')
     expect(reader).toContain('Personajes históricos')
     expect(reader).toContain('Línea de tiempo')
     expect(reader).not.toContain('Administrar')
-    expect(renderToStaticMarkup(<MuseumPage api={api} canManage />)).toContain('Administrar')
+    expect(renderToStaticMarkup(<MuseumPage api={api} documentApi={documentApi} canManage />)).toContain('Administrar')
   })
 
   it('formatea años de vida y audiencias', () => {
@@ -44,5 +47,26 @@ describe('Museo', () => {
     demo.unpublish(created.id)
     demo.remove(created.id)
     expect(demo.all().some(x => x.id === created.id)).toBe(false)
+  })
+})
+
+describe('Archivos del Museo', () => {
+  it('valida tipo, tamaño y título como el servidor', () => {
+    const png = { type: 'image/png', size: 1000 }
+    expect(validateMuseumUpload(png, { title: 'Foto' })).toBeNull()
+    expect(validateMuseumUpload(png, { title: 'ab' })).toMatch(/título/)
+    expect(validateMuseumUpload({ type: 'image/png', size: 6 * 1024 * 1024 }, { title: 'Foto' })).toMatch(/5 MB/)
+    expect(validateMuseumUpload({ type: 'application/pdf', size: 26 * 1024 * 1024 }, { title: 'Acta' })).toMatch(/25 MB/)
+    expect(validateMuseumUpload({ type: 'image/gif', size: 10 }, { title: 'Foto' })).toMatch(/PNG o JPG/)
+  })
+
+  it('la demo sube, lista y quita archivos de una galería', async () => {
+    const client = new MuseumFilesClient(() => Promise.reject(new Error('sin red')), true)
+    expect((await client.list('museo-demo-g1')).length).toBeGreaterThanOrEqual(2)
+    const added = await client.upload('museo-demo-g1', new File(['x'], 'a.pdf', { type: 'application/pdf' }), { title: 'Acta histórica', story: 'Historia' })
+    expect(added.kind).toBe('document')
+    await client.remove(added)
+    expect((await client.list('museo-demo-g1')).some(x => x.id === added.id)).toBe(false)
+    await expect(client.upload('museo-demo-g1', new File(['x'], 'a.gif', { type: 'image/gif' }), { title: 'Foto' })).rejects.toThrow('PNG o JPG')
   })
 })

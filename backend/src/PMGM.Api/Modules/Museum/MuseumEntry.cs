@@ -8,7 +8,9 @@ public static class MuseumCodes
         public const string News = "news";
         public const string Person = "person";
         public const string Milestone = "milestone";
-        public static readonly string[] All = [News, Person, Milestone];
+        /// <summary>Galería: fotografías y documentos escaneados con su historia.</summary>
+        public const string Album = "album";
+        public static readonly string[] All = [News, Person, Milestone, Album];
     }
 
     public static class Status
@@ -89,7 +91,7 @@ public static class MuseumRules
         else
         {
             if (request.Category is not null || request.BirthYear is not null || request.DeathYear is not null || request.EventYear is not null)
-                return "Una noticia no lleva categoría ni años.";
+                return "Una noticia o una galería no lleva categoría ni años.";
         }
 
         return null;
@@ -115,5 +117,55 @@ public static class MuseumRules
     {
         var text = value?.Trim();
         return string.IsNullOrEmpty(text) ? null : text;
+    }
+}
+
+/// <summary>Fotografía o documento escaneado (PDF) de un contenido del Museo, con la historia que le pone quien administra.</summary>
+public sealed class MuseumFile
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public Guid EntryId { get; init; }
+    /// <summary>image | document</summary>
+    public required string Kind { get; init; }
+    public required string Title { get; set; }
+    /// <summary>Historia o comentario de quien administra el Museo sobre esta pieza.</summary>
+    public string? Story { get; set; }
+    /// <summary>Crédito o fuente (autor, archivo, año).</summary>
+    public string? Credit { get; set; }
+    public required string ObjectKey { get; init; }
+    public required string ContentType { get; init; }
+    public long SizeBytes { get; init; }
+    public required string Sha256 { get; init; }
+    public int SortOrder { get; set; }
+    public DateTimeOffset CreatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
+    public string? CreatedBySubject { get; init; }
+}
+
+public sealed record MuseumFileRequest(string? Title, string? Story, string? Credit, int? SortOrder);
+
+public static class MuseumFileRules
+{
+    public const long MaxImageBytes = 5 * 1024 * 1024;
+    public const long MaxDocumentBytes = 25 * 1024 * 1024;
+    public const int MaxFilesPerEntry = 40;
+
+    /// <returns>image, document o null si el tipo no se admite.</returns>
+    public static string? KindOf(string? contentType) => contentType switch
+    {
+        "image/png" or "image/jpeg" => "image",
+        "application/pdf" => "document",
+        _ => null
+    };
+
+    public static long MaxBytes(string kind) => kind == "image" ? MaxImageBytes : MaxDocumentBytes;
+
+    public static string? Validate(MuseumFileRequest request)
+    {
+        var title = request.Title?.Trim() ?? "";
+        if (title.Length is < 3 or > 200 || title.Any(char.IsControl)) return "Escriba un título de 3 a 200 caracteres.";
+        if ((request.Story?.Length ?? 0) > 4000) return "La historia admite hasta 4.000 caracteres.";
+        if ((request.Credit?.Length ?? 0) > 300) return "El crédito admite hasta 300 caracteres.";
+        if (request.SortOrder is < 0 or > 1000) return "El orden debe estar entre 0 y 1000.";
+        return null;
     }
 }

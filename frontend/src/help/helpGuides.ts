@@ -854,7 +854,7 @@ export const helpGuides: HelpGuide[] = [
     summary: 'Lea las novedades, los personajes históricos y la línea de tiempo del Museo; usted ve lo publicado para su grado.',
     steps: [
       'Abra «Museo» en el menú lateral, bajo «Biblioteca y documentos».',
-      'Elija la sección: «Novedades», «Personajes históricos» o «Línea de tiempo».',
+      'Elija la sección: «Novedades», «Personajes históricos», «Línea de tiempo» o «Galerías».',
       'Pulse «Leer», «Ver biografía» o «Ver detalle» para abrir el contenido completo, con sus fuentes.',
     ],
     tip: 'El Museo es de solo lectura: no hay comentarios. Si aparece una noticia nueva para su grado, le llegará un aviso a la bandeja.',
@@ -869,6 +869,7 @@ export const helpGuides: HelpGuide[] = [
       'Abra «Museo» y entre a la pestaña «Administrar».',
       'En «Nuevo contenido» elija el tipo, escriba título, resumen, historia y fuentes, y marque desde qué grado puede verse.',
       'Pulse «Guardar borrador»; el contenido aún no lo ve nadie.',
+      'En «Fotos y documentos» de cada contenido suba fotografías (PNG o JPG, hasta 5 MB) o documentos escaneados (PDF, hasta 25 MB) y escriba la historia o el crédito de cada pieza. Use el tipo «Galería» para agrupar varias.',
       'En «Contenidos del Museo» pulse «Publicar». Si deja marcado el aviso, los Hermanos que pueden verlo reciben una notificación.',
       'Para retirarlo use «Despublicar»; solo se pueden eliminar borradores y contenidos despublicados.',
     ],

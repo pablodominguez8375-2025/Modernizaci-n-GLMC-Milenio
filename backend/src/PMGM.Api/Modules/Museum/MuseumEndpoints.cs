@@ -23,6 +23,7 @@ public static class MuseumEndpoints
         group.MapPost("/{id:guid}/publicar", PublishAsync);
         group.MapPost("/{id:guid}/despublicar", UnpublishAsync);
         group.MapDelete("/{id:guid}", DeleteAsync);
+        endpoints.MapMuseumFileEndpoints();
         return endpoints;
     }
 
@@ -175,17 +176,25 @@ public static class MuseumEndpoints
     }
 
     private static async Task<IResult> DeleteAsync(
-        Guid id, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
+        Guid id, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access,
+        PMGM.Api.Modules.DocumentManagement.IDocumentObjectStore objectStore, CancellationToken ct)
     {
         if (!access.CanManageMuseum(http.User)) return Results.Forbid();
         var entry = await db.MuseumEntries.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (entry is null) return Results.NotFound(new { message = "El contenido no existe." });
         if (entry.Status == MuseumCodes.Status.Published)
             return Results.Conflict(new { message = "Despublique el contenido antes de eliminarlo." });
+        var keys = await db.MuseumFiles.Where(x => x.EntryId == id).Select(x => x.ObjectKey).ToListAsync(ct);
         db.MuseumEntries.Remove(entry);
         db.AuditEvents.Add(AuditEventFactory.Create(http, "museo.contenido.eliminado", nameof(MuseumEntry), id.ToString(), null, AuditResults.Success,
             new { entry.Kind }));
         await db.SaveChangesAsync(ct);
+        foreach (var key in keys)
+        {
+            try { await objectStore.DeleteAsync(key, ct); }
+            catch (Exception ex) when (ex is not OperationCanceledException) { /* el objeto huérfano no afecta al Museo */ }
+        }
+
         return Results.Ok(new { deleted = true });
     }
 }

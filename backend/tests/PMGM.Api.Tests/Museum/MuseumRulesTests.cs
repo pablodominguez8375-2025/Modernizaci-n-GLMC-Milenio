@@ -71,3 +71,41 @@ public sealed class MuseumRulesTests
         Assert.Contains("personaje", MuseumAnnouncer.KindLabel(MuseumCodes.Kind.Person));
     }
 }
+
+public sealed class MuseumFileRulesTests
+{
+    [Theory]
+    [InlineData("image/png", "image")]
+    [InlineData("image/jpeg", "image")]
+    [InlineData("application/pdf", "document")]
+    [InlineData("image/gif", null)]
+    [InlineData("video/mp4", null)]
+    [InlineData(null, null)]
+    public void Only_photos_and_pdf_documents_are_accepted(string? contentType, string? expected)
+        => Assert.Equal(expected, MuseumFileRules.KindOf(contentType));
+
+    [Fact]
+    public void Size_limits_depend_on_the_kind()
+    {
+        Assert.Equal(5 * 1024 * 1024, MuseumFileRules.MaxBytes("image"));
+        Assert.Equal(25 * 1024 * 1024, MuseumFileRules.MaxBytes("document"));
+    }
+
+    [Fact]
+    public void Title_story_credit_and_order_are_validated()
+    {
+        Assert.Null(MuseumFileRules.Validate(new MuseumFileRequest("Fotografía", "Historia", "Archivo", 1)));
+        Assert.Contains("título", MuseumFileRules.Validate(new MuseumFileRequest("ab", null, null, null)));
+        Assert.Contains("historia", MuseumFileRules.Validate(new MuseumFileRequest("Fotografía", new string('a', 4001), null, null)));
+        Assert.Contains("crédito", MuseumFileRules.Validate(new MuseumFileRequest("Fotografía", null, new string('a', 301), null)));
+        Assert.Contains("orden", MuseumFileRules.Validate(new MuseumFileRequest("Fotografía", null, null, -1)));
+    }
+
+    [Fact]
+    public void A_gallery_is_a_valid_kind_without_category_or_years()
+    {
+        var gallery = new MuseumEntryRequest(MuseumCodes.Kind.Album, "Galería de los primeros años", null, null, null, null, null, null, null, 1);
+        Assert.Null(MuseumRules.Validate(gallery));
+        Assert.Contains("galería", MuseumRules.Validate(gallery with { EventYear = 1950 }), StringComparison.OrdinalIgnoreCase);
+    }
+}

@@ -728,6 +728,9 @@ export class DocumentApiClient {
     return response.json() as Promise<T>
   }
 
+  /** Fotografías y documentos del Museo (carga bajo demanda). */
+  museumFiles(): Promise<import('./museumFiles').MuseumFilesClient> { return import('./museumFiles').then(m => new m.MuseumFilesClient((p, i, a) => this.authorizedFetch(p, i, a), this.useMocks)) }
+
   private async authorizedFetch(path: string, init: RequestInit = {}, accept = 'application/json'): Promise<Response> {
     const headers = new Headers(init.headers); headers.set('Accept', accept)
     const token = await this.getAccessToken?.(); if (!token) throw new Error('Debe ingresar para consultar documentos institucionales.')
