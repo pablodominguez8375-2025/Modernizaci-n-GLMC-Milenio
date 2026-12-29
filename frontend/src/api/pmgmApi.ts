@@ -1764,21 +1764,12 @@ export class PmgmApiClient {
     if (!this.useMocks) return this.request<T>(`/api/museo${path}`, init)
     return import('./museumDemo').then(m => demo(m.sharedMuseumDemo))
   }
-  async getMuseumEntries(kind?: MuseumKind): Promise<MuseumEntry[]> {
-    const r = await this.museum<{ items: MuseumEntry[] } | MuseumEntry[]>(kind ? `?kind=${kind}` : '', undefined, d => d.list(kind))
-    return Array.isArray(r) ? r : r.items
-  }
+  async getMuseumEntries(kind?: MuseumKind): Promise<MuseumEntry[]> { return (await this.museum<{ items: MuseumEntry[] }>(kind ? `?kind=${kind}` : '', undefined, d => ({ items: d.list(kind) }))).items }
   getMuseumEntry(id: string): Promise<MuseumEntry> { return this.museum(`/${encodeURIComponent(id)}`, undefined, d => d.get(id)) }
-  async getMuseumManagement(): Promise<MuseumEntry[]> {
-    const r = await this.museum<{ items: MuseumEntry[] } | MuseumEntry[]>('/gestion', undefined, d => d.all())
-    return Array.isArray(r) ? r : r.items
-  }
+  async getMuseumManagement(): Promise<MuseumEntry[]> { return (await this.museum<{ items: MuseumEntry[] }>('/gestion', undefined, d => ({ items: d.all() }))).items }
   createMuseumEntry(p: MuseumEntryInput): Promise<MuseumEntry> { return this.museum('', { method: 'POST', body: JSON.stringify(p) }, d => d.create(p)) }
   updateMuseumEntry(id: string, p: MuseumEntryInput): Promise<MuseumEntry> { return this.museum(`/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(p) }, d => d.update(id, p)) }
-  async publishMuseumEntry(id: string, notify: boolean): Promise<MuseumEntry> {
-    const r = await this.museum<{ entry: MuseumEntry } | MuseumEntry>(`/${encodeURIComponent(id)}/publicar`, { method: 'POST', body: JSON.stringify({ notify }) }, d => d.publish(id, notify))
-    return 'entry' in r ? r.entry : r
-  }
+  async publishMuseumEntry(id: string, notify: boolean): Promise<MuseumEntry> { return (await this.museum<{ entry: MuseumEntry }>(`/${encodeURIComponent(id)}/publicar`, { method: 'POST', body: JSON.stringify({ notify }) }, d => ({ entry: d.publish(id, notify) }))).entry }
   unpublishMuseumEntry(id: string): Promise<MuseumEntry> { return this.museum(`/${encodeURIComponent(id)}/despublicar`, { method: 'POST' }, d => d.unpublish(id)) }
   async deleteMuseumEntry(id: string): Promise<void> { await this.museum(`/${encodeURIComponent(id)}`, { method: 'DELETE' }, d => d.remove(id)) }
 

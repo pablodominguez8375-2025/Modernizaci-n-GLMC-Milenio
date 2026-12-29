@@ -64,5 +64,6 @@ it('keeps internal views outside the initial static import graph and within the 
   // 24-12-2026: +0,3 KB de margen; la CI mide ~70 bytes más que el entorno local.
   // 26-12-2026: +0,3 KB por el registro de la revisión del art. 2.2 (reintegro tras Retiro Forzoso) en la demo; el evaluador y el formulario se cargan bajo demanda.
   // 29-12-2026: +0,3 KB por el perfil «Administración de Museo» (demo, matriz y cargos de la Orden = sistema); las vistas del Museo irán bajo demanda.
-  expect(compressedBytes).toBeLessThan(188_100)
+  // 29-12-2026 (PR 2): +0,3 KB por el menú, la capacidad y los métodos del Museo en el cliente de API; la pantalla y la demo se cargan bajo demanda.
+  expect(compressedBytes).toBeLessThan(188_400)
 }, 30_000)
