@@ -38,3 +38,22 @@
 .attendance-excused { color: #0d47a1; font-weight: 700; }
 .attendance-absent { color: #a40e0e; font-weight: 700; background: #fff5f5; }
 .attendance-table th:first-child, .attendance-table td:first-child { width: 20%; }
+
+/* Vista en pantalla con el formato corporativo (29-12-2026). El reporte impreso (.debt-print-sheet) conserva su formato propuesto. */
+.debt-preview .debt-page { background: #fff; color: #1d2b4f; border: 1px solid #d8dee8; border-radius: 15px; padding: 20px 22px; font: 0.9375rem/1.4 Cambria, Georgia, 'Times New Roman', serif; box-shadow: 0 1px 3px rgba(6, 20, 142, 0.08); }
+.debt-preview .debt-head { border-bottom: 3px solid #f3c609; padding-bottom: 10px; margin-bottom: 14px; }
+.debt-preview .debt-head h2 { font: 700 1.5rem Cambria, Georgia, serif; color: #06148e; }
+.debt-preview .debt-head p, .debt-preview .debt-head-meta { color: #44546a; }
+.debt-preview .debt-kpis > div { border-left: 4px solid #f3c609; background: #f5f8ff; border-radius: 10px; padding: 10px 14px; }
+.debt-preview .debt-kpis span { color: #44546a; font-size: 0.8125rem; }
+.debt-preview .debt-kpis strong { color: #06148e; font-size: 1.375rem; }
+.debt-preview .debt-table { font-size: 0.875rem; border-collapse: separate; border-spacing: 0; border: 1px solid #d8dee8; border-radius: 10px; overflow: hidden; }
+.debt-preview .debt-table th { background: #06148e; color: #fff; border: 0; border-right: 1px solid rgba(255, 255, 255, 0.18); padding: 9px 8px; }
+.debt-preview .debt-table th:last-child { border-right: 0; }
+.debt-preview .debt-table td { border: 0; border-top: 1px solid #e3e8f4; padding: 8px; }
+.debt-preview .debt-table tbody tr:nth-child(even) td { background: #f9fbff; }
+.debt-preview .debt-table td.debt-owed { background: #fff1f1; }
+.debt-preview .debt-table td.attendance-absent { background: #fff1f1; }
+.debt-preview .debt-total td { background: #f5f8ff; border-top: 2px solid #f3c609; color: #06148e; }
+.debt-preview .debt-none { color: #6b7894; }
+.debt-preview .debt-legend, .debt-preview .debt-part { color: #44546a; font-size: 0.8125rem; }
