@@ -1,6 +1,6 @@
 /** Matriz de asistencia a Tenidas: filas = hermanos del Taller, columnas = Tenidas realizadas del período. */
 export type AttendanceMark = 'present' | 'excused' | 'absent'
-export interface AttendanceColumn { key: string; label: string; sublabel: string }
+export interface AttendanceColumn { key: string; label: string; sublabel: string; /** Texto largo para el detalle por hermano, p. ej. «Lunes 14-12-2026 · Regular». */ title?: string }
 export interface AttendanceRow { id: string; name: string; marks: Record<string, AttendanceMark | undefined> }
 export interface AttendanceStats { present: number; excused: number; absent: number; percentage: number }
 export interface AttendancePage { columns: AttendanceColumn[]; rows: AttendanceRow[]; stats: AttendanceStats[]; index: number }
@@ -42,3 +42,18 @@ export function buildAttendanceMatrix(columns: AttendanceColumn[], rows: Attenda
   const averagePercentage = sortedRows.length ? Math.round([...statsById.values()].reduce((sum, item) => sum + item.percentage, 0) / sortedRows.length) : 0
   return { pages: pages.map((page, index) => ({ ...page, index })), meetings: columns.length, members: sortedRows.length, averagePercentage }
 }
+
+export interface AttendanceDetailEntry { key: string; title: string; sublabel: string; mark: AttendanceMark | undefined }
+export interface AttendanceMemberDetail { name: string; entries: AttendanceDetailEntry[]; stats: AttendanceStats }
+
+/** Detalle de un solo hermano: una línea por Tenida del período (en el mismo orden de las columnas). */
+export function buildMemberDetail(columns: AttendanceColumn[], row: AttendanceRow): AttendanceMemberDetail {
+  return {
+    name: row.name,
+    entries: columns.map(column => ({ key: column.key, title: column.title ?? column.label, sublabel: column.sublabel, mark: row.marks[column.key] })),
+    stats: attendanceStats(row, columns),
+  }
+}
+
+export const ATTENDANCE_DETAIL_ROWS_PER_PAGE = 24
+export function chunkDetail<T>(list: T[], size = ATTENDANCE_DETAIL_ROWS_PER_PAGE): T[][] { return list.length ? chunk(list, size) : [] }

@@ -12,6 +12,10 @@ Agente: Claude (`agente:claude`). Rama: `claude/reporte-asistencia`.
 - `LodgeManagementPage.tsx`: lo muestra en «Tenidas y actas» solo con permiso de Secretaría (`canReadSecretariat`).
 - Ficha del Centro de ayuda `reporte-asistencia-hermanos` (novedad 2026-12-28).
 
+## Ampliación (pedido del Sponsor: «por fecha de corte o hermano»)
+- Filtros del panel: «Desde», «Hasta (fecha de corte)» y «Hermano» (todos o uno).
+- Con un hermano elegido sale su **detalle**: una línea por Tenida (fecha, tipo, grado, Presente/Justificado/Ausente/Sin registro) más sus totales y porcentaje (`AttendanceDetailPages`, `buildMemberDetail`).
+
 ## Reglas del reporte
 - Porcentaje = presentes ÷ Tenidas realizadas del período. «Sin registro» cuenta como ausente. Justificadas se muestran aparte (no suman al porcentaje).
 - La demo usa la misma pantalla con la asistencia de su Tenida de ejemplo.

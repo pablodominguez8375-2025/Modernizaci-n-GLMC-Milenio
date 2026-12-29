@@ -808,10 +808,11 @@ export const helpGuides: HelpGuide[] = [
   {
     id: 'reporte-asistencia-hermanos', novelty: '2026-12-28', topic: 'Mi Taller', needs: 'lodgeSecretariat',
     title: 'Imprimir la asistencia a Tenidas por hermano',
-    summary: 'La Secretaría del Taller obtiene, en carta horizontal, una tabla con cada hermano, su asistencia a cada Tenida del período y su porcentaje.',
+    summary: 'La Secretaría del Taller obtiene, en carta horizontal, la asistencia de todos los hermanos o el detalle de uno solo, hasta una fecha de corte.',
     steps: [
       'Entra a «Gestión Logial» y abre la pestaña «Tenidas y actas».',
-      'Baja hasta «Asistencia a Tenidas por hermano» y elige el período (por defecto, desde el 1 de enero hasta hoy).',
+      'Baja hasta «Asistencia a Tenidas por hermano» y elige el período: «Desde» y «Hasta (fecha de corte)». Por defecto va del 1 de enero hasta hoy.',
+      'Si necesitas el reporte de una sola persona, elige su nombre en «Hermano»: sale el detalle Tenida por Tenida, con fecha, tipo y su asistencia.',
       'Revisa la vista previa: cada fila es un hermano y cada columna una Tenida realizada, con P (presente), J (justificado) o A (ausente).',
       'Pulsa «Imprimir o guardar PDF horizontal». Si prefieres un archivo, elige «Guardar como PDF» en el diálogo de impresión.',
     ],

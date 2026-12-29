@@ -44,3 +44,20 @@ describe('reporte de asistencia por hermano', () => {
     expect(html).toContain('75%')
   })
 })
+
+describe('detalle por hermano', () => {
+  it('lista una línea por Tenida con su estado y el porcentaje', async () => {
+    const { buildMemberDetail } = await import('./attendanceReport')
+    const detail = buildMemberDetail(columns.map(column => ({ ...column, title: `Tenida ${column.label}` })), rows[0])
+    expect(detail.entries.map(entry => entry.mark)).toEqual(['present', 'present', 'excused', undefined])
+    expect(detail.entries[0].title).toBe('Tenida 07/12')
+    expect(detail.stats.percentage).toBe(50)
+  })
+  it('la hoja del detalle nombra al hermano y marca «Sin registro»', async () => {
+    const { AttendanceDetailPages } = await import('./AttendanceReport')
+    const html = renderToStaticMarkup(<AttendanceDetailPages props={{ organizationName: 'Taller Demostrativo Nº 1', periodLabel: 'Hasta 28/12/2026', columns, rows, emptyText: '', memberId: 'b' }} />)
+    expect(html).toContain('Asistencia a Tenidas de Hermano Beta')
+    expect(html).toContain('Justificado')
+    expect(html).toContain('Sin registro')
+  })
+})
