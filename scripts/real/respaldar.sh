@@ -4,6 +4,7 @@
 #   sudo bash scripts/real/respaldar.sh                      # crea un respaldo completo
 #   sudo bash scripts/real/respaldar.sh --programar 03:30    # respaldo diario con systemd (hora local)
 #   sudo bash scripts/real/respaldar.sh --conectar-drive ID  # 1 vez: copia externa a una carpeta de Google Drive
+#   sudo bash scripts/real/respaldar.sh --probar-alerta      # envía una alerta de prueba (usa el correo del software)
 #
 # Copia externa: si existe /etc/pmgm/rclone.conf con el remoto «respaldo» (lo crea --conectar-drive),
 # cada respaldo CIFRADO se sube también allí y se verifica su tamaño; se conservan los últimos
@@ -61,6 +62,17 @@ if [ "${1:-}" = --conectar-drive ]; then
   exit 0
 fi
 
+if [ "${1:-}" = --probar-alerta ]; then
+  # La alerta usa el mismo correo del software (Parámetros del sistema › Correo electrónico); no se configura aparte.
+  command -v python3 >/dev/null && python3 -c 'import cryptography' 2>/dev/null \
+    || { DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-cryptography </dev/null >/dev/null || die "no se pudo instalar python3-cryptography"; }
+  salida="$(bash "$ROOT/scripts/real/alertar.sh" "Prueba de alerta: si recibe este correo, las alertas del respaldo funcionan")" || die "no se pudo enviar la prueba de alerta"
+  echo "$salida"
+  case "$salida" in ALERTA_ENVIADA*) ;; *) die "la prueba no se envió (configure el correo en Parámetros del sistema › Correo electrónico)" ;; esac
+  echo "ALERTA_LISTA destinatarios_automaticos=$(bash "$ROOT/scripts/real/alertar.sh" --destinatarios) (Máster y Superusuarios con correo real; si no hay, la cuenta del sistema)"
+  exit 0
+fi
+
 if [ "${1:-}" = --programar ]; then
   hora="${2:-03:30}"
   [[ "$hora" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || die "hora inválida (HH:MM)"
@@ -69,11 +81,20 @@ if [ "${1:-}" = --programar ]; then
 Description=Proyecto Centenario - respaldo del servidor real
 After=docker.service
 Requires=docker.service
+OnFailure=centenario-real-alerta@%n.service
 
 [Service]
 Type=oneshot
 Environment=PMGM_REAL_ENV_FILE=$ENV_FILE
 ExecStart=/usr/bin/env bash $ROOT/scripts/real/respaldar.sh
+UNIT
+  cat > /etc/systemd/system/centenario-real-alerta@.service <<UNIT
+[Unit]
+Description=Proyecto Centenario - alerta por correo (%i falló)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env bash $ROOT/scripts/real/alertar.sh "FALLÓ el respaldo del servidor real" %i
 UNIT
   cat > /etc/systemd/system/centenario-real-respaldo.timer <<UNIT
 [Unit]

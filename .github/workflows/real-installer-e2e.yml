@@ -112,6 +112,29 @@ jobs:
           sudo sed -i '/^PMGM_REAL_BACKUP_PASSPHRASE=/d' /etc/pmgm/real.env
           if sudo bash scripts/real/respaldar.sh > /tmp/sin-cifrar.log 2>&1; then echo "debió negarse" >&2; exit 1; fi
           grep -q 'NO está cifrado' /tmp/sin-cifrar.log
+      - name: Alerta por correo con el correo del software (SMTP local de prueba)
+        run: |
+          sudo apt-get install -y -qq python3-cryptography >/dev/null
+          nohup python3 scripts/real/ci/smtp-sumidero.py 2525 /tmp/sumidero >/tmp/sumidero.log 2>&1 &
+          sleep 1
+          # Carga el correo del software como lo deja la pantalla de Parámetros (clave cifrada con PMGM_SMTP_ENCRYPTION_KEY).
+          sudo bash scripts/real/ci/cargar-correo-prueba.sh 127.0.0.1 2525 sistema@prueba.test
+          # Sin correo real en el Máster (admin@pmgm.invalid): la alerta va a la cuenta del sistema.
+          sudo bash scripts/real/respaldar.sh --probar-alerta | tee /tmp/alerta.log
+          grep -q '^ALERTA_LISTA destinatarios_automaticos=0' /tmp/alerta.log
+          grep -q 'X-Sumidero-Rcpt: sistema@prueba.test' /tmp/sumidero/correo-0.eml
+          # Con correo real, el Máster pasa a ser destinatario sin cargar nada a mano.
+          sudo docker compose -p centenario-real --env-file /etc/pmgm/real.env -f infrastructure/real/docker-compose.real.yml exec -T postgres \
+            psql -U pmgm_app -d pmgm_keycloak -c "update user_entity set email = 'maestro@prueba.test' where username = 'admin'" </dev/null
+          test "$(sudo bash scripts/real/alertar.sh --destinatarios)" = 1
+          sudo bash scripts/real/respaldar.sh --programar 03:30
+          grep -q 'OnFailure=centenario-real-alerta@%n.service' /etc/systemd/system/centenario-real-respaldo.service
+          # El respaldo sin frase falla (la copia externa sigue configurada) y systemd debe mandar la alerta.
+          if sudo systemctl start centenario-real-respaldo.service; then echo "debió fallar" >&2; exit 1; fi
+          for i in $(seq 1 30); do grep -ls 'FALLÓ el respaldo' /tmp/sumidero/*.eml >/dev/null 2>&1 && break; sleep 2; done
+          grep -l 'FALLÓ el respaldo' /tmp/sumidero/*.eml
+          grep -h 'NO está cifrado' /tmp/sumidero/*.eml
+          grep -l 'FALLÓ el respaldo' /tmp/sumidero/*.eml | xargs grep -q 'X-Sumidero-Rcpt: maestro@prueba.test'
 
   install:
     name: Instalar y probar en Ubuntu 24.04 limpio
