@@ -54,3 +54,4 @@
 @media (max-width:640px){.museum-article.placement-left,.museum-article.placement-right{grid-template-columns:1fr}
 .museum-article.placement-right .museum-lead-figure,.museum-article.placement-left .museum-lead-figure{grid-column:1;grid-row:1}
 .museum-article.placement-right .museum-article-text,.museum-article.placement-left .museum-article-text{grid-column:1;grid-row:2}}
+.museum-article.placement-top .museum-lead-figure img{display:block;max-height:24rem;width:auto;max-width:100%;margin:0 auto}
