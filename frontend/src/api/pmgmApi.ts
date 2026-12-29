@@ -74,8 +74,10 @@ export interface PlatformAccount { accountType: 'master' | 'superuser'; displayN
 export interface SessionProfile { displayName: string; accessScope: 'order' | 'organization' | 'authenticated' | 'retired_workshop'; capabilities: SessionCapabilities; canChangeOwnEmail?: boolean }
 export interface OrderOffice { id:string; memberId:string; officeType:string; period:string; startDate:string|null; endDate:string|null; reason?:string|null; supportType?:string|null; supportReference?:string|null; supportDate?:string|null; supportAuthority?:string|null; member?:string }
 export type MuseumKind = 'news' | 'person' | 'milestone' | 'album'
-export interface MuseumEntry { id:string; kind:MuseumKind|string; title:string; summary:string|null; body:string|null; sources:string|null; category:string|null; birthYear:number|null; deathYear:number|null; eventYear:number|null; minimumDegree:number; status:string; publishedAtUtc:string|null; notifiedAtUtc:string|null; updatedAtUtc:string }
-export interface MuseumEntryInput { kind?:string; title?:string; summary?:string|null; body?:string|null; sources?:string|null; category?:string|null; birthYear?:number|null; deathYear?:number|null; eventYear?:number|null; minimumDegree?:number }
+export interface MuseumEntry { id:string; kind:MuseumKind|string; title:string; summary:string|null; body:string|null; sources:string|null; category:string|null; birthYear:number|null; deathYear:number|null; eventYear:number|null; minimumDegree:number; imagePlacement?:string; status:string; publishedAtUtc:string|null; notifiedAtUtc:string|null; updatedAtUtc:string }
+export interface MuseumEntryInput { kind?:string; title?:string; summary?:string|null; body?:string|null; sources?:string|null; category?:string|null; birthYear?:number|null; deathYear?:number|null; eventYear?:number|null; minimumDegree?:number; imagePlacement?:string }
+export interface MuseumManagementFilter { kind?:string; status?:string; degree?:number; q?:string; page?:number; pageSize?:number }
+export interface MuseumManagementPage { items:MuseumEntry[]; total:number; page:number; pageSize:number }
 export interface OrderOfficeCatalog { offices:OrderOffice[]; officeOptions:{code:string;name:string;category:string;isAdjunct:boolean;multiHolder?:boolean}[] }
 export interface OrderOfficeMember { id:string; name:string; institutionalNumber?:string|null; degree?:string|null }
 export type TreasuryTerritory = 'santiago' | 'other_oriente' | 'peru'
@@ -1766,7 +1768,10 @@ export class PmgmApiClient {
   }
   async getMuseumEntries(kind?: MuseumKind): Promise<MuseumEntry[]> { return (await this.museum<{ items: MuseumEntry[] }>(kind ? `?kind=${kind}` : '', undefined, d => ({ items: d.list(kind) }))).items }
   getMuseumEntry(id: string): Promise<MuseumEntry> { return this.museum(`/${encodeURIComponent(id)}`, undefined, d => d.get(id)) }
-  async getMuseumManagement(): Promise<MuseumEntry[]> { return (await this.museum<{ items: MuseumEntry[] }>('/gestion', undefined, d => ({ items: d.all() }))).items }
+  getMuseumManagement(f: MuseumManagementFilter = {}): Promise<MuseumManagementPage> {
+    const q = new URLSearchParams(); if (f.kind) q.set('tipo', f.kind); if (f.status) q.set('estado', f.status); if (f.degree) q.set('grado', String(f.degree)); if (f.q?.trim()) q.set('q', f.q.trim()); q.set('pagina', String(f.page ?? 1)); q.set('tamano', String(f.pageSize ?? 10))
+    return this.museum(`/gestion?${q}`, undefined, d => d.manage(f))
+  }
   createMuseumEntry(p: MuseumEntryInput): Promise<MuseumEntry> { return this.museum('', { method: 'POST', body: JSON.stringify(p) }, d => d.create(p)) }
   updateMuseumEntry(id: string, p: MuseumEntryInput): Promise<MuseumEntry> { return this.museum(`/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(p) }, d => d.update(id, p)) }
   async publishMuseumEntry(id: string, notify: boolean): Promise<MuseumEntry> { return (await this.museum<{ entry: MuseumEntry }>(`/${encodeURIComponent(id)}/publicar`, { method: 'POST', body: JSON.stringify({ notify }) }, d => ({ entry: d.publish(id, notify) }))).entry }

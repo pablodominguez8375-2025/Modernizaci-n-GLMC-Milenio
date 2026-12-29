@@ -39,13 +39,13 @@ public static class MuseumEndpoints
     private static object Card(MuseumEntry x) => new
     {
         x.Id, x.Kind, x.Title, x.Summary, x.Category, x.BirthYear, x.DeathYear, x.EventYear,
-        x.MinimumDegree, x.Status, x.PublishedAtUtc
+        x.MinimumDegree, x.ImagePlacement, x.Status, x.PublishedAtUtc
     };
 
     private static object Detail(MuseumEntry x) => new
     {
         x.Id, x.Kind, x.Title, x.Summary, x.Body, x.Sources, x.Category, x.BirthYear, x.DeathYear, x.EventYear,
-        x.MinimumDegree, x.Status, x.PublishedAtUtc, x.NotifiedAtUtc, x.UpdatedAtUtc
+        x.MinimumDegree, x.ImagePlacement, x.Status, x.PublishedAtUtc, x.NotifiedAtUtc, x.UpdatedAtUtc
     };
 
     private static async Task<IResult> ListAsync(
@@ -67,13 +67,29 @@ public static class MuseumEndpoints
         return Results.Ok(new { items = rows.Select(Card) });
     }
 
+    /// <summary>Listado de administración con filtros (tipo, estado, grado), búsqueda por título/resumen y paginación en el servidor.</summary>
     private static async Task<IResult> ListForManagementAsync(
+        string? tipo, string? estado, int? grado, string? q, int? pagina, int? tamano,
         HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
     {
         if (!access.CanManageMuseum(http.User)) return Results.Forbid();
         http.Response.Headers.CacheControl = "private, no-store";
-        var rows = await db.MuseumEntries.AsNoTracking().OrderByDescending(x => x.UpdatedAtUtc).Take(500).ToListAsync(ct);
-        return Results.Ok(new { items = rows.Select(Detail) });
+        var query = db.MuseumEntries.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(tipo)) query = query.Where(x => x.Kind == tipo);
+        if (!string.IsNullOrWhiteSpace(estado)) query = query.Where(x => x.Status == estado);
+        if (grado is >= 1 and <= 3) query = query.Where(x => x.MinimumDegree == grado);
+        var text = q?.Trim();
+        if (!string.IsNullOrEmpty(text))
+        {
+            var pattern = $"%{text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+            query = query.Where(x => EF.Functions.ILike(x.Title, pattern) || (x.Summary != null && EF.Functions.ILike(x.Summary, pattern)));
+        }
+        var size = Math.Clamp(tamano ?? 10, 1, 50);
+        var total = await query.CountAsync(ct);
+        var pages = Math.Max(1, (int)Math.Ceiling(total / (double)size));
+        var page = Math.Clamp(pagina ?? 1, 1, pages);
+        var rows = await query.OrderByDescending(x => x.UpdatedAtUtc).Skip((page - 1) * size).Take(size).ToListAsync(ct);
+        return Results.Ok(new { items = rows.Select(Detail), total, page, pageSize = size });
     }
 
     private static async Task<IResult> GetAsync(

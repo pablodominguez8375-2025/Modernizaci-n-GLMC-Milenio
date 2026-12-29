@@ -21,6 +21,15 @@ public static class MuseumCodes
     }
 
     /// <summary>Categorías de un personaje histórico.</summary>
+    /// <summary>Dónde se muestra la fotografía principal respecto del texto: arriba, a la izquierda o a la derecha.</summary>
+    public static class ImagePlacement
+    {
+        public const string Top = "top";
+        public const string Left = "left";
+        public const string Right = "right";
+        public static readonly string[] All = [Top, Left, Right];
+    }
+
     public static readonly string[] PersonCategories = ["founder", "grand_master", "pioneer", "benefactor", "other"];
 
     public const string NotificationTemplate = "museum.entry.published";
@@ -46,6 +55,8 @@ public sealed class MuseumEntry
     /// <summary>Solo hitos de la línea de tiempo.</summary>
     public int? EventYear { get; set; }
     public int MinimumDegree { get; set; } = 1;
+    /// <summary>top | left | right: ubicación de la fotografía principal al leer el contenido.</summary>
+    public string ImagePlacement { get; set; } = MuseumCodes.ImagePlacement.Top;
     public string Status { get; set; } = MuseumCodes.Status.Draft;
     public DateTimeOffset? PublishedAtUtc { get; set; }
     public DateTimeOffset? NotifiedAtUtc { get; set; }
@@ -57,7 +68,7 @@ public sealed class MuseumEntry
 
 public sealed record MuseumEntryRequest(
     string? Kind, string? Title, string? Summary, string? Body, string? Sources,
-    string? Category, int? BirthYear, int? DeathYear, int? EventYear, int? MinimumDegree);
+    string? Category, int? BirthYear, int? DeathYear, int? EventYear, int? MinimumDegree, string? ImagePlacement = null);
 
 public static class MuseumRules
 {
@@ -75,6 +86,7 @@ public static class MuseumRules
         if ((request.Sources?.Length ?? 0) > 2000) return "Las fuentes admiten hasta 2.000 caracteres.";
         var degree = request.MinimumDegree ?? 1;
         if (degree is < 1 or > 3) return "El grado mínimo debe ser Aprendiz, Compañero o Maestro.";
+        if (request.ImagePlacement is not null && !MuseumCodes.ImagePlacement.All.Contains(request.ImagePlacement)) return "La fotografía puede ir arriba, a la izquierda o a la derecha del texto.";
 
         if (request.Kind == MuseumCodes.Kind.Person)
         {
@@ -110,6 +122,7 @@ public static class MuseumRules
         entry.DeathYear = request.Kind == MuseumCodes.Kind.Person ? request.DeathYear : null;
         entry.EventYear = request.Kind == MuseumCodes.Kind.Milestone ? request.EventYear : null;
         entry.MinimumDegree = request.MinimumDegree ?? 1;
+        entry.ImagePlacement = request.ImagePlacement ?? MuseumCodes.ImagePlacement.Top;
         entry.UpdatedAtUtc = DateTimeOffset.UtcNow;
     }
 

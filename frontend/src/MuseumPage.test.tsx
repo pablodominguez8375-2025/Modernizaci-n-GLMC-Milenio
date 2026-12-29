@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import MuseumPage, { audienceName, lifeSpan } from './MuseumPage'
 import { MuseumDemo, validateMuseumEntry } from './api/museumDemo'
+import { MuseumArticle } from './museumShared'
 import type { PmgmApiClient } from './api/pmgmApi'
 import type { DocumentApiClient } from './api/documentApi'
 import { MuseumFilesClient, validateMuseumUpload } from './api/museumFiles'
@@ -47,6 +48,32 @@ describe('Museo', () => {
     demo.unpublish(created.id)
     demo.remove(created.id)
     expect(demo.all().some(x => x.id === created.id)).toBe(false)
+  })
+})
+
+describe('Administración del Museo', () => {
+  it('filtra por tipo, estado y texto, y pagina como el servidor', () => {
+    const demo = new MuseumDemo()
+    expect(demo.manage({}).total).toBe(demo.all().length)
+    expect(demo.manage({ kind: 'person' }).items.every(x => x.kind === 'person')).toBe(true)
+    expect(demo.manage({ status: 'draft' }).items.map(x => x.title)).toEqual(['Borrador de noticia'])
+    expect(demo.manage({ q: 'PERSONAJE' }).total).toBe(2)
+    expect(demo.manage({ degree: 3 }).total).toBe(1)
+    const page = demo.manage({ page: 99, pageSize: 3 })
+    expect(page.page).toBe(Math.ceil(demo.all().length / 3)); expect(page.items.length).toBeGreaterThan(0)
+  })
+  it('guarda la ubicación de la foto y rechaza una inválida', () => {
+    const demo = new MuseumDemo()
+    expect(demo.create({ kind: 'news', title: 'Noticia con foto', imagePlacement: 'left' }).imagePlacement).toBe('left')
+    expect(demo.create({ kind: 'news', title: 'Noticia sin ubicación' }).imagePlacement).toBe('top')
+    expect(() => demo.create({ kind: 'news', title: 'Noticia mala', imagePlacement: 'centro' })).toThrow('izquierda')
+  })
+  it('la ficha ubica la foto principal según lo elegido', () => {
+    const entry = { kind: 'news', title: 'Ficha', summary: null, body: 'Texto', sources: null, eventYear: null, birthYear: null, deathYear: null }
+    const right = renderToStaticMarkup(<MuseumArticle entry={{ ...entry, imagePlacement: 'right' }} lead={<img alt="f" />} />)
+    expect(right).toContain('placement-right')
+    expect(renderToStaticMarkup(<MuseumArticle entry={entry} lead={<img alt="f" />} />)).toContain('placement-top')
+    expect(renderToStaticMarkup(<MuseumArticle entry={{ ...entry, imagePlacement: 'left' }} lead={null} />)).not.toContain('placement-')
   })
 })
 

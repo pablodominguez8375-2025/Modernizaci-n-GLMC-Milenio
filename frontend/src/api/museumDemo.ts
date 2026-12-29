@@ -1,4 +1,4 @@
-import type { MuseumEntry, MuseumEntryInput } from './pmgmApi'
+import type { MuseumEntry, MuseumEntryInput, MuseumManagementFilter, MuseumManagementPage } from './pmgmApi'
 
 /**
  * Demo del Museo: mismas reglas y mensajes que la API real (MuseumEndpoints/MuseumRules), con datos sintéticos.
@@ -6,6 +6,7 @@ import type { MuseumEntry, MuseumEntryInput } from './pmgmApi'
  */
 const PERSON_CATEGORIES = ['founder', 'grand_master', 'pioneer', 'benefactor', 'other']
 const KINDS = ['news', 'person', 'milestone', 'album']
+const PLACEMENTS = ['top', 'left', 'right']
 
 export function validateMuseumEntry(input: MuseumEntryInput): string | null {
   if (!input.kind || !KINDS.includes(input.kind)) return 'Elija el tipo de contenido: noticia, personaje o hito.'
@@ -15,6 +16,7 @@ export function validateMuseumEntry(input: MuseumEntryInput): string | null {
   if ((input.body?.length ?? 0) > 20000) return 'El texto admite hasta 20.000 caracteres.'
   const degree = input.minimumDegree ?? 1
   if (degree < 1 || degree > 3) return 'El grado mínimo debe ser Aprendiz, Compañero o Maestro.'
+  if (input.imagePlacement && !PLACEMENTS.includes(input.imagePlacement)) return 'La fotografía puede ir arriba, a la izquierda o a la derecha del texto.'
   const yearOk = (y?: number | null) => y == null || (y >= 1700 && y <= 2100)
   if (input.kind === 'person') {
     if (!input.category || !PERSON_CATEGORIES.includes(input.category)) return 'Elija la categoría del personaje.'
@@ -28,7 +30,7 @@ export function validateMuseumEntry(input: MuseumEntryInput): string | null {
 
 const seed = (e: Partial<MuseumEntry> & Pick<MuseumEntry, 'id' | 'kind' | 'title'>): MuseumEntry => ({
   summary: null, body: null, sources: null, category: null, birthYear: null, deathYear: null, eventYear: null,
-  minimumDegree: 1, status: 'published', publishedAtUtc: '2026-12-01T12:00:00Z', notifiedAtUtc: null, updatedAtUtc: '2026-12-01T12:00:00Z', ...e,
+  minimumDegree: 1, imagePlacement: 'top', status: 'published', publishedAtUtc: '2026-12-01T12:00:00Z', notifiedAtUtc: null, updatedAtUtc: '2026-12-01T12:00:00Z', ...e,
 })
 
 export class MuseumDemo {
@@ -45,6 +47,14 @@ export class MuseumDemo {
 
   list(kind?: string): MuseumEntry[] { return this.entries.filter(x => x.status === 'published' && (!kind || x.kind === kind)).map(x => ({ ...x, body: null, sources: null })) }
   all(): MuseumEntry[] { return this.entries.map(x => ({ ...x })) }
+  /** Mismos filtros y paginación que GET /api/museo/gestion. */
+  manage(f: MuseumManagementFilter): MuseumManagementPage {
+    const text = f.q?.trim().toLowerCase()
+    const rows = this.entries.filter(x => (!f.kind || x.kind === f.kind) && (!f.status || x.status === f.status) && (!f.degree || x.minimumDegree === f.degree)
+      && (!text || x.title.toLowerCase().includes(text) || (x.summary ?? '').toLowerCase().includes(text)))
+    const size = Math.min(Math.max(f.pageSize ?? 10, 1), 50), pages = Math.max(1, Math.ceil(rows.length / size)), page = Math.min(Math.max(f.page ?? 1, 1), pages)
+    return { items: rows.slice((page - 1) * size, page * size).map(x => ({ ...x })), total: rows.length, page, pageSize: size }
+  }
   get(id: string): MuseumEntry {
     const e = this.entries.find(x => x.id === id && x.status === 'published')
     if (!e) throw new Error('El contenido no existe.')
@@ -79,7 +89,7 @@ export class MuseumDemo {
     e.category = e.kind === 'person' ? i.category ?? null : null
     e.birthYear = e.kind === 'person' ? i.birthYear ?? null : null; e.deathYear = e.kind === 'person' ? i.deathYear ?? null : null
     e.eventYear = e.kind === 'milestone' ? i.eventYear ?? null : null
-    e.minimumDegree = i.minimumDegree ?? 1; e.updatedAtUtc = new Date().toISOString()
+    e.minimumDegree = i.minimumDegree ?? 1; e.imagePlacement = i.imagePlacement ?? 'top'; e.updatedAtUtc = new Date().toISOString()
   }
 }
 
