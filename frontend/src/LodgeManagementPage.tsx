@@ -451,7 +451,7 @@ export default function LodgeManagementPage({ api, lodgeApi, documentApi, canRea
           </>}
         </article>
       </section>}
-      {showOperations && canReadSecretariat && selectedOrganization && <Suspense fallback={null}><AttendanceReportPanel lodgeApi={lodgeApi} organizationName={organizationLabel(selectedOrganization)} members={members} meetings={meetings} /></Suspense>}
+      {showOperations && canReadSecretariat && selectedOrganization && <Suspense fallback={null}><AttendanceReportPanel lodgeApi={lodgeApi} organizationId={organizationId} organizationName={organizationLabel(selectedOrganization)} members={members} meetings={meetings} /></Suspense>}
     </section>
   </div>
 }

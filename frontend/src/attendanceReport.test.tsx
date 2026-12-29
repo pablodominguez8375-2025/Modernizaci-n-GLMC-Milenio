@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { AttendanceReportPages } from './AttendanceReport'
-import { attendanceStats, buildAttendanceMatrix, type AttendanceColumn, type AttendanceRow } from './attendanceReport'
+import { attendanceStats, buildAttendanceMatrix, buildAttendanceSummary, formatPercent, type AttendanceColumn, type AttendanceRow } from './attendanceReport'
+import { AttendanceSummaryPages } from './AttendanceReport'
 
 const columns: AttendanceColumn[] = [
   { key: 'm1', label: '07/12', sublabel: 'Maestro' }, { key: 'm2', label: '14/12', sublabel: 'Todos' }, { key: 'm3', label: '21/12', sublabel: 'Todos' }, { key: 'm4', label: '28/12', sublabel: 'Todos' },
@@ -13,14 +14,14 @@ const rows: AttendanceRow[] = [
 
 describe('reporte de asistencia por hermano', () => {
   it('cuenta presentes, justificadas y ausentes; sin registro cuenta como ausente', () => {
-    expect(attendanceStats(rows[0], columns)).toEqual({ present: 2, excused: 1, absent: 1, percentage: 50 })
-    expect(attendanceStats(rows[1], columns)).toEqual({ present: 3, excused: 0, absent: 1, percentage: 75 })
+    expect(attendanceStats(rows[0], columns)).toEqual({ obligatory: 4, present: 2, excused: 1, absent: 1, percentage: 50 })
+    expect(attendanceStats(rows[1], columns)).toEqual({ obligatory: 4, present: 3, excused: 0, absent: 1, percentage: 75 })
   })
   it('ordena a los hermanos por nombre y calcula el promedio', () => {
     const matrix = buildAttendanceMatrix(columns, rows)
     expect(matrix.pages[0].rows.map(row => row.name)).toEqual(['Hermano Alfa', 'Hermano Beta'])
     expect(matrix.meetings).toBe(4)
-    expect(matrix.averagePercentage).toBe(63)
+    expect(matrix.averagePercentage).toBe(62.5)
   })
   it('reparte en hojas por columnas y por filas, repitiendo los totales del período', () => {
     const many = Array.from({ length: 12 }, (_, i) => ({ key: `c${i}`, label: `${i + 1}`, sublabel: '' }))
@@ -59,5 +60,43 @@ describe('detalle por hermano', () => {
     expect(html).toContain('Asistencia a Tenidas de Hermano Beta')
     expect(html).toContain('Justificado')
     expect(html).toContain('Sin registro')
+  })
+})
+
+describe('resumen de asistencia obligatoria', () => {
+  const graded: AttendanceColumn[] = [
+    { key: 'a1', label: '01/03', sublabel: 'Todos', grade: 'all' },
+    { key: 'a2', label: '08/03', sublabel: 'Aprendiz', grade: 'apprentice' },
+    { key: 'f1', label: '15/03', sublabel: 'Compañero', grade: 'fellowcraft' },
+    { key: 'm1', label: '22/03', sublabel: 'Maestro', grade: 'master' },
+  ]
+  const people: AttendanceRow[] = [
+    { id: 'ap', name: 'Hermana Aprendiz', grade: 'apprentice', marks: { a1: 'present', a2: 'excused', f1: 'present', m1: 'present' } },
+    { id: 'co', name: 'Hermano Compañero', grade: 'fellowcraft', marks: { a1: 'present', a2: 'present', f1: 'absent' } },
+    { id: 'ma', name: 'Hermano Maestro', grade: 'master', marks: { a1: 'present', a2: 'present', f1: 'present', m1: 'excused' } },
+  ]
+  it('las Tenidas de grado superior no obligan al hermano de grado inferior', () => {
+    expect(attendanceStats(people[0], graded)).toEqual({ obligatory: 2, present: 1, excused: 1, absent: 0, percentage: 50 })
+    expect(attendanceStats(people[1], graded)).toEqual({ obligatory: 3, present: 2, excused: 0, absent: 1, percentage: 66.67 })
+    expect(attendanceStats(people[2], graded).obligatory).toBe(4)
+  })
+  it('el resumen trae grado, obligatorias, presentes, excusas y % con dos decimales', () => {
+    const summary = buildAttendanceSummary(graded, people)
+    expect(summary.rows.map(row => row.grade)).toEqual(['Aprendiz', 'Compañero', 'Maestro'])
+    expect(summary.averagePercentage).toBe(63.89)
+    const html = renderToStaticMarkup(<AttendanceSummaryPages props={{ organizationName: 'Taller Demostrativo Nº 1', periodLabel: 'Año en curso', columns: graded, rows: people, emptyText: '' }} summary={summary} />)
+    expect(html).toContain('Resumen de asistencia obligatoria')
+    expect(html).toContain('Tenidas obligatorias')
+    expect(html).toContain('66,67%')
+  })
+  it('formatea el porcentaje como en Chile', () => {
+    expect(formatPercent(82.86)).toBe('82,86%')
+    expect(formatPercent(80)).toBe('80%')
+  })
+  it('sin Tenidas obligatorias el porcentaje es 0 y no entra al promedio', () => {
+    const none: AttendanceRow = { id: 'x', name: 'Hermano Nuevo', grade: 'apprentice', marks: {} }
+    const summary = buildAttendanceSummary([graded[3]], [none])
+    expect(summary.rows[0].stats).toEqual({ obligatory: 0, present: 0, excused: 0, absent: 0, percentage: 0 })
+    expect(summary.averagePercentage).toBe(0)
   })
 })

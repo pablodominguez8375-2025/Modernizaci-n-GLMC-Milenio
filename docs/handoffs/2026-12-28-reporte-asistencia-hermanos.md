@@ -16,8 +16,14 @@ Agente: Claude (`agente:claude`). Rama: `claude/reporte-asistencia`.
 - Filtros del panel: «Desde», «Hasta (fecha de corte)» y «Hermano» (todos o uno).
 - Con un hermano elegido sale su **detalle**: una línea por Tenida (fecha, tipo, grado, Presente/Justificado/Ausente/Sin registro) más sus totales y porcentaje (`AttendanceDetailPages`, `buildMemberDetail`).
 
+## Segunda ampliación (maqueta aprobada por el Sponsor: «Resumen de asistencia obligatoria»)
+- Formato por defecto: tabla **Hermano · Grado · Tenidas obligatorias · Presentes · Excusas · Ausentes · % asistencia real** (porcentaje con hasta 2 decimales, formato chileno). «Detalle por Tenida» conserva la matriz hermanos × Tenidas.
+- Período: Año en curso / Año anterior / Personalizado; «Hasta» es la fecha de corte.
+- Obligación: una Tenida de «todos los grados» obliga a todos; una de grado obliga a ese grado y a los superiores. El grado del hermano se toma a la fecha de corte (`getMemberOptions` por grado con `asOf`); solo van hermanos con grado a esa fecha. Si esa consulta falla, se listan todos sin grado y todas las Tenidas obligan.
+- % real = presentes ÷ obligatorias (las excusas no suman); sin obligatorias = 0 % y no entra al promedio.
+
 ## Reglas del reporte
-- Porcentaje = presentes ÷ Tenidas realizadas del período. «Sin registro» cuenta como ausente. Justificadas se muestran aparte (no suman al porcentaje).
+- Porcentaje = presentes ÷ Tenidas obligatorias del período (ver segunda ampliación). «Sin registro» cuenta como ausente. Justificadas se muestran aparte (no suman al porcentaje).
 - La demo usa la misma pantalla con la asistencia de su Tenida de ejemplo.
 
 ## Pruebas
