@@ -16,6 +16,8 @@ export interface DebtCollectionReportProps {
   rows: DebtRow[]
   emptyText: string
   note?: string
+  /** Texto de la fila de totales; por defecto «Total por columna». */
+  totalLabel?: string
   /** Moneda de los montos; por defecto pesos chilenos. */
   currency?: 'CLP' | 'USD'
 }
@@ -46,7 +48,7 @@ export function DebtReportPages({ props, matrix }: { props: DebtCollectionReport
             const value = row.amounts[column.key] ?? 0
             return value > 0 ? <td className="debt-owed" key={column.key}>{money.format(value)}</td> : <td className="debt-none" key={column.key}>—</td>
           })}<td className="debt-sum">{money.format(page.rowTotals[rowIndex])}</td></tr>)}
-          <tr className="debt-total"><td>Total por columna</td>{page.columnTotals.map((value, index) => <td key={page.columns[index].key}>{money.format(value)}</td>)}<td>{money.format(page.pageTotal)}</td></tr>
+          <tr className="debt-total"><td>{props.totalLabel ?? 'Total por columna'}</td>{page.columnTotals.map((value, index) => <td key={page.columns[index].key}>{money.format(value)}</td>)}<td>{money.format(page.pageTotal)}</td></tr>
         </tbody>
       </table>
       <p className="debt-legend"><b>Monto destacado</b>: pendiente de pago · —: sin deuda · {props.note ?? 'Solo se incluyen hermanos con deuda en las columnas de esta página.'}</p>
