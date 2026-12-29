@@ -1,0 +1,73 @@
+using PMGM.Api.Modules.Museum;
+using Xunit;
+
+namespace PMGM.Api.Tests.Museum;
+
+public sealed class MuseumRulesTests
+{
+    private static MuseumEntryRequest News(string title = "Noticia del Museo") => new(MuseumCodes.Kind.News, title, null, null, null, null, null, null, null, 1);
+
+    [Fact]
+    public void A_plain_news_entry_is_valid_and_defaults_to_all_brothers()
+    {
+        Assert.Null(MuseumRules.Validate(News()));
+        Assert.Null(MuseumRules.Validate(News() with { MinimumDegree = null }));
+    }
+
+    [Theory]
+    [InlineData("ab")]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void Titles_need_at_least_three_characters(string title)
+        => Assert.Contains("título", MuseumRules.Validate(News(title)));
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    public void Minimum_degree_must_be_one_to_three(int degree)
+        => Assert.Contains("grado mínimo", MuseumRules.Validate(News() with { MinimumDegree = degree }));
+
+    [Fact]
+    public void A_person_needs_a_known_category_and_coherent_years()
+    {
+        var person = new MuseumEntryRequest(MuseumCodes.Kind.Person, "Personaje Demo", null, null, null, "founder", 1850, 1920, null, 2);
+        Assert.Null(MuseumRules.Validate(person));
+        Assert.Contains("categoría", MuseumRules.Validate(person with { Category = "otra" }));
+        Assert.Contains("fallecimiento", MuseumRules.Validate(person with { BirthYear = 1930 }));
+        Assert.Contains("años", MuseumRules.Validate(person with { BirthYear = 1500 }));
+        Assert.Contains("hito", MuseumRules.Validate(person with { EventYear = 1900 }));
+    }
+
+    [Fact]
+    public void A_milestone_needs_only_its_year()
+    {
+        var milestone = new MuseumEntryRequest(MuseumCodes.Kind.Milestone, "Fundación", null, null, null, null, null, null, 1926, 1);
+        Assert.Null(MuseumRules.Validate(milestone));
+        Assert.Contains("año del hito", MuseumRules.Validate(milestone with { EventYear = null }));
+        Assert.Contains("solo lleva su año", MuseumRules.Validate(milestone with { Category = "founder" }));
+    }
+
+    [Fact]
+    public void A_news_entry_carries_no_category_or_years()
+        => Assert.Contains("noticia", MuseumRules.Validate(News() with { EventYear = 1990 }), StringComparison.OrdinalIgnoreCase);
+
+    [Fact]
+    public void Apply_trims_and_drops_fields_that_do_not_belong_to_the_kind()
+    {
+        var entry = new MuseumEntry { Kind = MuseumCodes.Kind.Milestone, Title = "x" };
+        MuseumRules.Apply(entry, new MuseumEntryRequest(MuseumCodes.Kind.Milestone, "  Fundación  ", "  ", "Texto", null, null, null, null, 1926, 3));
+        Assert.Equal("Fundación", entry.Title);
+        Assert.Null(entry.Summary);
+        Assert.Equal(1926, entry.EventYear);
+        Assert.Equal(3, entry.MinimumDegree);
+        Assert.Null(entry.BirthYear);
+        Assert.Equal(MuseumCodes.Status.Draft, entry.Status);
+    }
+
+    [Fact]
+    public void Announcer_labels_each_kind_in_plain_spanish()
+    {
+        Assert.Equal("una noticia", MuseumAnnouncer.KindLabel(MuseumCodes.Kind.News));
+        Assert.Contains("personaje", MuseumAnnouncer.KindLabel(MuseumCodes.Kind.Person));
+    }
+}

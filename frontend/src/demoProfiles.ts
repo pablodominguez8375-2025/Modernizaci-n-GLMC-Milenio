@@ -45,6 +45,7 @@ const deniedCoreCapabilities: SessionProfile['capabilities'] = {
   canReadLodgeSecretariat: false,
   canManageLodgeSecretariat: false,
   canReadOfficialDocuments: true,
+  canReadMuseum: true,
 }
 
 export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {

@@ -295,7 +295,7 @@ public static class DynamicAccessEndpoints
             Menu("lodge", "Taller", ("lodge", "Gestión Logial"), ("lodgeProfile", "Ficha del Taller"), ("members", "Fichas de miembros"), ("inventory", "Inventario del Taller")),
             Menu("treasury", "Tesorería", ("lodgeTreasury", "Tesorería del Taller"), ("treasury", "Gran Tesorería")),
             Menu("hospitalaria", "Hospitalaria", ("hospitalaria", "Hospitalaria")),
-            Menu("documents", "Documentos", ("library", "Biblioteca"), ("officialDocuments", "Documentos oficiales"), ("documentManager", "Gestor documental"), ("grandArchive", "Gran Archivo")),
+            Menu("documents", "Documentos", ("library", "Biblioteca"), ("officialDocuments", "Documentos oficiales"), ("museum", "Museo"), ("documentManager", "Gestor documental"), ("grandArchive", "Gran Archivo")),
             Menu("order", "Gran Logia", ("secretariat", "Gran Secretaría"), ("regimen", "Régimen Interior"), ("ceremonies", "Ceremonias")),
             Menu("system", "Sistema", ("system", "Parámetros"), ("access-review", "Revisión de accesos")) };
         var names = new[] { "Venerable Maestro", "Secretaría del Taller", "Tesorería del Taller", "Hospitalaria del Taller", "Orador del Taller", "Primer Vigilante", "Segundo Vigilante", "Inmediato Ex-Venerable Maestro", "Administrador del Sistema" };

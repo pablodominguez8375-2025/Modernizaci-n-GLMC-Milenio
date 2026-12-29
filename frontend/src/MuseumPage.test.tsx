@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import MuseumPage, { audienceName, lifeSpan } from './MuseumPage'
+import { MuseumDemo, validateMuseumEntry } from './api/museumDemo'
+import type { PmgmApiClient } from './api/pmgmApi'
+
+describe('Museo', () => {
+  it('muestra las secciones de lectura y solo agrega «Administrar» a quien administra el Museo', () => {
+    const api = { useMocks: true } as unknown as PmgmApiClient
+    const reader = renderToStaticMarkup(<MuseumPage api={api} canManage={false} />)
+    expect(reader).toContain('Museo de la Orden')
+    expect(reader).toContain('Personajes históricos')
+    expect(reader).toContain('Línea de tiempo')
+    expect(reader).not.toContain('Administrar')
+    expect(renderToStaticMarkup(<MuseumPage api={api} canManage />)).toContain('Administrar')
+  })
+
+  it('formatea años de vida y audiencias', () => {
+    expect(lifeSpan({ birthYear: 1850, deathYear: 1920 })).toBe('1850 – 1920')
+    expect(lifeSpan({ birthYear: 1900, deathYear: null })).toBe('Desde 1900')
+    expect(lifeSpan({ birthYear: null, deathYear: null })).toBe('')
+    expect(audienceName(3)).toBe('Solo Maestros')
+  })
+
+  it('valida igual que el servidor', () => {
+    expect(validateMuseumEntry({ kind: 'news', title: 'ab' })).toMatch(/título/)
+    expect(validateMuseumEntry({ kind: 'person', title: 'Personaje', category: 'x' })).toMatch(/categoría/)
+    expect(validateMuseumEntry({ kind: 'person', title: 'Personaje', category: 'founder', birthYear: 1900, deathYear: 1890 })).toMatch(/fallecimiento/)
+    expect(validateMuseumEntry({ kind: 'milestone', title: 'Hito' })).toMatch(/año del hito/)
+    expect(validateMuseumEntry({ kind: 'news', title: 'Noticia', minimumDegree: 4 })).toMatch(/grado mínimo/)
+    expect(validateMuseumEntry({ kind: 'news', title: 'Noticia válida' })).toBeNull()
+  })
+
+  it('la demo no muestra borradores, exige despublicar antes de eliminar y no cambia el tipo', () => {
+    const demo = new MuseumDemo()
+    expect(demo.list().every(x => x.status === 'published')).toBe(true)
+    const created = demo.create({ kind: 'news', title: 'Noticia nueva' })
+    expect(created.status).toBe('draft')
+    expect(() => demo.get(created.id)).toThrow('no existe')
+    expect(() => demo.update(created.id, { kind: 'person', title: 'Noticia nueva' })).toThrow('tipo')
+    demo.publish(created.id, true)
+    expect(demo.get(created.id).notifiedAtUtc).not.toBeNull()
+    expect(() => demo.remove(created.id)).toThrow('Despublique')
+    demo.unpublish(created.id)
+    demo.remove(created.id)
+    expect(demo.all().some(x => x.id === created.id)).toBe(false)
+  })
+})

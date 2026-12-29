@@ -1,0 +1,119 @@
+namespace PMGM.Api.Modules.Museum;
+
+/// <summary>Tipos, estados y categorías del Museo de la Orden.</summary>
+public static class MuseumCodes
+{
+    public static class Kind
+    {
+        public const string News = "news";
+        public const string Person = "person";
+        public const string Milestone = "milestone";
+        public static readonly string[] All = [News, Person, Milestone];
+    }
+
+    public static class Status
+    {
+        public const string Draft = "draft";
+        public const string Published = "published";
+        public const string Unpublished = "unpublished";
+    }
+
+    /// <summary>Categorías de un personaje histórico.</summary>
+    public static readonly string[] PersonCategories = ["founder", "grand_master", "pioneer", "benefactor", "other"];
+
+    public const string NotificationTemplate = "museum.entry.published";
+}
+
+/// <summary>
+/// Contenido del Museo de la Orden: noticia, personaje histórico (biografía) o hito de la línea de tiempo.
+/// Es solo lectura para los Hermanos; lo administra el perfil «Administración de Museo».
+/// <see cref="MinimumDegree"/> es el grado mínimo que puede verlo (1 Aprendiz, 2 Compañero, 3 Maestro).
+/// </summary>
+public sealed class MuseumEntry
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public required string Kind { get; set; }
+    public required string Title { get; set; }
+    public string? Summary { get; set; }
+    public string? Body { get; set; }
+    public string? Sources { get; set; }
+    /// <summary>Solo personajes: founder, grand_master, pioneer, benefactor, other.</summary>
+    public string? Category { get; set; }
+    public int? BirthYear { get; set; }
+    public int? DeathYear { get; set; }
+    /// <summary>Solo hitos de la línea de tiempo.</summary>
+    public int? EventYear { get; set; }
+    public int MinimumDegree { get; set; } = 1;
+    public string Status { get; set; } = MuseumCodes.Status.Draft;
+    public DateTimeOffset? PublishedAtUtc { get; set; }
+    public DateTimeOffset? NotifiedAtUtc { get; set; }
+    public DateTimeOffset CreatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
+    public string? CreatedBySubject { get; set; }
+    public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public string? UpdatedBySubject { get; set; }
+}
+
+public sealed record MuseumEntryRequest(
+    string? Kind, string? Title, string? Summary, string? Body, string? Sources,
+    string? Category, int? BirthYear, int? DeathYear, int? EventYear, int? MinimumDegree);
+
+public static class MuseumRules
+{
+    public const int MinYear = 1700;
+    public const int MaxYear = 2100;
+
+    /// <returns>null si la solicitud es válida; si no, el mensaje en español para quien administra el Museo.</returns>
+    public static string? Validate(MuseumEntryRequest request)
+    {
+        if (request.Kind is null || !MuseumCodes.Kind.All.Contains(request.Kind)) return "Elija el tipo de contenido: noticia, personaje o hito.";
+        var title = request.Title?.Trim() ?? "";
+        if (title.Length is < 3 or > 200 || title.Any(char.IsControl)) return "Escriba un título de 3 a 200 caracteres.";
+        if ((request.Summary?.Trim().Length ?? 0) > 500) return "El resumen admite hasta 500 caracteres.";
+        if ((request.Body?.Length ?? 0) > 20000) return "El texto admite hasta 20.000 caracteres.";
+        if ((request.Sources?.Length ?? 0) > 2000) return "Las fuentes admiten hasta 2.000 caracteres.";
+        var degree = request.MinimumDegree ?? 1;
+        if (degree is < 1 or > 3) return "El grado mínimo debe ser Aprendiz, Compañero o Maestro.";
+
+        if (request.Kind == MuseumCodes.Kind.Person)
+        {
+            if (request.Category is null || !MuseumCodes.PersonCategories.Contains(request.Category)) return "Elija la categoría del personaje.";
+            if (!YearOk(request.BirthYear) || !YearOk(request.DeathYear)) return $"Los años deben estar entre {MinYear} y {MaxYear}.";
+            if (request.BirthYear is int birth && request.DeathYear is int death && death < birth) return "El año de fallecimiento no puede ser anterior al de nacimiento.";
+            if (request.EventYear is not null) return "Un personaje no lleva año de hito.";
+        }
+        else if (request.Kind == MuseumCodes.Kind.Milestone)
+        {
+            if (request.EventYear is null || !YearOk(request.EventYear)) return $"Indique el año del hito ({MinYear} a {MaxYear}).";
+            if (request.Category is not null || request.BirthYear is not null || request.DeathYear is not null) return "Un hito solo lleva su año.";
+        }
+        else
+        {
+            if (request.Category is not null || request.BirthYear is not null || request.DeathYear is not null || request.EventYear is not null)
+                return "Una noticia no lleva categoría ni años.";
+        }
+
+        return null;
+    }
+
+    private static bool YearOk(int? year) => year is null || (year >= MinYear && year <= MaxYear);
+
+    public static void Apply(MuseumEntry entry, MuseumEntryRequest request)
+    {
+        entry.Title = request.Title!.Trim();
+        entry.Summary = Clean(request.Summary);
+        entry.Body = Clean(request.Body);
+        entry.Sources = Clean(request.Sources);
+        entry.Category = request.Kind == MuseumCodes.Kind.Person ? request.Category : null;
+        entry.BirthYear = request.Kind == MuseumCodes.Kind.Person ? request.BirthYear : null;
+        entry.DeathYear = request.Kind == MuseumCodes.Kind.Person ? request.DeathYear : null;
+        entry.EventYear = request.Kind == MuseumCodes.Kind.Milestone ? request.EventYear : null;
+        entry.MinimumDegree = request.MinimumDegree ?? 1;
+        entry.UpdatedAtUtc = DateTimeOffset.UtcNow;
+    }
+
+    private static string? Clean(string? value)
+    {
+        var text = value?.Trim();
+        return string.IsNullOrEmpty(text) ? null : text;
+    }
+}
