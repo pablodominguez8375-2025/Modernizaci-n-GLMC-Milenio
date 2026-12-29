@@ -32,3 +32,13 @@ describe('DebtReportPages · moneda', () => {
     expect(html).not.toContain('Valores en pesos')
   })
 })
+
+describe('DebtReportPages · textos propios', () => {
+  it('usa la etiqueta de totales indicada y la leyenda por defecto si no hay otra', () => {
+    const matrix = buildDebtMatrix(props.columns, props.rows)
+    const custom = renderToStaticMarkup(<DebtReportPages props={{ ...props, totalLabel: 'Total por reposición' }} matrix={matrix} />)
+    expect(custom).toContain('Total por reposición')
+    expect(custom).not.toContain('Total por columna')
+    expect(renderToStaticMarkup(<DebtReportPages props={props} matrix={matrix} />)).toContain('Total por columna')
+  })
+})
