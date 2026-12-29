@@ -810,8 +810,8 @@ export const helpGuides: HelpGuide[] = [
     title: 'Ver e imprimir la asistencia a Tenidas por hermano',
     summary: 'La Secretaría del Taller obtiene el resumen de asistencia obligatoria de todos los hermanos o el detalle de uno solo, hasta una fecha de corte.',
     steps: [
-      'Entra a «Gestión Logial» y abre la pestaña «Tenidas y actas».',
-      'Baja hasta «Asistencia a Tenidas por hermano» y elige el período: «Año en curso», «Año anterior» o «Personalizado» con «Desde» y «Hasta (fecha de corte)».',
+      'Entra a «Secretaría del Taller» (Gestión Logial) y abre la tarjeta «Asistencia por hermano».',
+      'Elige el período: «Año en curso», «Año anterior» o «Personalizado» con «Desde» y «Hasta (fecha de corte)».',
       'Sin elegir hermano ves el resumen: grado, Tenidas obligatorias, presentes, excusas, ausentes y % de asistencia real. «Detalle por Tenida» muestra la tabla con cada hermano y cada Tenida (P, J, A).',
       'Si necesitas a una sola persona, elige su nombre en «Hermano»: sale su detalle Tenida por Tenida, con fecha, tipo y su asistencia.',
       'Pulsa «Imprimir o guardar PDF horizontal». Si prefieres un archivo, elige «Guardar como PDF» en el diálogo de impresión.',

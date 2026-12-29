@@ -9,7 +9,7 @@ Agente: Claude (`agente:claude`). Rama: `claude/reporte-asistencia`.
 - `attendanceReport.ts`: matriz hermanos × Tenidas, estadística por hermano (presentes, justificadas, ausentes, %) y reparto en hojas (10 Tenidas por hoja, 16 hermanos por hoja; los totales del período se repiten en cada hoja).
 - `AttendanceReport.tsx`: vista previa y hoja de impresión (reutiliza `debt-report.css`, carta horizontal, una hoja por página).
 - `AttendanceReportPanel.tsx` (lazy): elige el período (por defecto 1 de enero a hoy), lee `getAttendance` de cada Tenida realizada o cerrada (máximo las últimas 40) y arma el reporte. Visitantes excluidos.
-- `LodgeManagementPage.tsx`: lo muestra en «Tenidas y actas» solo con permiso de Secretaría (`canReadSecretariat`).
+- `LodgeManagementPage.tsx`: agrega la tarjeta/pestaña propia **«Asistencia por hermano»** en la mesa de trabajo de la Secretaría del Taller (`tab 'asistencia'`), solo con permiso de Secretaría (`canReadSecretariat`). Se monta solo al abrirla (no lee asistencia en las otras pestañas). Ubicación pedida por el Sponsor el 28-12 ~21:57: menú nuevo, no dentro de Resumen ni de Tenidas y actas.
 - Ficha del Centro de ayuda `reporte-asistencia-hermanos` (novedad 2026-12-28).
 
 ## Ampliación (pedido del Sponsor: «por fecha de corte o hermano»)
