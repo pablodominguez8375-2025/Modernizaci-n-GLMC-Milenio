@@ -86,7 +86,7 @@ class RealInstallerRenderTest(unittest.TestCase):
         installer = (ROOT / "scripts/real/instalar.sh").read_text(encoding="utf-8")
         example = (ROOT / "infrastructure/real/real.env.example").read_text(encoding="utf-8")
         self.assertIn("PMGM_SMTP_ENCRYPTION_KEY=$(openssl rand -base64 32)", installer)
-        self.assertIn('[ "$MODE" = verify ] || ensure_smtp_key', installer)
+        self.assertIn('[ "$MODE" = verify ] || { ensure_smtp_key; ensure_account_admin; }', installer)
         self.assertIn("PMGM_SMTP_ENCRYPTION_KEY=\n", example)
 
     def test_offsite_copy_only_uploads_encrypted_backups_and_verifies_size(self):
