@@ -806,6 +806,21 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'tenida aumento salario exaltacion plancha extracto pdf cerrar remitir gran secretaria hermano',
   },
   {
+    id: 'reporte-asistencia-hermanos', novelty: '2026-12-28', topic: 'Mi Taller', needs: 'lodgeSecretariat',
+    title: 'Ver e imprimir la asistencia a Tenidas por hermano',
+    summary: 'La Secretaría del Taller obtiene el resumen de asistencia obligatoria de todos los hermanos o el detalle de uno solo, hasta una fecha de corte.',
+    steps: [
+      'Entra a «Secretaría del Taller» (Gestión Logial) y abre la tarjeta «Asistencia por hermano».',
+      'Elige el período: «Año en curso», «Año anterior» o «Personalizado» con «Desde» y «Hasta (fecha de corte)».',
+      'Sin elegir hermano ves el resumen: grado, Tenidas obligatorias, presentes, excusas, ausentes y % de asistencia real. «Detalle por Tenida» muestra la tabla con cada hermano y cada Tenida (P, J, A).',
+      'Si necesitas a una sola persona, elige su nombre en «Hermano»: sale su detalle Tenida por Tenida, con fecha, tipo y su asistencia.',
+      'Pulsa «Imprimir o guardar PDF horizontal». Si prefieres un archivo, elige «Guardar como PDF» en el diálogo de impresión.',
+    ],
+    tip: 'Solo cuentan las Tenidas realizadas o cerradas. Son obligatorias para el hermano las Tenidas de todos los grados y las de su grado o inferiores; el grado es el que tiene a la fecha de corte. % asistencia real = presentes ÷ Tenidas obligatorias; las excusas se informan aparte y un hermano sin registro cuenta como ausente. Los visitantes no se incluyen.',
+    target: { view: 'lodge', label: 'Abrir Gestión Logial' },
+    keywords: 'reporte resumen asistencia obligatoria tenidas hermano porcentaje presentes excusas ausentes fecha de corte imprimir carta horizontal pdf secretaria',
+  },
+  {
     id: 'reporte-cobro-tesoreria', novelty: '2026-12-28', topic: 'Mi Taller', needs: 'lodgeTreasury',
     title: 'Imprimir el reporte de cuotas adeudadas por hermano',
     summary: 'Tesorería del Taller imprime, en carta horizontal, los meses que debe cada hermano para usarlo en el cobro.',
