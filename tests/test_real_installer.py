@@ -113,6 +113,15 @@ class RealInstallerRenderTest(unittest.TestCase):
         self.assertIn("-K \"$tmpd/curl.cfg\"", alert)
         self.assertNotIn("--user", alert)
 
+    def test_installer_configures_the_keycloak_account_admin_client(self):
+        installer = (ROOT / "scripts/real/instalar.sh").read_text(encoding="utf-8")
+        self.assertIn("PMGM_ACCOUNT_CLIENT_SECRET=$(secret)", installer)
+        self.assertIn("ensure_account_admin", installer)
+        self.assertIn("serviceAccountsEnabled=true", installer)
+        self.assertIn("--rolename view-users --rolename manage-users --rolename view-realm", installer)
+        self.assertIn("directAccessGrantsEnabled=false", installer)
+        self.assertIn("CUENTAS_OK", installer)
+
     def test_silo_uses_the_glibc_patched_image_built_from_the_vendor_digest(self):
         compose = (ROOT / "infrastructure/real/docker-compose.real.yml").read_text(encoding="utf-8")
         dockerfile = (ROOT / "infrastructure/real/silo/Dockerfile").read_text(encoding="utf-8")
