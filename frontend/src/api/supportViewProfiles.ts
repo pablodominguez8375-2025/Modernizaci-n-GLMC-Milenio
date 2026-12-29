@@ -29,6 +29,7 @@ const PROFILE_ROWS: ReadonlyArray<readonly [string,string,SupportViewProfile['gr
  ['gran-archivero','Gran Archivero','Gran Logia','grandArchivist'],
  ['bibliotecario','Bibliotecario','Gran Logia','librarian'],
  ['comunicaciones','Comunicaciones','Gran Logia','communications'],
+ ['administracion-museo','Administración de Museo','Gran Logia','museum'],
 ]
 
 export const SUPPORT_VIEW_PROFILES:SupportViewProfile[]=PROFILE_ROWS.map(([key,label,group])=>({key,label,group}))

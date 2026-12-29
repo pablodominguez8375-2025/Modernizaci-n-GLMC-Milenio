@@ -214,7 +214,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
   const canOpenLodgeHospitalaria = canReadLodgeHospitalaria && financialNavigation.lodgeHospitalaria
   const canHospitalariaWorkspace = canOpenGrandHospitalaria || canOpenLodgeHospitalaria
   const canSecretariat = (capabilities?.canManageGrandSecretariat ?? false) && canView('secretariat')
-  const canOrderOffices = (capabilities?.canEditOrderOffices ?? false) && canView('secretariat')
+  const canOrderOffices = (capabilities?.canEditOrderOffices ?? false) && (canView('secretariat') || !(capabilities?.canManageGrandSecretariat ?? false))
   const canLodge = canLodgeOperations
   const instructionGrades = useMemo(() => [
     ...(capabilities?.canManageApprenticeInstruction ? ['apprentice' as const] : []),

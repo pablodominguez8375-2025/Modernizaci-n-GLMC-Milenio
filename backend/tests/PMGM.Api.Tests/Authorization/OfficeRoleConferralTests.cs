@@ -113,7 +113,7 @@ public sealed class OfficeRoleConferralTests
     [Fact]
     public void Todo_cargo_de_la_Orden_sembrado_esta_en_el_catalogo_de_la_Gran_Logia()
     {
-        Assert.Equal(29, PMGM.Api.Modules.Bootstrap.BootstrapCodes.OrderOffices.Count);
+        Assert.Equal(30, PMGM.Api.Modules.Bootstrap.BootstrapCodes.OrderOffices.Count);
         Assert.All(PMGM.Api.Modules.Bootstrap.BootstrapCodes.OrderOffices, x => Assert.Equal("grand_lodge", x.OrganizationType));
         Assert.All(OfficeRoleConferral.OrderRoleByOffice.Keys, code =>
             Assert.Contains(PMGM.Api.Modules.Bootstrap.BootstrapCodes.OrderOffices, x => x.Code == code));

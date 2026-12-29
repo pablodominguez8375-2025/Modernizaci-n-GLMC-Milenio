@@ -1,6 +1,6 @@
 import type { SessionProfile } from './api/pmgmApi'
 
-export type DemoProfileKey = 'brother' | 'lodge' | 'lodgeTreasurer' | 'lodgeSecretary' | 'lodgeHospitalaria' | 'lodgeOrator' | 'lodgeMasterOfCeremonies' | 'lodgeFirstWarden' | 'lodgeSecondWarden' | 'lodgePastMaster' | 'grandFirstWarden' | 'grandSecondWarden' | 'grandOrator' | 'immediatePastGrandMaster' | 'instructionDepartmentHead' | 'regimen' | 'treasury' | 'hospitalaria' | 'secretariat' | 'grandMaster' | 'grandArchivist' | 'librarian' | 'communications' | 'systemAdmin' | 'supportUser' | 'grandLodge'
+export type DemoProfileKey = 'brother' | 'lodge' | 'lodgeTreasurer' | 'lodgeSecretary' | 'lodgeHospitalaria' | 'lodgeOrator' | 'lodgeMasterOfCeremonies' | 'lodgeFirstWarden' | 'lodgeSecondWarden' | 'lodgePastMaster' | 'grandFirstWarden' | 'grandSecondWarden' | 'grandOrator' | 'immediatePastGrandMaster' | 'instructionDepartmentHead' | 'regimen' | 'treasury' | 'hospitalaria' | 'secretariat' | 'grandMaster' | 'grandArchivist' | 'librarian' | 'communications' | 'museum' | 'systemAdmin' | 'supportUser' | 'grandLodge'
 
 type ExtendedDemoCapabilities = SessionProfile['capabilities'] & {
   canBootstrapInstitutional?: boolean
@@ -154,7 +154,7 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
   },
   grandMaster: {
     displayName: 'Gran Maestra · Demostración', accessScope: 'order',
-    capabilities: { ...deniedCoreCapabilities, canAuthorizeCeremonies: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canReadLibrary: true },
+    capabilities: { ...deniedCoreCapabilities, canAuthorizeCeremonies: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canReadLibrary: true, canEditOrderOffices: true },
   },
   systemAdmin: {
     displayName: 'Administrador del Sistema · Demostración', accessScope: 'order',
@@ -178,6 +178,11 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
     displayName: 'Comunicaciones · Demostración',
     accessScope: 'order',
     capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageCommunications: true, canManageLibrary: false, canManageDocuments: false, canManageGrandArchive: false },
+  },
+  museum: {
+    displayName: 'Administración de Museo · Demostración',
+    accessScope: 'order',
+    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageMuseum: true, canManageCommunications: false, canManageLibrary: false, canManageDocuments: false, canManageGrandArchive: false },
   },
   grandLodge: {
     displayName: 'Autoridad de Gran Logia · Demostración',
@@ -203,6 +208,7 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
       canConfigureSystem: true,
       canManageLibrary: true,
       canManageCommunications: true,
+      canManageMuseum: true,
     },
   },
 }

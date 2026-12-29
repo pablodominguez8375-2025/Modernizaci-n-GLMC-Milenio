@@ -185,6 +185,7 @@ public sealed record SessionCapabilitiesDto(
     bool CanReadAllOrderInstructions,
     bool CanManageLibrary = false,
     bool CanManageCommunications = false,
+    bool CanManageMuseum = false,
     bool CanReadOfficialDocuments = false,
     bool CanPublishOfficialDocuments = false,
     bool CanReadLodgeInventory = false,
@@ -265,6 +266,7 @@ public static class SessionProfileBuilder
                 CanReadAllOrderInstructions: access.CanReadOrderLodgeInstructions(user, null),
                 CanManageLibrary: access.CanManageLibrary(user, null),
                 CanManageCommunications: access.CanManageCommunications(user),
+                CanManageMuseum: access.CanManageMuseum(user),
                 CanReadOfficialDocuments: user.Identity?.IsAuthenticated == true,
                 CanPublishOfficialDocuments: PMGM.Api.Modules.GrandArchive.GrandArchivePolicy.IsGrandArchivist(user),
                 CanReadLodgeInventory: (organizationId is not null && access.CanReadLodgeInventory(user, organizationId.Value)) ||

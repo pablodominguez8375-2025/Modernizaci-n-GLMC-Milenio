@@ -20,7 +20,7 @@ public static class DynamicRoleConferral
     ];
     public static readonly string[] OrderRoles =
     [
-        InstitutionalRoles.Librarian, InstitutionalRoles.Communications, InstitutionalRoles.GrandArchivist,
+        InstitutionalRoles.Librarian, InstitutionalRoles.Communications, InstitutionalRoles.MuseumAdmin, InstitutionalRoles.GrandArchivist,
         InstitutionalRoles.DocumentManager, InstitutionalRoles.JefaturaDepartamentoDocencia,
         InstitutionalRoles.GranMaestria, InstitutionalRoles.GranOrador,
         InstitutionalRoles.GranPrimerVigilante, InstitutionalRoles.GranSegundoVigilante, InstitutionalRoles.InmediatoExGranMaestro,
