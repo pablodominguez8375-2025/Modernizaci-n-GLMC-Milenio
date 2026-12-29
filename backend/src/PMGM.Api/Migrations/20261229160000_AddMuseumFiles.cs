@@ -35,7 +35,7 @@ public sealed class AddMuseumFiles : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_museum_files", x => x.Id);
-                table.ForeignKey("FK_museum_files_museum_entries_EntryId", x => x.EntryId, principalSchema: "core", principalTable: "museum_entries", principalColumn: "Id", onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(name: "FK_museum_files_museum_entries_EntryId", column: x => x.EntryId, principalSchema: "core", principalTable: "museum_entries", principalColumn: "Id", onDelete: ReferentialAction.Cascade);
             });
 
         migrationBuilder.CreateIndex(name: "IX_museum_files_EntryId_SortOrder", schema: "core", table: "museum_files", columns: new[] { "EntryId", "SortOrder" });
