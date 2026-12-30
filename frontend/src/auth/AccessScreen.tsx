@@ -33,9 +33,9 @@ export default function AccessScreen({ message, tone = 'info', onLogin, loginLab
         <p className="access-tagline">Plataforma de gestión logial</p>
       </div>
       <ul className="access-points" aria-label="Qué encontrarás dentro">
-        <li>Tu ficha, tus pagos y tus asistencias</li>
-        <li>La agenda y los avisos de tu Taller</li>
-        <li>Las herramientas de tu cargo, si tienes uno</li>
+        <li>Su ficha, sus pagos y sus asistencias</li>
+        <li>La agenda y los avisos de su Taller</li>
+        <li>Las herramientas de su cargo, si tiene uno</li>
       </ul>
     </section>
 
@@ -46,8 +46,8 @@ export default function AccessScreen({ message, tone = 'info', onLogin, loginLab
       <button className="access-button" type="button" onClick={onLogin} disabled={!onLogin} aria-busy={loading}>
         {loading ? 'Preparando acceso…' : loginLabel}
       </button>
-      <p className="access-help">¿No puedes ingresar? Escribe a <a href={`mailto:${accessSupportEmail}?subject=Ayuda%20para%20ingresar%20a%20la%20plataforma`}>{accessSupportEmail}</a></p>
-      <p className="access-legal">Uso restringido a personas autorizadas de la Orden. Tu actividad en la plataforma queda registrada.</p>
+      <p className="access-help">¿No puede ingresar? Escriba a <a href={`mailto:${accessSupportEmail}?subject=Ayuda%20para%20ingresar%20a%20la%20plataforma`}>{accessSupportEmail}</a></p>
+      <p className="access-legal">Uso restringido a personas autorizadas de la Orden. Su actividad en la plataforma queda registrada.</p>
     </section>
   </main>
 }

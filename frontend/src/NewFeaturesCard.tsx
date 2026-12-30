@@ -13,7 +13,7 @@ export default function NewFeaturesCard({ access, seeAll, canOpen, onOpenView, o
   const mark = (ids: string[]) => { const next = new Set(seen); ids.forEach(id => next.add(id)); writeSeen(next); setSeen(next) }
   return <section className="privacy-card" aria-labelledby="novedades-titulo">
     <h3 id="novedades-titulo">Novedades <span className="count-badge">{items.length}</span></h3>
-    <p>Funciones nuevas que puedes usar con tu cargo.</p>
+    <p>Funciones nuevas que puede usar con su cargo.</p>
     {items.map(g => <article key={g.id}>
       <h4>{g.title}</h4>
       <p>{g.summary} <small>Disponible desde el {dateLabel(g.novelty!)}.</small></p>

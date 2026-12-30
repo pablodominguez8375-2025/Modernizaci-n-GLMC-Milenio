@@ -15,6 +15,6 @@ describe('PMGM-UX Inicio del Administrador sin accesos repetidos', () => {
 
   it('«Mis pendientes» se muestra a perfiles operativos con tareas y al Administrador solo con pendientes reales', () => {
     expect(dashboard).toContain('const showPendingInbox = (operational && pendingTasks.length > 0) || (administrator && pendingTotal > 0)')
-    expect(dashboard).toContain("'Tu agenda, avisos e insinuados publicados en un solo lugar.'")
+    expect(dashboard).toContain("'Su agenda, avisos e insinuados publicados en un solo lugar.'")
   })
 })
