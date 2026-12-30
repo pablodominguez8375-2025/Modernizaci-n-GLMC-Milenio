@@ -14,3 +14,9 @@ Workflows (`showcase-pages`, `qa-release-envelope`, `preuat-installable-package`
 
 ## Pendiente (otro PR, con el chat Actualizador)
 Migrar `scripts/qa/**` y `ops/qa525/**` al nombre nuevo re-fijando hashes, y `qa-current.json`/`pagesBase` (se regenera con el próximo build de Pages).
+
+## Actualización (migración completa)
+La rama `claude/migracion-nombre-completa` completa el renombre sobre #1332: `scripts/qa`, `ops/qa525`, tests, Dockerfiles del Silo y documentación pasan al nombre nuevo.
+- `scripts/qa/qa525-vnext-cache.py` acepta **exactamente** el nombre antiguo y el nuevo (atestaciones firmadas antes y después del renombre); `tests/fixtures/qa525-real-dev-6eed4-signed-statement.json` conserva el nombre antiguo porque está firmado.
+- Re-fijados: `PINNED_CODE` de `qa-lite-bootstrap.py`, `PREFLIGHT_SHA256` del preflight, instalador autoweb regenerado. **El chat «Actualizador» debe revisar estos bytes antes de usarlos en el host.**
+- Los demás scripts de host llaman a GitHub con el nombre nuevo; el nombre antiguo sigue redirigiendo.
