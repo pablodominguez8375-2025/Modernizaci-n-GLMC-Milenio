@@ -34,7 +34,7 @@ public static class OrderOfficeEndpoints
 
     private static async Task<IResult> ListAsync(PmgmDbContext db, IInstitutionalAccessService access, HttpContext http, CancellationToken ct)
     {
-        if (!access.CanEditOrderOffices(http.User)) return Forbidden();
+        if (!access.CanReadOrderOffices(http.User)) return Results.Json(new { message = "Su cargo no puede consultar los cargos de la Orden." }, statusCode: StatusCodes.Status403Forbidden);
         http.Response.Headers.CacheControl = "private, no-store";
         var rows = await db.OfficeAssignments.AsNoTracking()
             .Where(x => x.Organization.Type == BootstrapCodes.GrandLodgeType)
