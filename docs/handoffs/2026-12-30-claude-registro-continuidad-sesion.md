@@ -48,6 +48,7 @@ Detalle técnico de la Biblioteca: `2026-12-30-biblioteca-subcategorias.md` y `2
 - Iconografía: SVG lineales consistentes (`InstitutionalIcon`); sin emojis como íconos de producto.
 - Navegación: lateral azul oscuro en escritorio; barra inferior y hoja de menú en ≤ 980 px; ningún módulo inaccesible por arrastre horizontal; controles táctiles ≥ ~44 px.
 - Validar al menos en 360×800, 390×844 y 768×1024 (auditoría móvil local de la demo, 27 perfiles / 843 estados, 0 errores de consola).
+- Lenguaje de menús y vistas (Sponsor, 30-12-2026): sin tuteo; «querido hermano» / Q:.H:. (plural QQ:.HH:., hermanas Q:.Ha:.); «para nuestra Orden», «para nuestro Taller», en párrafos y explicaciones. Detalle en PMGM-UI-001.
 - Terminología: «Cuadro del Taller», «Cuadro General de la Orden», «Padrón de la Gran Asamblea» (solo para electores de la Gran Asamblea; no usar «padrón» como sinónimo de miembros o asistencia).
 
 ## 6. Recetas operativas (aprendidas)
