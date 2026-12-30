@@ -58,7 +58,7 @@ jobs:
       - name: Build public testing showcase
         env:
           VITE_USE_MOCKS: 'true'
-          VITE_BASE_PATH: '/Modernizaci-n-GLMC-Milenio/'
+          VITE_BASE_PATH: '/Modernizacion-GLMC-Centenario/'
           VITE_API_BASE_URL: ''
           VITE_OIDC_AUTHORITY: ''
           VITE_OIDC_CLIENT_ID: ''
@@ -73,7 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           test -s frontend/dist/index.html
-          grep -q '/Modernizaci-n-GLMC-Milenio/assets/' frontend/dist/index.html
+          grep -q '/Modernizacion-GLMC-Centenario/assets/' frontend/dist/index.html
           grep -R -q "${EXPECTED_SHOWCASE_SHA:0:7}" frontend/dist
           if grep -R -E '(BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|ghp_[A-Za-z0-9]+|sk-proj-[A-Za-z0-9_-]+|Authorization: Bearer)' frontend/dist; then
             echo 'Se detectó un patrón sensible en el showcase generado.' >&2
@@ -94,14 +94,14 @@ jobs:
           fi
 
           SITE_ROOT="$(mktemp -d)"
-          mkdir -p "$SITE_ROOT/Modernizaci-n-GLMC-Milenio" frontend/visual-evidence
-          cp -R frontend/dist/. "$SITE_ROOT/Modernizaci-n-GLMC-Milenio/"
+          mkdir -p "$SITE_ROOT/Modernizacion-GLMC-Centenario" frontend/visual-evidence
+          cp -R frontend/dist/. "$SITE_ROOT/Modernizacion-GLMC-Centenario/"
           python3 -m http.server 4173 --bind 127.0.0.1 --directory "$SITE_ROOT" >/tmp/pmgm-showcase-http.log 2>&1 &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true; rm -rf "$SITE_ROOT"' EXIT
 
           for attempt in {1..20}; do
-            if curl --fail --silent --show-error http://127.0.0.1:4173/Modernizaci-n-GLMC-Milenio/ >/dev/null; then
+            if curl --fail --silent --show-error http://127.0.0.1:4173/Modernizacion-GLMC-Centenario/ >/dev/null; then
               break
             fi
             if [ "$attempt" -eq 20 ]; then
@@ -122,7 +122,7 @@ jobs:
               --virtual-time-budget=5000 \
               --window-size="$size" \
               --screenshot="frontend/visual-evidence/$file" \
-              http://127.0.0.1:4173/Modernizaci-n-GLMC-Milenio/
+              http://127.0.0.1:4173/Modernizacion-GLMC-Centenario/
             test -s "frontend/visual-evidence/$file"
           }
 
@@ -146,7 +146,7 @@ jobs:
           # Browser automation changes QA profile and module exactly as a user would.
           node .github/scripts/capture-showcase-views.mjs \
             "$BROWSER" \
-            http://127.0.0.1:4173/Modernizaci-n-GLMC-Milenio/ \
+            http://127.0.0.1:4173/Modernizacion-GLMC-Centenario/ \
             frontend/visual-evidence
 
           count="$(find frontend/visual-evidence -maxdepth 1 -name '*.png' | wc -l)"
@@ -195,7 +195,7 @@ jobs:
               "filename":os.environ["FILENAME"],
               "sha256":os.environ["DIGEST"],
               "generatedAtUtc":dt.datetime.now(dt.timezone.utc).isoformat().replace("+00:00","Z"),
-              "pagesBase":"https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio"
+              "pagesBase":"https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario"
           }
           Path("frontend/dist/downloads/qa-current.json").write_text(
               json.dumps(payload,indent=2,ensure_ascii=False)+"\n",

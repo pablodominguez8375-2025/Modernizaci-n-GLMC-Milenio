@@ -5,7 +5,7 @@ Estas instrucciones son obligatorias para cualquier IA, agente de código, desar
 ## 1. Identidad y ramas
 
 - Existe **un solo Proyecto Centenario y un solo desarrollo continuo**.
-- Repositorio oficial: `pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio`.
+- Repositorio oficial: `pablodominguez8375-2025/Modernizacion-GLMC-Centenario`.
 - Rama de desarrollo e integración: **`dev`**.
 - Rama estable/promoción: **`main`**.
 - Las ramas `feature/*` nacen desde el HEAD vigente de `dev` y regresan por Pull Request con CI.

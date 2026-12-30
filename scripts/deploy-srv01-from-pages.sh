@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 ENV_FILE="${PMGM_QA_ENV_FILE:-/etc/pmgm/srv01.env}"
 DEPLOY_ROOT="${PMGM_QA_DEPLOY_ROOT:-/opt/centenario}"
-PAGES_BASE="${PMGM_QA_PAGES_BASE:-https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio}"
+PAGES_BASE="${PMGM_QA_PAGES_BASE:-https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario}"
 EXPECTED_SHA=""
 PREPARE_ENV=false
 NO_BACKUP=false

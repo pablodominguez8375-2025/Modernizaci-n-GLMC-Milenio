@@ -7,7 +7,7 @@
  *   QA_LABEL="hermano sin cargo grado 1" node scripts/qa-ui/pasada-ui-qa.mjs
  *
  * Modo demostración (sin login; perfiles del selector de la demo / pantalla #acceso):
- *   QA_MODE=demo QA_BASE_URL=http://127.0.0.1:4174/Modernizaci-n-GLMC-Milenio/ node scripts/qa-ui/pasada-ui-qa.mjs
+ *   QA_MODE=demo QA_BASE_URL=http://127.0.0.1:4174/Modernizacion-GLMC-Centenario/ node scripts/qa-ui/pasada-ui-qa.mjs
  *
  * Requiere `playwright` instalado fuera del repo (npm i playwright) y un Chromium
  * (CHROME_PATH opcional). Salida: QA_OUT (por defecto ./qa-ui-out) con informe.json e informe.md.
