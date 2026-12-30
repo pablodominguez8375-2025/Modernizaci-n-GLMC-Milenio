@@ -55,14 +55,14 @@ public static class MembershipEndpoints
             ? memberOrganizationIds
             : memberOrganizationIds.Where(x => access.CanReadOrganization(httpContext.User, x)).ToList();
         var allowed = (hasOrderAccess || allowedOrganizationIds.Count > 0) &&
-            MemberProfilePrivacy.CanReadContact(access, httpContext.User, allowedOrganizationIds);
+            MemberProfilePrivacy.CanRevealRut(access, httpContext.User, allowedOrganizationIds);
         var organizationId = allowedOrganizationIds.Count == 1 ? allowedOrganizationIds[0] : (Guid?)null;
         if (!allowed)
         {
             audit.Add(httpContext, "member.rut.reveal_denied", "Member", id.ToString(), organizationId,
                 AuditResults.Rejected, new { reason });
             try { await db.SaveChangesAsync(cancellationToken); } catch (DbUpdateException) { db.ChangeTracker.Clear(); }
-            return Results.Forbid();
+            return Results.Json(new { message = "Su cargo no puede ver el RUT completo de este hermano. Lo ven la Gran Secretaría, la Gran Maestría, Régimen Interior, la Gran Tesorería y la Gran Hospitalaria, y en el Taller la Tesorería, la Secretaría, el Venerable y la Hospitalaria." }, statusCode: StatusCodes.Status403Forbidden);
         }
 
         if (!ChileanRut.TryNormalize(member.Rut, out _, out var formatted))

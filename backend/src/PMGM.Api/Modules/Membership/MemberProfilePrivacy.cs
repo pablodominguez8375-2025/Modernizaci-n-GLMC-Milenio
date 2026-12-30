@@ -48,4 +48,37 @@ public static class MemberProfilePrivacy
 
         return organizationIds.Any(organizationId => access.CanManageOrganization(user, organizationId));
     }
+
+    /// <summary>
+    /// «Ver completo» del RUT (Sponsor, 29-12-2026): quien ya puede leer el contacto del hermano, más la Gran Secretaría, la Gran Maestría,
+    /// Régimen Interior, la Gran Tesorería y la Gran Hospitalaria (toda la Orden) y, en el Taller, Tesorería, Secretaría, Venerable y
+    /// Hospitalaria (solo hermanos de su propio Taller). Siempre con motivo de catálogo y auditoría, visible para el hermano.
+    /// </summary>
+    public static bool CanRevealRut(
+        IInstitutionalAccessService access,
+        ClaimsPrincipal user,
+        IEnumerable<Guid> organizationIds)
+    {
+        var ids = organizationIds.ToList();
+        if (CanReadContact(access, user, ids)) return true;
+        if (access.HasOrderScope(user) && access.HasRole(
+                user,
+                InstitutionalRoles.GranSecretaria,
+                InstitutionalRoles.GranMaestria,
+                InstitutionalRoles.RegimenInterior,
+                InstitutionalRoles.GranTesoreria,
+                InstitutionalRoles.GranHospitalaria))
+        {
+            return true;
+        }
+
+        return !access.HasOrderScope(user) &&
+               access.HasRole(
+                   user,
+                   InstitutionalRoles.TallerTesoreria,
+                   InstitutionalRoles.TallerSecretaria,
+                   InstitutionalRoles.TallerVenerable,
+                   InstitutionalRoles.TallerHospitalaria) &&
+               ids.Any(organizationId => access.CanReadOrganization(user, organizationId));
+    }
 }

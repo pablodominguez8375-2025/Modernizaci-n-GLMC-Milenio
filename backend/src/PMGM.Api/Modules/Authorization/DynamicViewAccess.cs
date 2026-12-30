@@ -87,6 +87,8 @@ public static class DynamicViewAccess
         if (method is "GET" or "HEAD" &&
             route.Equals("/api/admisiones/personas-busqueda", StringComparison.OrdinalIgnoreCase))
             return "search";
+        // «Ver completo» del RUT es una lectura (con motivo y auditoría); la autoridad de dominio la decide el endpoint.
+        if (method == "POST" && route.EndsWith("/rut/reveal", StringComparison.OrdinalIgnoreCase)) return "view";
         if (method is "GET" or "HEAD" || handler.StartsWith("Plan")) return "view";
         if (method == "DELETE" || handler.StartsWith("Cancel") || handler.StartsWith("Withdraw") || handler.StartsWith("Unpublish")) return "delete";
         if (route.StartsWith("/api/biblioteca/mis-planchas/") && route.EndsWith("/versiones")) return "edit";

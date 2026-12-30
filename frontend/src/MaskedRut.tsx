@@ -54,9 +54,9 @@ export default function MaskedRut({ masked, onReveal }: { masked: string; onReve
       : <ActionDrawer label="Ver completo" title="Ver RUT completo" description="Solo para verificar identidad. Queda registrado quién lo vio, cuándo y por qué.">
         <form className="library-admin-form" onSubmit={event => void reveal(event)}>
           <label><span>Motivo</span><select name="reason" required defaultValue=""><option value="" disabled>Seleccione un motivo</option>{rutRevealReasons.map(r => <option key={r.code} value={r.code}>{r.label}</option>)}</select></label>
-          {error && <p role="alert" className="form-error">{error}</p>}
           <div className="library-admin-actions"><button type="submit" className="action-trigger primary" disabled={busy}>{busy ? 'Registrando…' : 'Mostrar RUT'}</button></div>
         </form>
       </ActionDrawer>}
+    {error && !full && <small role="alert" className="form-error">{error}</small>}
   </span>
 }

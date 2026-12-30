@@ -32,6 +32,15 @@ export const helpTopics: HelpTopic[] = ['Primeros pasos', 'Mi espacio', 'Mi Tall
 
 export const helpGuides: HelpGuide[] = [
   {
+    id: 'quien-vio-mi-rut', novelty: '2026-12-29', topic: 'Mi espacio', needs: 'member',
+    title: 'Saber quién ha visto mi RUT',
+    summary: 'En tu ficha puedes ver quién abrió tu RUT completo, cuándo lo hizo y por qué motivo.',
+    steps: ['Abre «Mi ficha».', 'Pulsa «¿Quién ha visto mi RUT?».', 'Revisa la tabla con la fecha, la persona y el motivo de cada consulta.'],
+    tip: 'Tu RUT aparece protegido para los demás. Solo ciertos cargos de la Orden y del Taller pueden pulsar «Ver completo», y siempre queda registrado con su motivo.',
+    target: { view: 'memberPortal', label: 'Abrir Mi ficha' },
+    keywords: 'rut quien vio consulta acceso privacidad datos personales motivo ver completo',
+  },
+  {
     id: 'cargos-de-la-orden', novelty: '2026-12-15', topic: 'Gran Logia', needs: 'orderOffices',
     title: 'Registrar un cargo de la Orden',
     summary: 'Permite registrar, editar y cerrar los cargos de toda la Orden (Gran Maestro, Comunicaciones, Bibliotecario, Docencia, Gran Archivero y demás) con su respaldo normativo.',
