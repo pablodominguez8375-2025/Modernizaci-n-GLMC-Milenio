@@ -76,6 +76,11 @@ public static class OfficeRoleConferral
         return null;
     }
 
+    /// <summary>El Delegado Regional se confiere aparte: su cargo no entra en <see cref="OrderRoleByOffice"/> para no darle alcance de toda la Orden.</summary>
+    public static bool IsRegionalDelegate(string officeType, string organizationType)
+        => string.Equals(organizationType, GrandLodgeOrganizationType, StringComparison.Ordinal)
+           && OfficeCodeCatalog.Canonicalize(officeType) == "delegado_regional";
+
     public static bool IsOrderRole(string role) => OrderRoleByOffice.Values.Contains(role);
 
     public static bool IsCurrent(DateOnly? start, DateOnly? end, DateOnly today)
@@ -108,6 +113,13 @@ public static class OfficeRoleConferral
         var claims = new List<Claim>();
         foreach (var o in offices)
         {
+            if (IsRegionalDelegate(o.OfficeType, o.OrganizationType) && IsCurrent(o.Start, o.End, today))
+            {
+                // Solo el rol: sin alcance de la Orden ni Taller propio. Los Talleres que ve salen de sus ciudades asignadas.
+                if (!user.HasClaim(InstitutionalClaims.Role, InstitutionalRoles.DelegadoRegional) && !claims.Any(c => c.Type == InstitutionalClaims.Role && c.Value == InstitutionalRoles.DelegadoRegional))
+                    claims.Add(new Claim(InstitutionalClaims.Role, InstitutionalRoles.DelegadoRegional));
+                continue;
+            }
             var role = RoleFor(o.OfficeType, o.OrganizationType);
             if (role is null || !IsCurrent(o.Start, o.End, today)) continue;
             if (!user.HasClaim(InstitutionalClaims.Role, role) && !claims.Any(c => c.Type == InstitutionalClaims.Role && c.Value == role))

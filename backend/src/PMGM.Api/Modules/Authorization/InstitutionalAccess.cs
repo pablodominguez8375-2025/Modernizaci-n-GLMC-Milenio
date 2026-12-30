@@ -50,6 +50,8 @@ public static class InstitutionalRoles
     // Se conserva el claim histórico lodge_past_master para compatibilidad con configuraciones existentes,
     // pero funcionalmente corresponde al cargo reglamentario Inmediato Ex-Venerable Maestro.
     public const string TallerInmediatoExVenerable = "lodge_past_master";
+    /// <summary>Delegado Regional: consulta en solo lectura los Talleres de las ciudades que se le asignan. No tiene alcance de toda la Orden.</summary>
+    public const string DelegadoRegional = "regional_delegate";
 }
 
 public interface IInstitutionalAccessService
