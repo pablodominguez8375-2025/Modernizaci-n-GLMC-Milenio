@@ -43,6 +43,7 @@ public static class LibraryCoverEndpoints
             var member = await memberResolver.ResolveAsync(ctx.User, ct);
             if (!DocumentContentEndpoints.CanReadPublishedDocument(ctx, access, document, member?.EffectiveDegree))
                 return Results.Forbid();
+            if (!await LibraryAudience.CanSeeTypeAsync(db, ctx.User, access, document.DocumentType, ct)) return Results.NotFound();
         }
         if (!await objectStore.ExistsAsync(document.CoverObjectKey, ct)) return Results.NotFound();
 

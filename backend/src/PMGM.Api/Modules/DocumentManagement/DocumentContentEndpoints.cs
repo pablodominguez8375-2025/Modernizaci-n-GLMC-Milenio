@@ -368,6 +368,9 @@ public static class DocumentContentEndpoints
         var memberContext = await memberContextResolver.ResolveAsync(httpContext.User, cancellationToken);
         if (!CanReadPublishedDocument(httpContext, access, document, memberContext?.EffectiveDegree)) return Results.Forbid();
 
+        // Audiencia por cargo: una categoría restringida no revela que el documento existe.
+        if (!await LibraryAudience.CanSeeTypeAsync(db, httpContext.User, access, document.DocumentType, cancellationToken)) return Results.NotFound();
+
         var version = await db.DocumentVersions.AsNoTracking()
             .SingleOrDefaultAsync(
                 x => x.Id == document.PublishedVersionId.Value && x.DocumentId == document.Id,

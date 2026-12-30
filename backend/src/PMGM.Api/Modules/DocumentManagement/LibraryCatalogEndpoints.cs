@@ -67,7 +67,8 @@ public static class LibraryCatalogEndpoints
 
         var memberContext = await memberContextResolver.ResolveAsync(httpContext.User, cancellationToken);
         var effectiveDegree = memberContext?.EffectiveDegree;
-        var query = BuildVisibleCatalogQuery(httpContext.User, db, access, effectiveDegree);
+        var hiddenTypes = await LibraryAudience.HiddenCodesAsync(db, httpContext.User, access, cancellationToken);
+        var query = BuildVisibleCatalogQuery(httpContext.User, db, access, effectiveDegree, hiddenTypes);
 
         if (collectionId is not null)
             query = query.Where(x => x.CollectionId == collectionId.Value);
@@ -167,7 +168,8 @@ public static class LibraryCatalogEndpoints
     {
         var memberContext = await memberContextResolver.ResolveAsync(httpContext.User, cancellationToken);
         var effectiveDegree = memberContext?.EffectiveDegree;
-        var query = BuildVisibleCatalogQuery(httpContext.User, db, access, effectiveDegree);
+        var hiddenTypes = await LibraryAudience.HiddenCodesAsync(db, httpContext.User, access, cancellationToken);
+        var query = BuildVisibleCatalogQuery(httpContext.User, db, access, effectiveDegree, hiddenTypes);
 
         var collectionRows = await query
             .GroupBy(x => new { x.CollectionId, x.CollectionName })
@@ -294,7 +296,8 @@ public static class LibraryCatalogEndpoints
         ClaimsPrincipal user,
         DocumentManagementDbContext db,
         IInstitutionalAccessService access,
-        int? effectiveDegree)
+        int? effectiveDegree,
+        IReadOnlyCollection<string> hiddenTypes)
     {
         var canReadAllOrganizations = access.HasOrderScope(user) &&
             access.HasRole(user, InstitutionalRoles.GranLogiaAdmin, InstitutionalRoles.DocumentManager);
@@ -304,6 +307,8 @@ public static class LibraryCatalogEndpoints
             .Where(document =>
                 document.Status == DocumentManagementCodes.DocumentStatus.Published &&
                 document.PublishedVersionId != null &&
+                // Audiencia por cargo: se ocultan las publicaciones de categorías que el usuario no puede ver.
+                !hiddenTypes.Contains(document.DocumentType.ToLower()) &&
                 (document.MinimumDegreeRequired == null ||
                  (effectiveDegree != null && document.MinimumDegreeRequired <= effectiveDegree)) &&
                 (document.AccessPolicy == DocumentManagementCodes.AccessPolicy.LibraryAuthenticated ||

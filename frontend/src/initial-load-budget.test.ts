@@ -66,5 +66,6 @@ it('keeps internal views outside the initial static import graph and within the 
   // 29-12-2026: +0,3 KB por el perfil «Administración de Museo» (demo, matriz y cargos de la Orden = sistema); las vistas del Museo irán bajo demanda.
   // 29-12-2026 (PR 2): +0,3 KB por el menú, la capacidad y los métodos del Museo en el cliente de API; la pantalla y la demo se cargan bajo demanda.
   // 29-12-2026 (noche): +0,6 KB por el cliente «¿Quién ha visto mi RUT?» (contrato y datos de la demo), las políticas de «Ver completo» y la capacidad de lectura de Cargos de la Orden (#1318, #1319, demo = sistema); CI midió 188_412 (12 bytes sobre el límite anterior); las pantallas siguen bajo demanda.
-  expect(compressedBytes).toBeLessThan(189_000)
+  // 30-12-2026: +0,5 KB por la audiencia por cargo de las categorías de la Biblioteca (contrato del cliente y reglas de la demostración); el catálogo de cargos y la regla de visibilidad se cargan bajo demanda.
+  expect(compressedBytes).toBeLessThan(189_500)
 }, 30_000)

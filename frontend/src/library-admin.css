@@ -33,3 +33,9 @@
 .action-drawer-body .area-collaborators-actions label{display:flex!important;flex-direction:row;align-items:center;gap:10px;grid-template-columns:none}.action-drawer-body .area-collaborators-actions input[type=checkbox]{flex:none;width:20px;height:20px;min-height:0;padding:0;margin:0}.area-collaborators .library-admin-card>div:first-child{display:grid;gap:3px}
 .library-admin-sub{margin-left:18px;border-left:4px solid #8fa6d6;background:#f4f7fc}
 .library-subcategory-rail{margin-top:-4px;padding-left:12px;border-left:3px solid #8fa6d6}
+.library-audience{margin-top:6px}
+.library-audience summary{cursor:pointer;color:#06148E;font-weight:600}
+.library-audience fieldset{display:grid;gap:6px;margin:8px 0 0;padding:10px 12px;border:1px solid #dbe2ec;border-radius:10px;background:#fff}
+.library-audience legend{font-weight:600;color:#06148E;padding:0 4px}
+.library-audience-option{display:flex!important;flex-direction:row;align-items:center;gap:10px;grid-template-columns:none}
+.library-audience-option input[type=checkbox]{flex:none;width:20px;height:20px;min-height:0;padding:0;margin:0}

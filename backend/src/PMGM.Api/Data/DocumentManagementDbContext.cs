@@ -39,6 +39,7 @@ public sealed class DocumentManagementDbContext(DbContextOptions<DocumentManagem
             entity.Property(x => x.Label).HasMaxLength(60).IsRequired();
             entity.Property(x => x.UpdatedBySubject).HasMaxLength(320);
             entity.Property(x => x.ParentCode).HasMaxLength(40);
+            entity.Property(x => x.AudienceRoles).HasMaxLength(900);
             entity.HasIndex(x => x.Code).IsUnique();
             entity.HasIndex(x => x.ParentCode);
         });

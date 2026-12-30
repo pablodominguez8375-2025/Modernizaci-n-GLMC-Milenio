@@ -2,15 +2,16 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { ActionBar, ActionDrawer, ConfirmAction, HelpNote } from './actionKit'
 import type { LibraryCatalogItem, WorkPaperReview } from './api/documentApi'
 import { categoryPath, flattenTree, moveWithinSiblings, topLevel } from './libraryCategoryTree'
+import { AUDIENCE_ROLES, audienceSummary } from './libraryAudience'
 
-export type LibraryCategory = { value: string; label: string; parent?: string | null; base: boolean; future?: boolean; active: boolean }
+export type LibraryCategory = { value: string; label: string; parent?: string | null; audience?: string[] | null; base: boolean; future?: boolean; active: boolean }
 export type LibrarySubmission = { id: string; kind: 'taller' | 'borrador'; title: string; documentType: string; author: string; lodge?: string; degree: number | null; description: string; sentAt: string; item: LibraryCatalogItem }
 
 type Props = {
   /** Bibliotecario: toda la Biblioteca. Comunicaciones: sólo revista y Boletín mensual. */
   mode?: 'librarian' | 'communications'
   categories: LibraryCategory[]
-  categoryActions: { create: (label: string, parent?: string) => Promise<void>; patch: (code: string, patch: { label?: string; active?: boolean }) => Promise<void>; reorder: (codes: string[]) => Promise<void> }
+  categoryActions: { create: (label: string, parent?: string, audience?: string[]) => Promise<void>; patch: (code: string, patch: { label?: string; active?: boolean; audience?: string[] }) => Promise<void>; reorder: (codes: string[]) => Promise<void> }
   counts: Record<string, number>
   submissions: LibrarySubmission[]
   onSubmission: (next: LibrarySubmission[]) => void
@@ -40,6 +41,7 @@ export default function LibraryManagement({ mode = 'librarian', categories, cate
   const [newCategory, setNewCategory] = useState('')
   const [newSub, setNewSub] = useState('')
   const [subParent, setSubParent] = useState('')
+  const [subAudience, setSubAudience] = useState('')
 
   function buildItem(form: FormData, id: string): LibraryCatalogItem {
     const g = (k: string) => String(form.get(k) ?? '').trim() || null
@@ -89,7 +91,7 @@ export default function LibraryManagement({ mode = 'librarian', categories, cate
     event.preventDefault()
     const label = newSub.trim(); const parent = subParent || parentChoices[0]?.value
     if (!label || !parent) return
-    void categoryActions.create(label, parent); setNewSub('')
+    void categoryActions.create(label, parent, subAudience ? [subAudience] : undefined); setNewSub('')
   }
 
   const label = (v: string) => categories.find(c => c.value === v)?.label ?? v
@@ -148,6 +150,14 @@ export default function LibraryManagement({ mode = 'librarian', categories, cate
             <div className="library-admin-cat">
               <label><span>{c.parent ? `Subcategoría de ${categories.find(x => x.value === c.parent)?.label ?? c.parent}` : `Nombre${c.base ? ' · categoría base' : ''}`}</span><input key={c.label} defaultValue={c.label} maxLength={60} onBlur={e => { const v = e.target.value.trim(); if (v && v !== c.label) void categoryActions.patch(c.value, { label: v }) }} /></label>
               <small>{counts[c.value] ?? 0} publicaciones · {c.active ? 'activa' : 'desactivada'}</small>
+              <details className="library-audience">
+                <summary>Quién la ve: {audienceSummary(c.audience)}</summary>
+                <fieldset>
+                  <legend>Cargos que ven «{c.label}»</legend>
+                  <HelpNote>Sin ninguno marcado la ven todos los Hermanos con acceso a la Biblioteca. Con cargos marcados, solo quienes los tienen, el Bibliotecario y el Venerable (en los cargos del Taller). El grado de cada publicación se sigue aplicando.</HelpNote>
+                  {AUDIENCE_ROLES.map(role => <label key={role.value} className="library-audience-option"><input type="checkbox" checked={(c.audience ?? []).includes(role.value)} onChange={e => void categoryActions.patch(c.value, { audience: e.target.checked ? [...(c.audience ?? []), role.value] : (c.audience ?? []).filter(x => x !== role.value) })} /><span>{role.label}</span></label>)}
+                </fieldset>
+              </details>
             </div>
             <div className="library-admin-row-actions">
               <button type="button" className="action-trigger secondary" aria-label={`Subir ${c.label}`} onClick={() => move(c.value, -1)}>↑</button>
@@ -164,6 +174,7 @@ export default function LibraryManagement({ mode = 'librarian', categories, cate
           {parentChoices.length > 0 && <form className="library-admin-new" onSubmit={addSubcategory}>
             <label><span>Categoría</span><select value={subParent || parentChoices[0].value} onChange={e => setSubParent(e.target.value)}>{parentChoices.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
             <label><span>Nueva subcategoría</span><input value={newSub} maxLength={60} onChange={e => setNewSub(e.target.value)} placeholder="Ej.: Manual del Hermano" required /></label>
+            <label><span>Quién la ve</span><select value={subAudience} onChange={e => setSubAudience(e.target.value)}><option value="">Todos los Hermanos con acceso</option>{AUDIENCE_ROLES.map(role => <option key={role.value} value={role.value}>Solo {role.label}</option>)}</select></label>
             <button type="submit" className="action-trigger primary">Crear subcategoría</button>
           </form>}
           <HelpNote>Una categoría con publicaciones o con subcategorías activas no se puede desactivar. Solo hay un nivel: una subcategoría no tiene otras dentro. Las categorías base no se eliminan.</HelpNote>

@@ -18,8 +18,8 @@ namespace PMGM.Api.Modules.DocumentManagement;
 public static class LibraryCategoryEndpoints
 {
     public const int MaxCategories = 100;
-    public sealed record CreateCategoryRequest(string? Label, string? Parent = null);
-    public sealed record UpdateCategoryRequest(string? Label, bool? Active);
+    public sealed record CreateCategoryRequest(string? Label, string? Parent = null, string[]? Audience = null);
+    public sealed record UpdateCategoryRequest(string? Label, bool? Active, string[]? Audience = null);
     public sealed record ReorderCategoriesRequest(string[]? Codes);
 
     public static IEndpointRouteBuilder MapLibraryCategoryEndpoints(this IEndpointRouteBuilder endpoints)
@@ -49,11 +49,17 @@ public static class LibraryCategoryEndpoints
         ctx.Response.Headers.CacheControl = "private, no-store";
         var manage = CanManage(ctx, access);
         var rows = await db.LibraryCategories.AsNoTracking().Where(x => manage || x.Active).OrderBy(x => x.Position).ThenBy(x => x.Label).ToListAsync(ct);
+        if (!manage)
+        {
+            // Audiencia por cargo: quien no la tiene no ve la categoría ni sabe que existe.
+            var hidden = (await LibraryAudience.HiddenCodesAsync(db, ctx.User, access, ct)).ToHashSet();
+            rows = rows.Where(x => !hidden.Contains(x.Code.ToLowerInvariant())).ToList();
+        }
         var counts = await db.InstitutionalDocuments.AsNoTracking().GroupBy(x => x.DocumentType).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);
         return Results.Ok(new
         {
             canManage = manage,
-            items = rows.Select(x => new { value = x.Code, label = x.Label, parent = x.ParentCode, @base = x.IsBase, active = x.Active, position = x.Position, publications = manage ? counts.GetValueOrDefault(x.Code) : 0 })
+            items = rows.Select(x => new { value = x.Code, label = x.Label, parent = x.ParentCode, audience = manage ? LibraryAudience.Parse(x.AudienceRoles) : null, @base = x.IsBase, active = x.Active, position = x.Position, publications = manage ? counts.GetValueOrDefault(x.Code) : 0 })
         });
     }
 
@@ -73,15 +79,17 @@ public static class LibraryCategoryEndpoints
             if (parent.ParentCode is not null)
                 return Results.BadRequest(new { code = "LIBRARY_SUBCATEGORY_DEPTH", message = "Una subcategoría no puede tener otras subcategorías: solo se permite un nivel." });
         }
+        var (audience, audienceError) = LibraryAudience.Validate(request.Audience);
+        if (audienceError is not null) return Results.BadRequest(new { code = "LIBRARY_CATEGORY_AUDIENCE_INVALID", message = audienceError });
         if (all.Any(x => x.ParentCode == parentCode && string.Equals(x.Label, label, StringComparison.OrdinalIgnoreCase)))
             return Results.Conflict(new { code = "LIBRARY_CATEGORY_DUPLICATE", message = parentCode is null ? "Ya existe una categoría con ese nombre." : "Ya existe una subcategoría con ese nombre en esa categoría." });
         var code = Slug(label); var candidate = code; var n = 2;
         while (all.Any(x => x.Code == candidate)) candidate = $"{code[..Math.Min(code.Length, 36)]}_{n++}";
-        var category = new LibraryCategory { Code = candidate, Label = label, Position = all.Count == 0 ? 1 : all.Max(x => x.Position) + 1, Active = true, IsBase = false, ParentCode = parentCode, UpdatedBySubject = ctx.User.FindFirst("sub")?.Value };
+        var category = new LibraryCategory { Code = candidate, Label = label, Position = all.Count == 0 ? 1 : all.Max(x => x.Position) + 1, Active = true, IsBase = false, ParentCode = parentCode, AudienceRoles = audience, UpdatedBySubject = ctx.User.FindFirst("sub")?.Value };
         db.LibraryCategories.Add(category);
-        db.AuditEvents.Add(AuditEventFactory.Create(ctx, "library.category.created", nameof(LibraryCategory), category.Id.ToString(), null, AuditResults.Success, new { category.Code, category.ParentCode }));
+        db.AuditEvents.Add(AuditEventFactory.Create(ctx, "library.category.created", nameof(LibraryCategory), category.Id.ToString(), null, AuditResults.Success, new { category.Code, category.ParentCode, Audience = LibraryAudience.Parse(category.AudienceRoles) }));
         await db.SaveChangesAsync(ct);
-        return Results.Ok(new { value = category.Code, label = category.Label, parent = category.ParentCode, @base = false, active = true, position = category.Position });
+        return Results.Ok(new { value = category.Code, label = category.Label, parent = category.ParentCode, audience = LibraryAudience.Parse(category.AudienceRoles), @base = false, active = true, position = category.Position });
     }
 
     private static async Task<IResult> UpdateAsync(string code, UpdateCategoryRequest request, HttpContext ctx, DocumentManagementDbContext db, IInstitutionalAccessService access, CancellationToken ct)
@@ -98,6 +106,12 @@ public static class LibraryCategoryEndpoints
                 return Results.Conflict(new { code = "LIBRARY_CATEGORY_DUPLICATE", message = "Ya existe una categoría con ese nombre." });
             if (label != category.Label) { category.Label = label; changes.Add("label"); }
         }
+        if (request.Audience is not null)
+        {
+            var (audience, audienceError) = LibraryAudience.Validate(request.Audience);
+            if (audienceError is not null) return Results.BadRequest(new { code = "LIBRARY_CATEGORY_AUDIENCE_INVALID", message = audienceError });
+            if (audience != category.AudienceRoles) { category.AudienceRoles = audience; changes.Add("audience"); }
+        }
         if (request.Active is not null && request.Active != category.Active)
         {
             if (request.Active == false)
@@ -113,11 +127,11 @@ public static class LibraryCategoryEndpoints
                 return Results.Conflict(new { code = "LIBRARY_PARENT_INACTIVE", message = "Active primero la categoría a la que pertenece." });
             category.Active = request.Active.Value; changes.Add("active");
         }
-        if (changes.Count == 0) return Results.Ok(new { value = category.Code, label = category.Label, parent = category.ParentCode, @base = category.IsBase, active = category.Active, position = category.Position });
+        if (changes.Count == 0) return Results.Ok(new { value = category.Code, label = category.Label, parent = category.ParentCode, audience = LibraryAudience.Parse(category.AudienceRoles), @base = category.IsBase, active = category.Active, position = category.Position });
         category.UpdatedAtUtc = DateTimeOffset.UtcNow; category.UpdatedBySubject = ctx.User.FindFirst("sub")?.Value;
-        db.AuditEvents.Add(AuditEventFactory.Create(ctx, "library.category.updated", nameof(LibraryCategory), category.Id.ToString(), null, AuditResults.Success, new { category.Code, Changes = changes, category.Active }));
+        db.AuditEvents.Add(AuditEventFactory.Create(ctx, "library.category.updated", nameof(LibraryCategory), category.Id.ToString(), null, AuditResults.Success, new { category.Code, Changes = changes, category.Active, Audience = LibraryAudience.Parse(category.AudienceRoles) }));
         await db.SaveChangesAsync(ct);
-        return Results.Ok(new { value = category.Code, label = category.Label, parent = category.ParentCode, @base = category.IsBase, active = category.Active, position = category.Position });
+        return Results.Ok(new { value = category.Code, label = category.Label, parent = category.ParentCode, audience = LibraryAudience.Parse(category.AudienceRoles), @base = category.IsBase, active = category.Active, position = category.Position });
     }
 
     private static async Task<IResult> ReorderAsync(ReorderCategoriesRequest request, HttpContext ctx, DocumentManagementDbContext db, IInstitutionalAccessService access, CancellationToken ct)
