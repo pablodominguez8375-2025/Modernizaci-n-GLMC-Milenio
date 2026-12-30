@@ -10,7 +10,7 @@ describe('Privacidad y mis datos (Ley 21.719)', () => {
     expect(app).toContain("view === 'privacy' && <PrivacyPage")
   })
   it('explica los cinco derechos y no usa formularios abiertos', () => {
-    for (const title of ['Saber qué datos tenemos', 'Corregir un dato', 'Pedir que se elimine', 'Oponerte o limitar su uso', 'Llevar tus datos contigo']) expect(page).toContain(title)
+    for (const title of ['Saber qué datos tenemos', 'Corregir un dato', 'Pedir que se elimine', 'Oponerse o limitar su uso', 'Llevar sus datos consigo']) expect(page).toContain(title)
     expect(page).not.toContain('<form')
   })
   it('muestra el correo de contacto configurable en Parámetros del sistema', () => {

@@ -18,9 +18,9 @@ export type MemberPortalSection = 'datos' | 'pagos' | 'asistencias'
 
 const SECTION_TITLES: Record<MemberPortalSection, string> = { datos: 'Mis datos', pagos: 'Mis pagos', asistencias: 'Mis asistencias' }
 const SECTION_SUBTITLES: Record<MemberPortalSection, string> = {
-  datos: 'Tu información personal, masónica y de participación en un solo lugar.',
-  pagos: 'Tu situación de tesorería y hospitalaria, tus recibos y tu cartola personal.',
-  asistencias: 'Tu asistencia a tenidas y a instrucción, y tu participación en ceremonias.',
+  datos: 'Su información personal, masónica y de participación en un solo lugar.',
+  pagos: 'Su situación de tesorería y hospitalaria, sus recibos y su cartola personal.',
+  asistencias: 'Su asistencia a tenidas y a instrucción, y su participación en ceremonias.',
 }
 
 interface MemberPortalPageProps {
@@ -173,7 +173,7 @@ export default function MemberPortalPage({ section = 'datos', profile, useMocks,
         setPersonal({ email: result.contact.email ?? '', phone: result.contact.phone ?? '', city: '', address: result.contact.address ?? '', birthDate: result.contact.birthDate ?? '', profession: result.contact.profession ?? '' })
       })
       .catch((reason: unknown) => {
-        if (active) setSelfError(reason instanceof Error ? reason.message : 'No fue posible cargar tu ficha institucional.')
+        if (active) setSelfError(reason instanceof Error ? reason.message : 'No fue posible cargar su ficha institucional.')
       })
       .finally(() => { if (active) setLoadingSelf(false) })
     return () => { active = false }
@@ -186,10 +186,10 @@ export default function MemberPortalPage({ section = 'datos', profile, useMocks,
     try {
       const result = await membershipApi.updateSelfContact({ email: personal.email || null, phone: personal.phone || null, address: personal.address || null, birthDate: personal.birthDate || null, profession: personal.profession || null })
       setSelfProfile(current => current ? { ...current, contact: { email: personal.email || null, phone: personal.phone || null, address: personal.address || null, birthDate: personal.birthDate || null, profession: personal.profession || null } } : current)
-      setSaveMessage(result.status === 'updated' ? 'Tus datos personales fueron actualizados y la modificación quedó auditada.' : 'No había cambios pendientes en tus datos personales.')
+      setSaveMessage(result.status === 'updated' ? 'Sus datos personales fueron actualizados y la modificación quedó auditada.' : 'No había cambios pendientes en sus datos personales.')
       setEditing(false)
     } catch (reason: unknown) {
-      setSelfError(reason instanceof Error ? reason.message : 'No fue posible guardar tus datos personales.')
+      setSelfError(reason instanceof Error ? reason.message : 'No fue posible guardar sus datos personales.')
     } finally {
       setSaving(false)
     }
@@ -275,12 +275,12 @@ export default function MemberPortalPage({ section = 'datos', profile, useMocks,
         <MemberInput label="Fecha de nacimiento" type="date" value={personal.birthDate} onChange={value => setPersonal(current => ({ ...current, birthDate: value }))} />
         <MemberInput label="Profesión" value={personal.profession} maxLength={160} onChange={value => setPersonal(current => ({ ...current, profession: value }))} />
       </div>
-      <div className="member-edit-actions"><button type="button" disabled={saving} onClick={() => void savePersonalData()}>{saving ? 'Guardando…' : 'Guardar cambios'}</button><small>{useMocks ? 'Los datos de QA son ficticios y permanecen sólo en la sesión demostrativa.' : 'Sólo se modifican tus datos personales; número institucional, grado, Taller, estado y fechas masónicas no pueden editarse aquí.'}</small></div>
+      <div className="member-edit-actions"><button type="button" disabled={saving} onClick={() => void savePersonalData()}>{saving ? 'Guardando…' : 'Guardar cambios'}</button><small>{useMocks ? 'Los datos de QA son ficticios y permanecen sólo en la sesión demostrativa.' : 'Sólo se modifican sus datos personales; número institucional, grado, Taller, estado y fechas masónicas no pueden editarse aquí.'}</small></div>
           </div>
         </ActionDrawer>}
     </section>
 
-    {loadingSelf && <div className="member-live-notice">Cargando tu expediente institucional…</div>}
+    {loadingSelf && <div className="member-live-notice">Cargando su expediente institucional…</div>}
     {selfError && <div className="error-banner" role="alert"><strong>No fue posible completar la operación.</strong><span>{selfError}</span></div>}
     {saveMessage && <div className="member-live-notice">{saveMessage}</div>}
 
@@ -297,7 +297,7 @@ export default function MemberPortalPage({ section = 'datos', profile, useMocks,
           <p className="member-display-name">{useMocks ? memberPortalDemoData.displayName : 'Ficha personal autenticada'}</p>
           <div className="member-data-grid">
             <MemberDatum label="Identificador" value={memberId} />
-            <MemberDatum label="RUT (solo tú lo ves completo)" value={formatChileanRut(selfProfile?.member.rut) ?? (selfProfile?.member.rut ? "RUT registrado requiere revisión" : "Sin registrar")} />
+            <MemberDatum label="RUT (solo usted lo ve completo)" value={formatChileanRut(selfProfile?.member.rut) ?? (selfProfile?.member.rut ? "RUT registrado requiere revisión" : "Sin registrar")} />
             <MemberDatum label="Nacimiento" value={personal.birthDate ? formatDateOnly(personal.birthDate) : 'Sin registrar'} />
             <MemberDatum label="Correo" value={personal.email || 'Sin registrar'} />
             <MemberDatum label="Teléfono" value={personal.phone || 'Sin registrar'} />
@@ -305,19 +305,19 @@ export default function MemberPortalPage({ section = 'datos', profile, useMocks,
             <MemberDatum label={useMocks ? 'Ciudad' : 'Domicilio'} value={useMocks ? personal.city : (personal.address || 'Sin registrar')} />
           </div>
           <RutAccessLog load={() => membershipApi.getMyRutAccess()} />
-          {useMocks && <p className="member-rut-hint">En otros módulos tu RUT aparece protegido: <strong>{maskRut('12.345.678-5')}</strong></p>}
+          {useMocks && <p className="member-rut-hint">En otros módulos su RUT aparece protegido: <strong>{maskRut('12.345.678-5')}</strong></p>}
           {canEdit && <div className="member-photo-actions">
             <ActionDrawer label={photoUrl ? 'Cambiar foto' : 'Subir foto'} tone="secondary" title="Mi foto de perfil" description="JPG o PNG. Se recorta en formato cuadrado y se guarda sin datos de la cámara ni ubicación.">
               <form className="library-admin-form" onSubmit={event => { event.preventDefault(); void savePhoto() }}>
                 <label><span>Archivo</span><input type="file" accept="image/jpeg,image/png" onChange={event => void choosePhoto(event.target.files?.[0])} /></label>
-                {photoDraft ? <div className="member-photo-preview"><img src={photoDraft.url} alt="Vista previa de tu foto" /><small>Vista previa (recorte cuadrado centrado)</small></div> : <small>Elige una imagen para ver la vista previa.</small>}
+                {photoDraft ? <div className="member-photo-preview"><img src={photoDraft.url} alt="Vista previa de su foto" /><small>Vista previa (recorte cuadrado centrado)</small></div> : <small>Elija una imagen para ver la vista previa.</small>}
                 {photoError && <p role="alert" className="form-error">{photoError}</p>}
                 <div className="library-admin-actions"><button type="submit" className="action-trigger primary" disabled={!photoDraft || photoBusy}>{photoBusy ? 'Guardando…' : 'Guardar foto'}</button></div>
               </form>
             </ActionDrawer>
-            {photoUrl && <ConfirmAction tone="secondary" label="Quitar foto" message="Se mostrará el avatar con tus iniciales." onConfirm={() => void removePhoto()} />}
+            {photoUrl && <ConfirmAction tone="secondary" label="Quitar foto" message="Se mostrará el avatar con sus iniciales." onConfirm={() => void removePhoto()} />}
             <label className="member-photo-visible"><input type="checkbox" checked={photoVisible} disabled={!photoUrl} onChange={event => void changeVisibility(event.target.checked)} /><span>Mi foto es visible para los demás hermanos</span></label>
-            <small>{photoUrl && photoVisible ? 'Los demás hermanos ven tu foto.' : 'Los demás hermanos ven un avatar con tus iniciales.'}</small>
+            <small>{photoUrl && photoVisible ? 'Los demás hermanos ven su foto.' : 'Los demás hermanos ven un avatar con sus iniciales.'}</small>
             {photoError && !photoDraft && <small role="alert" className="form-error">{photoError}</small>}
           </div>}
         </div>
@@ -369,7 +369,7 @@ export default function MemberPortalPage({ section = 'datos', profile, useMocks,
             ? <><div className="member-instruction-summary"><strong>{memberPortalDemoData.instruction.length} sesiones registradas</strong><span>La asistencia se controla en Docencia / Gestión Logial</span></div><details className="member-instruction-details"><summary>Ver historial de sesiones</summary><div className="member-instruction-history" role="table" aria-label="Historial personal de instrucciones"><div className="member-instruction-row member-instruction-header" role="row"><span>Fecha</span><span>Grado</span><span>Tema</span><span>Asistencia</span><span>Encargado</span></div>{memberPortalDemoData.instruction.map(item => <div className="member-instruction-row" role="row" key={`${item.date}-${item.topic}`}><span data-label="Fecha">{item.date}</span><span data-label="Grado">{item.degree}</span><strong data-label="Tema">{item.topic}</strong><span data-label="Asistencia" className={item.attendance === 'Presente' ? 'member-instruction-status present' : item.attendance === 'Justificada' ? 'member-instruction-status excused' : 'member-instruction-status absent'}>{item.attendance}</span><span data-label="Encargado">{item.responsible}</span></div>)}</div></details></>
             : activity?.instruction && activity.instruction.history.length > 0
               ? <><div className="member-instruction-summary"><strong>{activity.instruction.total} sesiones registradas</strong><span>Historial real proveniente de Docencia / Gestión Logial</span></div><details className="member-instruction-details"><summary>Ver historial de sesiones</summary><div className="member-instruction-history" role="table" aria-label="Historial personal de instrucciones"><div className="member-instruction-row member-instruction-header" role="row"><span>Fecha</span><span>Grado</span><span>Tema</span><span>Asistencia</span><span>Encargado</span></div>{activity.instruction.history.map(item => <div className="member-instruction-row" role="row" key={item.instructionSessionId}><span data-label="Fecha">{formatShortDate(item.instructionDate)}</span><span data-label="Grado">{formatLodgeGrade(item.grade)}</span><strong data-label="Tema">{item.topic}</strong><span data-label="Asistencia" className={`member-instruction-status ${attendanceStatusClass(item.attendanceStatus)}`}>{formatAttendanceStatus(item.attendanceStatus)}</span><span data-label="Encargado">{formatResponsibleOffice(item.responsibleOffice)}</span></div>)}</div></details></>
-              : <PortalPendingData text="Aún no existen sesiones de instrucción registradas para tu ficha." />}
+              : <PortalPendingData text="Aún no existen sesiones de instrucción registradas para su ficha." />}
         </article>
       </section>
       <article className="member-card member-attendance-detail">

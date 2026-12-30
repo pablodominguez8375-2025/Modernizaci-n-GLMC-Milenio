@@ -66,8 +66,8 @@ export default function DashboardPage(props: DashboardPageProps) {
   const nextEvent = upcoming.find(event => !event.isMasked) ?? null
   const greeting = `${greetingFor(new Date())}${profile?.displayName ? `, ${profile.displayName}` : ''}`
   const summary = showPendingInbox
-    ? pendingTotal > 0 ? `Tienes ${pendingTotal} ${pendingTotal === 1 ? 'pendiente que requiere' : 'pendientes que requieren'} tu atención.` : 'No tienes pendientes por ahora. Revisa tu agenda y avisos.'
-    : 'Tu agenda, avisos e insinuados publicados en un solo lugar.'
+    ? pendingTotal > 0 ? `Tiene ${pendingTotal} ${pendingTotal === 1 ? 'pendiente que requiere' : 'pendientes que requieren'} su atención.` : 'No tiene pendientes por ahora. Revise su agenda y avisos.'
+    : 'Su agenda, avisos e insinuados publicados en un solo lugar.'
 
   const todayLabel = new Intl.DateTimeFormat('es-CL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Santiago' }).format(new Date())
   const agendaItems = upcoming.slice(0, 4)
@@ -80,7 +80,7 @@ export default function DashboardPage(props: DashboardPageProps) {
         <p>{summary}</p>
       </div>
       <p className="home-strip-meta"><span className="home-strip-date">{todayLabel}</span>{identityParts.length === 0 && accessScopeLabel(profile?.accessScope) && <span>{accessScopeLabel(profile?.accessScope)}</span>}</p>
-      {identityParts.length > 0 && <ul className="home-identity" aria-label="Tu situación en la Orden">{identityParts.map(part => <li key={part}>{part}</li>)}</ul>}
+      {identityParts.length > 0 && <ul className="home-identity" aria-label="Su situación en la Orden">{identityParts.map(part => <li key={part}>{part}</li>)}</ul>}
       {administrator && <div className="executive-status-card home-strip-status">
         <span className="status-dot" aria-hidden="true" />
         <div><strong>{systemInfo ? 'Plataforma operativa' : loading ? 'Consultando plataforma' : 'Modo demostración'}</strong><small>{systemInfo?.runtime ?? '.NET 10'} · PostgreSQL · React</small></div>
@@ -108,12 +108,12 @@ export default function DashboardPage(props: DashboardPageProps) {
 
       <article className="panel home-panel command-panel" aria-labelledby="home-agenda-titulo">
         <div className="panel-heading"><h2 id="home-agenda-titulo">Próximas actividades</h2><button className="text-button" type="button" onClick={props.onOpenCalendar}>Ver todo</button></div>
-        {pulseLoading ? <LoadingRows /> : agendaItems.length === 0 ? <EmptyState title="No hay actividades en los próximos 21 días" detail="Cuando se programe una tenida o ceremonia aparecerá aquí. Puedes revisar meses siguientes en «Ver todo»." /> : <div className="upcoming-list">{agendaItems.map(event => <UpcomingEvent key={event.id} event={event} />)}</div>}
+        {pulseLoading ? <LoadingRows /> : agendaItems.length === 0 ? <EmptyState title="No hay actividades en los próximos 21 días" detail="Cuando se programe una tenida o ceremonia aparecerá aquí. Puede revisar meses siguientes en «Ver todo»." /> : <div className="upcoming-list">{agendaItems.map(event => <UpcomingEvent key={event.id} event={event} />)}</div>}
       </article>
 
       <article className="panel home-panel command-panel" aria-labelledby="home-avisos-titulo">
         <div className="panel-heading"><h2 id="home-avisos-titulo">Avisos sin leer</h2><button className="text-button" type="button" onClick={props.onOpenNotifications}>Ver todo</button></div>
-        {pulseLoading ? <LoadingRows /> : pending.length === 0 ? <EmptyState title="Estás al día" detail="No tienes avisos sin leer. Los avisos anteriores siguen disponibles en «Ver todo»." /> : <div className="alert-list">{pending.map(item => <DashboardAlert key={item.id} item={item} />)}</div>}
+        {pulseLoading ? <LoadingRows /> : pending.length === 0 ? <EmptyState title="Estás al día" detail="No tiene avisos sin leer. Los avisos anteriores siguen disponibles en «Ver todo»." /> : <div className="alert-list">{pending.map(item => <DashboardAlert key={item.id} item={item} />)}</div>}
       </article>
     </section>
 
