@@ -48,4 +48,17 @@ public static class MemberProfilePrivacy
 
         return organizationIds.Any(organizationId => access.CanManageOrganization(user, organizationId));
     }
+
+    /// <summary>
+    /// «Ver completo» del RUT (Sponsor, 29-12-2026): quien ya puede leer el contacto del hermano, más el Venerable y la Secretaría
+    /// de su propio Taller. Siempre con motivo de catálogo y auditoría.
+    /// </summary>
+    public static bool CanRevealRut(
+        IInstitutionalAccessService access,
+        ClaimsPrincipal user,
+        IEnumerable<Guid> organizationIds)
+    {
+        var ids = organizationIds.ToList();
+        return CanReadContact(access, user, ids) || ids.Any(organizationId => access.CanEditLodgeOffices(user, organizationId));
+    }
 }

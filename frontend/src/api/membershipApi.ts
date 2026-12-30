@@ -404,7 +404,7 @@ export class MembershipApiClient {
     const response = await fetch(`${this.baseUrl}${path}`, { ...init, credentials: 'omit', redirect: 'error', cache: 'no-store', headers })
     if (!response.ok) {
       if (response.status === 401) await this.onUnauthorized?.()
-      if (response.status === 403) throw new Error('Su cuenta no tiene permiso para consultar o modificar esta ficha institucional.')
+      if (response.status === 403) { const denied = await response.json().catch(() => null) as { message?: string } | null; throw new Error(denied?.message ?? 'Su cuenta no tiene permiso para consultar o modificar esta ficha institucional.') }
       if (response.status === 404) throw new Error('Su identidad autenticada todavía no está vinculada a una ficha de Hermano.')
       const problem = await response.json().catch(() => null) as { message?: string } | null
       throw new Error(problem?.message ?? `La API respondió ${response.status} ${response.statusText}.`)
