@@ -68,6 +68,7 @@ export interface SessionCapabilities {
   /** Solo el perfil Gran Archivero publica y retira publicaciones. */
   canPublishOfficialDocuments?: boolean
   canEditOrderOffices?: boolean
+  canReadOrderOffices?: boolean
 }
 /** `retired_workshop` (#1035 T2c): todos sus ámbitos de Taller están dados de baja; sin ámbito operativo, solo consulta histórica propia. */
 export interface PlatformAccount { accountType: 'master' | 'superuser'; displayName: string; mobilePhone: string; loginName: string; email: string; loginNameFollowsEmail: boolean }

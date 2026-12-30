@@ -75,6 +75,8 @@ public interface IInstitutionalAccessService
     bool CanManageLodgeSecretariat(ClaimsPrincipal user, Guid organizationId);
     bool CanEditLodgeOffices(ClaimsPrincipal user, Guid organizationId);
     bool CanEditOrderOffices(ClaimsPrincipal user);
+    /// <summary>Consulta (solo lectura) de «Cargos de la Orden».</summary>
+    bool CanReadOrderOffices(ClaimsPrincipal user);
     bool CanReadLodgeSecretariat(ClaimsPrincipal user, Guid organizationId);
     bool CanReadLodgeSecretariatOperations(ClaimsPrincipal user, Guid organizationId);
     bool CanReviewHistoricalMemberIntake(ClaimsPrincipal user);
@@ -240,6 +242,16 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
     public bool CanEditLodgeOffices(ClaimsPrincipal user, Guid organizationId)
         => CanManageLodgeSecretariat(user, organizationId) ||
            (HasOrganizationClaim(user, organizationId) && HasRole(user, InstitutionalRoles.TallerVenerable));
+
+    /// <summary>
+    /// Consulta de «Cargos de la Orden» (Sponsor, 29-12-2026): Gran Secretaría, Gran Maestría, Régimen Interior, Gran Tesorería y Gran Hospitalaria;
+    /// en el Taller, Tesorería, Secretaría, Venerable y Hospitalaria. Registrar y editar sigue siendo de <see cref="CanEditOrderOffices"/>.
+    /// </summary>
+    public bool CanReadOrderOffices(ClaimsPrincipal user)
+        => CanEditOrderOffices(user) ||
+           (HasOrderScope(user) && HasRole(user, InstitutionalRoles.GranTesoreria, InstitutionalRoles.GranHospitalaria)) ||
+           (HasRole(user, InstitutionalRoles.TallerTesoreria, InstitutionalRoles.TallerSecretaria, InstitutionalRoles.TallerVenerable, InstitutionalRoles.TallerHospitalaria) &&
+            user.Claims.Any(x => x.Type == InstitutionalClaims.Organization && Guid.TryParse(x.Value, out _)));
 
     /// <summary>Registro de cargos de la Orden: solo Máster, Régimen Interior, Gran Secretaría y Gran Maestría.</summary>
     public bool CanEditOrderOffices(ClaimsPrincipal user)

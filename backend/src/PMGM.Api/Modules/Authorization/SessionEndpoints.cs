@@ -192,7 +192,8 @@ public sealed record SessionCapabilitiesDto(
     bool CanReadLodgeInventory = false,
     bool CanManageLodgeInventory = false,
     bool CanEditLodgeOffices = false,
-    bool CanEditOrderOffices = false);
+    bool CanEditOrderOffices = false,
+    bool CanReadOrderOffices = false);
 
 public static class SessionProfileBuilder
 {
@@ -275,7 +276,8 @@ public static class SessionProfileBuilder
                                        (access.HasOrderScope(user) && access.HasRole(user, InstitutionalRoles.GranOrador)),
                 CanManageLodgeInventory: organizationId is not null && access.CanManageLodgeInventory(user, organizationId.Value),
                 CanEditLodgeOffices: organizationId is not null && access.CanEditLodgeOffices(user, organizationId.Value),
-                CanEditOrderOffices: access.CanEditOrderOffices(user)),
+                CanEditOrderOffices: access.CanEditOrderOffices(user),
+                CanReadOrderOffices: access.CanReadOrderOffices(user)),
             CanChangeOwnEmail: access.IsPlatformOperator(user));
     }
 }

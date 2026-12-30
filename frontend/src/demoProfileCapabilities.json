@@ -54,7 +54,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canReadOrderOffices": true
     }
   },
   "lodgeTreasurer": {
@@ -79,7 +80,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canReadOrderOffices": true
     }
   },
   "lodgeSecretary": {
@@ -104,7 +106,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canReadOrderOffices": true
     }
   },
   "lodgeHospitalaria": {
@@ -129,7 +132,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canReadOrderOffices": true
     }
   },
   "lodgeOrator": {
@@ -358,7 +362,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": true,
-      "canValidateCeremonyInternalAffairs": true
+      "canValidateCeremonyInternalAffairs": true,
+      "canReadOrderOffices": true
     }
   },
   "treasury": {
@@ -378,7 +383,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canReadOrderOffices": true
     }
   },
   "hospitalaria": {
@@ -398,7 +404,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canReadOrderOffices": true
     }
   },
   "secretariat": {
@@ -421,7 +428,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canReadOrderOffices": true
     }
   },
   "grandMaster": {
@@ -442,7 +450,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canReadOrderOffices": true
     }
   },
   "grandArchivist": {

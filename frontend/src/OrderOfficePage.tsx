@@ -3,7 +3,8 @@ import type { OrderOffice, OrderOfficeCatalog, OrderOfficeMember, PmgmApiClient 
 
 const emptyDraft = { memberId: '', officeCode: '', startDate: '', endDate: '', reason: '', supportType: 'decreto', supportReference: '', supportDate: '', supportAuthority: '' }
 
-export default function OrderOfficePage({ api }: { api: PmgmApiClient }) {
+/** Registro de cargos de la Orden. Con `canEdit` en falso es una consulta de solo lectura (Gran Tesorería, Gran Hospitalaria y cargos de Taller). */
+export default function OrderOfficePage({ api, canEdit = true }: { api: PmgmApiClient; canEdit?: boolean }) {
   const [data, setData] = useState<OrderOfficeCatalog>({ offices: [], officeOptions: [] })
   const [message, setMessage] = useState('')
   const [draft, setDraft] = useState(emptyDraft)
@@ -43,6 +44,7 @@ export default function OrderOfficePage({ api }: { api: PmgmApiClient }) {
   const isOpen = (o: OrderOffice) => !o.endDate || o.endDate > today
   return <section className="panel" aria-labelledby="order-office-title">
     <p className="eyebrow">Gran Logia · registro institucional</p><h1 id="order-office-title">Cargos de la Orden</h1>
+    {canEdit ? <>
     <p>Busque al Hermano por nombre y elija el cargo del catálogo. El respaldo normativo es obligatorio y queda auditado. Un Hermano puede sumar cargos de Taller y de la Orden.</p>
     <div className="system-check-grid">
       <label><span>Buscar Hermano (nombre)</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Al menos 2 letras" disabled={!!editingId} /></label>
@@ -61,12 +63,13 @@ export default function OrderOfficePage({ api }: { api: PmgmApiClient }) {
     </div>
     <button type="button" onClick={() => void save()} disabled={!draft.memberId || !draft.officeCode || !draft.startDate}>{editingId ? 'Guardar cambios' : 'Registrar cargo'}</button>
     {editingId && <button type="button" onClick={reset}>Cancelar edición</button>}
+    </> : <p>Consulta de los cargos vigentes y cerrados de la Orden. Los registran Régimen Interior, la Gran Secretaría y la Gran Maestría.</p>}
     {message && <p role="status">{message}</p>}
-    {closing && <div role="group" aria-label="Cerrar cargo"><label><span>Fecha de término (vacía = hoy)</span><input type="date" value={closing.endDate} onChange={e => setClosing({ ...closing, endDate: e.target.value })} /></label>
+    {canEdit && closing && <div role="group" aria-label="Cerrar cargo"><label><span>Fecha de término (vacía = hoy)</span><input type="date" value={closing.endDate} onChange={e => setClosing({ ...closing, endDate: e.target.value })} /></label>
       <label><span>Motivo del cierre (opcional)</span><input maxLength={500} value={closing.reason} onChange={e => setClosing({ ...closing, reason: e.target.value })} /></label>
       <button type="button" onClick={() => void confirmClose()}>Confirmar cierre</button> <button type="button" onClick={() => setClosing(null)}>Cancelar</button></div>}
     <h2>Cargos vigentes y cerrados</h2>
     {data.offices.length === 0 ? <p>Aún no hay cargos de la Orden registrados.</p> : <ul>{data.offices.map((o: OrderOffice) => <li key={o.id}>{names.get(o.officeType) ?? o.officeType} · {o.member ?? o.memberId} · desde {o.startDate ?? '—'}{o.endDate ? ` · hasta ${o.endDate}` : ''} · {isOpen(o) ? 'vigente' : 'cerrado'}
-      {' '}<button type="button" onClick={() => edit(o)}>Editar</button>{isOpen(o) && <> <button type="button" onClick={() => setClosing({ id: o.id, endDate: '', reason: '' })}>Cerrar</button></>}</li>)}</ul>}
+      {canEdit && <>{' '}<button type="button" onClick={() => edit(o)}>Editar</button></>}{canEdit && isOpen(o) && <> <button type="button" onClick={() => setClosing({ id: o.id, endDate: '', reason: '' })}>Cerrar</button></>}</li>)}</ul>}
   </section>
 }

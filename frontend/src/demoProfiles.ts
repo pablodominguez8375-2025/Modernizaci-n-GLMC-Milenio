@@ -25,6 +25,7 @@ type ExtendedDemoCapabilities = SessionProfile['capabilities'] & {
   canManageLodgeInventory?: boolean
   canEditLodgeOffices?: boolean
   canEditOrderOffices?: boolean
+  canReadOrderOffices?: boolean
 }
 
 export type DemoSessionProfile = Omit<SessionProfile, 'capabilities'> & {
@@ -67,6 +68,7 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
     displayName: 'Venerable Maestro · Demostración',
     accessScope: 'organization',
     capabilities: {
+      canReadOrderOffices: true,
       ...deniedCoreCapabilities,
       canReadLibrary: true,
       canManageLodgeOperations: true,
@@ -87,15 +89,15 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
   },
   lodgeTreasurer: {
     displayName: 'Tesorero del Taller · Demostración', accessScope: 'organization',
-    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: false, canManageLodgeTreasury: true, canManageDocuments: false, canReadLodgeCouncilSummary: true, canReadLodgeInventory: true },
+    capabilities: { canReadOrderOffices: true, ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: false, canManageLodgeTreasury: true, canManageDocuments: false, canReadLodgeCouncilSummary: true, canReadLodgeInventory: true },
   },
   lodgeSecretary: {
     displayName: 'Secretaría del Taller · Demostración', accessScope: 'organization',
-    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: true, canReadLodgeSecretariat: true, canManageLodgeSecretariat: true, canEditLodgeOffices: true, canReviewCeremonies: true, canManageDocuments: true, canReadLodgeCouncilSummary: true, canManageAnyWorkshopProfile: true },
+    capabilities: { canReadOrderOffices: true, ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: true, canReadLodgeSecretariat: true, canManageLodgeSecretariat: true, canEditLodgeOffices: true, canReviewCeremonies: true, canManageDocuments: true, canReadLodgeCouncilSummary: true, canManageAnyWorkshopProfile: true },
   },
   lodgeHospitalaria: {
     displayName: 'Hospitalaria del Taller · Demostración', accessScope: 'organization',
-    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: false, canReadLodgeHospitalaria: true, canManageLodgeHospitalaria: true, canManageDocuments: true, canReadLodgeCouncilSummary: true },
+    capabilities: { canReadOrderOffices: true, ...deniedCoreCapabilities, canReadLibrary: true, canManageLodgeOperations: false, canReadLodgeHospitalaria: true, canManageLodgeHospitalaria: true, canManageDocuments: true, canReadLodgeCouncilSummary: true },
   },
   lodgeOrator: {
     displayName: 'Orador del Taller · Demostración', accessScope: 'organization',
@@ -139,23 +141,23 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
   },
   regimen: {
     displayName: 'Régimen Interior · Demostración', accessScope: 'order',
-    capabilities: { ...deniedCoreCapabilities, canRunRegimenInteriorReports: true, canApproveTransfers: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canValidateCeremonyInternalAffairs: true, canReadLibrary: true, canManageAnyWorkshopProfile: true, canEditOrderOffices: true },
+    capabilities: { canReadOrderOffices: true, ...deniedCoreCapabilities, canRunRegimenInteriorReports: true, canApproveTransfers: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canValidateCeremonyInternalAffairs: true, canReadLibrary: true, canManageAnyWorkshopProfile: true, canEditOrderOffices: true },
   },
   treasury: {
     displayName: 'Gran Tesorero · Demostración', accessScope: 'order',
-    capabilities: { ...deniedCoreCapabilities, canManageTreasuryRegularity: true, canReviewCeremonies: true, canReadLibrary: true },
+    capabilities: { canReadOrderOffices: true, ...deniedCoreCapabilities, canManageTreasuryRegularity: true, canReviewCeremonies: true, canReadLibrary: true },
   },
   hospitalaria: {
     displayName: 'Gran Hospitalaria · Demostración', accessScope: 'order',
-    capabilities: { ...deniedCoreCapabilities, canManageHospitalariaRegularity: true, canReviewCeremonies: true, canReadLibrary: true },
+    capabilities: { canReadOrderOffices: true, ...deniedCoreCapabilities, canManageHospitalariaRegularity: true, canReviewCeremonies: true, canReadLibrary: true },
   },
   secretariat: {
     displayName: 'Gran Secretaría · Demostración', accessScope: 'order',
-    capabilities: { ...deniedCoreCapabilities, canManageGrandSecretariat: true, canAuthorizeCeremonies: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canManageDocuments: true, canReadLibrary: true, canManageAnyWorkshopProfile: true, canEditOrderOffices: true },
+    capabilities: { canReadOrderOffices: true, ...deniedCoreCapabilities, canManageGrandSecretariat: true, canAuthorizeCeremonies: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canManageDocuments: true, canReadLibrary: true, canManageAnyWorkshopProfile: true, canEditOrderOffices: true },
   },
   grandMaster: {
     displayName: 'Gran Maestra · Demostración', accessScope: 'order',
-    capabilities: { ...deniedCoreCapabilities, canAuthorizeCeremonies: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canReadLibrary: true, canEditOrderOffices: true },
+    capabilities: { canReadOrderOffices: true, ...deniedCoreCapabilities, canAuthorizeCeremonies: true, canEvaluateCeremonies: true, canReviewCeremonies: true, canReadLibrary: true, canEditOrderOffices: true },
   },
   systemAdmin: {
     displayName: 'Administrador del Sistema · Demostración', accessScope: 'order',

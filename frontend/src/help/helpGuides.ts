@@ -4,9 +4,9 @@
 
 export type HelpAccessKey =
   | 'everyone' | 'member' | 'calendar' | 'notifications' | 'lodgeSecretariat' | 'grandSecretariat'
-  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage'
+  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage'
 
-export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage'>, boolean> & { orderOffices?: boolean; museumManage?: boolean; lodgeTreasury?: boolean; lodgeHospitalaria?: boolean }
+export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage'>, boolean> & { orderOffices?: boolean; orderOfficesRead?: boolean; museumManage?: boolean; lodgeTreasury?: boolean; lodgeHospitalaria?: boolean }
 
 export type HelpTarget =
   | 'dashboard' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'calendar' | 'notifications'
@@ -36,9 +36,18 @@ export const helpGuides: HelpGuide[] = [
     title: 'Registrar un cargo de la Orden',
     summary: 'Permite registrar, editar y cerrar los cargos de toda la Orden (Gran Maestro, Comunicaciones, Bibliotecario, Docencia, Gran Archivero y demás) con su respaldo normativo.',
     steps: ['Abre «Cargos de la Orden» en Gran Logia.', 'Busca al Hermano por nombre, elígelo y selecciona el cargo y la fecha de inicio.', 'Completa motivo, tipo, referencia, fecha y autoridad del respaldo; luego pulsa «Registrar cargo». Para corregir usa «Editar»; para terminar el cargo usa «Cerrar».'],
-    tip: 'Solo Máster, Régimen Interior y Gran Secretaría pueden registrar, editar o cerrar estos cargos. El cargo vigente confiere únicamente los menús de su rol y se suma a los cargos de Taller del mismo Hermano; un cargo de la Orden no da poderes en otros Talleres.',
+    tip: 'Solo Máster, Régimen Interior, Gran Secretaría y Gran Maestría pueden registrar, editar o cerrar estos cargos. El cargo vigente confiere únicamente los menús de su rol y se suma a los cargos de Taller del mismo Hermano; un cargo de la Orden no da poderes en otros Talleres.',
     target: { view: 'orderOffices', label: 'Abrir Cargos de la Orden' },
     keywords: 'cargos orden gran maestro tesorero hospitalaria respaldo decreto resolución acta autorización',
+  },
+  {
+    id: 'cargos-de-la-orden-consulta', novelty: '2026-12-29', topic: 'Gran Logia', needs: 'orderOfficesRead',
+    title: 'Consultar los cargos de la Orden',
+    summary: 'Muestra quién ocupa cada cargo de la Orden, con su período, sin poder modificarlos.',
+    steps: ['Abre «Cargos de la Orden» en el menú.', 'Revisa la lista de cargos vigentes y cerrados, con el Hermano y el período de cada uno.'],
+    tip: 'Es solo consulta. Registrar, editar o cerrar cargos corresponde a Régimen Interior, la Gran Secretaría y la Gran Maestría.',
+    target: { view: 'orderOffices', label: 'Abrir Cargos de la Orden' },
+    keywords: 'cargos orden consulta ver quien ocupa gran oficialidad solo lectura',
   },
   {
     id: 'novedades', novelty: '2026-12-11', topic: 'Primeros pasos', needs: 'everyone',
