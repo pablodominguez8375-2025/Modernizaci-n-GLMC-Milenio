@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import DelegationsPanel from './DelegationsPanel'
+import './delegations.css'
 import type { OrderOffice, OrderOfficeCatalog, OrderOfficeMember, PmgmApiClient } from './api/pmgmApi'
 
 const emptyDraft = { memberId: '', officeCode: '', startDate: '', endDate: '', reason: '', supportType: 'decreto', supportReference: '', supportDate: '', supportAuthority: '' }
@@ -42,7 +44,8 @@ export default function OrderOfficePage({ api, canEdit = true }: { api: PmgmApiC
   }
   const today = new Date().toISOString().slice(0, 10)
   const isOpen = (o: OrderOffice) => !o.endDate || o.endDate > today
-  return <section className="panel" aria-labelledby="order-office-title">
+  return <>
+  <section className="panel" aria-labelledby="order-office-title">
     <p className="eyebrow">Gran Logia · registro institucional</p><h1 id="order-office-title">Cargos de la Orden</h1>
     {canEdit ? <>
     <p>Busque al Hermano por nombre y elija el cargo del catálogo. El respaldo normativo es obligatorio y queda auditado. Un Hermano puede sumar cargos de Taller y de la Orden.</p>
@@ -72,4 +75,6 @@ export default function OrderOfficePage({ api, canEdit = true }: { api: PmgmApiC
     {data.offices.length === 0 ? <p>Aún no hay cargos de la Orden registrados.</p> : <ul>{data.offices.map((o: OrderOffice) => <li key={o.id}>{names.get(o.officeType) ?? o.officeType} · {o.member ?? o.memberId} · desde {o.startDate ?? '—'}{o.endDate ? ` · hasta ${o.endDate}` : ''} · {isOpen(o) ? 'vigente' : 'cerrado'}
       {canEdit && <>{' '}<button type="button" onClick={() => edit(o)}>Editar</button></>}{canEdit && isOpen(o) && <> <button type="button" onClick={() => setClosing({ id: o.id, endDate: '', reason: '' })}>Cerrar</button></>}</li>)}</ul>}
   </section>
+  <DelegationsPanel api={api} canEdit={canEdit} />
+  </>
 }
