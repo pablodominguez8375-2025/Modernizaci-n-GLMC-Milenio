@@ -95,7 +95,7 @@ export interface WorkPaperReview { id: string; title: string; authorName: string
 export interface MemberWorkPaperLink { documentId: string; authorMemberId: string | null; title: string; shortDescription: string }
 export type DocumentAccessTokenProvider = () => Promise<string | null>
 
-export interface LibraryCategoryDto { value: string; label: string; base: boolean; active: boolean; position: number; publications?: number }
+export interface LibraryCategoryDto { value: string; label: string; parent?: string | null; base: boolean; active: boolean; position: number; publications?: number }
 interface DocumentApiClientOptions { baseUrl?: string; getAccessToken?: DocumentAccessTokenProvider; useMocks?: boolean; onUnauthorized?: () => Promise<void> }
 
 export class DocumentApiHttpError extends Error {
@@ -467,21 +467,26 @@ export class DocumentApiClient {
     if (this.useMocks) return { canManage: true, items: this.mockCategories.map(c => ({ ...c })) }
     return this.request('/api/biblioteca/categorias')
   }
-  async createLibraryCategory(label: string): Promise<LibraryCategoryDto> {
+  async createLibraryCategory(label: string, parent?: string): Promise<LibraryCategoryDto> {
     if (this.useMocks) {
       const clean = label.trim()
-      if (this.mockCategories.some(c => c.label.toLowerCase() === clean.toLowerCase())) throw new Error('Ya existe una categoría con ese nombre.')
+      const parentCategory = parent ? this.mockCategories.find(c => c.value === parent) : undefined
+      if (parent && (!parentCategory || !parentCategory.active)) throw new Error('La categoría padre no existe o está desactivada.')
+      if (parentCategory?.parent) throw new Error('Una subcategoría no puede tener otras subcategorías: solo se permite un nivel.')
+      if (this.mockCategories.some(c => (c.parent ?? null) === (parent ?? null) && c.label.toLowerCase() === clean.toLowerCase())) throw new Error(parent ? 'Ya existe una subcategoría con ese nombre en esa categoría.' : 'Ya existe una categoría con ese nombre.')
       let value = clean.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 36) || 'categoria'
       while (this.mockCategories.some(c => c.value === value)) value += '_2'
-      const created = { value, label: clean, base: false, active: true, position: this.mockCategories.length + 1 }
+      const created: LibraryCategoryDto = { value, label: clean, parent: parent ?? null, base: false, active: true, position: this.mockCategories.length + 1 }
       this.mockCategories.push(created); return { ...created }
     }
-    return this.postJson('/api/biblioteca/categorias', { label })
+    return this.postJson('/api/biblioteca/categorias', parent ? { label, parent } : { label })
   }
   async updateLibraryCategory(code: string, patch: { label?: string; active?: boolean }): Promise<LibraryCategoryDto> {
     if (this.useMocks) {
       const c = this.mockCategories.find(x => x.value === code); if (!c) throw new Error('Categoría no encontrada.')
       if (patch.active === false && c.base) throw new Error('Las categorías base no se desactivan.')
+      if (patch.active === false && this.mockCategories.some(x => x.parent === code && x.active)) throw new Error('Tiene subcategorías activas: desactívelas primero.')
+      if (patch.active === true && c.parent && !this.mockCategories.some(x => x.value === c.parent && x.active)) throw new Error('Active primero la categoría a la que pertenece.')
       if (patch.label !== undefined) c.label = patch.label.trim()
       if (patch.active !== undefined) c.active = patch.active
       return { ...c }

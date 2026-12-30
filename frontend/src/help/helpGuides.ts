@@ -32,6 +32,19 @@ export const helpTopics: HelpTopic[] = ['Primeros pasos', 'Mi espacio', 'Mi Tall
 
 export const helpGuides: HelpGuide[] = [
   {
+    id: 'biblioteca-subcategorias', novelty: '2026-12-30', topic: 'Mi espacio', needs: 'library',
+    title: 'Subcategorías en la Biblioteca Virtual',
+    summary: 'Cada categoría puede tener subcategorías (un solo nivel), por ejemplo los manuales de la plataforma ordenados por cargo.',
+    steps: [
+      'Abre «Biblioteca» y elige una categoría: si tiene subcategorías, aparecen en una segunda fila con su cantidad de publicaciones; «Todas» muestra el conjunto.',
+      'Bibliotecario: en «Administrar categorías» usa «Nueva subcategoría», elige la categoría y escribe el nombre. Se renombra, ordena (solo entre hermanas) y desactiva como una categoría.',
+      'Al subir un documento, elige la categoría o la subcategoría («Categoría › Subcategoría»).',
+    ],
+    tip: 'Una categoría con publicaciones o con subcategorías activas no se puede desactivar. Una subcategoría no puede tener otras dentro. Ver una categoría incluye las publicaciones de sus subcategorías.',
+    target: { view: 'library', label: 'Abrir la Biblioteca' },
+    keywords: 'biblioteca subcategorias categorias manuales plataforma administrar bibliotecario',
+  },
+  {
     id: 'quien-vio-mi-rut', novelty: '2026-12-29', topic: 'Mi espacio', needs: 'member',
     title: 'Saber quién ha visto mi RUT',
     summary: 'En tu ficha puedes ver quién abrió tu RUT completo, cuándo lo hizo y por qué motivo.',

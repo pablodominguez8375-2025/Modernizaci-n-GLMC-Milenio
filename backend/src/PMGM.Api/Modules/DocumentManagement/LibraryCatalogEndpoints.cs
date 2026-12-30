@@ -73,7 +73,15 @@ public static class LibraryCatalogEndpoints
             query = query.Where(x => x.CollectionId == collectionId.Value);
 
         if (normalizedDocumentType is not null)
-            query = ApplyCatalogTypeFilter(query, normalizedDocumentType);
+        {
+            // Una categoría con subcategorías incluye también las publicaciones de sus subcategorías.
+            var parentNeedle = normalizedDocumentType.ToLowerInvariant();
+            var childCodes = await db.LibraryCategories.AsNoTracking()
+                .Where(x => x.ParentCode == parentNeedle).Select(x => x.Code).ToListAsync(cancellationToken);
+            query = childCodes.Count == 0
+                ? ApplyCatalogTypeFilter(query, normalizedDocumentType)
+                : query.Where(x => x.DocumentType.ToLower() == parentNeedle || childCodes.Contains(x.DocumentType.ToLower()));
+        }
 
         if (degree is not null)
             query = query.Where(x => x.MinimumDegreeRequired == degree.Value);
