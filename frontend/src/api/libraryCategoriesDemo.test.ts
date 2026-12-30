@@ -18,3 +18,31 @@ describe('subcategorías de la Biblioteca (demo = sistema)', () => {
     expect(list.items.find(c => c.value === child.value)?.parent).toBe(parent.value)
   })
 })
+
+describe('audiencia por cargo en la demostración', () => {
+  it('oculta la categoría a quien no tiene el cargo y la muestra al Bibliotecario y al Venerable', async () => {
+    const api = new DocumentApiClient({ useMocks: true })
+    const parent = await api.createLibraryCategory('Manuales de la plataforma')
+    const treasury = await api.createLibraryCategory('Tesorería del Taller', parent.value, ['lodge_treasury'])
+    const grand = await api.createLibraryCategory('Gran Tesorería', parent.value, ['grand_treasury'])
+    await expect(api.createLibraryCategory('Mal cargo', parent.value, ['no_existe'])).rejects.toThrow('no es válido')
+    const codes = async () => (await api.listLibraryCategories()).items.map(c => c.value)
+
+    api.setMockLibraryViewer([], false)
+    expect(await codes()).toContain(parent.value)
+    expect(await codes()).not.toContain(treasury.value)
+    api.setMockLibraryViewer(['lodge_treasury'], false)
+    expect(await codes()).toContain(treasury.value)
+    expect(await codes()).not.toContain(grand.value)
+    api.setMockLibraryViewer(['lodge_venerable'], false)
+    expect(await codes()).toContain(treasury.value)
+    expect(await codes()).not.toContain(grand.value)
+    api.setMockLibraryViewer(['librarian'], true)
+    expect(await codes()).toEqual(expect.arrayContaining([treasury.value, grand.value]))
+    expect((await api.listLibraryCategories()).items.find(c => c.value === treasury.value)?.audience).toEqual(['lodge_treasury'])
+
+    await api.updateLibraryCategory(treasury.value, { audience: [] })
+    api.setMockLibraryViewer([], false)
+    expect(await codes()).toContain(treasury.value)
+  })
+})

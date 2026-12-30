@@ -9,6 +9,7 @@ import LibraryManagedUpload from './LibraryManagedUpload'
 import { demoCoverIds } from './api/libraryDemoMedia'
 import { LibraryCardCover, PdfViewerDialog } from './LibraryCardParts'
 import LibraryManagement, { type LibraryCategory, type LibrarySubmission } from './LibraryManagement'
+import { DEMO_PROFILE_ROLES } from './libraryAudience'
 import { childrenOf, countWithChildren, flattenTree, topLevel, topLevelOf } from './libraryCategoryTree'
 
 const pageSizeDesktop = 12
@@ -39,9 +40,12 @@ const initialCategories: LibraryCategory[] = [
   ...fixedCategories,
 ]
 
+const builtInCategoryCodes = ['work_paper', 'book', 'magazine', 'bulletin', 'official_document', 'video']
+
 export type LibraryEditorRole = 'librarian' | 'communications' | null
 
-export default function LibraryPage({ documentApi, editorRole = null }: { documentApi: DocumentApiClient; editorRole?: LibraryEditorRole }) {
+export default function LibraryPage({ documentApi, editorRole = null, demoProfileKey }: { documentApi: DocumentApiClient; editorRole?: LibraryEditorRole; demoProfileKey?: string }) {
+  const viewerRoles = demoProfileKey ? DEMO_PROFILE_ROLES[demoProfileKey] ?? [] : []
   const pageSize = useIsNarrow() ? pageSizeMobile : pageSizeDesktop
   const [items, setItems] = useState<LibraryCatalogItem[]>([])
   const [facets, setFacets] = useState<LibraryFacetsResponse>(emptyFacets)
@@ -69,21 +73,25 @@ export default function LibraryPage({ documentApi, editorRole = null }: { docume
   const [managed, setManaged] = useState<ManagedPublication[]>([])
   const submissionsTouched = useRef(false)
 
+  // Demostración: la misma regla de audiencia por cargo que aplica el servidor (en el sistema real se toma de la sesión).
+  const viewerKey = viewerRoles.join(',')
+  if (documentApi.useMocks) documentApi.setMockLibraryViewer(viewerRoles, editorRole === 'librarian')
+
   useEffect(() => {
     let active = true
     documentApi.listLibraryCategories()
-      .then(response => { if (active) setCategories([...response.items.map(c => ({ value: c.value, label: c.label, parent: c.parent ?? null, base: c.base, active: c.active })), ...fixedCategories]) })
+      .then(response => { if (active) setCategories([...response.items.map(c => ({ value: c.value, label: c.label, parent: c.parent ?? null, audience: c.audience ?? null, base: c.base, active: c.active })), ...fixedCategories]) })
       .catch(() => { /* se conservan las categorías base si el servidor no responde */ })
     return () => { active = false }
-  }, [documentApi, reloadKey])
+  }, [documentApi, reloadKey, viewerKey, editorRole])
 
   async function categoryAction(run: () => Promise<unknown>, okMessage?: string) {
     try { await run(); setReloadKey(key => key + 1); if (okMessage) setNotice(okMessage) }
     catch (reason) { setNotice(toMessage(reason)) }
   }
   const categoryActions = {
-    create: (label: string, parent?: string) => categoryAction(() => documentApi.createLibraryCategory(label, parent), parent ? `Subcategoría «${label}» creada. Ya puede recibir documentos.` : `Categoría «${label}» creada. Ya puede recibir documentos.`),
-    patch: (code: string, patch: { label?: string; active?: boolean }) => categoryAction(() => documentApi.updateLibraryCategory(code, patch), 'Categoría actualizada y registrada en auditoría.'),
+    create: (label: string, parent?: string, audience?: string[]) => categoryAction(() => documentApi.createLibraryCategory(label, parent, audience), parent ? `Subcategoría «${label}» creada. Ya puede recibir documentos.` : `Categoría «${label}» creada. Ya puede recibir documentos.`),
+    patch: (code: string, patch: { label?: string; active?: boolean; audience?: string[] }) => categoryAction(() => documentApi.updateLibraryCategory(code, patch), patch.audience ? 'Audiencia actualizada y registrada en auditoría.' : 'Categoría actualizada y registrada en auditoría.'),
     reorder: (codes: string[]) => categoryAction(() => documentApi.reorderLibraryCategories(codes)),
   }
 
@@ -157,7 +165,12 @@ export default function LibraryPage({ documentApi, editorRole = null }: { docume
 
   const demoCollectionId = facets.collections[0]?.value ?? items[0]?.collectionId ?? 'demo-library'
   const baseDemoCatalog = useMemo(() => documentApi.useMocks ? createDemoShowcaseCatalog(demoCollectionId) : [], [demoCollectionId, documentApi.useMocks])
-  const demoCatalog = useMemo(() => [...addedItems, ...baseDemoCatalog], [addedItems, baseDemoCatalog])
+  // Demostración: las publicaciones de una categoría que el perfil no puede ver (audiencia por cargo) no aparecen ni cuentan.
+  const demoCatalog = useMemo(() => [...addedItems, ...baseDemoCatalog].filter(item => {
+    if (!documentApi.useMocks) return true
+    const kind = canonicalCatalogType(item.documentType)
+    return builtInCategoryCodes.includes(kind) || categories.some(c => c.value === kind)
+  }), [addedItems, baseDemoCatalog, categories, documentApi.useMocks])
   const submissionsSeed = useMemo(() => documentApi.useMocks ? createDemoSubmissions(demoCollectionId) : [], [demoCollectionId, documentApi.useMocks])
   const allSubmissions = submissions.length || submissionsTouched.current ? submissions : submissionsSeed
   const visibleItems = documentApi.useMocks

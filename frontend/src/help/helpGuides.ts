@@ -32,6 +32,19 @@ export const helpTopics: HelpTopic[] = ['Primeros pasos', 'Mi espacio', 'Mi Tall
 
 export const helpGuides: HelpGuide[] = [
   {
+    id: 'biblioteca-audiencia-cargo', novelty: '2026-12-30', topic: 'Mi espacio', needs: 'library',
+    title: 'Manuales por cargo en la Biblioteca Virtual',
+    summary: 'Cada categoría o subcategoría puede mostrarse solo a ciertos cargos; así cada Hermano ve únicamente el manual que le corresponde.',
+    steps: [
+      'Bibliotecario: en «Administrar categorías» abre «Quién la ve» en la categoría o subcategoría y marca los cargos que podrán verla. Sin ninguno marcado la ven todos los Hermanos con acceso.',
+      'Al crear una subcategoría puedes elegir de una vez el cargo que la verá («Solo Tesorería del Taller», por ejemplo).',
+      'Hermano: en «Biblioteca» solo aparecen las categorías y publicaciones de tus cargos; no se muestran las demás ni se pueden abrir por dirección.',
+    ],
+    tip: 'El Bibliotecario ve todo. El Venerable lee también las categorías de los cargos de su Taller. Quien tiene varios cargos ve la suma. El grado mínimo de cada publicación se sigue aplicando. Una subcategoría sin cargos hereda los de su categoría.',
+    target: { view: 'library', label: 'Abrir la Biblioteca' },
+    keywords: 'biblioteca manuales cargo audiencia quien la ve privado categoria subcategoria bibliotecario',
+  },
+  {
     id: 'biblioteca-subcategorias', novelty: '2026-12-30', topic: 'Mi espacio', needs: 'library',
     title: 'Subcategorías en la Biblioteca Virtual',
     summary: 'Cada categoría puede tener subcategorías (un solo nivel), por ejemplo los manuales de la plataforma ordenados por cargo.',

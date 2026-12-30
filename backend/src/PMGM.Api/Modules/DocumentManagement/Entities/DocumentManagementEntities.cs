@@ -108,6 +108,8 @@ public sealed class LibraryCategory
     public bool IsBase { get; set; }
     /// <summary>Código de la categoría padre. Solo un nivel: una subcategoría no tiene subcategorías.</summary>
     public string? ParentCode { get; set; }
+    /// <summary>Cargos (códigos de rol separados por coma) que ven esta categoría; vacío = todos.</summary>
+    public string? AudienceRoles { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? UpdatedAtUtc { get; set; }
     public string? UpdatedBySubject { get; set; }

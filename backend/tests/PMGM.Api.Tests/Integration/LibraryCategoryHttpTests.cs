@@ -96,6 +96,23 @@ public sealed class LibraryCategoryHttpTests
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/biblioteca/categorias/{childCode}", new { active = false }, ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/biblioteca/categorias/{parentCode}", new { active = false }, ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync($"/api/biblioteca/categorias/{childCode}", new { active = true }, ct)).StatusCode);
+
+        // Audiencia por cargo: la categoría restringida solo la ven esos cargos y el Bibliotecario.
+        var restrictedCreated = await client.PostAsJsonAsync("/api/biblioteca/categorias", new { label = Unique(), audience = new[] { InstitutionalRoles.TallerTesoreria } }, ct);
+        Assert.Equal(HttpStatusCode.OK, restrictedCreated.StatusCode);
+        var restricted = (await restrictedCreated.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("value").GetString()!;
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/biblioteca/categorias", new { label = Unique(), audience = new[] { "no_es_un_cargo" } }, ct)).StatusCode);
+        var asLibrarian = (await client.GetFromJsonAsync<JsonElement>("/api/biblioteca/categorias", ct)).GetProperty("items").EnumerateArray()
+            .Single(i => i.GetProperty("value").GetString() == restricted);
+        Assert.Equal(InstitutionalRoles.TallerTesoreria, asLibrarian.GetProperty("audience")[0].GetString());
+        As(InstitutionalRoles.Communications);
+        Assert.DoesNotContain((await client.GetFromJsonAsync<JsonElement>("/api/biblioteca/categorias", ct)).GetProperty("items").EnumerateArray(), i => i.GetProperty("value").GetString() == restricted);
+        As(InstitutionalRoles.TallerTesoreria);
+        Assert.Contains((await client.GetFromJsonAsync<JsonElement>("/api/biblioteca/categorias", ct)).GetProperty("items").EnumerateArray(), i => i.GetProperty("value").GetString() == restricted);
+        As(InstitutionalRoles.Librarian);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/biblioteca/categorias/{restricted}", new { audience = Array.Empty<string>() }, ct)).StatusCode);
+        As(InstitutionalRoles.Communications);
+        Assert.Contains((await client.GetFromJsonAsync<JsonElement>("/api/biblioteca/categorias", ct)).GetProperty("items").EnumerateArray(), i => i.GetProperty("value").GetString() == restricted);
     }
 
     private sealed class SyntheticRoleAuth(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
