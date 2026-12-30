@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { PmgmApiClient } from './api/pmgmApi'
 import { CONDITION_LABEL, DEGREE_LABEL, ORIGIN_LABEL, WITHDRAWAL_LABEL, type BookReport, type LibraryPlace, type LoanReport, type LoanRow, type ReportCounts, type ReportRow } from './api/physicalLibrary'
 import { exportCsv, type CsvColumn } from './listing'
-import { longDate, messageOf, today, usePhysicalLibrary, usePrintSheet } from './physicalLibraryShared'
+import { loanedText, longDate, messageOf, today, usePhysicalLibrary, usePrintSheet } from './physicalLibraryShared'
 import './physicalLibrary.css'
 
 type AnyReport = BookReport | LoanReport
@@ -26,7 +26,7 @@ export function periodRange(period: Period, day: string): { from?: string; to?: 
 
 const lastColumn: Record<BookReport, string> = { inventario: 'Situación', nuevos: 'Ingreso y origen', bajas: 'Baja y motivo' }
 function detail(type: BookReport, r: ReportRow): [string, string] {
-  if (type === 'inventario') return [r.availability === 'loaned' ? `Prestado, vuelve el ${longDate(r.dueOn)}` : r.availability === 'held' ? 'Apartado para un Hermano' : 'En su estante', `Estado: ${CONDITION_LABEL[r.condition].toLowerCase()}`]
+  if (type === 'inventario') return [r.availability === 'loaned' ? loanedText(r.dueOn) : r.availability === 'held' ? 'Apartado para un Hermano' : 'En su estante', `Estado: ${CONDITION_LABEL[r.condition].toLowerCase()}`]
   if (type === 'nuevos') return [longDate(r.acquiredOn), [ORIGIN_LABEL[r.origin], r.originReference, r.status === 'withdrawn' && 'Después se dio de baja'].filter(Boolean).join(' · ')]
   return [longDate(r.withdrawnOn), [r.withdrawalKind && WITHDRAWAL_LABEL[r.withdrawalKind], r.withdrawalNote].filter(Boolean).join(' · ')]
 }

@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PmgmApiClient } from './api/pmgmApi'
-import { PhysicalLibraryClient, decodeSheet, parseSheet, type NewBook } from './api/physicalLibrary'
+import { PhysicalLibraryClient, decodeSheet, parseLabel, parseSheet, type NewBook } from './api/physicalLibrary'
 import { PhysicalLibraryDemo } from './api/physicalLibraryDemo'
 import { code128Widths } from './code128'
 import PhysicalLibraryPage from './PhysicalLibraryPage'
@@ -84,6 +84,7 @@ describe('Biblioteca física · pantallas', () => {
   it('el Hermano ve dónde está cada libro, sin acciones de administración', async () => {
     await show(<PhysicalLibraryPage api={api('brother')} />, 'Símbolos y valores')
     expect(host.textContent).toContain('Está en: Valparaíso y Santiago')
+    expect(host.textContent).toContain('Prestado, aún no devuelto')
     expect(button('Nuevo libro')).toBeUndefined()
     act(() => button('Símbolos y valores')!.click())
     expect(host.textContent).toContain('¿Dónde está?'); expect(host.textContent).toContain('LIB-000001'); expect(button('Dar de baja')).toBeUndefined()
@@ -103,5 +104,45 @@ describe('Biblioteca física · pantallas', () => {
   it('un Hermano no puede pedir reportes ni registrar libros en la demo', async () => {
     const client = await api('brother').physicalLibrary()
     await expect(client.report('inventario')).rejects.toThrow('permiso'); await expect(client.createPlace('Otra')).rejects.toThrow('permiso')
+  })
+})
+
+describe('Biblioteca física · préstamos en la demo (iguales al servidor)', () => {
+  const setup = () => { const demo = new PhysicalLibraryDemo(); const made = demo.createBook(book()); return { demo, loans: demo.loans, id: made.id, label: made.labels[0], place: 'lugar-valparaiso' } }
+
+  it('recorre pedido, apartado, entrega, renovación y devolución', () => {
+    const { demo, loans, id, label, place } = setup()
+    const request = loans.request('hermano-2', id, place)
+    expect(() => loans.request('hermano-2', id, place)).toThrow('Ya tiene este libro')
+    loans.hold(request.id)
+    expect(() => loans.lend('hermano-3', label)).toThrow('apartado para otro')
+    loans.deliver(request.id)
+    const copy = demo.list({ q: 'Libro de prueba' }, false).items[0].copies[0]
+    expect(copy.availability).toBe('loaned')
+    expect(JSON.stringify(demo.list({ q: 'Libro de prueba' }, false))).not.toContain('Ejemplo Dos')
+    expect(() => demo.withdrawCopy(copy.id, { kind: 'loss', on: '2026-12-30', note: 'x' })).toThrow('prestado')
+    loans.renew(request.id, 'hermano-2')
+    expect(() => loans.renew(request.id, 'hermano-2')).toThrow('renovaciones')
+    expect(loans.giveBack(request.id, 'regular').waiting).toBe(0)
+    expect(() => loans.giveBack(request.id, 'good')).toThrow('ya fue devuelto')
+  })
+  it('respeta el cupo, el grado y los libros atrasados', () => {
+    const { demo, loans, label } = setup()
+    expect(() => loans.lend('hermano-1', label)).toThrow('atrasado')
+    const master = demo.createBook(book({ title: 'Solo Maestros', minimumDegree: 3 }))
+    expect(() => loans.lend('hermano-3', master.labels[0])).toThrow('grado')
+    loans.updateSettings({ ...loans.mine('x').settings, maxLoans: 1 })
+    expect(() => loans.lend('hermano-2', label)).toThrow('máximo de 1 libro')
+    expect(() => loans.updateSettings({ ...loans.mine('x').settings, loanDays: 0 })).toThrow('días de préstamo')
+  })
+  it('lee el número con o sin prefijo', () => {
+    expect(['LIB-000014', 'lib 14', "LIB'000014", '14', '978000', 'x'].map(v => parseLabel(v))).toEqual(['LIB-000014', 'LIB-000014', 'LIB-000014', 'LIB-000014', 'LIB-978000', null])
+  })
+  it('un Hermano no entra a la mesa ni cambia parámetros', async () => {
+    const api = new PmgmApiClient({ useMocks: true }); const client = await api.physicalLibrary()
+    await expect(client.desk()).rejects.toThrow('permiso')
+    await expect(client.loanReport('prestamos')).rejects.toThrow('permiso')
+    await expect(client.updateSettings({ loanDays: 1, renewalDays: 1, maxRenewals: 0, maxLoans: 1, noticeDaysBefore: 1, holdDays: 1, blockWhenOverdue: false })).rejects.toThrow()
+    expect((await client.mine()).items.length).toBeGreaterThanOrEqual(0)
   })
 })

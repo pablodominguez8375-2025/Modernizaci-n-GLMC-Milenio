@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { PmgmApiClient } from './api/pmgmApi'
 import { CONDITION_LABEL, DEGREE_LABEL, type BookCatalog, type BookCopy, type PhysicalBook, type PhysicalLibraryClient } from './api/physicalLibrary'
 import { EditBookDrawer, EditCopyDrawer, ImportDrawer, NewBookDrawer, PlacesDrawer, WithdrawDrawer } from './PhysicalLibraryManage'
-import { LabelSheet, longDate, messageOf, usePhysicalLibrary, usePrintSheet, type BookLabel } from './physicalLibraryShared'
+import { LabelSheet, loanedText, today, messageOf, usePhysicalLibrary, usePrintSheet, type BookLabel } from './physicalLibraryShared'
 import './physicalLibrary.css'
 
 const SPINES = ['#06148E', '#7A4B12', '#28785A', '#6B2440', '#3E4C6D', '#4A3B7C']
@@ -12,11 +12,12 @@ function Cover({ book, large = false }: { book: PhysicalBook; large?: boolean })
 }
 const placesOf = (book: PhysicalBook) => { const names = [...new Set(book.copies.map(c => c.place))]; return names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)}` : names[0] ?? '' }
 
-const available = (c: BookCopy): [string, string] => c.availability === 'available' ? ['Disponible', 'ok'] : c.availability === 'held' ? ['Apartado', 'wait'] : [`Prestado, vuelve el ${longDate(c.dueOn)}`, 'wait']
+const available = (c: BookCopy): [string, string] => c.availability === 'available' ? ['Disponible', 'ok'] : c.availability === 'held' ? ['Apartado', 'wait'] : [loanedText(c.dueOn), 'wait']
 function Status({ book }: { book: PhysicalBook }) {
   if (book.copies.some(c => c.availability === 'available')) return <span className="book-state ok">Disponible</span>
-  const back = book.copies.map(c => c.dueOn).filter((d): d is string => Boolean(d)).sort()[0]
-  return <span className="book-state wait">{back ? `Prestado, vuelve el ${longDate(back)}` : 'Apartado'}</span>
+  const dates = book.copies.map(c => c.dueOn).filter((d): d is string => Boolean(d)).sort()
+  const back = dates.find(d => d >= today()) ?? dates[0]
+  return <span className="book-state wait">{back ? loanedText(back) : 'Apartado'}</span>
 }
 
 /** Biblioteca física (#1323): el Hermano busca los libros de su grado y ve dónde están; el Bibliotecario los administra. */
