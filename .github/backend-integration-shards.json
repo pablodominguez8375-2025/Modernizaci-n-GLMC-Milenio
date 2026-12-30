@@ -12,6 +12,7 @@
       "LibraryManagedPublicationHttpTests",
       "LibraryCoverHttpTests",
       "PhysicalLibraryHttpTests",
+      "PhysicalLoanHttpTests",
       "LodgeMeetingTempleReservationHttpTests",
       "SignedCeremonyAuthorizationHttpTests",
       "WithdrawalLettersHttpTests",

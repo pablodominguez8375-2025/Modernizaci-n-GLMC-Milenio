@@ -124,6 +124,8 @@ builder.Services.AddScoped<FormSchemaVersionStore>();
 builder.Services.AddScoped<IPrivacyLegalRuleResolver, PrivacyLegalRuleResolver>();
 builder.Services.AddScoped<IInstitutionalNotificationService, InstitutionalNotificationService>();
 builder.Services.AddScoped<ICalendarActivityAnnouncer, CalendarActivityAnnouncer>();
+builder.Services.AddScoped<PMGM.Api.Modules.PhysicalLibrary.PhysicalLoanNotifier>();
+if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<PMGM.Api.Modules.PhysicalLibrary.PhysicalLoanNoticeWorker>();
 builder.Services.AddScoped<PMGM.Api.Modules.Museum.IMuseumAnnouncer, PMGM.Api.Modules.Museum.MuseumAnnouncer>();
 builder.Services.AddScoped<ICalendarAnnouncementOutbox, CalendarAnnouncementOutbox>();
 if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<CalendarAnnouncementRetryWorker>();

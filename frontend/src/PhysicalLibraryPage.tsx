@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { PmgmApiClient } from './api/pmgmApi'
-import { CONDITION_LABEL, DEGREE_LABEL, type BookCatalog, type PhysicalBook, type PhysicalLibraryClient } from './api/physicalLibrary'
+import { CONDITION_LABEL, DEGREE_LABEL, type BookCatalog, type BookCopy, type PhysicalBook, type PhysicalLibraryClient } from './api/physicalLibrary'
 import { EditBookDrawer, EditCopyDrawer, ImportDrawer, NewBookDrawer, PlacesDrawer, WithdrawDrawer } from './PhysicalLibraryManage'
-import { LabelSheet, messageOf, usePhysicalLibrary, usePrintSheet, type BookLabel } from './physicalLibraryShared'
+import { LabelSheet, longDate, messageOf, usePhysicalLibrary, usePrintSheet, type BookLabel } from './physicalLibraryShared'
 import './physicalLibrary.css'
 
 const SPINES = ['#06148E', '#7A4B12', '#28785A', '#6B2440', '#3E4C6D', '#4A3B7C']
@@ -12,8 +12,15 @@ function Cover({ book, large = false }: { book: PhysicalBook; large?: boolean })
 }
 const placesOf = (book: PhysicalBook) => { const names = [...new Set(book.copies.map(c => c.place))]; return names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)}` : names[0] ?? '' }
 
+const available = (c: BookCopy): [string, string] => c.availability === 'available' ? ['Disponible', 'ok'] : c.availability === 'held' ? ['Apartado', 'wait'] : [`Prestado, vuelve el ${longDate(c.dueOn)}`, 'wait']
+function Status({ book }: { book: PhysicalBook }) {
+  if (book.copies.some(c => c.availability === 'available')) return <span className="book-state ok">Disponible</span>
+  const back = book.copies.map(c => c.dueOn).filter((d): d is string => Boolean(d)).sort()[0]
+  return <span className="book-state wait">{back ? `Prestado, vuelve el ${longDate(back)}` : 'Apartado'}</span>
+}
+
 /** Biblioteca física (#1323): el Hermano busca los libros de su grado y ve dónde están; el Bibliotecario los administra. */
-export default function PhysicalLibraryPage({ api }: { api: PmgmApiClient }) {
+export default function PhysicalLibraryPage({ api, onMyBooks }: { api: PmgmApiClient; onMyBooks?: () => void }) {
   const client = usePhysicalLibrary(api)
   const [text, setText] = useState('')
   const [q, setQ] = useState('')
@@ -44,11 +51,11 @@ export default function PhysicalLibraryPage({ api }: { api: PmgmApiClient }) {
   const hasPlaces = data?.places.some(p => p.active) ?? false
 
   return <div className="physical-library">
-    <section className="page-heading"><div><p className="eyebrow">Biblioteca y documentos</p><h1>Biblioteca física</h1><p>Libros de papel de la Orden: busque un libro y vea en qué biblioteca está.</p></div></section>
+    <section className="page-heading"><div><p className="eyebrow">Biblioteca y documentos</p><h1>Biblioteca física</h1><p>Libros de papel de nuestra Orden: busque un libro, vea en qué biblioteca está y pídalo.</p></div></section>
     {error && <div className="error-banner" role="alert"><strong>Biblioteca física</strong><span>{error}</span></div>}
     {notice && <div className="panel book-notice" role="status"><strong>{notice}</strong>
       {labels.length > 0 && <button type="button" className="action-trigger primary" onClick={() => print(<LabelSheet labels={labels} />)}>{labels.length === 1 ? 'Imprimir etiqueta' : `Imprimir ${labels.length} etiquetas`}</button>}</div>}
-    {book && client && data ? <BookDetail book={book} data={data} client={client} onBack={() => setOpenId(null)} onDone={done} onPrint={items => print(<LabelSheet labels={items} />)} /> : <>
+    {book && client && data ? <BookDetail book={book} data={data} client={client} onBack={() => setOpenId(null)} onMyBooks={onMyBooks} onDone={done} onPrint={items => print(<LabelSheet labels={items} />)} /> : <>
       {data?.canManage && client && <section className="panel book-actions" aria-label="Administrar libros">
         {hasPlaces && <NewBookDrawer client={client} places={data.places} onDone={done} />}
         {hasPlaces && <ImportDrawer client={client} onDone={done} />}
@@ -64,7 +71,7 @@ export default function PhysicalLibraryPage({ api }: { api: PmgmApiClient }) {
         : data.items.length === 0 ? <section className="panel"><p>{filtered ? 'No hay libros con esa búsqueda. Pruebe con otra ubicación o grado.' : 'Aún no hay libros registrados para su grado.'}</p></section>
           : <><p className="book-count" aria-live="polite">{data.total === 1 ? '1 libro' : `${data.total} libros`}</p>
             <ul className="book-grid">{data.items.map(b => <li key={b.id}><button type="button" className="book-card" onClick={() => { setOpenId(b.id); setNotice(''); setLabels([]); window.scrollTo({ top: 0 }) }}>
-              <Cover book={b} /><span className="book-card-text"><strong>{b.title}</strong><span>{b.author}</span><span>Grado: {DEGREE_LABEL[b.minimumDegree]}</span><span className="book-place">Está en: {placesOf(b)}</span></span>
+              <Cover book={b} /><span className="book-card-text"><strong>{b.title}</strong><span>{b.author}</span><span>Grado: {DEGREE_LABEL[b.minimumDegree]}</span><span className="book-place">Está en: {placesOf(b)}</span><Status book={b} /></span>
             </button></li>)}</ul>
             {pages > 1 && <nav className="book-pages" aria-label="Páginas"><button type="button" className="action-trigger secondary" disabled={data.page <= 1} onClick={() => setPage(data.page - 1)}>Anterior</button><span>Página {data.page} de {pages}</span><button type="button" className="action-trigger secondary" disabled={data.page >= pages} onClick={() => setPage(data.page + 1)}>Siguiente</button></nav>}</>}
     </>}
@@ -72,7 +79,7 @@ export default function PhysicalLibraryPage({ api }: { api: PmgmApiClient }) {
   </div>
 }
 
-function BookDetail({ book, data, client, onBack, onDone, onPrint }: { book: PhysicalBook; data: BookCatalog; client: PhysicalLibraryClient; onBack: () => void; onDone: (notice: string, labels?: BookLabel[]) => void; onPrint: (labels: BookLabel[]) => void }) {
+function BookDetail({ book, data, client, onBack, onMyBooks, onDone, onPrint }: { onMyBooks?: () => void; book: PhysicalBook; data: BookCatalog; client: PhysicalLibraryClient; onBack: () => void; onDone: (notice: string, labels?: BookLabel[]) => void; onPrint: (labels: BookLabel[]) => void }) {
   const meta = [book.publisher, book.publicationYear, book.isbn && `ISBN ${book.isbn}`].filter(Boolean).join(' · ')
   return <>
     <button type="button" className="secondary-action book-back" onClick={onBack}>← Volver a Biblioteca física</button>
@@ -81,14 +88,31 @@ function BookDetail({ book, data, client, onBack, onDone, onPrint }: { book: Phy
         {data.canManage && <div className="book-actions"><EditBookDrawer client={client} book={book} onDone={onDone} /><NewBookDrawer client={client} places={data.places} book={book} onDone={onDone} /></div>}</div></div>
       <section className="panel" aria-label="Dónde está"><h2>¿Dónde está?</h2>
         <ul className="book-copies">{book.copies.map(c => <li key={c.id}>
-          <div><strong>{c.place}</strong><span>{c.shelf ? `Estante ${c.shelf} · ` : ''}{c.label}{data.canManage || c.condition !== 'good' ? ` · Estado: ${CONDITION_LABEL[c.condition].toLowerCase()}` : ''}</span></div>
+          <div><strong>{c.place}</strong><span>{c.shelf ? `Estante ${c.shelf} · ` : ''}{c.label}{data.canManage || c.condition !== 'good' ? ` · Estado: ${CONDITION_LABEL[c.condition].toLowerCase()}` : ''}</span><span className={`book-state ${available(c)[1]}`}>{available(c)[0]}</span></div>
           {data.canManage && <div className="book-actions">
             <EditCopyDrawer client={client} places={data.places} copy={c} onDone={onDone} />
             <button type="button" className="action-trigger secondary" onClick={() => onPrint([{ label: c.label, title: book.title, place: c.place, shelf: c.shelf }])}>Imprimir etiqueta</button>
-            <WithdrawDrawer client={client} copy={c} title={book.title} onDone={onDone} /></div>}
+            {c.availability === 'available' && <WithdrawDrawer client={client} copy={c} title={book.title} onDone={onDone} />}</div>}
         </li>)}</ul>
-        {!data.canManage && <p className="muted">Para llevarlo, pídalo al Bibliotecario con el número del libro.</p>}
+        {!data.canManage && <RequestBook book={book} client={client} onMyBooks={onMyBooks} />}
       </section>
     </article>
   </>
+}
+
+function RequestBook({ book, client, onMyBooks }: { book: PhysicalBook; client: PhysicalLibraryClient; onMyBooks?: () => void }) {
+  const places = [...new Map(book.copies.map(c => [c.placeId, c.place])).entries()]
+  const free = (id: string) => book.copies.some(c => c.placeId === id && c.availability === 'available')
+  const [placeId, setPlaceId] = useState(places.find(([id]) => free(id))?.[0] ?? places[0]?.[0] ?? '')
+  const [sent, setSent] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const send = async () => { setBusy(true); setError(''); try { await client.requestBook(book.id, placeId); setSent(true) } catch (reason) { setError(messageOf(reason)) } finally { setBusy(false) } }
+  if (sent) return <div className="book-request" role="status"><p><strong>Pedido enviado.</strong> Recibirá un aviso cuando el libro esté listo para retirar en {places.find(([id]) => id === placeId)?.[1]}.</p>{onMyBooks && <button type="button" className="action-trigger secondary" onClick={onMyBooks}>Ver «Mis libros»</button>}</div>
+  return <div className="book-request">
+    {places.length > 1 && <label className="book-field"><span>¿Dónde desea retirarlo?</span><select value={placeId} onChange={e => setPlaceId(e.target.value)}>{places.map(([id, name]) => <option key={id} value={id}>{name}{free(id) ? '' : ' (sin ejemplar disponible)'}</option>)}</select></label>}
+    {!free(placeId) && <p>Por ahora no hay un ejemplar disponible. Puede pedirlo y quedará en espera.</p>}
+    {error && <p className="error-banner" role="alert">{error}</p>}
+    <button type="button" className="action-trigger primary" disabled={busy} onClick={() => void send()}>{busy ? 'Enviando…' : 'Pedir este libro'}</button>
+  </div>
 }
