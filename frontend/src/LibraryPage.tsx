@@ -9,6 +9,7 @@ import LibraryManagedUpload from './LibraryManagedUpload'
 import { demoCoverIds } from './api/libraryDemoMedia'
 import { LibraryCardCover, PdfViewerDialog } from './LibraryCardParts'
 import LibraryManagement, { type LibraryCategory, type LibrarySubmission } from './LibraryManagement'
+import { childrenOf, countWithChildren, flattenTree, topLevel, topLevelOf } from './libraryCategoryTree'
 
 const pageSizeDesktop = 12
 const pageSizeMobile = 6
@@ -71,7 +72,7 @@ export default function LibraryPage({ documentApi, editorRole = null }: { docume
   useEffect(() => {
     let active = true
     documentApi.listLibraryCategories()
-      .then(response => { if (active) setCategories([...response.items.map(c => ({ value: c.value, label: c.label, base: c.base, active: c.active })), ...fixedCategories]) })
+      .then(response => { if (active) setCategories([...response.items.map(c => ({ value: c.value, label: c.label, parent: c.parent ?? null, base: c.base, active: c.active })), ...fixedCategories]) })
       .catch(() => { /* se conservan las categorías base si el servidor no responde */ })
     return () => { active = false }
   }, [documentApi, reloadKey])
@@ -81,7 +82,7 @@ export default function LibraryPage({ documentApi, editorRole = null }: { docume
     catch (reason) { setNotice(toMessage(reason)) }
   }
   const categoryActions = {
-    create: (label: string) => categoryAction(() => documentApi.createLibraryCategory(label), `Categoría «${label}» creada. Ya puede recibir documentos.`),
+    create: (label: string, parent?: string) => categoryAction(() => documentApi.createLibraryCategory(label, parent), parent ? `Subcategoría «${label}» creada. Ya puede recibir documentos.` : `Categoría «${label}» creada. Ya puede recibir documentos.`),
     patch: (code: string, patch: { label?: string; active?: boolean }) => categoryAction(() => documentApi.updateLibraryCategory(code, patch), 'Categoría actualizada y registrada en auditoría.'),
     reorder: (codes: string[]) => categoryAction(() => documentApi.reorderLibraryCategories(codes)),
   }
@@ -160,7 +161,7 @@ export default function LibraryPage({ documentApi, editorRole = null }: { docume
   const submissionsSeed = useMemo(() => documentApi.useMocks ? createDemoSubmissions(demoCollectionId) : [], [demoCollectionId, documentApi.useMocks])
   const allSubmissions = submissions.length || submissionsTouched.current ? submissions : submissionsSeed
   const visibleItems = documentApi.useMocks
-    ? filterDemoCatalog(demoCatalog, { query, documentType, degree, topic, officialDocumentType })
+    ? filterDemoCatalog(demoCatalog, { query, documentType, documentTypes: documentType ? [documentType, ...childrenOf(categories, documentType).map(c => c.value)] : [], degree, topic, officialDocumentType })
     : items
   const visibleTotal = documentApi.useMocks ? visibleItems.length : total
   const categoryTotal = documentApi.useMocks ? demoCatalog.length : (facets.documentTypes.reduce((sum, item) => sum + item.count, 0) || total)
@@ -170,7 +171,11 @@ export default function LibraryPage({ documentApi, editorRole = null }: { docume
   const pageCount = Math.max(1, Math.ceil(visibleTotal / pageSize))
   // En la demostración el catálogo viene completo: se corta en páginas igual que con el servidor real.
   const pageItems = documentApi.useMocks ? visibleItems.slice((page - 1) * pageSize, page * pageSize) : visibleItems
-  const activeCategories = categories.filter(category => category.active)
+  const activeCategories = categories.filter(category => category.active && (!category.parent || categories.some(parent => parent.value === category.parent && parent.active)))
+  const railCategories = topLevel(activeCategories)
+  const selectedTop = documentType ? topLevelOf(activeCategories, documentType) : ''
+  const subcategories = selectedTop ? childrenOf(activeCategories, selectedTop) : []
+  const countOf = (code: string) => countWithChildren(activeCategories, categoryCounts, code)
   const showingFutureVideos = documentType === 'video' && (categoryCounts.video ?? 0) === 0
 
   async function download(item: LibraryCatalogItem) {
@@ -265,15 +270,19 @@ export default function LibraryPage({ documentApi, editorRole = null }: { docume
         <span>Categoría</span>
         <select value={documentType} onChange={event => selectCategory(event.target.value)}>
           <option value="">Todos ({categoryTotal})</option>
-          {activeCategories.map(category => <option key={category.value} value={category.value}>{category.label}{category.future ? ' · futuro' : ''} ({categoryCounts[category.value] ?? 0})</option>)}
+          {flattenTree(activeCategories).map(category => <option key={category.value} value={category.value}>{category.parent ? '— ' : ''}{category.label}{category.future ? ' · futuro' : ''} ({category.parent ? (categoryCounts[category.value] ?? 0) : countOf(category.value)})</option>)}
         </select>
       </label>
       <nav className="library-category-rail" aria-label="Categorías de Biblioteca Virtual">
         <button type="button" className={documentType === '' ? 'active' : ''} aria-pressed={documentType === ''} onClick={() => selectCategory('')}>Todos <span>{categoryTotal}</span></button>
-        {activeCategories.map(category => <button key={category.value} type="button" className={`${documentType === category.value ? 'active' : ''} ${category.future ? 'future' : ''}`} aria-pressed={documentType === category.value} onClick={() => selectCategory(category.value)}>
-          {category.label}{category.future ? ' · futuro' : ''} <span>{categoryCounts[category.value] ?? 0}</span>
+        {railCategories.map(category => <button key={category.value} type="button" className={`${selectedTop === category.value ? 'active' : ''} ${category.future ? 'future' : ''}`} aria-pressed={selectedTop === category.value} onClick={() => selectCategory(category.value)}>
+          {category.label}{category.future ? ' · futuro' : ''} <span>{countOf(category.value)}</span>
         </button>)}
       </nav>
+      {subcategories.length > 0 && <nav className="library-category-rail library-subcategory-rail" aria-label={`Subcategorías de ${activeCategories.find(c => c.value === selectedTop)?.label ?? ''}`}>
+        <button type="button" className={documentType === selectedTop ? 'active' : ''} aria-pressed={documentType === selectedTop} onClick={() => selectCategory(selectedTop)}>Todas <span>{countOf(selectedTop)}</span></button>
+        {subcategories.map(category => <button key={category.value} type="button" className={documentType === category.value ? 'active' : ''} aria-pressed={documentType === category.value} onClick={() => selectCategory(category.value)}>{category.label} <span>{categoryCounts[category.value] ?? 0}</span></button>)}
+      </nav>}
 
       <div className="library-access-band">
         <span className="library-access-band-icon" aria-hidden="true"><InstitutionalIcon name="shield" size={20} /></span>
@@ -450,10 +459,10 @@ function createDemoSubmissions(_collectionId: string): LibrarySubmission[] {
   return []
 }
 
-function filterDemoCatalog(items: LibraryCatalogItem[], filters: { query: string; documentType: string; degree: string; topic: string; officialDocumentType: string }) {
+function filterDemoCatalog(items: LibraryCatalogItem[], filters: { query: string; documentType: string; documentTypes: string[]; degree: string; topic: string; officialDocumentType: string }) {
   const normalizedQuery = normalizeSearch(filters.query)
   return items.filter(item => {
-    if (filters.documentType && canonicalCatalogType(item.documentType) !== filters.documentType) return false
+    if (filters.documentType && !filters.documentTypes.some(code => canonicalCatalogType(item.documentType) === canonicalCatalogType(code))) return false
     if (filters.degree && item.minimumDegreeRequired !== Number(filters.degree)) return false
     if (filters.topic && normalizeSearch(item.topic ?? '') !== normalizeSearch(filters.topic)) return false
     if (filters.officialDocumentType && normalizeSearch(item.officialDocumentType ?? '') !== normalizeSearch(filters.officialDocumentType)) return false

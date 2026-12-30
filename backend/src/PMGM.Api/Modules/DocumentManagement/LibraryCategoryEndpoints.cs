@@ -13,11 +13,12 @@ namespace PMGM.Api.Modules.DocumentManagement;
 /// #588 — categorías de la Biblioteca Virtual. Las ve todo usuario con acceso a la Biblioteca (solo las
 /// activas); las administra únicamente el perfil Bibliotecario (no el administrador de Gran Logia ni el
 /// Máster). Las categorías base no se desactivan; una categoría con publicaciones no se desactiva.
+/// Subcategorías: un solo nivel (Categoría → Subcategoría); una categoría con subcategorías activas no se desactiva.
 /// </summary>
 public static class LibraryCategoryEndpoints
 {
-    public const int MaxCategories = 40;
-    public sealed record CreateCategoryRequest(string? Label);
+    public const int MaxCategories = 100;
+    public sealed record CreateCategoryRequest(string? Label, string? Parent = null);
     public sealed record UpdateCategoryRequest(string? Label, bool? Active);
     public sealed record ReorderCategoriesRequest(string[]? Codes);
 
@@ -52,7 +53,7 @@ public static class LibraryCategoryEndpoints
         return Results.Ok(new
         {
             canManage = manage,
-            items = rows.Select(x => new { value = x.Code, label = x.Label, @base = x.IsBase, active = x.Active, position = x.Position, publications = manage ? counts.GetValueOrDefault(x.Code) : 0 })
+            items = rows.Select(x => new { value = x.Code, label = x.Label, parent = x.ParentCode, @base = x.IsBase, active = x.Active, position = x.Position, publications = manage ? counts.GetValueOrDefault(x.Code) : 0 })
         });
     }
 
@@ -63,15 +64,24 @@ public static class LibraryCategoryEndpoints
         if (label.Length is < 2 or > 60) return Results.BadRequest(new { code = "LIBRARY_CATEGORY_LABEL_INVALID", message = "El nombre debe tener entre 2 y 60 caracteres." });
         var all = await db.LibraryCategories.ToListAsync(ct);
         if (all.Count >= MaxCategories) return Results.Conflict(new { code = "LIBRARY_CATEGORY_LIMIT", message = "Se alcanzó el máximo de categorías." });
-        if (all.Any(x => string.Equals(x.Label, label, StringComparison.OrdinalIgnoreCase)))
-            return Results.Conflict(new { code = "LIBRARY_CATEGORY_DUPLICATE", message = "Ya existe una categoría con ese nombre." });
+        var parentCode = string.IsNullOrWhiteSpace(request.Parent) ? null : request.Parent.Trim().ToLowerInvariant();
+        if (parentCode is not null)
+        {
+            var parent = all.FirstOrDefault(x => x.Code == parentCode);
+            if (parent is null || !parent.Active)
+                return Results.BadRequest(new { code = "LIBRARY_CATEGORY_PARENT_INVALID", message = "La categoría padre no existe o está desactivada." });
+            if (parent.ParentCode is not null)
+                return Results.BadRequest(new { code = "LIBRARY_SUBCATEGORY_DEPTH", message = "Una subcategoría no puede tener otras subcategorías: solo se permite un nivel." });
+        }
+        if (all.Any(x => x.ParentCode == parentCode && string.Equals(x.Label, label, StringComparison.OrdinalIgnoreCase)))
+            return Results.Conflict(new { code = "LIBRARY_CATEGORY_DUPLICATE", message = parentCode is null ? "Ya existe una categoría con ese nombre." : "Ya existe una subcategoría con ese nombre en esa categoría." });
         var code = Slug(label); var candidate = code; var n = 2;
         while (all.Any(x => x.Code == candidate)) candidate = $"{code[..Math.Min(code.Length, 36)]}_{n++}";
-        var category = new LibraryCategory { Code = candidate, Label = label, Position = all.Count == 0 ? 1 : all.Max(x => x.Position) + 1, Active = true, IsBase = false, UpdatedBySubject = ctx.User.FindFirst("sub")?.Value };
+        var category = new LibraryCategory { Code = candidate, Label = label, Position = all.Count == 0 ? 1 : all.Max(x => x.Position) + 1, Active = true, IsBase = false, ParentCode = parentCode, UpdatedBySubject = ctx.User.FindFirst("sub")?.Value };
         db.LibraryCategories.Add(category);
-        db.AuditEvents.Add(AuditEventFactory.Create(ctx, "library.category.created", nameof(LibraryCategory), category.Id.ToString(), null, AuditResults.Success, new { category.Code }));
+        db.AuditEvents.Add(AuditEventFactory.Create(ctx, "library.category.created", nameof(LibraryCategory), category.Id.ToString(), null, AuditResults.Success, new { category.Code, category.ParentCode }));
         await db.SaveChangesAsync(ct);
-        return Results.Ok(new { value = category.Code, label = category.Label, @base = false, active = true, position = category.Position });
+        return Results.Ok(new { value = category.Code, label = category.Label, parent = category.ParentCode, @base = false, active = true, position = category.Position });
     }
 
     private static async Task<IResult> UpdateAsync(string code, UpdateCategoryRequest request, HttpContext ctx, DocumentManagementDbContext db, IInstitutionalAccessService access, CancellationToken ct)
@@ -84,7 +94,7 @@ public static class LibraryCategoryEndpoints
         {
             var label = request.Label.Trim();
             if (label.Length is < 2 or > 60) return Results.BadRequest(new { code = "LIBRARY_CATEGORY_LABEL_INVALID", message = "El nombre debe tener entre 2 y 60 caracteres." });
-            if (await db.LibraryCategories.AnyAsync(x => x.Id != category.Id && x.Label.ToLower() == label.ToLower(), ct))
+            if (await db.LibraryCategories.AnyAsync(x => x.Id != category.Id && x.ParentCode == category.ParentCode && x.Label.ToLower() == label.ToLower(), ct))
                 return Results.Conflict(new { code = "LIBRARY_CATEGORY_DUPLICATE", message = "Ya existe una categoría con ese nombre." });
             if (label != category.Label) { category.Label = label; changes.Add("label"); }
         }
@@ -93,16 +103,21 @@ public static class LibraryCategoryEndpoints
             if (request.Active == false)
             {
                 if (category.IsBase) return Results.Conflict(new { code = "LIBRARY_CATEGORY_BASE_PROTECTED", message = "Las categorías base no se desactivan." });
+                if (await db.LibraryCategories.AnyAsync(x => x.ParentCode == category.Code && x.Active, ct))
+                    return Results.Conflict(new { code = "LIBRARY_CATEGORY_HAS_SUBCATEGORIES", message = "Tiene subcategorías activas: desactívelas primero." });
                 if (await db.InstitutionalDocuments.AnyAsync(x => x.DocumentType == category.Code, ct))
                     return Results.Conflict(new { code = "LIBRARY_CATEGORY_IN_USE", message = "Tiene publicaciones: retírelas o muévalas antes de desactivarla." });
             }
+            if (request.Active == true && category.ParentCode is not null
+                && !await db.LibraryCategories.AnyAsync(x => x.Code == category.ParentCode && x.Active, ct))
+                return Results.Conflict(new { code = "LIBRARY_PARENT_INACTIVE", message = "Active primero la categoría a la que pertenece." });
             category.Active = request.Active.Value; changes.Add("active");
         }
-        if (changes.Count == 0) return Results.Ok(new { value = category.Code, label = category.Label, @base = category.IsBase, active = category.Active, position = category.Position });
+        if (changes.Count == 0) return Results.Ok(new { value = category.Code, label = category.Label, parent = category.ParentCode, @base = category.IsBase, active = category.Active, position = category.Position });
         category.UpdatedAtUtc = DateTimeOffset.UtcNow; category.UpdatedBySubject = ctx.User.FindFirst("sub")?.Value;
         db.AuditEvents.Add(AuditEventFactory.Create(ctx, "library.category.updated", nameof(LibraryCategory), category.Id.ToString(), null, AuditResults.Success, new { category.Code, Changes = changes, category.Active }));
         await db.SaveChangesAsync(ct);
-        return Results.Ok(new { value = category.Code, label = category.Label, @base = category.IsBase, active = category.Active, position = category.Position });
+        return Results.Ok(new { value = category.Code, label = category.Label, parent = category.ParentCode, @base = category.IsBase, active = category.Active, position = category.Position });
     }
 
     private static async Task<IResult> ReorderAsync(ReorderCategoriesRequest request, HttpContext ctx, DocumentManagementDbContext db, IInstitutionalAccessService access, CancellationToken ct)

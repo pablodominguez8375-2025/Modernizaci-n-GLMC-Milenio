@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { ActionDrawer, ConfirmAction } from './actionKit'
 import type { DocumentApiClient, ManagedPublication } from './api/documentApi'
 import type { LibraryCategory } from './LibraryManagement'
+import { categoryPath, flattenTree } from './libraryCategoryTree'
 
 /** Categorías que el Bibliotecario carga directamente: libros y las que cree. Las planchas llegan de los Talleres; revista y boletín son de Comunicaciones; los documentos oficiales, de Gestión Documental. */
 const notManaged = ['work_paper', 'magazine', 'bulletin', 'official_document', 'video']
@@ -16,7 +17,7 @@ export default function LibraryManagedUpload({ api, categories, drafts, onChange
   const [busy, setBusy] = useState(false)
   const selected = options.some(c => c.value === type) ? type : options[0]?.value ?? 'book'
   const isBook = selected === 'book'
-  const label = (code: string) => categories.find(c => c.value === code)?.label ?? code
+  const label = (code: string) => categoryPath(categories, code)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -46,7 +47,7 @@ export default function LibraryManagedUpload({ api, categories, drafts, onChange
   return <>
     <ActionDrawer label="Subir un libro o documento" wide title="Subir a la Biblioteca" description="Libros y las categorías que usted creó. Se verifica el archivo (integridad y antivirus) antes de publicarlo. Las planchas llegan desde los Talleres y la revista y el boletín los publica Comunicaciones.">
       <form className="library-admin-form" onSubmit={e => void submit(e)}>
-        <label><span>Categoría</span><select value={selected} onChange={e => setType(e.target.value)}>{options.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
+        <label><span>Categoría</span><select value={selected} onChange={e => setType(e.target.value)}>{flattenTree(options).map(c => <option key={c.value} value={c.value}>{categoryPath(categories, c.value)}</option>)}</select></label>
         <label><span>Archivo (PDF, Word u otro permitido)</span><input name="file" type="file" required accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={e => setFileName(e.target.files?.[0]?.name ?? '')} />{fileName && <small>Seleccionado: {fileName}</small>}</label>
         <label><span>Título</span><input name="title" required maxLength={240} /></label>
         <label><span>Autor o fuente{isBook ? '' : ' (opcional)'}</span><input name="author" maxLength={320} required={isBook} /></label>

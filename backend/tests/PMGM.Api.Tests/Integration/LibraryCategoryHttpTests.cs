@@ -75,6 +75,27 @@ public sealed class LibraryCategoryHttpTests
             .EnumerateArray().Select(i => i.GetProperty("value").GetString()!).Reverse().ToArray();
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/biblioteca/categorias/orden", new { codes = all }, ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync("/api/biblioteca/categorias/orden", new { codes = all.Skip(1).ToArray() }, ct)).StatusCode);
+
+        // Subcategorías: un solo nivel, nombre único dentro de su categoría y reglas de activación.
+        var parentCreated = await client.PostAsJsonAsync("/api/biblioteca/categorias", new { label = Unique() }, ct);
+        var parentCode = (await parentCreated.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("value").GetString()!;
+        var childLabel = Unique();
+        var childCreated = await client.PostAsJsonAsync("/api/biblioteca/categorias", new { label = childLabel, parent = parentCode }, ct);
+        Assert.Equal(HttpStatusCode.OK, childCreated.StatusCode);
+        var childJson = await childCreated.Content.ReadFromJsonAsync<JsonElement>(ct);
+        var childCode = childJson.GetProperty("value").GetString()!;
+        Assert.Equal(parentCode, childJson.GetProperty("parent").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/biblioteca/categorias", new { label = childLabel.ToUpperInvariant(), parent = parentCode }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/biblioteca/categorias", new { label = Unique(), parent = childCode }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/biblioteca/categorias", new { label = Unique(), parent = "no_existe_" + Guid.NewGuid().ToString("N")[..6] }, ct)).StatusCode);
+        var withParent = (await client.GetFromJsonAsync<JsonElement>("/api/biblioteca/categorias", ct)).GetProperty("items").EnumerateArray()
+            .Single(i => i.GetProperty("value").GetString() == childCode);
+        Assert.Equal(parentCode, withParent.GetProperty("parent").GetString());
+
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync($"/api/biblioteca/categorias/{parentCode}", new { active = false }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/biblioteca/categorias/{childCode}", new { active = false }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/biblioteca/categorias/{parentCode}", new { active = false }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync($"/api/biblioteca/categorias/{childCode}", new { active = true }, ct)).StatusCode);
     }
 
     private sealed class SyntheticRoleAuth(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)

@@ -1,15 +1,16 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ActionBar, ActionDrawer, ConfirmAction, HelpNote } from './actionKit'
 import type { LibraryCatalogItem, WorkPaperReview } from './api/documentApi'
+import { categoryPath, flattenTree, moveWithinSiblings, topLevel } from './libraryCategoryTree'
 
-export type LibraryCategory = { value: string; label: string; base: boolean; future?: boolean; active: boolean }
+export type LibraryCategory = { value: string; label: string; parent?: string | null; base: boolean; future?: boolean; active: boolean }
 export type LibrarySubmission = { id: string; kind: 'taller' | 'borrador'; title: string; documentType: string; author: string; lodge?: string; degree: number | null; description: string; sentAt: string; item: LibraryCatalogItem }
 
 type Props = {
   /** Bibliotecario: toda la Biblioteca. Comunicaciones: sólo revista y Boletín mensual. */
   mode?: 'librarian' | 'communications'
   categories: LibraryCategory[]
-  categoryActions: { create: (label: string) => Promise<void>; patch: (code: string, patch: { label?: string; active?: boolean }) => Promise<void>; reorder: (codes: string[]) => Promise<void> }
+  categoryActions: { create: (label: string, parent?: string) => Promise<void>; patch: (code: string, patch: { label?: string; active?: boolean }) => Promise<void>; reorder: (codes: string[]) => Promise<void> }
   counts: Record<string, number>
   submissions: LibrarySubmission[]
   onSubmission: (next: LibrarySubmission[]) => void
@@ -37,6 +38,8 @@ export default function LibraryManagement({ mode = 'librarian', categories, cate
   const [fileName, setFileName] = useState('')
   const [reject, setReject] = useState<{ id: string; reason: string } | null>(null)
   const [newCategory, setNewCategory] = useState('')
+  const [newSub, setNewSub] = useState('')
+  const [subParent, setSubParent] = useState('')
 
   function buildItem(form: FormData, id: string): LibraryCatalogItem {
     const g = (k: string) => String(form.get(k) ?? '').trim() || null
@@ -71,16 +74,22 @@ export default function LibraryManagement({ mode = 'librarian', categories, cate
   const drafts = submissions.filter(s => s.kind === 'borrador')
   const drop = (id: string) => onSubmission(submissions.filter(s => s.id !== id))
 
-  const managed = categories.filter(c => !c.future && c.value !== 'official_document')
+  const managed = flattenTree(categories.filter(c => !c.future && c.value !== 'official_document'))
+  const parentChoices = topLevel(managed).filter(c => c.active)
   function move(value: string, dir: -1 | 1) {
-    const i = managed.findIndex(c => c.value === value); const j = i + dir
-    if (j < 0 || j >= managed.length) return
-    const next = managed.map(c => c.value);[next[i], next[j]] = [next[j], next[i]]; void categoryActions.reorder(next)
+    const next = moveWithinSiblings(managed, value, dir)
+    if (next) void categoryActions.reorder(next)
   }
   function addCategory(event: FormEvent) {
     event.preventDefault()
     const label = newCategory.trim(); if (!label) return
     void categoryActions.create(label); setNewCategory('')
+  }
+  function addSubcategory(event: FormEvent) {
+    event.preventDefault()
+    const label = newSub.trim(); const parent = subParent || parentChoices[0]?.value
+    if (!label || !parent) return
+    void categoryActions.create(label, parent); setNewSub('')
   }
 
   const label = (v: string) => categories.find(c => c.value === v)?.label ?? v
@@ -89,7 +98,7 @@ export default function LibraryManagement({ mode = 'librarian', categories, cate
       {extraActions}
       {uploadEnabled && <ActionDrawer label={isCommunications ? 'Subir revista o boletín' : 'Subir a la biblioteca'} wide title={isCommunications ? 'Subir revista o boletín' : 'Subir a la biblioteca'} description={isCommunications ? 'Comunicaciones publica la revista Horizonte Masónico y el Boletín mensual de actividades de la Orden (PDF). Puede guardarlo como borrador o publicarlo.' : 'Planchas, libros, revistas, boletines, documentos oficiales o la categoría que usted cree. Puede guardarlo como borrador o publicarlo.'}>
         <form className="library-admin-form" onSubmit={submit}>
-          <label><span>Categoría</span><select value={type} onChange={e => setType(e.target.value)}>{active.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
+          <label><span>Categoría</span><select value={type} onChange={e => setType(e.target.value)}>{flattenTree(active).map(c => <option key={c.value} value={c.value}>{categoryPath(categories, c.value)}</option>)}</select></label>
           {type === 'bulletin'
             ? <label><span>Archivo PDF del boletín</span><input name="file" type="file" required accept="application/pdf,.pdf" onChange={e => setFileName(e.target.files?.[0]?.name ?? '')} />{fileName && <small>Seleccionado: {fileName}</small>}</label>
             : <label><span>Archivo (PDF, Word u otro permitido)</span><input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={e => setFileName(e.target.files?.[0]?.name ?? '')} />{fileName && <small>Seleccionado: {fileName}</small>}</label>}
@@ -133,18 +142,18 @@ export default function LibraryManagement({ mode = 'librarian', categories, cate
           </>}
         </div>
       </ActionDrawer>
-      {!isCommunications && <ActionDrawer label="Administrar categorías" title="Administrar categorías" description="Cree, renombre, ordene o desactive las categorías de la Biblioteca Virtual.">
+      {!isCommunications && <ActionDrawer label="Administrar categorías" title="Administrar categorías" description="Cree, renombre, ordene o desactive las categorías y subcategorías de la Biblioteca Virtual.">
         <div className="library-admin-list">
-          {managed.map((c, i) => <article key={c.value} className="library-admin-card">
+          {managed.map(c => <article key={c.value} className={`library-admin-card${c.parent ? ' library-admin-sub' : ''}`}>
             <div className="library-admin-cat">
-              <label><span>Nombre{c.base ? ' · categoría base' : ''}</span><input key={c.label} defaultValue={c.label} maxLength={60} onBlur={e => { const v = e.target.value.trim(); if (v && v !== c.label) void categoryActions.patch(c.value, { label: v }) }} /></label>
+              <label><span>{c.parent ? `Subcategoría de ${categories.find(x => x.value === c.parent)?.label ?? c.parent}` : `Nombre${c.base ? ' · categoría base' : ''}`}</span><input key={c.label} defaultValue={c.label} maxLength={60} onBlur={e => { const v = e.target.value.trim(); if (v && v !== c.label) void categoryActions.patch(c.value, { label: v }) }} /></label>
               <small>{counts[c.value] ?? 0} publicaciones · {c.active ? 'activa' : 'desactivada'}</small>
             </div>
             <div className="library-admin-row-actions">
-              <button type="button" className="action-trigger secondary" disabled={i === 0} aria-label={`Subir ${c.label}`} onClick={() => move(c.value, -1)}>↑</button>
+              <button type="button" className="action-trigger secondary" aria-label={`Subir ${c.label}`} onClick={() => move(c.value, -1)}>↑</button>
               <button type="button" className="action-trigger secondary" aria-label={`Bajar ${c.label}`} onClick={() => move(c.value, 1)}>↓</button>
               {c.active
-                ? <button type="button" className="action-trigger secondary" disabled={c.base || (counts[c.value] ?? 0) > 0} title={(counts[c.value] ?? 0) > 0 ? 'Mueva o retire sus publicaciones antes de desactivarla' : undefined} onClick={() => categoryActions.patch(c.value, { active: false })}>Desactivar</button>
+                ? <button type="button" className="action-trigger secondary" disabled={c.base || (counts[c.value] ?? 0) > 0 || managed.some(x => x.parent === c.value && x.active)} title={(counts[c.value] ?? 0) > 0 ? 'Mueva o retire sus publicaciones antes de desactivarla' : managed.some(x => x.parent === c.value && x.active) ? 'Desactive primero sus subcategorías' : undefined} onClick={() => categoryActions.patch(c.value, { active: false })}>Desactivar</button>
                 : <button type="button" className="action-trigger secondary" onClick={() => categoryActions.patch(c.value, { active: true })}>Activar</button>}
             </div>
           </article>)}
@@ -152,7 +161,12 @@ export default function LibraryManagement({ mode = 'librarian', categories, cate
             <label><span>Nueva categoría</span><input value={newCategory} maxLength={60} onChange={e => setNewCategory(e.target.value)} placeholder="Ej.: Manuales de oficio" required /></label>
             <button type="submit" className="action-trigger primary">Crear categoría</button>
           </form>
-          <HelpNote>Una categoría con publicaciones no se puede desactivar: primero se retiran o se mueven. Las categorías base no se eliminan.</HelpNote>
+          {parentChoices.length > 0 && <form className="library-admin-new" onSubmit={addSubcategory}>
+            <label><span>Categoría</span><select value={subParent || parentChoices[0].value} onChange={e => setSubParent(e.target.value)}>{parentChoices.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
+            <label><span>Nueva subcategoría</span><input value={newSub} maxLength={60} onChange={e => setNewSub(e.target.value)} placeholder="Ej.: Manual del Hermano" required /></label>
+            <button type="submit" className="action-trigger primary">Crear subcategoría</button>
+          </form>}
+          <HelpNote>Una categoría con publicaciones o con subcategorías activas no se puede desactivar. Solo hay un nivel: una subcategoría no tiene otras dentro. Las categorías base no se eliminan.</HelpNote>
         </div>
       </ActionDrawer>}
     </ActionBar>
