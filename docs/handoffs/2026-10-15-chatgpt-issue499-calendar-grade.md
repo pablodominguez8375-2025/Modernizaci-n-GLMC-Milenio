@@ -1,6 +1,6 @@
 # Issue #499 — Agenda por grado, contrato backend y continuidad (15-10-2026)
 
-Estado: EN DESARROLLO (rama; no integrado). Issue: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/499
+Estado: EN DESARROLLO (rama; no integrado). Issue: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/499
 
 - `dev` de arranque: `77557f87d2979b6ef23f636c7c99bec329f70618`.
 - `main` estable sin promoción de este trabajo; QA `glmdch` sin despliegue.
@@ -27,7 +27,7 @@ Cambios en rama (sin aprobación aún de CI exact-HEAD):
 
 ## Estado y pendientes
 
-- PR: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/500 (draft; sin merge).
+- PR: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/500 (draft; sin merge).
 - Adenda Drive registrada, verificada y movida a carpeta oficial Proyecto Centenario: https://docs.google.com/document/d/1MvA6Phhl7nRBZxGMzLoNU7H5nQ1jSMJTR7v0omjvGe0/edit
 - `dev` de referencia al comienzo: `77557f87d2979b6ef23f636c7c99bec329f70618`.
 - Ejecutar/leer CI, Showcase y QA Installable del HEAD final; corregir fallas, readback; sólo entonces evaluar squash a `dev`.

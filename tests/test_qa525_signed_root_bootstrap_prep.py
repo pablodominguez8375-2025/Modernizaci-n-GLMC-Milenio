@@ -150,8 +150,8 @@ class RootBootstrapTests(unittest.TestCase):
             launcher_sha256=receipt["new_launcher_sha256"], cut_nonce=nonce,
             nonce="d" * 64, issued_at=1_800_001_000, expires_at=1_800_001_800,
             operator="soporte@glmdch", operator_reviewed=True,
-            sponsor_reference="https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525#issuecomment-1",
-            technical_reference="https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/822#issuecomment-2")
+            sponsor_reference="https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525#issuecomment-1",
+            technical_reference="https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/822#issuecomment-2")
         self.act_path = root / "archive-approval.json"
         self.save_archive_act()
         self.helper = SimpleNamespace(all_five_locks=lambda **kw: nullcontext(),

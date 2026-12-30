@@ -1,7 +1,7 @@
 # Handoff — Issue #47 / PR #416: integridad documental de extractos
 
 ## Identidad y alcance
-- PR: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/416
+- PR: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/416
 - Rama: `fix/advancement-extract-integrity-20261009-gpt`.
 - Base inicial: dev@77ecc6e29f0f1d7c9d78e51ef100fb8528731e83, posterior al merge funcional PR #413 y a la UI de Claude; PR #414 documental fue integrada mientras se desarrolló esta rama.
 - Cambio limitado a lectura privada GET `/api/ceremonias/solicitudes/{requestId}/avance/planchas`; no modifica POST `/autorizar`, permisos, migraciones, UI ni normas institucionales.

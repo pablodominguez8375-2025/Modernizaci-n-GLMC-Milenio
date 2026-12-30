@@ -3,7 +3,7 @@
 - Fecha: 2026-10-31 (America/Santiago).
 - Responsable: ChatGPT (agente:chatgpt). Control de operación: Sponsor/PO; IA no accede a glmdch por SSH.
 - Punto de partida: dev `a184936d78e6e9ee0fa85f7be060b13a5280710e`; main `6dfb9546a4873baff15955cf86abfd7d47e3d111` sin cambios.
-- Issue: [#819](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/819), continuidad [#525](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525).
+- Issue: [#819](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/819), continuidad [#525](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525).
 - Último QA físico validado: API/WEB `41d9c490d138419c7286445f37e7aeddf0d1b8d5`, ambos running y journal APPLIED. Paquete v0.189 `a184936d78e6e9ee0fa85f7be060b13a5280710e` preparado con Sigstore verificada, `prepared.json` presente, sin journal de target.
 - Gate del operador: `VIGENCIA_RESTANTE_SEGUNDOS=-567`; `NO_APLICAR=VIGENCIA_INSUFICIENTE`. Abortó antes de ejecutar el aplicador.
 - Prohibiciones: NO editar actas, timestamps, prepared ni journals en glmdch; NO repetir EF100; NO utilizar srv01, PR771/737/766, main, datos reales o producción.
@@ -25,7 +25,7 @@
 
 ## Controles y pendientes para la próxima IA
 
-- Rama `fix/qa525-expired-prepared-20261031-gpt`, PR [#820](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/820) **DRAFT**; no promover dev ni main desde un borrador sin revisión y CI exact HEAD.
+- Rama `fix/qa525-expired-prepared-20261031-gpt`, PR [#820](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/820) **DRAFT**; no promover dev ni main desde un borrador sin revisión y CI exact HEAD.
 - Verificaciones `QA525 supervised API WEB dual transaction (hermetic)` y `QA readonly contract tests` en SUCCESS para el último SHA consultado `fad0d28aae3c4c5ee4598787944251e6d94836cd`; restantes Actions en progreso al registrar y deben releerse.
 - Antes de aceptar: revisión de seguridad independiente del nuevo operador, pruebas exhaustivas de filesystem root/symlinks/rollback y de no alteración de journal, CI/Showcase/instalable exact-head PASS. Evitar afirmaciones de ejecución física.
 - **Nuevo SHA de merge implica nuevo release**, por lo que el preparado viejo a184 queda archivado, nunca se fuerza su aplicación. Actualizador instalado en glmdch permanece antiguo: desarrollar/habilitar procedimiento **firmado y supervisado** para sustituir launcher root-owned de modo controlado; `--install-launcher` actual es O_EXCL y NO reemplaza. No ejecutar raw ni editar el launcher manualmente.
@@ -41,7 +41,7 @@ Código en PR draft, tests herméticos iniciales PASS, **SIN autorización para 
 
 - El commit previo de esta PR era `fd598b13a810e9dafd97708e33407d81f2e7c255`, con **7/7 workflow runs completed/success**. GitHub check-runs: **15 completados: 14 SUCCESS, 1 SKIPPED** (Deploy testing showcase). Son validaciones exact-head del **commit previo**, no se transfieren automáticamente al nuevo SHA de esta documentación; releer Actions tras el push.
 - `dev=a184936d78e6e9ee0fa85f7be060b13a5280710e` y `main=6dfb9546a4873baff15955cf86abfd7d47e3d111` consultados en GitHub API antes del cambio.
-- Seguimiento de intervención mínima, agentes multi-IA, espejo GitHub/Drive y esquema read-only en [Issue #821](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/821). Todo trabajo desde HEAD vivo de `dev` y PR; no implica habilitar automatismos de despliegue.
+- Seguimiento de intervención mínima, agentes multi-IA, espejo GitHub/Drive y esquema read-only en [Issue #821](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/821). Todo trabajo desde HEAD vivo de `dev` y PR; no implica habilitar automatismos de despliegue.
 - **Diferencia aclarada**: en el plan anterior se decía no archivar `prepared.json`, mientras el código y su prueba hermética lo mueven al archivo histórico. Se corrigió la instrucción; sigue pendiente revisión adversarial de seguridad de la operación, instalación firmada del launcher y autorización física.
 - Estado: **PR draft, NO despliegue**. No editar prepared/actas/journals a mano, no reaplicar SHA antiguo ni tocar `main`, producción, `srv01` o EF100.
 

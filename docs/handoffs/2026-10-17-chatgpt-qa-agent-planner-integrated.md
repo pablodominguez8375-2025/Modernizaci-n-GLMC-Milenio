@@ -3,8 +3,8 @@
 ## Estado verificable
 - Rama activa al inicio: `dev@c649339ef8cd937608c7b49ead8e88e3205be0d7`.
 - Rama estable al inicio/cierre: `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` (sin cambios).
-- PR [#532](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/532) HEAD exacto `ce6dea1d67d0ccbcb25b1f7663af62e100ac4b6b`, base `dev@c649339e`, mergeable. Integrada por squash exclusivamente a `dev@4c565605ed4134b4ec1b2855437bc21005acf0ef`.
-- Issue [#525](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525): registro de integración y dependencias en comentario 6228821978; issue [#97](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/97) continúa OPEN por montaje físico.
+- PR [#532](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/532) HEAD exacto `ce6dea1d67d0ccbcb25b1f7663af62e100ac4b6b`, base `dev@c649339e`, mergeable. Integrada por squash exclusivamente a `dev@4c565605ed4134b4ec1b2855437bc21005acf0ef`.
+- Issue [#525](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525): registro de integración y dependencias en comentario 6228821978; issue [#97](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/97) continúa OPEN por montaje físico.
 
 ## Alcance integrado
 - `scripts/qa/qa-agent-plan.py`: consulta únicamente elegibilidad del candidato firmado, exige baseline de despliegue QA físico supervisado, selector SHA exacto y decisión antirollback/fast-forward. No instala ni descarga ni maneja Docker.
@@ -14,12 +14,12 @@
 - `docs/qa/QA-AGENT-PLANNER-SYSTEMD.md`: contrato y límites.
 
 ## Gates de la PR sobre HEAD exacto
-- Offline QA agent planner: [38995840402](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/actions/runs/38995840402) — SUCCESS.
-- HTTPS/OIDC: [38995840350](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/actions/runs/38995840350) — SUCCESS de runner, **no TLS físico glmdch**.
-- QA Installable: [38995840344](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/actions/runs/38995840344) — SUCCESS de generación; no despliegue.
-- Showcase: [38995840240](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/actions/runs/38995840240) — SUCCESS del workflow, no validación de Pages por SHA postmerge.
-- PMGM CI: [38995840300](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/actions/runs/38995840300) — SUCCESS.
-- QA Silo supply/recovery: [38995840340](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/actions/runs/38995840340) — SUCCESS en laboratorio; **no recuperación física glmdch**.
+- Offline QA agent planner: [38995840402](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/actions/runs/38995840402) — SUCCESS.
+- HTTPS/OIDC: [38995840350](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/actions/runs/38995840350) — SUCCESS de runner, **no TLS físico glmdch**.
+- QA Installable: [38995840344](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/actions/runs/38995840344) — SUCCESS de generación; no despliegue.
+- Showcase: [38995840240](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/actions/runs/38995840240) — SUCCESS del workflow, no validación de Pages por SHA postmerge.
+- PMGM CI: [38995840300](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/actions/runs/38995840300) — SUCCESS.
+- QA Silo supply/recovery: [38995840340](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/actions/runs/38995840340) — SUCCESS en laboratorio; **no recuperación física glmdch**.
 - Postmerge del nuevo `dev@4c565605`: controles independientes deben verificarse nuevamente; no extrapolar el resultado del HEAD de PR.
 - No hubo migraciones, alteraciones de modelo ni interfaz en esta integración.
 

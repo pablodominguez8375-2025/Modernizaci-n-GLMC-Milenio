@@ -59,7 +59,7 @@ class ReviewPacketTests(unittest.TestCase):
         body = dict(schema='qa525-reviewed-cut-v1', **source,
                     review_kind='automated_ai', review_mode='single_operator_qa',
                     reviewed_sections=sorted(entry.REVIEWED), status='REVIEWED_FOR_QA_UPDATE')
-        reference = 'https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525#issuecomment-123'
+        reference = 'https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525#issuecomment-123'
         def fetch(path):
             self.assertEqual('/issues/comments/123', path)
             return {'user': {'login': 'pablodominguez8375-2025'}, 'body': json.dumps(body)}

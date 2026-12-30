@@ -6,7 +6,7 @@ La demo pública permite revisar Proyecto Milenio / Proyecto Centenario desde un
 
 ## URL oficial de demostración
 
-`https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/`
+`https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/`
 
 Ésta es la URL que debe utilizarse al mostrar el proyecto. Parámetros adicionales como `?utm_source=chatgpt.com` no forman parte de la aplicación y no son necesarios.
 
@@ -137,7 +137,7 @@ Un cambio que existe sólo en una rama o PR todavía no aparece necesariamente e
 2. tests de frontend;
 3. lint;
 4. build con `VITE_USE_MOCKS=true`;
-5. base path `/Modernizaci-n-GLMC-Milenio/`;
+5. base path `/Modernizacion-GLMC-Centenario/`;
 6. SHA del commit embebido en el build;
 7. validación de `index.html` y assets;
 8. búsqueda preventiva de patrones de secretos;

@@ -1,7 +1,7 @@
 # Continuidad #427 — Aceptación expresa del Maestro (10-10-2026)
 
-- Issue: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/427
-- PR draft: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/432
+- Issue: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/427
+- PR draft: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/432
 - Rama: `feature/issue427-acceptance-20261010-gpt` (desde `dev@ca49ef0ee4781f323821259f7aca751cdc7ecf73`).
 - `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` preservada. `srv01`/UAT física siguen pausados por #97.
 - El alcance corresponde a un **subincremento** del issue #427 ya aprobado por el Sponsor; no representa su cierre total.

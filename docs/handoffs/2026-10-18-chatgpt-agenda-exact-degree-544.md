@@ -3,7 +3,7 @@
 ## Corte y decisiones
 - 18-10-2026: regla aprobada por Sponsor y registrada por Claude en Issue #544.
 - Base dev: `29bf6688e53b9cd45bce3adb14ea620ac1937517`; main estable: `6dfb9546a4873baff15955cf86abfd7d47e3d111`.
-- Rama: `feature/agenda-instrucciones-grado-exacto-544-chatgpt`; PR: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/549
+- Rama: `feature/agenda-instrucciones-grado-exacto-544-chatgpt`; PR: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/549
 - QA LAB2 ejecuta candidato firmado antiguo `4ef456fee3a578a9e6418f3f7072af5dd79eb045`. No se actualizó, no se hizo UAT.
 
 ## Implementación

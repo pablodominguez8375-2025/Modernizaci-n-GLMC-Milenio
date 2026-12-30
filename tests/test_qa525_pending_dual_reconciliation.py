@@ -34,8 +34,8 @@ class Contract(unittest.TestCase):
             source_sha=sha, release_asset_sha256=digest,
             operator_name="soporte@glmdch", operator_reviewed=True,
             approved_at=1000, expires_at=1800, prepared_sha256="p", journal_sha256="j",
-            sponsor_approval_reference="https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525#issuecomment-1",
-            technical_review_reference="https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525#issuecomment-2")
+            sponsor_approval_reference="https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525#issuecomment-1",
+            technical_review_reference="https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525#issuecomment-2")
 
     def check(self, now=1100, consumed=True, hashes=None):
         return m.validate(self.r, self.p, self.j, self.cut, now=now,

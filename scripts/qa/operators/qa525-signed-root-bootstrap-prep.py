@@ -26,7 +26,7 @@ import tempfile
 import time
 import zipfile
 
-REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+REPO = "pablodominguez8375-2025/Modernizacion-GLMC-Centenario"
 SIGNER = REPO + "/.github/workflows/qa-silo-rebuild.yml"
 STORE = Path("/opt/centenario/qa525-root-source")
 LOCK = STORE / "bootstrap.lock"
@@ -752,7 +752,7 @@ def archive_admission_contract(act, packet, receipt, *, now, admission_hash,
             and now < act["expires_at"], "ADMISSION_ARCHIVE_APPROVAL_EXPIRED")
     for key in ("sponsor_reference", "technical_reference"):
         require(type(act[key]) is str and re.fullmatch(
-            r"https://github\.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/(525|822)#issuecomment-[1-9][0-9]*",
+            r"https://github\.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/(525|822)#issuecomment-[1-9][0-9]*",
             act[key]), "ADMISSION_ARCHIVE_REFERENCE_INVALID")
     require(packet.get("status") == "EXTERNAL_SIGSTORE_BOOTSTRAP_ADMISSION_ONLY"
             and type(packet.get("issued_at")) is int

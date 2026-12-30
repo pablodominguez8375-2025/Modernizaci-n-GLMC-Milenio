@@ -61,7 +61,7 @@ FROM scratch
 COPY --from=patched /rootfs/ /
 LABEL org.opencontainers.image.title="PMGM Silo synthetic QA rebuild candidate" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
-      org.opencontainers.image.source="https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio" \
+      org.opencontainers.image.source="https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario" \
       org.pmgm.qa.mcli-source="0e24a70a0a428de4ae2b7853db3499ba1cb34f37" \
       org.pmgm.qa.vendor-image="sha256:aaac6bce13eb99316b3c88bd20143fc3c38ab607585256a411a095c44ee57f62"
 ENV MINIO_ACCESS_KEY_FILE=access_key MINIO_SECRET_KEY_FILE=secret_key \

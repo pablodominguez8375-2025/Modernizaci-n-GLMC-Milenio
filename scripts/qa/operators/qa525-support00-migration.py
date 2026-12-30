@@ -15,7 +15,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 APPROVAL = Path('/etc/pmgm/qa525-support00-migration-approved.json')
-SPONSOR_REFERENCE = ('https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/'
+SPONSOR_REFERENCE = ('https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/'
                      'issues/525#issuecomment-6538679406')
 SCOPE = 'QA_GLM DCH_EF99_TO_100_SUPPORT00_ONLY'.replace(' ', '_')
 FIELDS = {'source_sha', 'release_asset_sha256', 'reviewed_at', 'expires_at', 'nonce',
@@ -55,7 +55,7 @@ def approval_contract(record, source, now):
             and record['sponsor_approval_reference'] == SPONSOR_REFERENCE,
             'MIGRATION_SCOPE_NOT_REVIEWED')
     require(type(record['technical_review_reference']) is str and re.fullmatch(
-        r'https://github\.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525#issuecomment-[1-9][0-9]{0,19}',
+        r'https://github\.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525#issuecomment-[1-9][0-9]{0,19}',
         record['technical_review_reference']) is not None, 'MIGRATION_REVIEW_REFERENCE_INVALID')
     require(type(record['nonce']) is str and re.fullmatch(r'[a-f0-9]{64}', record['nonce']),
             'MIGRATION_NONCE_INVALID')

@@ -29,6 +29,10 @@ SPEC.loader.exec_module(MODULE)
 STAGING_SPEC = importlib.util.spec_from_file_location("qa525_staging_test", STAGING)
 STAGING_MODULE = importlib.util.module_from_spec(STAGING_SPEC)
 STAGING_SPEC.loader.exec_module(STAGING_MODULE)
+# Las atestaciones reales de estos fixtures se firmaron ANTES del renombre del repositorio (30-12-2026): se verifican
+# con el nombre antiguo. El verificador acepta exactamente el nombre antiguo y el nuevo (ver test_both_repo_names...).
+STAGING_MODULE.REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+STAGING_MODULE.WORKFLOW = STAGING_MODULE.REPO + "/.github/workflows/qa-silo-rebuild.yml"
 
 APP = "6eed4f00b7917da3cca36bbda70e16d16328648d"
 OPS = "2e9d40a0be8a39e65e786673b23ab721c63e325b"
@@ -524,6 +528,16 @@ class OfflineAdmission(unittest.TestCase):
                     fx.cache_root.chmod(0o755)
                 with self.assertRaisesRegex(MODULE.Stop, "CACHE_DIRECTORY_UNTRUSTED"):
                     self.admit_fixture(fx)
+
+
+class RepositoryRenameContract(unittest.TestCase):
+    def test_both_repo_names_and_only_those_are_accepted(self):
+        self.assertEqual(MODULE.SIGNER_WORKFLOWS, (
+            "pablodominguez8375-2025/Modernizacion-GLMC-Centenario/.github/workflows/qa-silo-rebuild.yml",
+            "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/.github/workflows/qa-silo-rebuild.yml"))
+        for name in ("Modernizacion-GLMC-Centenario", "Modernizaci-n-GLMC-Milenio"):
+            self.assertTrue(("https://api.github.com/repos/pablodominguez8375-2025/" + name + "/actions/artifacts/1/zip").startswith(MODULE.ARTIFACT_PREFIXES))
+        self.assertFalse("https://api.github.com/repos/otro/Modernizacion-GLMC-Centenario/actions/artifacts/1/zip".startswith(MODULE.ARTIFACT_PREFIXES))
 
 
 class TrustedAncestorContract(unittest.TestCase):

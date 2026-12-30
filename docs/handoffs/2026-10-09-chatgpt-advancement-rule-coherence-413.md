@@ -1,9 +1,9 @@
 # Handoff — Issue #47 / PR #413: coherencia de reglas de ascenso
 
 ## Alcance y resultado
-- Repositorio: pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio.
+- Repositorio: pablodominguez8375-2025/Modernizacion-GLMC-Centenario.
 - Base al iniciar: dev@b72479331213ec97e04d7b02782d8ca3f93ec7f3.
-- PR funcional: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/413.
+- PR funcional: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/413.
 - Head exacto validado: b70f40d7dcc1a004f056ad3ad18a5625e3cd122f.
 - Fusionada squash a dev@db087d6750e312eea0149a3e2e45e6c2f7097713; main@6dfb9546a4873baff15955cf86abfd7d47e3d111, intacta.
 

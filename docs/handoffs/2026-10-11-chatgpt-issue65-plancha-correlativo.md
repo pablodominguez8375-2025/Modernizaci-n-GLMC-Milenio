@@ -1,6 +1,6 @@
 # Proyecto Centenario — Issue #65: plancha numerada con evidencia verificable
 
-**Corte:** 11-10-2026, America/Santiago. **PR:** [#450](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/450) desde `dev@d0cfc902cd49d92723d681d3812c86042a8a21e2`. **Ramas protegidas:** `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` sin cambios, `srv01` físico pausado (#97).
+**Corte:** 11-10-2026, America/Santiago. **PR:** [#450](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/450) desde `dev@d0cfc902cd49d92723d681d3812c86042a8a21e2`. **Ramas protegidas:** `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` sin cambios, `srv01` físico pausado (#97).
 
 ## Fuentes normativas y flujo ya existente
 

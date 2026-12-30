@@ -169,7 +169,7 @@ def fixed_component_vex(evidence, image):
     # vendor VEX or a waiver. The pipeline verifies its binary/image binding.
     return {
         '@context': 'https://openvex.dev/ns/v0.2.0',
-        '@id': 'https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/vex/' + image.split(':')[1],
+        '@id': 'https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/vex/' + image.split(':')[1],
         'author': 'Proyecto Centenario security engineering',
         'role': 'Document Creator',
         'timestamp': datetime.datetime.now(datetime.timezone.utc).isoformat(),

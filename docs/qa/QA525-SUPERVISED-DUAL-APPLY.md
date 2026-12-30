@@ -5,9 +5,9 @@
 Esta sección prevalece para el modo explícito de operador único sobre las
 referencias históricas a revisión humana independiente de este documento.
 No constituye ejecución ni UAT. El PO aprobó la propuesta #525/6527378960;
-registro de decisión y reconciliación: [#525/6528024401](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525#issuecomment-6528024401).
+registro de decisión y reconciliación: [#525/6528024401](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525#issuecomment-6528024401).
 La migración ya había sido autorizada con revisión técnica **automatizada de
-ChatGPT**, sin afirmar DBA humano, en [#525/6512522202](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525#issuecomment-6512522202).
+ChatGPT**, sin afirmar DBA humano, en [#525/6512522202](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525#issuecomment-6512522202).
 
 El entrypoint conserva la ruta DBA independiente original. Solo al añadir
 `--single-operator-qa` después de `--prepare-reviewed` o `--apply-supervised`
@@ -108,7 +108,7 @@ Comparación GitHub exacta \`6ff4ae0d092d4214df4ea31af484efbc969fde54...0bd14cb8
 
 ## Trazabilidad
 
-Seguimiento [Issue #525](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525), [Issue #97](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/97), comentario [6504066245](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525#issuecomment-6504066245), Estado Ejecutivo Drive \`1rqG3YAi_csweWyxT4362Wzf3guJRdzy3foqn-Pvizf0\`. No se modifica \`main\` ni se ejecuta despliegue por crear este PR.
+Seguimiento [Issue #525](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525), [Issue #97](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/97), comentario [6504066245](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525#issuecomment-6504066245), Estado Ejecutivo Drive \`1rqG3YAi_csweWyxT4362Wzf3guJRdzy3foqn-Pvizf0\`. No se modifica \`main\` ni se ejecuta despliegue por crear este PR.
 
 
 ## Auditoría de hardening — continuidad y rollback verificable

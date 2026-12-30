@@ -56,7 +56,7 @@ MAX_LAUNCHER_AGE_SECONDS = 900
 OPS_FIELDS = frozenset({"schema", "status", "ops_source_sha", "program_sha256",
                         "readiness_sha256", "staging_sha256", "policy_hash",
                         "app_archive_sha256"})
-APP_WORKFLOW = ("pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/"
+APP_WORKFLOW = ("pablodominguez8375-2025/Modernizacion-GLMC-Centenario/"
                 ".github/workflows/qa-silo-rebuild.yml")
 ISSUER = "https://token.actions.githubusercontent.com"
 MAX_GO_AGE_SECONDS = 1800

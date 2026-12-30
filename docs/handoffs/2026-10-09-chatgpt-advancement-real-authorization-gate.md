@@ -1,7 +1,7 @@
 # Handoff técnico — Issue #47: gate de avance en autorización real
 
 ## Estado de trabajo
-- Responsable: ChatGPT, PR #394: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/394
+- Responsable: ChatGPT, PR #394: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/394
 - Base inicial: `dev@f138abe456b94f64b3c995a65322f493963edb0e`; `main` permanece sin aprobación de promoción.
 - **Alcance de este incremento:** garantizar fail-closed en `CeremonyEligibilityPolicy.Evaluate`, política invocada tanto por `CeremonyEndpoints.GetEligibilityAsync` como por `CeremonyEndpoints.AuthorizeAsync`.
 - Aumento de Salario requiere evaluación del grado 1; Exaltación del grado 2. Sin decisión, versión de regla, tres requisitos o identidad de grado consistente, se agrega un requisito `advancement_eligibility` observado y `CanAuthorize=false`. Si existe decisión completa válida, se permite estado aprobado ordinario o dispensa favorable documentada; un resultado sin conformidad queda rechazado.

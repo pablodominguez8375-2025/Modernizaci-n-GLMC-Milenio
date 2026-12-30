@@ -26,7 +26,7 @@ QA artifact11319435834: SHA2565e6e7e2c70aa449e5fb0a2678d2fc846b6ba34ca8568dbd1ca
 
 ## Publicación y continuidad
 
-Postmerge de 1d8bd769... y publicación en curso al crear este handoff. Pages inicial a07aab8e... y paquete7fce4e7e... comprobados nuevamente durante la intervención. SHA público final, checksum y gates posteriores se completan en los recibos de PR #322, PR documental e Issue #266 y Línea Base; no reutilizar el paquete inicial como evidencia nueva. URL: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/
+Postmerge de 1d8bd769... y publicación en curso al crear este handoff. Pages inicial a07aab8e... y paquete7fce4e7e... comprobados nuevamente durante la intervención. SHA público final, checksum y gates posteriores se completan en los recibos de PR #322, PR documental e Issue #266 y Línea Base; no reutilizar el paquete inicial como evidencia nueva. URL: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/
 
 Línea Base actualizada/leída de retorno con historial preservado y fecha nativa; revisión inicial y segunda revisión sólo encuentran cierres/avances propios, sin nuevas instrucciones normativas en Proyecto Centenario/subcarpetas. PR documental reserva sólo este handoff nuevo y una línea en START-HERE; gates exact-head propios antes de squash. Sin cambios funcionales en ese PR.
 

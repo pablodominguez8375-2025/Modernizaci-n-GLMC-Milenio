@@ -8,7 +8,7 @@ Este documento acompaña el artefacto `Proyecto-Centenario-preUAT-installable.zi
 
 | Entorno | Finalidad | Backend real | Datos reales | URL/forma de acceso |
 |---|---|---:|---:|---|
-| Demo pública GitHub Pages | Revisión visual y funcional de interfaz | No | Prohibidos | `https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/` |
+| Demo pública GitHub Pages | Revisión visual y funcional de interfaz | No | Prohibidos | `https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/` |
 | Paquete pre-UAT | Instalar un SHA exacto para pruebas integradas | Sí | No por defecto | VM propia |
 | Piloto institucional | HTTPS + OIDC + persistencia + backup | Sí | Sólo tras gates aplicables | FQDN institucional |
 | Producción estable | Operación oficial | Sí | Sí, bajo gobierno aprobado | FQDN institucional definitivo |

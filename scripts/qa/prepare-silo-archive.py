@@ -13,7 +13,7 @@ import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-REPO = 'pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio'
+REPO = 'pablodominguez8375-2025/Modernizacion-GLMC-Centenario'
 WORKFLOW = REPO + '/.github/workflows/qa-silo-rebuild.yml'
 SERVICES = ('minio', 'minio-init', 'storage-backup-client')
 SUBJECTS = ('rebuild-report.json', 'server-cve-triage.json',

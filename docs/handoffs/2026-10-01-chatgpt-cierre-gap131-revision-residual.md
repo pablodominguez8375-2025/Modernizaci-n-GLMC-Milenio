@@ -27,7 +27,7 @@ Inicio Pages `a1f9b8c`, ZIP SHA256 `98af6436027597d35497bd067ca47c57b040d6f45f15
 
 Este PR #247 agrega exactamente una línea a START-HERE y este handoff nuevo. Su SHA de squash y paquete final no se anticipan en el propio archivo: el recibo persistente de #245/#246/#247 registra head, gates exact-head, dev final, publicación Pages, ZIP/SHA-256/MANIFEST/SOURCE_SHA/BUILD_RUN_ID, cierre confirmado #131 y lecturas de retorno GitHub/Drive. Consultar ese recibo antes de declarar entrega terminada. Línea Base recibió la revisión y fue leída de retorno; cierre final se añade después de publicación del mismo corte.
 
-Demo: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/ . Main congelado; srv01 pausado, despliegue QA pendiente, sin instalación, QA física ni UAT.
+Demo: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/ . Main congelado; srv01 pausado, despliegue QA pendiente, sin instalación, QA física ni UAT.
 
 ## Siguiente punto
 

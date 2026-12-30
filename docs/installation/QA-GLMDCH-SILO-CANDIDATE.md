@@ -4,7 +4,7 @@ Fecha de trabajo: 15/16-10-2026. Issue #505, PR #506 (DRAFT). Fuente: dev desde 
 
 ## Dirección pública aprobada del QA — 16-10-2026
 
-El Sponsor estableció **https://sistema.granlogiamixta.cl/** como URL pública única y canónica de QA glmdch para pruebas **solo con datos sintéticos**. Origen sin slash terminal para la configuración: `PMGM_QA_WEB_PUBLIC_URL=https://sistema.granlogiamixta.cl`. Fuente de verdad: PR documental [#513](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/513) integrada en `dev@db82dd1c826ba1a8c1bbc610ea8536078fefe3e0`, Issue #97 y adenda QA Drive.
+El Sponsor estableció **https://sistema.granlogiamixta.cl/** como URL pública única y canónica de QA glmdch para pruebas **solo con datos sintéticos**. Origen sin slash terminal para la configuración: `PMGM_QA_WEB_PUBLIC_URL=https://sistema.granlogiamixta.cl`. Fuente de verdad: PR documental [#513](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/513) integrada en `dev@db82dd1c826ba1a8c1bbc610ea8536078fefe3e0`, Issue #97 y adenda QA Drive.
 
 **Estado distinto de DNS o despliegue:** solo hay una decisión y plantilla; NO se ha verificado que el sitio esté publicado ni se han configurado DNS, certificados, firewall o proxies en `glmdch` desde esta sesión. El servicio QA histórico expone web en 8081 y Keycloak en 8180 **únicamente en loopback**. No publicar estos HTTP directamente ni cambiar `PMGM_QA_BIND_ADDRESS` a `0.0.0.0` para abrir el dominio.
 

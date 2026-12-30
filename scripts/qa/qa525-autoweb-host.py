@@ -21,7 +21,7 @@ HEX40 = re.compile(r"[0-9a-f]{40}\Z")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
 CID = re.compile(r"[0-9a-f]{64}\Z")
 DEADLINE_S, POLL_S = 180, 2
-REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+REPO = "pablodominguez8375-2025/Modernizacion-GLMC-Centenario"
 WORKFLOW_PATH, WORKFLOW_REF = ".github/workflows/qa-release-envelope.yml", "refs/heads/dev"
 
 

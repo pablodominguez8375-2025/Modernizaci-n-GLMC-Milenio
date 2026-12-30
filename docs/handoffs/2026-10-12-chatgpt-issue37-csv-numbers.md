@@ -1,8 +1,8 @@
 # Handoff multi-IA — #37, CSV y números con signo (12-10-2026)
 
 ## Contexto y control
-- Issue: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/37 — etiqueta `agente:chatgpt`.
-- PR: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/463 — rama `fix/issue37-numeric-csv-export-20261012-gpt`, destino exclusivo `dev`, draft hasta gates completos.
+- Issue: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/37 — etiqueta `agente:chatgpt`.
+- PR: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/463 — rama `fix/issue37-numeric-csv-export-20261012-gpt`, destino exclusivo `dev`, draft hasta gates completos.
 - Inicio verificado: `dev@eea4b727c03fed291d4d9edb61889e84be389eb4`, `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` (main sin cambios).
 - Consultadas: AGENTS.md, START-HERE.md, protocolo multi-IA, Issue #37, exportaciones recientes PR #460-462 y Línea Base Maestra de Drive.
 - No invadir trabajos de Claude, ni tocar archivos calientes, migraciones, servidor srv01 (#97) o `main`.

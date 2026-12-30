@@ -4,7 +4,7 @@
 
 ## Qué se conoce y qué NO
 
-El operador y Claude registraron en GitHub Issue #525 comentarios [#6699949734](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525#issuecomment-6699949734) y [#6699974381](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525#issuecomment-6699974381) siete servicios **running** y capas Compose API=6, WEB=5, con los tres overrides históricos image-only en orden 725bc319, 41d9c490 y 6eed4f00. Los hashes de imágenes y las etiquetas finales concuerdan con 6eed4f00; la existencia de imágenes previas **NO** demuestra rollback ni restauración de datos.
+El operador y Claude registraron en GitHub Issue #525 comentarios [#6699949734](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525#issuecomment-6699949734) y [#6699974381](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525#issuecomment-6699974381) siete servicios **running** y capas Compose API=6, WEB=5, con los tres overrides históricos image-only en orden 725bc319, 41d9c490 y 6eed4f00. Los hashes de imágenes y las etiquetas finales concuerdan con 6eed4f00; la existencia de imágenes previas **NO** demuestra rollback ni restauración de datos.
 
 El script `scripts/qa/operators/qa525-host-inventory-readonly.py` tiene un `SERVICES` de **7** (api, web, keycloak, postgres, minio, gateway, clamav) y comprueba esos siete; su salida PASS **no es** un PASS para el motor de diez servicios. `qa525-vnext-state-reader.py` exige además **tres contenedores oneshot exactos**: `db-grants`, `migrator` y `minio-init` con estado `exited` y código `0`. No se debe omitir esa evidencia ni inferirla de CI.
 

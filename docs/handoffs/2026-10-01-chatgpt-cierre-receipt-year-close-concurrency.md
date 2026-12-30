@@ -35,11 +35,11 @@ GitHub y Drive fueron consultados antes de intervenir: ramas, PR/issues/comentar
 
 Este PR documental agrega exactamente una línea a START-HERE y este handoff nuevo, sin reescribir la base. Reserva/alcance de #191 y draft #250 precedieron al código; la Línea Base registra reserva, reproducción y reparación con lecturas de retorno.
 
-El archivo no anticipa su propio squash ni el paquete final. Los recibos persistentes de [Issue #191](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/191), PR #250 y el PR documental registran el dev final, gates postmerge, downloads/qa-current.json, ZIP/SHA-256, MANIFEST, SOURCE_SHA y BUILD_RUN_ID real con Build/Deploy SUCCESS. Consultar el recibo final para el corte publicado y verificación GitHub/Drive; no reutilizar paquetes de cortes anteriores.
+El archivo no anticipa su propio squash ni el paquete final. Los recibos persistentes de [Issue #191](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/191), PR #250 y el PR documental registran el dev final, gates postmerge, downloads/qa-current.json, ZIP/SHA-256, MANIFEST, SOURCE_SHA y BUILD_RUN_ID real con Build/Deploy SUCCESS. Consultar el recibo final para el corte publicado y verificación GitHub/Drive; no reutilizar paquetes de cortes anteriores.
 
 Inicio Pages `5f5d2f41b6e8af7900a49e69606bad086093d8f2`: ZIP SHA-256 `84e36330a56adfde73e18107e600525d18d1570fcf5e806bebd877cdc11f48bf`, MANIFEST 840/840, SOURCE_SHA y BUILD_RUN_ID `36900878885` comprobados. Es evidencia del inicio, no de esta intervención.
 
-Demo: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/ . Main congelado; **srv01 pausado, despliegue QA pendiente**, sin instalación, QA física ni UAT.
+Demo: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/ . Main congelado; **srv01 pausado, despliegue QA pendiente**, sin instalación, QA física ni UAT.
 
 ## Siguiente alcance
 

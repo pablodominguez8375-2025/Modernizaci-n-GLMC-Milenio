@@ -1,8 +1,8 @@
 # #427 — Prueba HTTP de tres Maestros con identidades independientes (10-10-2026)
 
 ## Alcance y control
-- Issue: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/427
-- PR: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/434
+- Issue: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/427
+- PR: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/434
 - Rama `test/issue427-three-interviewer-http-20261010-gpt`, desde `dev@b3a1f29c5e538740e9e05afb6636bb5ad6ee5f28` (PR #432 ya integrada).
 - No tocar `main` ni desplegar `srv01` (Issue #97). Solo datos sintéticos; no cambian endpoints ni normas de negocio.
 

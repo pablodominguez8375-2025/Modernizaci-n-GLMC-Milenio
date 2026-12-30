@@ -19,7 +19,7 @@ import re
 import stat
 import urllib.parse
 
-REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+REPO = "pablodominguez8375-2025/Modernizacion-GLMC-Centenario"
 API = "https://api.github.com/repos/" + REPO
 LIMITS = {"commits-dev.json": 2 << 20, "release.json": 2 << 20, "attestations.json": 8 << 20,
           "asset.tar": 2 << 30}

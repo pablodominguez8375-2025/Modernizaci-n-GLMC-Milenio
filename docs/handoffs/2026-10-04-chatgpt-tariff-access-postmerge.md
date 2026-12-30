@@ -26,7 +26,7 @@ QA artifact `11317601512`: SHA-256 `8917d55d5b678396eaff23f820d85cfa216065c12e4f
 
 ## Publicación y registro
 
-Postmerge/publicación de `59e270b…` en curso al crear este handoff; los recibos de #320, PR documental e Issue #266 completarán SHA publicado, gates postmerge y checksum del paquete público. Pages previo verificado en `be69bc3…`; no se reutiliza como evidencia del nuevo corte. URL: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/
+Postmerge/publicación de `59e270b…` en curso al crear este handoff; los recibos de #320, PR documental e Issue #266 completarán SHA publicado, gates postmerge y checksum del paquete público. Pages previo verificado en `be69bc3…`; no se reutiliza como evidencia del nuevo corte. URL: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/
 
 Línea Base Drive actualizada y leída de retorno con historial previo preservado; cierre final se agregará tras verificar publicación. PR documental añade este handoff y sólo una línea enlazada en START-HERE según GOV-003.
 

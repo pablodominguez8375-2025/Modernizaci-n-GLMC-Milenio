@@ -65,6 +65,13 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+# Renombre del repositorio (30-12-2026): las atestaciones firmadas ANTES del cambio llevan el nombre antiguo y las de
+# DESPUÉS el nuevo. Se aceptan exactamente esos dos nombres y ninguno más.
+_REPO_NAMES = ("pablodominguez8375-2025/Modernizacion-GLMC-Centenario", "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio")
+SIGNER_WORKFLOWS = tuple(name + "/.github/workflows/qa-silo-rebuild.yml" for name in _REPO_NAMES)
+ARTIFACT_PREFIXES = tuple("https://api.github.com/repos/" + name + "/actions/artifacts/" for name in _REPO_NAMES)
+
+
 def now_utc() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
@@ -251,7 +258,7 @@ def sigstore_dsse_subject_digest(bundle_path: Path, app_sha: str,
     """
     if (type(app_sha) is not str or SHA.fullmatch(app_sha) is None or
             type(signer_workflow) is not str or
-            signer_workflow != "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/.github/workflows/qa-silo-rebuild.yml" or
+            signer_workflow not in SIGNER_WORKFLOWS or
             type(silo_workflow_run) is not int or not 0 < silo_workflow_run < 2**63):
         raise Stop("SIGNED_DSSE_CONTEXT_INVALID")
     raw = trusted_file(bundle_path, max_size=8 * 1024 * 1024)
@@ -288,7 +295,7 @@ def sigstore_dsse_subject_digest(bundle_path: Path, app_sha: str,
         definition = predicate["buildDefinition"]
         details = predicate["runDetails"]
         workflow = definition["externalParameters"]["workflow"]
-        repo_url = "https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+        repo_url = "https://github.com/" + signer_workflow.split("/.github/", 1)[0]
         ref = "refs/heads/dev"
         dependencies = definition["resolvedDependencies"]
         expected_dependency = {"uri": "git+" + repo_url + "@" + ref,
@@ -413,8 +420,7 @@ def load_verified_ops() -> tuple[dict, object, object]:
 
 
 def download_artifact(url: str, token: str, destination: Path) -> None:
-    prefix = "https://api.github.com/repos/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/actions/artifacts/"
-    if not url.startswith(prefix) or not url.endswith("/zip"):
+    if not url.startswith(ARTIFACT_PREFIXES) or not url.endswith("/zip"):
         raise Stop("ARTIFACT_URL_INVALID")
     request = Request(url, headers={"Accept": "application/vnd.github+json",
         "Authorization": "Bearer " + token, "X-GitHub-Api-Version": "2022-11-28",

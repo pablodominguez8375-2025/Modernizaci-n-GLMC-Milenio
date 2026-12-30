@@ -18,7 +18,7 @@ import tempfile
 import urllib.parse
 
 HOSTS = frozenset({"api.github.com", "github.com", "objects.githubusercontent.com"})
-REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+REPO = "pablodominguez8375-2025/Modernizacion-GLMC-Centenario"
 
 
 def _sha256(path):

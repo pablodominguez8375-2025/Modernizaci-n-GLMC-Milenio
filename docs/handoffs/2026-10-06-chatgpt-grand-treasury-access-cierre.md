@@ -21,5 +21,5 @@ Snapshot de integración: publicación/gates de este PR documental todavía en v
 
 #266 sigue abierta: navegación global App.tsx excluido por archivo caliente con #116 abierta; otros módulos, impresión/exportación independiente y regularidad individual Hospitalaria pendientes. Mantener #191 aceptación operacional y #66/PR#116 NO FUSIONAR TODAVÍA; #97 mantiene srv01/UAT pausados, despliegue QA pendiente. Main intacta. Instalables/CI no acreditan schema instalado, QA física o UAT institucional.
 
-Demo: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/
-PR funcional: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/350
+Demo: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/
+PR funcional: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/350

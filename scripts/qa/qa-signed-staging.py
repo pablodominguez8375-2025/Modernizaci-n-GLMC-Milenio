@@ -17,7 +17,7 @@ import sys
 import tempfile
 import zipfile
 
-REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+REPO = "pablodominguez8375-2025/Modernizacion-GLMC-Centenario"
 WORKFLOW = REPO + "/.github/workflows/qa-silo-rebuild.yml"
 SHA = re.compile(r"^[0-9a-f]{40}$")
 DIGEST = re.compile(r"^sha256:([0-9a-f]{64})$")

@@ -3,8 +3,8 @@
 ## Fuente y causa
 
 - PO aprobó propuesta #525/6527378960 y recordó definición de primera implementación.
-- [Decisión registrada #525/6528024401](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525#issuecomment-6528024401).
-- [Antecedente #525/6512522202](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525#issuecomment-6512522202): Sponsor ejecuta migración #801 supervisada y revisión automatizada ChatGPT, sin presentarla como DBA humano.
+- [Decisión registrada #525/6528024401](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525#issuecomment-6528024401).
+- [Antecedente #525/6512522202](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525#issuecomment-6512522202): Sponsor ejecuta migración #801 supervisada y revisión automatizada ChatGPT, sin presentarla como DBA humano.
 - Primera implementación v0.30 describe QA operable desde launcher sin requisito de DBA externo; no regula por sí sola el update de glmdch.
 - Entry point posterior conservó exigencia exclusiva de DBA independiente. ChatGPT no reconcilió el antecedente al tratarlo como bloqueo nuevo; se corrige con aprobación actual del PO.
 

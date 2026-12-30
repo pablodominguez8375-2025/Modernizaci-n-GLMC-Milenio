@@ -15,7 +15,7 @@ import re
 import sys
 
 OPS = pathlib.Path(__file__).resolve().parent
-REPO_URL = "https://raw.githubusercontent.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+REPO_URL = "https://raw.githubusercontent.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario"
 DIR = "/opt/centenario/qa525-manual-cut-e5c40d3a/"
 V3 = DIR + "qa525-manual-cut-e5c40d3a-v3.py"
 V2 = DIR + "qa525-manual-cut-e5c40d3a-v2.py"

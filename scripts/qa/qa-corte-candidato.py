@@ -10,7 +10,7 @@ import re
 import subprocess
 import sys
 
-REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+REPO = "pablodominguez8375-2025/Modernizacion-GLMC-Centenario"
 ISSUE = 525
 MARKER = "<!-- qa-corte-candidato:{sha} -->"
 

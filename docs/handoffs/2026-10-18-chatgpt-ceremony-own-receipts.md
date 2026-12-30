@@ -8,7 +8,7 @@
 - Revisión, CI exact-head, demo/UI posterior Claude, instalable por SHA y despliegue físico pendientes. No fusionar sin triple gate y revisión dev vivo.
 
 ## Entrega backend realizada, pendiente gates y UI
-- PR DRAFT #550: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/550
+- PR DRAFT #550: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/550
 - `MemberOwnReceiptEndpoints.cs`: GET `/api/membership/me/comprobantes/ceremonia` (listado de pagos propios), GET `/api/membership/me/comprobantes/ceremonia/{id}` (mismo `OwnReceiptView` del PDF vigente). Ambos usan `IInstitutionalMemberContextResolver` y filtran `CeremonyRequest.MemberId == own.MemberId` en PostgreSQL; 404 si ajeno o miembro inexistente. Cache-Control privado no-store. DTO no incluye referencia de transferencia, RUT, datos de terceros ni RecordedBySubject. Se audita la descarga de comprobante.
 - Iniciación: el candidato sin `CeremonyRequest.MemberId` no puede acceder al comprobante desde Mi ficha, incluso si comparte `CandidatePersonId`; solo visible tras vinculación explícita del expediente al miembro.
 - Nueva prueba `MemberOwnCeremonyReceiptPostgreSqlTests`: objeto del propio hermano, Taller ajeno 404, candidato todavía no vinculado 404, pérdida de identidad activa 404, auditoría y ausencia de datos internos.

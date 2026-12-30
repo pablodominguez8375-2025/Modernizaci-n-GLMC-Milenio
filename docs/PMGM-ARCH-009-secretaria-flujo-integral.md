@@ -308,7 +308,7 @@ La Plancha de Autorización permanece como documento maestro de Gran Secretaría
 
 - merge funcional PR #110: `3833418b8875bd97607557bec07006c924aa56d4`;
 - GitHub Pages: despliegue `success` con `pages_build_version=3833418b8875bd97607557bec07006c924aa56d4`;
-- URL Pages: `https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/`;
+- URL Pages: `https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/`;
 - ZIP QA público: `Proyecto-Centenario-QA-srv01-3833418b8875.zip`;
 - SHA-256 ZIP QA público: `5d115390bc531cde3c485a2f429f8b099e10d9a487b8086f97315cde66783d50`;
 - artifact QA Actions: `proyecto-centenario-qa-srv01-3833418b8875bd97607557bec07006c924aa56d4`;

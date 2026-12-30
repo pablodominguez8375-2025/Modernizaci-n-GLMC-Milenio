@@ -1,6 +1,6 @@
 # Handoff — Issue #37 — API administrativa de formularios (fase 2b)
 
-**Corte 12-10-2026 (Chile), integración funcional:** [PR #456](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/456) fusionada por squash a `dev@af736027b1005feb5c2bff7dce4f3eca3641bdf2` desde HEAD exacto `8bbee8d0d94f4c878190cd077c5ccfc258ab3223`. La rama `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` permanece estable y sin promoción. Issue [#37](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/37) sigue **OPEN**; `srv01` y UAT física suspendidos por [#97](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/97).
+**Corte 12-10-2026 (Chile), integración funcional:** [PR #456](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/456) fusionada por squash a `dev@af736027b1005feb5c2bff7dce4f3eca3641bdf2` desde HEAD exacto `8bbee8d0d94f4c878190cd077c5ccfc258ab3223`. La rama `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` permanece estable y sin promoción. Issue [#37](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/37) sigue **OPEN**; `srv01` y UAT física suspendidos por [#97](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/97).
 
 ## Entregado
 

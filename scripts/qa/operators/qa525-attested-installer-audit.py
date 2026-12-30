@@ -18,7 +18,7 @@ import sys
 import tempfile
 import zipfile
 
-REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+REPO = "pablodominguez8375-2025/Modernizacion-GLMC-Centenario"
 WORKFLOW = REPO + "/.github/workflows/qa-silo-rebuild.yml"
 HEX40 = re.compile(r"[a-f0-9]{40}\Z")
 HEX64 = re.compile(r"[a-f0-9]{64}\Z")

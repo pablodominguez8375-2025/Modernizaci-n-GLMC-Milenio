@@ -11,7 +11,7 @@
 #              bash qa525-autoweb-relay.sh --local               (only prepares ~/storage/downloads/qa525-autoweb-<sha>)
 # Output: one line QA525_RELAY=<UPLOADED|PREPARED|NOTHING|STOP> ...  No token, no secret: public GitHub API only.
 set -euo pipefail
-REPO="pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+REPO="pablodominguez8375-2025/Modernizacion-GLMC-Centenario"
 API="https://api.github.com/repos/$REPO"
 INBOX="${PMGM_RELAY_TEST_INBOX:-/srv/pmgm-qa525-autoweb-inbox}"  # override only for the hermetic test
 TARGET="${1:-}"

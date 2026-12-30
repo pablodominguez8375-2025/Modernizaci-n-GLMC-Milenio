@@ -1,9 +1,9 @@
 # Proyecto Centenario — Issue #65: revisión de reinsinuación por Régimen Interior
 
 - Corte: 11-10-2026, zona America/Santiago.
-- PR [#448](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/448), rama `fix/issue65-ri-representation-decision-20261011-gpt`, iniciada en `dev@f6009a057c625f048a97edff7b9546f9ca3e9438`.
+- PR [#448](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/448), rama `fix/issue65-ri-representation-decision-20261011-gpt`, iniciada en `dev@f6009a057c625f048a97edff7b9546f9ca3e9438`.
 - `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` **no autorizada para promoción**; `srv01` sin despliegue (#97).
-- Vinculado a PRs [#444](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/444) (balotaje) y [#447](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/447) (plazo anual y referencia de subsanación).
+- Vinculado a PRs [#444](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/444) (balotaje) y [#447](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/447) (plazo anual y referencia de subsanación).
 - Fuentes: `docs/PMGM-REQ-001-flujos-institucionales-2026.md`, `docs/PMGM-GOV-003-coordinacion-multi-ia.md`, Drive Línea Base Maestra y Estado ejecutivo. Verificar el corte de Drive al continuar.
 
 ## Defecto

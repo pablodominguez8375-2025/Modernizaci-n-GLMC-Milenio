@@ -12,7 +12,7 @@ import tempfile
 import urllib.parse
 import urllib.error
 
-REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+REPO = "pablodominguez8375-2025/Modernizacion-GLMC-Centenario"
 WORKFLOW = ".github/workflows/qa-release-envelope.yml@refs/heads/dev"
 EXPECTED = {"envelope.json", "f4b-shadow.json", "sbom.json", "web-image.tar"}
 SHA = re.compile(r"[0-9a-f]{40}\Z")

@@ -1,6 +1,6 @@
 # Handoff — Issue #37 — persistencia inmutable de formularios (fase 2a)
 
-**Corte verificado:** 12-10-2026, Chile. PR funcional [#454](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/454) integrada por squash a `dev@9165990c76ae8388346cb99db68b4a34fe9b5d35`. `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` sin promoción. Issue [#37](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/37) **ABIERTA**; agente:chatgpt. `srv01`/UAT física pausada por [#97](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/97).
+**Corte verificado:** 12-10-2026, Chile. PR funcional [#454](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/454) integrada por squash a `dev@9165990c76ae8388346cb99db68b4a34fe9b5d35`. `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` sin promoción. Issue [#37](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/37) **ABIERTA**; agente:chatgpt. `srv01`/UAT física pausada por [#97](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/97).
 
 ## Alcance entregado en código real
 
@@ -15,7 +15,7 @@
 ## Evidencia y límites
 
 - PR #454 HEAD funcional: `4d6be53ce7866b10ea5c19ef123d0315857dd651`.
-- Gates exact-HEAD **SUCCESS**: PMGM CI [#38273392590](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/actions/runs/38273392590), Showcase [#38273392583](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/actions/runs/38273392583), QA Installable [#38273392589](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/actions/runs/38273392589).
+- Gates exact-HEAD **SUCCESS**: PMGM CI [#38273392590](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/actions/runs/38273392590), Showcase [#38273392583](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/actions/runs/38273392583), QA Installable [#38273392589](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/actions/runs/38273392589).
 - Postmerge `dev@9165990c`: CI #38274157286 y Showcase #38274157252 **en ejecución** al corte; QA #38274157236 y Pre-UAT #38274157225 SUCCESS. Leer resultados finales antes de acreditar publicación.
 - **NO** se ha verificado `downloads/qa-current.json.sourceSha` del nuevo corte. No atribuir a Pages un SHA no leído; paquete QA generado, **no instalado**.
 - Esta PR NO incorpora endpoints, permisos administrativos nuevos, editor, renderizador, persistencia de capturas personales, exportación ni UAT. `FormSchemaVersionStore` es un servicio backend interno: una futura API debe resolver OIDC/actor/ámbito y catálogo núcleo del servidor antes de utilizarlo.

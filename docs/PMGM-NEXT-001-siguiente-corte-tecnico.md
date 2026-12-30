@@ -104,7 +104,7 @@ PR #179 quedó integrada por squash en `dev@9eef03623fc5e441bb254d057ed533dfce44
 
 Prueba nueva: falla antes de la corrección y pasa después; frontend local 205/205, lint y build SUCCESS. Gates post-merge del SHA exacto: PMGM CI #1589, Showcase/Pages #870, QA Installable #508 y Pre-UAT #371 — SUCCESS. Pages `qa-current.json`, BUILD-INFO y ZIP identifican el mismo SOURCE_SHA; SHA-256 del ZIP Pages `484678413c8cbe69eff430f0cb2181cf0ddff3d96ade998e54884f5e7abc89d1`. MANIFEST valida 757/757 en Pages y QA Actions. Los ZIP de Pages y Actions se generan de forma independiente y tienen hashes diferentes, pero comparten SOURCE_SHA.
 
-La demo está publicada: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/. `srv01` continúa en pausa; no hubo instalación, smoke autenticado en el servidor, regresión física ni UAT. CI, la demo y los paquetes no equivalen a QA/UAT aceptadas. Issue #97 sigue abierto; `main` no se modifica ni promueve.
+La demo está publicada: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/. `srv01` continúa en pausa; no hubo instalación, smoke autenticado en el servidor, regresión física ni UAT. CI, la demo y los paquetes no equivalen a QA/UAT aceptadas. Issue #97 sigue abierto; `main` no se modifica ni promueve.
 
 ## Estado vigente — icono de Biblioteca Virtual en Mi ficha
 
@@ -164,7 +164,7 @@ PR #183 se fusionó por squash en `dev@f625a0c1c7e7d4010051b5fe2ed0d7fa26a2809b`
 
 Gates post-merge sobre el SHA exacto: PMGM CI #1598 (run 36283920282), Showcase/Pages #882 (run 36283920245), QA Installable #520 (run 36283920204) y Pre-UAT #374 (run 36283920260): SUCCESS. `qa-current.json`, BUILD-INFO y checksum del paquete publicado señalan el mismo SOURCE_SHA `f625a0c1c7e7d4010051b5fe2ed0d7fa26a2809b`; MANIFEST valida 762/762 entradas en Pages y QA Actions. SHA-256 del ZIP indicado por `qa-current.json`: `2b0278074b0d36046c74eb7a0437b2325e3154635fab2dd3c160e235cf0044bf`. Los artefactos Pages/QA/Pre-UAT y sus digests quedan en PMGM-BASE-001 y Issue #97.
 
-Demo Pages publicada: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/. `srv01` sigue en pausa; no hubo instalación, smoke en servidor, regresión física ni UAT. CI/Pages/artefactos no significan QA/UAT aceptadas. Issue #97 permanece abierto; `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` no se modifica.
+Demo Pages publicada: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/. `srv01` sigue en pausa; no hubo instalación, smoke en servidor, regresión física ni UAT. CI/Pages/artefactos no significan QA/UAT aceptadas. Issue #97 permanece abierto; `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` no se modifica.
 
 ## Decisión vigente del Sponsor — 25-09-2026
 
@@ -482,7 +482,7 @@ Integrado por squash en `dev` como `9931df6c8b2199f0c2b17edf1d31f6fa2f762886`, d
 
 Requisito confirmado por el Product Owner y alineado con `Manual_Modulo_Tesoreria.md` de Drive: para registrar una cobranza se selecciona hermano, fecha efectiva de recepción, monto/medio y el año y mes de cuota por separado. La fecha de recepción conserva el período de caja/contable del ingreso; el cargo de cuota seleccionado determina la obligación que se reduce en la cartola e historial. No se registra un ingreso duplicado desde el libro manual.
 
-La interfaz se actualiza en `LodgeTreasuryPanel`, se agrega selector dependiente de año/mes, se mejora la lectura móvil del historial y se amplían las pruebas del contrato visible. El POST conserva `paymentDate` y apunta al `chargeId` del período elegido; no se alteran reglas, permisos ni esquema backend. Integrado por PR #195 a `dev` como `624bcdce1d545e27da763573f9eaaead16ed5333`. PMGM CI #1624, Showcase #917 (incluido Deploy showcase), QA Installable #555 y Pre-UAT #383 terminaron SUCCESS para ese SHA. El `qa-current.json` del artefacto Pages confirma el mismo SHA; ZIP instalable `Proyecto-Centenario-QA-srv01-624bcdce1d54.zip`, SHA-256 `b1821668c7691afdbf96dfdba81e19ec8692a7f2fe8d13d54fa1e1445fa4f5cb`. Demo: `https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/`. QA física/UAT no ejecutadas; `srv01` continúa pausado y `main` intacta.
+La interfaz se actualiza en `LodgeTreasuryPanel`, se agrega selector dependiente de año/mes, se mejora la lectura móvil del historial y se amplían las pruebas del contrato visible. El POST conserva `paymentDate` y apunta al `chargeId` del período elegido; no se alteran reglas, permisos ni esquema backend. Integrado por PR #195 a `dev` como `624bcdce1d545e27da763573f9eaaead16ed5333`. PMGM CI #1624, Showcase #917 (incluido Deploy showcase), QA Installable #555 y Pre-UAT #383 terminaron SUCCESS para ese SHA. El `qa-current.json` del artefacto Pages confirma el mismo SHA; ZIP instalable `Proyecto-Centenario-QA-srv01-624bcdce1d54.zip`, SHA-256 `b1821668c7691afdbf96dfdba81e19ec8692a7f2fe8d13d54fa1e1445fa4f5cb`. Demo: `https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/`. QA física/UAT no ejecutadas; `srv01` continúa pausado y `main` intacta.
 
 
 ## Handoff post-merge — 27-09-2026
@@ -504,4 +504,4 @@ PR #196 quedó integrada por squash como `807954f2d79a81d5f9ec496b08cc267a4c4073
 
 Para el SHA integrado, PMGM CI #1626, Showcase #920 (incluye Deploy showcase), QA Installable #559 y Pre-UAT #384 terminaron SUCCESS. El artefacto Pages #10942745527 registra digest SHA-256 `758f8b288cdfd99cdd2d36fdcabe23531f28a7a7e731bfd8af7c146a70827d42`; `qa-current.json` apunta al mismo SHA. El ZIP publicado es `Proyecto-Centenario-QA-srv01-807954f2d79a.zip`, SHA-256 `b3ef27dae9e9e83c3047ea89a2a1c8afc691f940ab667737d2a0bec69e6612da`; el artefacto QA Actions #10942047517 informa digest `sha256:843c6d8becc767292547477964244b8edbbde5ea15f6689e8d1fac31ce3b8689`.
 
-Demo: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/. La cobranza permite separar la fecha real de recepción del año/mes de la cuota imputada, conserva el historial por cargo y está validada en la vista móvil. Estos checks confirman automatización y publicación; no hubo instalación ni UAT física. `srv01` sigue pausado por Issue #97 y la aceptación QA/UAT continúa pendiente.
+Demo: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/. La cobranza permite separar la fecha real de recepción del año/mes de la cuota imputada, conserva el historial por cargo y está validada en la vista móvil. Estos checks confirman automatización y publicación; no hubo instalación ni UAT física. `srv01` sigue pausado por Issue #97 y la aceptación QA/UAT continúa pendiente.

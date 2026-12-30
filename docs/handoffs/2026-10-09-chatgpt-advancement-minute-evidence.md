@@ -1,7 +1,7 @@
 # Handoff — Issue #47 / PR #418: acta completa y revisión privada de planchas
 
 ## Estado y límites
-- PR draft: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/418
+- PR draft: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/418
 - Rama: `feature/advancement-minute-review-20261009-gpt`
 - Base al iniciar: `dev@3a7f984759c109cdc05e895ed6e195b3f82d95e1`.
 - `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` no debe cambiarse.

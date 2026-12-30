@@ -156,7 +156,7 @@ Seleccionar una sola opción al cierre global:
 1. Registrar el SHA aprobado en `PMGM-UI-BASELINE-001.md`.
 2. Integrar PR #62 a `dev` sólo si el código visual aprobado mantiene gates técnicos verdes y no existen cambios visuales posteriores sin revisar.
 3. Esperar el despliegue exitoso de GitHub Pages desde `dev`.
-4. Validar la URL oficial de testing: `https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/`.
+4. Validar la URL oficial de testing: `https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/`.
 5. Confirmar que el SHA corto visible corresponde a la versión integrada.
 6. Generar nuevamente evidencia del SHA ya integrado.
 7. Utilizar la baseline aprobada como referencia de regresión para desarrollos posteriores y para el frontend de la VM institucional.

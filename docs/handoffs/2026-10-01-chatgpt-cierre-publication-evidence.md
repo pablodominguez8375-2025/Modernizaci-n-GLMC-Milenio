@@ -18,9 +18,9 @@ La prueba HTTP usa API y autorización productivas con PostgreSQL; fotos/fechas 
 
 #240 agrega exactamente una línea a START-HERE, este handoff nuevo y sustituye solo la frase pendiente del seguimiento técnico REQ-025. Secciones y requisitos previos, incluidos derechos de ceremonia, permanecen. Registro inicial de revisión en Línea Base verificado, con fecha nativa y estructura/chips conservados.
 
-Este archivo no puede anticipar su propio SHA de squash ni el ZIP servido por Pages. Tras gates y squash de #240, el recibo persistente de cierre en [Issue #237](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/237) y PR #240 registra: dev final, gates del corte, sourceSha de qa-current.json, nombre y SHA-256 del ZIP descargado, checksums internos, SOURCE_SHA y BUILD_RUN_ID real, y lectura de retorno GitHub/Drive. Consultar ese recibo como parte de este handoff. No reutilizar el digest del paquete previo ni confundir un artefacto PR con el paquete servido.
+Este archivo no puede anticipar su propio SHA de squash ni el ZIP servido por Pages. Tras gates y squash de #240, el recibo persistente de cierre en [Issue #237](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/237) y PR #240 registra: dev final, gates del corte, sourceSha de qa-current.json, nombre y SHA-256 del ZIP descargado, checksums internos, SOURCE_SHA y BUILD_RUN_ID real, y lectura de retorno GitHub/Drive. Consultar ese recibo como parte de este handoff. No reutilizar el digest del paquete previo ni confundir un artefacto PR con el paquete servido.
 
-Demo: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/ . Hasta comprobar el recibo final, publicación y cierre documental permanecen pendientes. La integración funcional no acredita instalación física.
+Demo: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/ . Hasta comprobar el recibo final, publicación y cierre documental permanecen pendientes. La integración funcional no acredita instalación física.
 
 ## Continuidad
 

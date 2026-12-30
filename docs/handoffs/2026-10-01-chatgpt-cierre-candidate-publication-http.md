@@ -25,5 +25,5 @@ Se verificarán los gates postmerge de #233 y de este PR, el `sourceSha` de `dow
 
 El issue #44 podrá cerrarse **técnicamente** tras confirmar esa publicación y dejar registro completo. PR #45 sigue abierto por su alcance normativo/documental propio en REQ-025; no se edita ni se fusiona su rama histórica. Su propuesta incluye condiciones documentales de snapshot/configuración que no se declaran completadas por estas pruebas.
 
-Demo: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/
+Demo: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/
 **Srv01 pausado #97: despliegue QA pendiente, sin instalación, QA física ni UAT.** Main permanece intacta; los workflows Pre-UAT/QA y capturas automatizadas no representan aceptación operacional o institucional. UI QA v0.63 conservada.

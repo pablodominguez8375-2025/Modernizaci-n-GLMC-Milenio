@@ -1,8 +1,8 @@
 # Handoff de cierre funcional — Designación formal de entrevistadores (#427)
 
 Fecha: 10-10-2026, Chile. Sponsor aprobó expresamente la propuesta.
-Issue: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/427
-PR reservado ChatGPT: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/428
+Issue: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/427
+PR reservado ChatGPT: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/428
 Rama: `feature/issue427-venerable-interview-assignments-20261010-gpt`.
 Base inicial: `dev@52b0893c52c5b37e9521c3972ff0f416eaa06ad9`. Nunca promover `main` ni tocar `srv01`, Issue #97.
 

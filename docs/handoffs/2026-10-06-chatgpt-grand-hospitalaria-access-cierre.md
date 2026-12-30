@@ -19,5 +19,5 @@ Postmerge funcional/publicación y gates de este PR documental se verifican en s
 
 #266 permanece abierta: navegación global, demás módulos/operaciones, impresión/exportación y regularidad individual fuera de esta cobertura. Conservar revisión de scopes y autores institucionales al extender. No duplicar Tesorería/tarifario/Hospitalaria local ya integrados. #191 aceptación operacional; #66/PR#116 histórica NO FUSIONAR TODAVÍA; #97 mantiene srv01 y UAT pausados. Despliegue QA pendiente. Main congelada; ningún instalable acredita instalación/schema físico/QA institucional.
 
-Demo: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/
-PR funcional: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/348
+Demo: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/
+PR funcional: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/348

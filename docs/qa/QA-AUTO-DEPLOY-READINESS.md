@@ -1,6 +1,6 @@
 # QA glmdch — control de autorización para actualizaciones automáticas
 
-**Estado:** fase inicial **solo lectura** del [Issue #525](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525); no instala, descarga ni inicia servicios. Fecha 2026-10-17.
+**Estado:** fase inicial **solo lectura** del [Issue #525](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525); no instala, descarga ni inicia servicios. Fecha 2026-10-17.
 
 ## Punto real de partida
 
@@ -25,6 +25,6 @@ No usa tokens, SSH, Docker, shell ni secretos. No descarga artefactos. Sólo pro
 - Preparar staging bajo ruta distinta de `/opt/centenario/app` sin sobreescribir el paquete actual, mantener `/etc/pmgm/srv01.env` intacto. Preparar recuperación, backups cifrados externos, políticas de retención, límite de disco y fallos simulados.
 - Validar alcance 80/443, destino DNS/ingress HTTPS `https://sistema.granlogiamixta.cl/`, Caddy, Keycloak, BD2, G8, S3/IAM, backups, migraciones y salud. El resultado público anterior era HTTP 502.
 - Sólo luego: introducir un servicio systemd y timer con permisos mínimos, pruebas de pausa/rollback, sin ejecutor genérico de PR, sin SSH inbound y con aprobación explícita para **primer arranque**. Cambios destructivos y migraciones requieren aprobación separada.
-- Cada corte y bloqueo debe registrarse en [#97](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/97), [#525](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525) y la Línea Base de Drive.
+- Cada corte y bloqueo debe registrarse en [#97](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/97), [#525](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525) y la Línea Base de Drive.
 
 **No confundir** `READY_FOR_SIGNED_STAGING_ONLY` con despliegue, UAT ni QA funcional. El Sponsor no necesita instalar nada para revisar esta PR. No alterar `main` ni `srv01`.

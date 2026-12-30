@@ -15,5 +15,5 @@ Fuente Issue #752, incidente #681, código y 61 eventos agregados CSV. **Hipóte
 - QA físico **NO desplegado**: comprobar tabla/columna/privilegios en read-only y historial EF; despliegue con autorización/protocolo y readback de GET; conservar Master/SMTP y `main`.
 - Cierre #752 sólo tras QA físico y UAT; #681 sigue su diagnóstico aparte.
 
-Enlaces: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/752 y https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/753 .
+Enlaces: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/752 y https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/753 .
 \nNotas CI: el test se incorporó en la clase de integración ya asignada a shards CI, sin modificar workflows calientes ni dejar una clase sin cobertura de shard. Primer intento tuvo errores de compilación corregidos (GetMigrations API y rol TallerTesoreria); segundo detectó cobertura de shard incompleta; resuelto reubicando la prueba en clase existente. Gates deben revalidarse en nuevo HEAD.\n

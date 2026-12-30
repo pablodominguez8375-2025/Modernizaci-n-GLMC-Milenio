@@ -19,7 +19,7 @@ Este PR documental agrega este handoff nuevo y **una sola línea al final de STA
 
 Los gates post-merge de #231 y de este PR se comprobarán en sus SHA respectivos y se registrarán en #230, comentarios del PR y la Línea Base. Antes de fusionar este documento se exige nuevamente CI, Showcase y QA installable exact-head SUCCESS y dev vivo sin movimiento. No se presenta una ejecución pendiente como exitosa.
 
-La demo y el paquete del corte inicial `972f03d` estaban verificados (809 checksums); ese digest histórico no se reutiliza como digest del corte documental nuevo. La verificación final leerá `downloads/qa-current.json.sourceSha`, SHA-256 del ZIP publicado, BUILD-INFO y checksums internos del **paquete servido realmente**. Enlace: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/
+La demo y el paquete del corte inicial `972f03d` estaban verificados (809 checksums); ese digest histórico no se reutiliza como digest del corte documental nuevo. La verificación final leerá `downloads/qa-current.json.sourceSha`, SHA-256 del ZIP publicado, BUILD-INFO y checksums internos del **paquete servido realmente**. Enlace: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/
 
 ## Pendientes y límites
 
