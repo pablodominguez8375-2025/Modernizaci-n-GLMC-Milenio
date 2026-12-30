@@ -4,7 +4,7 @@
 
 ## Evidencia física obtenida 29-10-2026
 
-El operador en el hilo «Montaje QA operativo» aportó salida de dos consultas Docker read-only; evidencia registrada en [Issue #97, comentario 6495299122](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/97#issuecomment-6495299122) y Estado Ejecutivo de Drive.
+El operador en el hilo «Montaje QA operativo» aportó salida de dos consultas Docker read-only; evidencia registrada en [Issue #97, comentario 6495299122](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/97#issuecomment-6495299122) y Estado Ejecutivo de Drive.
 
 - 7 servicios activos: API, WEB, Keycloak, PostgreSQL, MinIO, gateway y ClamAV; 3 tareas `db-grants`, `migrator` y `minio-init` `Exited(0)`.
 - Imagen antigua API (image ID **físico**, no git commit): `sha256:871cf3568f45221e2b609909d8fc39ce7847d51cf5198e49d3799a2e463357d6`.

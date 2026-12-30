@@ -1,6 +1,6 @@
 # Cierre funcional — Tarifario por decreto v2 — 04-10-2026
 
-Issue #190; PR funcional [#318](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/318), integrado por squash en dev `17b719d3ed910b91737e9fa9792775b3f545c528`. Inicio dev `c81f68dabf52f03875f947a23964c91d30994d56`; main inicial/final `6dfb9546a4873baff15955cf86abfd7d47e3d111`, congelado. Este PR documental parte del cierre funcional, sin cambios de comportamiento.
+Issue #190; PR funcional [#318](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/318), integrado por squash en dev `17b719d3ed910b91737e9fa9792775b3f545c528`. Inicio dev `c81f68dabf52f03875f947a23964c91d30994d56`; main inicial/final `6dfb9546a4873baff15955cf86abfd7d47e3d111`, congelado. Este PR documental parte del cierre funcional, sin cambios de comportamiento.
 
 Fuente: [INSTRUCCIONES PARA CHATGPT v2](https://docs.google.com/document/d/10WnK7fLSomXKAKWGlU1y45DY9JarQLuBubGObdACKr8) y PDF oficial Decreto 1.759. [Handoff de ejecución y reservas](2026-10-04-chatgpt-tariff-decree-v2.md). [DB-007](../modelo-datos/PMGM-DB-007-tarifario-decretos.md) y [GOV-004](../modelo-datos/cambios/2026-10-04-issue-190-tarifario.md) documentan contrato, diccionario, relaciones, anterior/nuevo y migración/recuperación.
 
@@ -16,7 +16,7 @@ Archivos del incremento: servicios/endpoints/DTO y entidades Treasury; CeremonyE
 
 ## Evidencia exact-head
 
-Head del PR `5e2d7b640aa0de0f90c4d68cff9a3651631229a1`: [CI #37237172073](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/actions/runs/37237172073), [Showcase #37237172059](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/actions/runs/37237172059) y [QA Installable #37237172070](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/actions/runs/37237172070) SUCCESS; base dev confirmada sin cambios antes de merge.
+Head del PR `5e2d7b640aa0de0f90c4d68cff9a3651631229a1`: [CI #37237172073](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/actions/runs/37237172073), [Showcase #37237172059](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/actions/runs/37237172059) y [QA Installable #37237172070](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/actions/runs/37237172070) SUCCESS; base dev confirmada sin cambios antes de merge.
 
 Backend PostgreSQL 483 PASS (sin fallos ni saltos); frontend 410 PASS, lint y build PASS; gate 61 migraciones y paridad byte a byte del seed PASS. El contexto Docker frontend no contiene backend: su prueba de comparación cruzada se omite allí; el CI de repositorio y el gate Python verifican ambas copias.
 
@@ -24,7 +24,7 @@ Capturas: asistente 4 pasos × 8 viewports de 360 a 1920 px; lista × 8. Comprob
 
 ## Publicación y continuidad
 
-[Pages](https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/). La publicación de este PR documental exige los mismos tres gates; tras su merge se verifican CI/Showcase Deploy/QA/Pre-UAT y el paquete público (SOURCE_SHA, checksum, CRC y MANIFEST). El SHA definitivo y recibo público se agregan al Issue/PR y a la adenda de Drive, sin autorreferencia circular en este commit.
+[Pages](https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/). La publicación de este PR documental exige los mismos tres gates; tras su merge se verifican CI/Showcase Deploy/QA/Pre-UAT y el paquete público (SOURCE_SHA, checksum, CRC y MANIFEST). El SHA definitivo y recibo público se agregan al Issue/PR y a la adenda de Drive, sin autorreferencia circular en este commit.
 
 Adenda en Proyecto Centenario: [Tarifario v2](https://docs.google.com/document/d/13b97ZT1xjU3vx0j32IXfZgJvCb9IcTfjusEUuw-V22c). Al acreditar publicación, consolidar cierre en Línea Base y marcar las instrucciones « — EJECUTADA».
 

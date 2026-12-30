@@ -3,9 +3,9 @@ Fecha: 09-10-2026, Chile
 Inicio: dev@c26748692e3c69cbc785ee50eb475758225ff4cc
 dev verificado antes de crear handoff: c26748692e3c69cbc785ee50eb475758225ff4cc
 main: 6dfb9546a4873baff15955cf86abfd7d47e3d111 (no promover)
-PR: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/421
+PR: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/421
 Rama: feature/advancement-review-checklist-20261009-gpt
-Issue de coordinación: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/47
+Issue de coordinación: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/47
 Estado: PR draft, sin declaración de CI verde ni integración mientras no se compruebe.
 
 ## Motivación

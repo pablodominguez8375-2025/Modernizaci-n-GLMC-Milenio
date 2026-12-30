@@ -92,7 +92,7 @@ def previous_prepared_is_applied(prepared, journal, live):
 
 
 def verify_technical_reference(fetch, reference, source, sections):
-    match = re.fullmatch(r'https://github\.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525#issuecomment-([1-9][0-9]{0,19})', reference or '')
+    match = re.fullmatch(r'https://github\.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525#issuecomment-([1-9][0-9]{0,19})', reference or '')
     require(match is not None, 'UPDATE_TECHNICAL_REFERENCE_INVALID')
     comment = fetch('/issues/comments/' + match[1])
     require(type(comment) is dict and comment.get('user', {}).get('login') ==

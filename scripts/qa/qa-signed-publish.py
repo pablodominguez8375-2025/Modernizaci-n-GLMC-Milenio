@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 
-REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+REPO = "pablodominguez8375-2025/Modernizacion-GLMC-Centenario"
 ROOT = Path(__file__).resolve().parent
 
 

@@ -3,7 +3,7 @@
 # y último comentario. Solo lectura (REST; GraphQL está bloqueado en el arnés).
 # Uso: scripts/ai-pr-status.sh 852 854 859        (repo por defecto o REPO=owner/name)
 set -u
-REPO="${REPO:-pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio}"
+REPO="${REPO:-pablodominguez8375-2025/Modernizacion-GLMC-Centenario}"
 [ "$#" -gt 0 ] || { echo "uso: $0 <PR> [<PR> ...]"; exit 2; }
 for n in "$@"; do
   case "$n" in *[!0-9]*|'') echo "PR inválido: $n"; continue ;; esac

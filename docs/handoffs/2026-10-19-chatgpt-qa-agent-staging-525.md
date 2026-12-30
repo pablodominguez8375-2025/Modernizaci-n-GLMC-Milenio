@@ -1,6 +1,6 @@
 # Handoff — Agente QA auto-staging #525 — 19-10-2026
 ## Contexto y alcance
-- Revisión de PR #543, previamente reclamada por ChatGPT conforme a GOV-003; no se abre tarea paralela. Rebasada sobre HEAD `dev@712987b97f80a6357896f8b4b7a42ab4a9be28f1`, con `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` inalterada. PR: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/543.
+- Revisión de PR #543, previamente reclamada por ChatGPT conforme a GOV-003; no se abre tarea paralela. Rebasada sobre HEAD `dev@712987b97f80a6357896f8b4b7a42ab4a9be28f1`, con `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` inalterada. PR: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/543.
 - Conserva ocho archivos de la PR original sin sobrescribir trabajo de Clau ni los ficheros calientes existentes. Workflows, implementación de sondeo y pruebas de staging **sin instalación**.
 - Contrato: solo después de que un administrador instale un baseline firmado y verificado de primer despliegue QA, el agente sin privilegios puede seleccionar por commit fast-forward, descargar con Actions:read, verificar firma/digest y preparar candidato en staging privado. `LoadCredential` restringe token a copia de systemd con controles de owner/modo/ruta/sistema de archivos; no recibe Docker/sudo.
 - Nuevas unit `pmgm-qa-agent-stage.service/.timer` son plantillas de referencia **deshabilitadas**: el merge de código no las instala. No se despliega ni se inicia nada por GitHub Actions; no abrir SSH ni puertos públicos.

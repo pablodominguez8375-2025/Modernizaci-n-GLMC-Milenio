@@ -39,7 +39,7 @@ def validate(review, prepared, journal, cut, *, now, hashes, baseline, consumed)
             and now < expires, "RECONCILE_APPROVAL_EXPIRED")
     for key in ("sponsor_approval_reference", "technical_review_reference"):
         require(type(review.get(key)) is str and re.fullmatch(
-            r"https://github\.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525#issuecomment-[1-9][0-9]*",
+            r"https://github\.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525#issuecomment-[1-9][0-9]*",
             review[key]), "RECONCILE_REVIEW_REFERENCE_INVALID")
     require(review.get("prepared_sha256") == hashes["prepared.json"]
             and review.get("journal_sha256") == hashes["journal"],

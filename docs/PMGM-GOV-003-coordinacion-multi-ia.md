@@ -160,7 +160,7 @@ Ningún agente programa sin haber **reclamado** antes el trabajo en GitHub. Si n
 - Cada aviso de versión QA al PO debe incluir el **enlace, el SHA y los PR incluidos**, verificados en `downloads/qa-current.json`.
 
 
-- Enlace: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/
+- Enlace: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/
 
 
 - No se fusiona otro PR funcional mientras el PO revisa una versión, salvo que él lo autorice.

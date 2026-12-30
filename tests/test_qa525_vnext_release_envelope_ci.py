@@ -175,8 +175,10 @@ class AutoWebWorkflowStaticTests(unittest.TestCase):
     def test_content_layer_count_matches_dockerfile_final_stage(self):
         final = (ROOT / "frontend/Dockerfile").read_text().split("AS final", 1)[1]
         layer_steps = [l for l in final.splitlines() if l.startswith(("COPY ", "RUN ", "ADD "))]
-        self.assertEqual(len(layer_steps), 3)  # conf (base, constant) + dist + chmod (2 content)
-        self.assertTrue(layer_steps[0].startswith("COPY nginx.conf"))
+        # Desde #1239: apk upgrade + conf (capas base, constantes) + dist + chmod (2 de contenido).
+        self.assertEqual(len(layer_steps), 4)
+        self.assertTrue(layer_steps[0].startswith("RUN apk upgrade"))
+        self.assertTrue(layer_steps[1].startswith("COPY nginx.conf"))
 
     def test_workflow_is_valid_yaml(self):
         """The #1012 version had an unquoted ': ' in a step name: GitHub could not load it."""

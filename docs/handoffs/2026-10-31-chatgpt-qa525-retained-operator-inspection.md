@@ -16,7 +16,7 @@ Claim via DRAFT PR before coding. Add fail-closed adversarial tests and required
 
 ## DURANTE — code and verification gates
 
-- PR #833 DRAFT: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/833.
+- PR #833 DRAFT: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/833.
 - Code `scripts/qa/operators/qa525-launcher-retained-source-inspect.py` at commit `f7ef1ca77d44b829c245e00c679cbdc5cd12badc`. The only path is derived from exact lowercase 40-hex SHA. `trusted_chain` checks all ancestors root-owned, no links/world-group write, stage and SHA directories mode 0700, source regular non-hardlinked. It opens O_RDONLY|O_NOFOLLOW|O_CLOEXEC and validates inode/size/mtime before bounded hash; no import/exec/install. Reports hash match and explicitly `signature_verified_by_inspector=false`.
 - Tests `tests/test_qa525_launcher_retained_source_inspect.py` at `ed2fac38dad8409e2fa042f26f0aecf9662d9e1f` reject wrong host, SHA aliases, bad ancestry, links/hardlinks, file race, unexpected hash, permissions and mutating calls; use only simulated root metadata and disposable temp files.
 - Workflow QA525 updated in `95feade20a75e62ae3363faa4ad0744adb84fcc8`: PR/push paths, Python compile and tests explicitly included.

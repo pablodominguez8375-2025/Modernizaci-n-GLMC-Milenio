@@ -24,6 +24,6 @@ El HEAD final exacto, gates de #227, SHA final Pages y paquete correspondiente s
 
 Trabajo de Tesorería separado en checkout original (commit local430ee44), intacto y excluido de este PR. No modificar lema/fuentes/escala global, main ni workflows por este encargo. Srv01 sigue pausado por #97; no instalación/despliegue, QA física ni UAT. #43/#116 abiertos con resto de trabajo conservado. Claude revisa la entrega en su siguiente sesión.
 
-Pages: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/
+Pages: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/
 Documento delegado: https://docs.google.com/document/d/1VYIG6y5rnU0Ei-ve8qHPpMapx8qXEvpBL3REiCDBHM4/edit
 Línea Base: https://docs.google.com/document/d/1ncl0d--Bny8PzvtP38muPo5H2-JM5QUDGqH3lJ5ZtPM/edit

@@ -3,9 +3,9 @@
 Documento para que **cualquier IA o desarrollador continúe el Proyecto Centenario sin perder contexto**. No reemplaza `AGENTS.md`, `START-HERE.md` ni los `PMGM-GOV-*`: los resume y los apunta. Ante duda manda siempre el HEAD vivo de `dev`.
 
 ## 1. Estado al cierre (verificado)
-- Repo: `pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio`. Rama de trabajo `dev` = `58bd85d6` (58bd85d654a73828a5080d11fcb2bf25667248af). `main` estable en `6dfb9546`; **no se promueve**. PR #1 `dev→main` es DRAFT «NO PROMOVER».
+- Repo: `pablodominguez8375-2025/Modernizacion-GLMC-Centenario`. Rama de trabajo `dev` = `58bd85d6` (58bd85d654a73828a5080d11fcb2bf25667248af). `main` estable en `6dfb9546`; **no se promueve**. PR #1 `dev→main` es DRAFT «NO PROMOVER».
 - QA glmdch actualizado a `dev@58bd85d6` el 30-12-2026 09:48 CLT: PASS (Issue #1010, comentario 8221393837). QA = c18d7eba (PR de solicitud #1325), api 625f59ed, web 485b6ba8, respaldo previo 566ccef8. Migraciones 9/9. Reglas de ascenso activas: 5. Keycloak no reiniciado. Web, api y OIDC en 200.
-- Demo GitHub Pages: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/ . Se verifica con `downloads/qa-current.json` (`shortSha`); redepliega ~15–25 min tras cada push a dev.
+- Demo GitHub Pages: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/ . Se verifica con `downloads/qa-current.json` (`shortSha`); redepliega ~15–25 min tras cada push a dev.
 - El próximo corte a QA parte de `dev@58bd85d6`.
 - Otros PR DRAFT abiertos son de otros agentes (#1092, #1091, #1090, #1080, #1066, #1052, #1041, #1031, #805, #804, #479): no tocarlos ni fusionarlos.
 
@@ -55,7 +55,7 @@ Detalle técnico de la Biblioteca: `2026-12-30-biblioteca-subcategorias.md` y `2
 - GitHub desde Claude Code: GraphQL bloqueado → `gh api` (REST). Crear PR: `gh api -X POST repos/$R/pulls --input pr.json`. Etiqueta: `gh api -X POST repos/$R/issues/N/labels -f 'labels[]=agente:claude'`. Merge: `gh api -X PUT repos/$R/pulls/N/merge -f merge_method=squash -f sha=<head>`. Checks: `gh api repos/$R/commits/<sha>/check-runs`.
 - Tras cada push el CI reinicia; una alerta roja de un head antiguo no es real (comparar con el head actual del PR). `mergeable_state` puede salir `unknown` justo tras mover dev: reconsultar. Los comentarios del bot Graphify («review cap») son solo avisos de facturación.
 - Presupuesto del bundle inicial (`frontend/src/initial-load-budget.test.ts`, hoy 189_500; el CI mide ~70+ bytes más que local): código nuevo en módulos lazy o con `import()` dinámico (el mock de audiencia de la Biblioteca se carga así).
-- Auditoría local de la demo antes de agregar menús/vistas: build con `VITE_USE_MOCKS=true VITE_BASE_PATH=/Modernizaci-n-GLMC-Milenio/ ...`, servidor estático y `.github/scripts/capture-showcase-views.mjs` (~12 min). No añadir vistas nuevas a `viewCodes` de `App.tsx`.
+- Auditoría local de la demo antes de agregar menús/vistas: build con `VITE_USE_MOCKS=true VITE_BASE_PATH=/Modernizacion-GLMC-Centenario/ ...`, servidor estático y `.github/scripts/capture-showcase-views.mjs` (~12 min). No añadir vistas nuevas a `viewCodes` de `App.tsx`.
 - Pruebas backend de integración no corren sin `PMGM_TEST_POSTGRES` (corren en CI). .NET en `/var/tmp/dotnet`.
 - Cada vez que se publique una versión funcional nueva en Pages: **dar el link al Sponsor** cuando `qa-current.json` muestre el SHA fusionado.
 

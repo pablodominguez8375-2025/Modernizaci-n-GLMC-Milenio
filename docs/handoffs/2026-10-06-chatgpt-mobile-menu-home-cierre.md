@@ -8,5 +8,5 @@
 - QA funcional: artifact11420556935, digest externo d997875bf11bbb15d0d76eb55b26f4990a33d68d7eeb1e5f80a137121ec2b53d; ZIP interno de4a49dd412291bfcdace6dfa7d8ee78ff94b4c3a1a4c7610bee73cba0b314bd; CRC y 1060 manifest entries PASS; fuentes MobileTabBar y test exactas.
 - Sin cambios de modelo/contratos/reglas de datos, sin migraciones ni cambios de permisos. Corrección UI pedida directamente por el PO.
 - Drive revisado sin novedades posteriores a la revisión previa; propuesta de reorganización de menús sigue pendiente del PO.
-- Registro final de SHA dev/Pages, paquete QA público, SHA-256, workflows postmerge y adenda Drive: [recibo persistente PR #342](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/342#issuecomment-6018492830), actualizado después de comprobar la publicación.
+- Registro final de SHA dev/Pages, paquete QA público, SHA-256, workflows postmerge y adenda Drive: [recibo persistente PR #342](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/342#issuecomment-6018492830), actualizado después de comprobar la publicación.
 - Despliegue QA pendiente; srv01/UAT pausados (#97). No promover main ni ejecutar la propuesta de menús sin instrucción del PO.

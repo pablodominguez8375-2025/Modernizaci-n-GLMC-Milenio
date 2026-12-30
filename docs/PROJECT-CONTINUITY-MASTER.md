@@ -7,7 +7,7 @@
 | 24-09-2026 | El Product Owner continúa el desarrollo y autoriza avanzar el siguiente pendiente priorizado en la Línea Base Maestra. | Se inicia la conciliación del derecho único de ceremonia contra el expediente, con abonos, recibo idempotente, saldo autoritativo y bloqueo de autorización. QA-039 / `PMGM-QA-V070`; dev base `d7b931b323c191733a09f392c74759f7994e844b`, main intacta. QA física srv01 y UAT siguen pendientes por Issue #97. |
 
 **Última consolidación:** 25 de septiembre de 2026  
-**Repositorio:** `pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio`  
+**Repositorio:** `pablodominguez8375-2025/Modernizacion-GLMC-Centenario`  
 **Fuente de código y decisiones:** rama de desarrollo del proyecto
 
 ## Propósito
@@ -127,11 +127,11 @@ Cerrar la auditoría documental de Google Drive: extraer cargos, firmantes, orde
 
 ## Checkpoint vigente para continuidad — 22-09-2026
 
-- Repositorio: `pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio`.
+- Repositorio: `pablodominguez8375-2025/Modernizacion-GLMC-Centenario`.
 - `dev`: `e0dd6e66fe5d6ab7f6be6a2d4c7170f4729c06a0` (PR #137, v0.62).
 - `main`: `6dfb9546a4873baff15955cf86abfd7d47e3d111`, intacta.
 - Gates del mismo SHA: CI #1436, Showcase/Pages #676, QA Installable #314, Pre-UAT #329; todos SUCCESS. Suite frontend local 183/183.
-- Demo verificada: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/; muestra `E0DD6E6`, SVG oficial cargado con soporte blanco y sin solapamiento de cabecera.
+- Demo verificada: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/; muestra `E0DD6E6`, SVG oficial cargado con soporte blanco y sin solapamiento de cabecera.
 - Google Drive, carpeta Proyecto Centenario: `Logo Gran Logia Mixta de Chile.svg`, ID `1_BLXseShbQX-ioGMNLd5xKPYGtLMEvFm`. SHA-256 versionado: `d8e4660f95ffbdccb8c62fdc39eb8acd8f1aa5f27e8c17845c4bda64853d24bb`.
 - Pages artifact #10723212264, `sha256:1be0343b760f6f65d5acfcf066582d56a6e4c76638955bf0eefb73cf44df375c`, vence 23-09-2026 22:56 UTC.
 - QA artifact #10723132819, `proyecto-centenario-qa-srv01-e0dd6e66fe5d6ab7f6be6a2d4c7170f4729c06a0`, `sha256:a42964269eb9af176feacfd3f0f546b51072647fb828b8af062b2bded180497b`, vence 22-10-2026 22:55 UTC.

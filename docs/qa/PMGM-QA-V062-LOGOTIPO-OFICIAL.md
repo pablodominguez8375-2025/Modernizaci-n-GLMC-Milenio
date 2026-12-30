@@ -37,7 +37,7 @@ El capturador del Showcase espera en cada viewport que el recurso de imagen term
 | Pre-UAT Installable | #329 | SUCCESS |
 | Suite frontend local | — | 183/183; lint y build SUCCESS |
 
-- URL Demo: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/
+- URL Demo: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/
 - Verificación live: badge `E0DD6E6`; logo carga (155×150 intrínseco), soporte blanco, `object-fit: contain`; cabecera sin solapamiento.
 - Pages artifact #10723212264; digest `sha256:1be0343b760f6f65d5acfcf066582d56a6e4c76638955bf0eefb73cf44df375c`; vence 23-09-2026 22:56:18 UTC.
 - Evidencia responsive #10723177636; digest `sha256:52b25c5f29c4948a19551148cd2cefb94f00a6cf29802344bb6e4d44114c5b03`; vence 06-10-2026 22:56:15 UTC.

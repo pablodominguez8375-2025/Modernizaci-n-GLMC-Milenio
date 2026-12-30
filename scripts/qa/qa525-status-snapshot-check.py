@@ -15,7 +15,7 @@ from pathlib import Path
 import re
 import stat
 
-REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+REPO = "pablodominguez8375-2025/Modernizacion-GLMC-Centenario"
 SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 SHA64 = re.compile(r"[0-9a-f]{64}\Z")
 ROOT_FIELDS = frozenset({

@@ -91,7 +91,7 @@ def prepare(nonce_hex=None, minutes=14, g6=None):
     ops = sign.build_ops_v3_receipt(ops_source_sha=SOURCE_SHA, program_sha256=d("1"), readiness_sha256=d("2"),
                                     staging_sha256=d("3"), policy_hash=policy, app_archive_sha256=app_sha)
     subject = canon({"source_sha": SOURCE_SHA, "subject_sha256": app_sha,
-                     "signer_workflow": "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/.github/workflows/qa-silo-rebuild.yml",
+                     "signer_workflow": "pablodominguez8375-2025/Modernizacion-GLMC-Centenario/.github/workflows/qa-silo-rebuild.yml",
                      "oidc_issuer": "https://token.actions.githubusercontent.com"})
     lpins = {"release_asset_sha256": "sha256:" + sha(rd("/opt/reh/dl/rel.zip")),
              "old_launcher_sha256": sha(rd(LAUNCHER)), "candidate_operator_sha256": sha(operator)}

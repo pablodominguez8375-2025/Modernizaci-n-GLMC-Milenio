@@ -64,7 +64,7 @@ jobs:
           BUILD_RUN_ID=$GITHUB_RUN_ID
           BUILD_RUN_NUMBER=$GITHUB_RUN_NUMBER
           BUILD_UTC=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          PUBLIC_DEMO=https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/
+          PUBLIC_DEMO=https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/
           NOTE=No contiene secretos ni datos institucionales reales. Requiere configuracion local antes de uso.
           EOF
 
@@ -87,7 +87,7 @@ jobs:
           BUILD_RUN_NUMBER=$GITHUB_RUN_NUMBER
 
           DEMO PUBLICA:
-          https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/
+          https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/
           La demo usa datos ficticios y no sustituye la instalacion de VM.
 
           ENTRADA DE INSTALACION:

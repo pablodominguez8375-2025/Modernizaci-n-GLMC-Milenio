@@ -1,8 +1,8 @@
 # PMGM — Handoff de continuidad Issue #47 — constancias institucionales de ascenso
 
-Fecha de trabajo: 09-10-2026, Chile. Responsable: ChatGPT (reservado en [PR #423](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/423)).
+Fecha de trabajo: 09-10-2026, Chile. Responsable: ChatGPT (reservado en [PR #423](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/423)).
 Base de rama: `dev@936124e5d37099ca7e62618717478dc5102c7ecf`.
-Issue funcional: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/47. Separado de Issue #48 (dispensas).
+Issue funcional: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/47. Separado de Issue #48 (dispensas).
 Estado en este archivo: **PR draft sujeto a triple gate exact-head y a merge en dev.**
 
 ## Motivación y decisión funcional

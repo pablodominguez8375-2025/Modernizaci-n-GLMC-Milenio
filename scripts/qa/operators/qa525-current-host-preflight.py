@@ -18,7 +18,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 POLICY_FILE = HERE / "qa525-current-change-policy.py"
 PREFLIGHT_FILE = HERE / "qa525-host-baseline-6ff4-readonly.py"
-PREFLIGHT_SHA256 = "7867c8ae21f8be4ad2e60e6aa1491d90c35356e67d07954a2e80994bfb78f2ae"
+PREFLIGHT_SHA256 = "5d3fe4798db457a630c37d814c476ce6cc448a60406ee60f7d2e1179a78867e0"
 # The policy imports the release gate, which imports the readiness selector.
 # Validate this entire first-party import chain BEFORE executing any local code.
 PRE_IMPORT_DEPENDENCIES = (

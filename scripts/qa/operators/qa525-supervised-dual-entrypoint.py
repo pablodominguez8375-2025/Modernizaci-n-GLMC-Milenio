@@ -35,7 +35,7 @@ REVIEW = Path("/etc/pmgm/qa525-sensitive-reviewed.json")
 DBA_REVIEW = Path("/etc/pmgm/qa525-member-history-dba-approved.json")
 SINGLE_OPERATOR_REVIEW = Path("/etc/pmgm/qa525-single-operator-postdb-approved.json")
 SINGLE_OPERATOR_DECISION = (
-    "https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/"
+    "https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/"
     "issues/525#issuecomment-6528024401")
 ARCHIVE_RECEIPT = Path("/opt/centenario/qa-g6/archive.receipt.json")
 G6_DIR = Path("/opt/centenario/qa-g6")
@@ -225,7 +225,7 @@ def validate_single_operator_review(record, *, scope="POST_PR801_API_WEB_ONLY_NO
             and not any(ord(c) < 32 or ord(c) == 127 for c in record["operator_name"])
             and type(record.get("technical_review_reference")) is str
             and re.fullmatch(
-                r"https://github\.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/"
+                r"https://github\.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/"
                 r"issues/525#issuecomment-[1-9][0-9]{0,19}",
                 record["technical_review_reference"]),
             "SINGLE_OPERATOR_REVIEW_NOT_APPROVED")

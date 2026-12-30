@@ -11,8 +11,8 @@ Para desarrollo directo sin contenedores también puede utilizarse .NET SDK 10 y
 
 ## 1. Clonar y cambiar a `dev`
 ```bash
-git clone https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio.git
-cd Modernizaci-n-GLMC-Milenio
+git clone https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario.git
+cd Modernizacion-GLMC-Centenario
 git checkout dev
 ```
 

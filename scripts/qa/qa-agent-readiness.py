@@ -17,7 +17,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import (HTTPRedirectHandler, HTTPSHandler, ProxyHandler,
                             Request, build_opener, urlopen)
 
-REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+REPO = "pablodominguez8375-2025/Modernizacion-GLMC-Centenario"
 API = "https://api.github.com/repos/" + REPO
 REQUIRED = (
     "PMGM CI",

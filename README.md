@@ -10,7 +10,7 @@ Construir una plataforma institucional unificada con acceso único, base maestra
 
 **Demo oficial:**
 
-`https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/`
+`https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/`
 
 La demo de GitHub Pages utiliza exclusivamente datos ficticios y frontend estático. No está conectada a la futura VM, PostgreSQL, Keycloak, MinIO ni datos institucionales reales. La cabecera de la demo identifica el entorno y el SHA corto del build publicado para facilitar soporte y trazabilidad.
 

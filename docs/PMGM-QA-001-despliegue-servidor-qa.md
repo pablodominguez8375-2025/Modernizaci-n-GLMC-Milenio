@@ -51,7 +51,7 @@ cd /opt/pmgm
 Clonar repositorio:
 
 ```bash
-git clone https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio.git app
+git clone https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario.git app
 cd app
 git checkout dev
 ```

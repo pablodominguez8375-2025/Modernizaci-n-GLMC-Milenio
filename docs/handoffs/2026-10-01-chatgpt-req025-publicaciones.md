@@ -13,4 +13,4 @@ Reserva #235 con agente:chatgpt y draft #236 antes de editar. Cruce no caliente 
 Base de publicación observada: 34d696cce914ed5af09af9da938c8effeaa926d9; 354/354 y paquete QA 815 checksums del corte previo. No reutilizar su digest para este incremento. Verificar Pages qa-current, SOURCE_SHA, BUILD_RUN_ID y SHA-256/MANIFEST del paquete final. Sólo después de integración/publicación se podrá cerrar #45 sin merge como reemplazado. #237 permanece seguimiento técnico abierto.
 
 ## Continuidad
-Leer START-HERE, AGENTS/GOV, Línea Base y recibos finales vivos. No confundir sincronización documental con implementación de #237. No promover main ni instalar srv01: despliegue QA pendiente, sin QA física/UAT. Demo https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/ .
+Leer START-HERE, AGENTS/GOV, Línea Base y recibos finales vivos. No confundir sincronización documental con implementación de #237. No promover main ni instalar srv01: despliegue QA pendiente, sin QA física/UAT. Demo https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/ .

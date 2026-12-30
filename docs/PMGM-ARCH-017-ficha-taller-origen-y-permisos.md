@@ -2,7 +2,7 @@
 
 **Estado:** ampliación en desarrollo sobre `dev`
 **Fecha:** 27-09-2026
-**Issues:** [#188](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/188), [#199](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/199)
+**Issues:** [#188](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/188), [#199](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/199)
 
 ## Alcance funcional
 

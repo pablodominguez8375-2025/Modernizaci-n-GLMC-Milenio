@@ -1,7 +1,7 @@
 # Entrega multi-IA — Issue #37, interfaz de formularios, 12-10-2026
 
-Repositorio: pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio.
-PR funcional: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/459
+Repositorio: pablodominguez8375-2025/Modernizacion-GLMC-Centenario.
+PR funcional: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/459
 Base de desarrollo: b039363d8acc6c42d04a1f01460d5171dd24689f. Verificar HEAD vivo antes de continuar.
 
 ## Cambios y reservas

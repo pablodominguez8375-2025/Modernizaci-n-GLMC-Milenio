@@ -1,6 +1,6 @@
 # Proyecto Centenario — Issue #65: transiciones seguras de ceremonias
 
-**Fecha:** 11-10-2026 (America/Santiago). **PR:** [#449](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/449), rama `fix/issue65-ceremony-state-transitions-20261011-gpt`, base original `dev@8d961b9887a133c05cffd4bc3ace6fcfd5a9df9f`. **Estable:** `main@6dfb9546a4873baff15955cf86abfd7d47e3d111`, no modificar. `srv01` pausado (#97).
+**Fecha:** 11-10-2026 (America/Santiago). **PR:** [#449](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/449), rama `fix/issue65-ceremony-state-transitions-20261011-gpt`, base original `dev@8d961b9887a133c05cffd4bc3ace6fcfd5a9df9f`. **Estable:** `main@6dfb9546a4873baff15955cf86abfd7d47e3d111`, no modificar. `srv01` pausado (#97).
 
 **Fuente:** `docs/PMGM-REQ-001-flujos-institucionales-2026.md` puntos 001.09 (corrección en expediente), 001.17–001.20 (visto bueno y plancha), 001.47 (historial), `AGENTS.md` y `docs/PMGM-GOV-003-coordinacion-multi-ia.md`. #65 reservado para ChatGPT y PR draft antes del código.
 

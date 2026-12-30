@@ -2,7 +2,7 @@
 
 ## Estado vivo al abrir este corte
 
-- Repositorio: `pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio`.
+- Repositorio: `pablodominguez8375-2025/Modernizacion-GLMC-Centenario`.
 - `dev@08d262f3bdc1604323c5fb20504f932bd70b7982`.
 - `main@6dfb9546a4873baff15955cf86abfd7d47e3d111`, sin promoción.
 - Issue de mantenimiento: #369, reservada por `agente:chatgpt`.

@@ -1,7 +1,7 @@
 # Issue #37 — Validación de captura contra esquema versionado (fase 1b) — 11-10-2026
 
 ## Estado y coordinación
-- PR borrador: https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/452
+- PR borrador: https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/452
 - Rama: `feature/issue37-submission-validation-20261011-gpt`.
 - Base al iniciar: `dev@bbdb278541091cca1ff99c2507ed04fca6ee853a`; `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` intacta.
 - Issue #37 asignado a `agente:chatgpt`; revisión de PRs mostró solo #1 abierto (promoción a main por UAT). No se modifican archivos calientes ni los de Claude.

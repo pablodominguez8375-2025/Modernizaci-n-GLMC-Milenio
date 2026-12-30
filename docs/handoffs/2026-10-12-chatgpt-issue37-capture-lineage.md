@@ -1,6 +1,6 @@
 # Handoff — Issue #37 — capturas complementarias versionadas de Insinuado (fase 2c)
 
-**Proyecto Centenario / 12-10-2026.** Trabajo de ChatGPT en [PR #458](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/458), rama `feature/issue37-candidate-versioned-captures-20261012-gpt`, base original `dev@15ec08613b9e0f1fada341ebe701fff37304d555`. **Confirmar siempre HEAD vivo, estado de PR y CI antes de dar por integrado.** `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` estable; UAT física `srv01` suspendida por #97.
+**Proyecto Centenario / 12-10-2026.** Trabajo de ChatGPT en [PR #458](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/458), rama `feature/issue37-candidate-versioned-captures-20261012-gpt`, base original `dev@15ec08613b9e0f1fada341ebe701fff37304d555`. **Confirmar siempre HEAD vivo, estado de PR y CI antes de dar por integrado.** `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` estable; UAT física `srv01` suspendida por #97.
 
 ## Principio fundamental
 

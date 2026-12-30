@@ -1,7 +1,7 @@
 # PMGM #37 — validación de UUID no vacío en capturas configurables
 
 Corte: 2026-10-22. Agente: ChatGPT. Base inicial `dev@6fbbabc4bb6566c28777daf7b95fbcc30c827b91`, `main@b77de59e170ebfa2abec71b418f6d8b0407ba7ad`.
-Coordinación: issue #37 es `agente:chatgpt`. UI de Clau y otros agentes no se modifica. PR de trabajo: [#647](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/647), **DRAFT**; rama `fix/form-capture-reject-empty-reference-20261022-gpt`.
+Coordinación: issue #37 es `agente:chatgpt`. UI de Clau y otros agentes no se modifica. PR de trabajo: [#647](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/647), **DRAFT**; rama `fix/form-capture-reject-empty-reference-20261022-gpt`.
 
 ## Alcance comprometido
 `FormSubmissionPolicy.Validate` ya exige una forma UUID para los campos `document`, `photo` y `reference`, pero `Guid.TryParse` acepta el valor centinela `00000000-0000-0000-0000-000000000000`. Un identificador vacío no constituye una referencia institucional válida.

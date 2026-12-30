@@ -26,7 +26,7 @@ E = _load("qa525-vnext-release-envelope")
 S = _load("qa525-vnext-autoweb-simulator")
 
 CLS_SHA = "sha256:" + hashlib.sha256((ROOT / "scripts/qa/qa525-vnext-release-classifier.py").read_bytes()).hexdigest()
-REPO, REPO_ID = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio", 1356543647
+REPO, REPO_ID = "pablodominguez8375-2025/Modernizacion-GLMC-Centenario", 1356543647
 WF, REF = ".github/workflows/qa-release-envelope.yml", "refs/heads/dev"
 SUBJECT = "repo:" + REPO + ":ref:" + REF
 D = lambda c: "sha256:" + c * 64  # noqa: E731

@@ -10,7 +10,7 @@ This module has no process, filesystem, network, Docker or host access.
 import hashlib
 import re
 
-REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+REPO = "pablodominguez8375-2025/Modernizacion-GLMC-Centenario"
 WORKFLOW = REPO + "/.github/workflows/qa-silo-rebuild.yml"
 ISSUER = "https://token.actions.githubusercontent.com"
 STATUS = "QA525_DUAL_GATE_CONTRACT_ONLY_PRE_ROOT_AUTHORITY_NOT_ESTABLISHED"

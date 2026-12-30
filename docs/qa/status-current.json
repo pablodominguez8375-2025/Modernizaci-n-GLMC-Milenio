@@ -16,7 +16,7 @@
     "main_promotion_authorized": false
   },
   "github": {
-    "repository": "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio",
+    "repository": "pablodominguez8375-2025/Modernizacion-GLMC-Centenario",
     "observed_dev_sha": "0d045f75e62d283987a0fa5e3d293918e113c811",
     "observed_main_sha": "6dfb9546a4873baff15955cf86abfd7d47e3d111",
     "launcher_recovery_pr": {
@@ -81,12 +81,12 @@
     ]
   },
   "source_links": {
-    "primary_qa_issue": "https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525",
-    "launcher_blocker_issue": "https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/822",
-    "readiness_automation_issue": "https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/821",
-    "candidate_pr": "https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/838",
-    "exact_head_evidence": "https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/525#issuecomment-6576812743",
-    "recovery_matrix": "https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/822#issuecomment-6576964753"
+    "primary_qa_issue": "https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525",
+    "launcher_blocker_issue": "https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/822",
+    "readiness_automation_issue": "https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/821",
+    "candidate_pr": "https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/838",
+    "exact_head_evidence": "https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/525#issuecomment-6576812743",
+    "recovery_matrix": "https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/822#issuecomment-6576964753"
   },
   "consumption_rules": [
     "ALL_VALUES_ARE_POINT_IN_TIME_EVIDENCE; NEVER CLAIM LIVE_STATUS_WITHOUT_FRESH_TOOL_OR_HOST_READBACK",

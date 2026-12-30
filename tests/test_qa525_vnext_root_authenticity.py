@@ -47,7 +47,7 @@ def receipt(archive=ARCHIVE, ops_src=OPS_SRC):
 
 def subject(**over):
     doc = {"source_sha": APP_SRC, "subject_sha256": ARCHIVE,
-           "signer_workflow": "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/.github/workflows/qa-silo-rebuild.yml",
+           "signer_workflow": "pablodominguez8375-2025/Modernizacion-GLMC-Centenario/.github/workflows/qa-silo-rebuild.yml",
            "oidc_issuer": "https://token.actions.githubusercontent.com"}
     doc.update(over)
     return json.dumps(doc).encode()
@@ -174,10 +174,10 @@ class AuthenticityTests(unittest.TestCase):
         argv = Path(self.out, "argv").read_text().split()
         self.assertEqual(argv[:2], ["attestation", "verify"])
         self.assertRegex(argv[2], r"^/proc/self/fd/\d+$")
-        for flag, value in (("--repo", "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"),
+        for flag, value in (("--repo", "pablodominguez8375-2025/Modernizacion-GLMC-Centenario"),
                             ("--source-digest", APP_SRC), ("--predicate-type", "https://slsa.dev/provenance/v1"),
                             ("--cert-oidc-issuer", "https://token.actions.githubusercontent.com"),
-                            ("--signer-workflow", "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/.github/workflows/qa-silo-rebuild.yml")):
+                            ("--signer-workflow", "pablodominguez8375-2025/Modernizacion-GLMC-Centenario/.github/workflows/qa-silo-rebuild.yml")):
             self.assertEqual(argv[argv.index(flag) + 1], value)
         for flag, leaf in (("--bundle", "bundle.json"), ("--custom-trusted-root", "trusted-root.jsonl")):
             self.assertRegex(argv[argv.index(flag) + 1], r"^/proc/self/fd/\d+/" + leaf.replace(".", r"\.") + "$")

@@ -20,9 +20,9 @@ Cinco archivos funcionales/documentales: LodgeTreasuryEndpoints.cs, LodgeReceipt
 
 #249 agrega exactamente una línea a START-HERE y este handoff nuevo; la base completa se conserva. Cruce documental no caliente con #116 informado, sin editar su rama. La Línea Base registra reserva, reproducción y reparación con lectura de retorno.
 
-Este archivo no anticipa su propio squash ni el paquete final. El recibo persistente de [Issue #191](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/issues/191), PR #248 y #249 registra el dev final, gates postmerge, sourceSha de qa-current.json, ZIP/SHA-256, checksums internos, SOURCE_SHA y BUILD_RUN_ID real con Build/Deploy SUCCESS, y readbacks GitHub/Drive. Consultar ese recibo para la publicación y cierre confirmados; no usar el paquete anterior como evidencia del nuevo corte.
+Este archivo no anticipa su propio squash ni el paquete final. El recibo persistente de [Issue #191](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/issues/191), PR #248 y #249 registra el dev final, gates postmerge, sourceSha de qa-current.json, ZIP/SHA-256, checksums internos, SOURCE_SHA y BUILD_RUN_ID real con Build/Deploy SUCCESS, y readbacks GitHub/Drive. Consultar ese recibo para la publicación y cierre confirmados; no usar el paquete anterior como evidencia del nuevo corte.
 
-Inicio Pages ae1e549: paquete SHA-256 `e27d788f43264ee7c9fd694d45f0aa19318af69eff268eb1a695a75674319283`, MANIFEST 836/836, SOURCE_SHA y BUILD_RUN_ID `36895699866` verificados. Es evidencia del inicio, no de #248/#249. Demo: https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/ .
+Inicio Pages ae1e549: paquete SHA-256 `e27d788f43264ee7c9fd694d45f0aa19318af69eff268eb1a695a75674319283`, MANIFEST 836/836, SOURCE_SHA y BUILD_RUN_ID `36895699866` verificados. Es evidencia del inicio, no de #248/#249. Demo: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/ .
 
 ## Pendientes preservados
 

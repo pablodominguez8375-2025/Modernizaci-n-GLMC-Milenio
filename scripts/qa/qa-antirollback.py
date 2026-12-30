@@ -14,7 +14,7 @@ import sys
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+REPO = "pablodominguez8375-2025/Modernizacion-GLMC-Centenario"
 SHA = re.compile(r"^[0-9a-f]{40}$")
 BASELINE = "/var/lib/pmgm-qa-agent/last-deployed.json"
 

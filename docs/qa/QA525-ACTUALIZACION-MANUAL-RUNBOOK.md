@@ -19,7 +19,7 @@ Procedimiento único para llevar QA **glmdch** (`sistema.granlogiamixta.cl`) a u
 
 | Dato | Valor |
 |---|---|
-| Repo / rama | `pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio`, `dev` |
+| Repo / rama | `pablodominguez8375-2025/Modernizacion-GLMC-Centenario`, `dev` |
 | Host | `soporte@sistema.granlogiamixta.cl`, puerto `22107` |
 | Host key fijada en Termux | `~/.ssh/pmgm-glmdch-known_hosts` (ED25519 `SHA256:Pp9QkjDBXS/wZo0afhRbvc6pNuEMW4WDYZyz5zf7kTQ`) |
 | Proyecto compose | `centenario-qa-lab2` (`api`, `web`, `postgres`, `keycloak`, `gateway`) |
@@ -60,7 +60,7 @@ git push -u origin HEAD   # y abrir el PR hacia dev (gh api …/pulls)
 ### Paso C: descarga y subida (Sponsor, `[TERMUX]`)
 
 ```
-S=<sha_merge_completo>; B=https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio; D=~/qa525-manual-$S; mkdir -p $D && cd $D && for f in manifest.json api-image.tar.gz web-image.tar.gz keycloak-theme.tar.gz; do curl -fL -C - --retry 5 -o $f $B/releases/download/qa-manual-$S/$f || break; done; printf '%s  %s\n' <MANIFEST> manifest.json <API> api-image.tar.gz <WEB> web-image.tar.gz <THEME> keycloak-theme.tar.gz | sha256sum -c && scp -P 22107 -o UserKnownHostsFile=~/.ssh/pmgm-glmdch-known_hosts -o StrictHostKeyChecking=yes -r $D soporte@sistema.granlogiamixta.cl:/home/soporte/
+S=<sha_merge_completo>; B=https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario; D=~/qa525-manual-$S; mkdir -p $D && cd $D && for f in manifest.json api-image.tar.gz web-image.tar.gz keycloak-theme.tar.gz; do curl -fL -C - --retry 5 -o $f $B/releases/download/qa-manual-$S/$f || break; done; printf '%s  %s\n' <MANIFEST> manifest.json <API> api-image.tar.gz <WEB> web-image.tar.gz <THEME> keycloak-theme.tar.gz | sha256sum -c && scp -P 22107 -o UserKnownHostsFile=~/.ssh/pmgm-glmdch-known_hosts -o StrictHostKeyChecking=yes -r $D soporte@sistema.granlogiamixta.cl:/home/soporte/
 ```
 
 - Lo esperado es 4 líneas `OK` y la subida al 100 %.

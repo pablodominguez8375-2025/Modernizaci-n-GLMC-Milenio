@@ -25,7 +25,7 @@ import subprocess
 import tempfile
 
 GH = Path("/usr/bin/gh")
-REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+REPO = "pablodominguez8375-2025/Modernizacion-GLMC-Centenario"
 WORKFLOW = REPO + "/.github/workflows/qa-silo-rebuild.yml"
 ISSUER = "https://token.actions.githubusercontent.com"
 DIGEST = re.compile(r"sha256:[a-f0-9]{64}\Z")

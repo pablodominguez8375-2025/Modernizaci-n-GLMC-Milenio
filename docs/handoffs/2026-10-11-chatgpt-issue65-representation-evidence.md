@@ -1,6 +1,6 @@
 # Proyecto Centenario — #65, nueva presentación después del rechazo
 
-**Fecha:** 11-10-2026. **PR:** [#447](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/447), aún en revisión al preparar este handoff.
+**Fecha:** 11-10-2026. **PR:** [#447](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/447), aún en revisión al preparar este handoff.
 **Base:** `dev@b1707e0a4f4421d8e9298e14d5bee9d7562d7c95`; `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` (no modificar).
 **Fuente:** `docs/PMGM-REQ-001-flujos-institucionales-2026.md`, requisito 001.14; `CandidateIntakeWorkflowPolicy.EvaluateRePresentation`; Línea Base Maestra vigente de Drive.
 **Coordinación:** Issue #65 con etiqueta `agente:chatgpt`, PR draft abierto antes de tocar código. PR documental #446 de #37 activo; no se tocan sus archivos ni `START-HERE.md`.

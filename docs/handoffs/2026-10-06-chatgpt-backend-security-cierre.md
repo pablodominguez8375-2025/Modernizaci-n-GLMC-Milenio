@@ -6,7 +6,7 @@
 - Integración funcional: dev d414d2f786e7235630779937e250cd4fc4cd2c7d, squash #332/#331, sobre 8706d51 (incluye #327 y #334 de Claude).
 - Head funcional validado: f015c9a8a4ef95274e88fd52c5a513a7aa54cb75. Dos rebases por avances concurrentes de dev; ningún archivo de Claude fue reemplazado.
 - Instrucciones Drive: 1YCinOVBZIEG5pUaeYl2TEZqv3v6djAr1fSA4v5H_Jyk; ejecución parcial. Línea Base 1ncl0d--Bny8PzvtP38muPo5H2-JM5QUDGqH3lJ5ZtPM actualizada con avance; recibo final consolidado antes del aviso al PO.
-- Este documento es una instantánea durante la publicación postmerge. El [recibo final de publicación, QA y cierre documental](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/332#issuecomment-6015571119) conserva los SHA efectivos y hashes públicos, y supersede los estados pendientes de esta instantánea.
+- Este documento es una instantánea durante la publicación postmerge. El [recibo final de publicación, QA y cierre documental](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/332#issuecomment-6015571119) conserva los SHA efectivos y hashes públicos, y supersede los estados pendientes de esta instantánea.
 
 ## Implementación
 
@@ -23,7 +23,7 @@ Archivos funcionales: backend/Dockerfile, backend/src/PMGM.Api/Program.cs, nueva
 - No hay .NET/Docker locales; compilación, PostgreSQL/S3/ClamAV, no-root y HTTPS/OIDC con respaldo/recuperación se verifican en CI. No afirmar UAT manual.
 - Postmerge funcional d414d2f: CI37458624482 y Showcase/Pages37458624625 en curso al preparar este handoff. QA37458624447 y Pre-UAT37458624505 SUCCESS. Resultado final en el recibo enlazado.
 - QA artifact11410042317 (d414d2f), SHA256 exterior cc7a1b06e8a3810a95019aa269162fa3d974766edcabaca18aaea76f9a0d4445; ZIP interno Proyecto-Centenario-QA-srv01-d414d2f786e7.zip, SHA256 b30dbd84fcb650a33526ab3fcc0dbb4ceb7ff820305ee672d930753235153dcb. CRC y 1049/1049 hashes del manifiesto verificados, BUILD-INFO SOURCE_SHA exacto.
-- Pages del corte funcional apunta a d414d2f; la publicación posterior del cierre documental cambia el SHA de fuente sin cambiar código. SHA realmente publicado y SHA256 de su ZIP se verifican en [qa-current.json](https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/downloads/qa-current.json) y quedan fijados en el recibo final. El ZIP publicado y el artifact de QA pueden diferir por metadatos de construcción.
+- Pages del corte funcional apunta a d414d2f; la publicación posterior del cierre documental cambia el SHA de fuente sin cambiar código. SHA realmente publicado y SHA256 de su ZIP se verifican en [qa-current.json](https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/downloads/qa-current.json) y quedan fijados en el recibo final. El ZIP publicado y el artifact de QA pueden diferir por metadatos de construcción.
 
 ## Pendientes y límites
 

@@ -6,7 +6,7 @@ El Sponsor aprobó Silo autogestionado exclusivamente para QA glmdch con datos s
 
 ## Evidencia independiente obtenida
 
-Primera ejecución completa del workflow **QA Silo supply and recovery**, run [38844711290](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/actions/runs/38844711290), job 116792536701, source HEAD `b03e295cb77111f8c1adc5e9833952f461eb1f87`. Evidencia pública sin secretos: artifact `12022902930`, SHA-256 del ZIP envolvente `10cfb5f0bd93466309d84ee8728ef759d3621353334cda7ddbfeaa85c62f6c6f`. Contiene runtime, informe Trivy íntegro, identidad del suministro, LICENSE y prueba de attestation del publicador. Resultados finales de HEAD posteriores se registran en PR/#97/Drive, sin reusar este gate como si validara código posterior.
+Primera ejecución completa del workflow **QA Silo supply and recovery**, run [38844711290](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/actions/runs/38844711290), job 116792536701, source HEAD `b03e295cb77111f8c1adc5e9833952f461eb1f87`. Evidencia pública sin secretos: artifact `12022902930`, SHA-256 del ZIP envolvente `10cfb5f0bd93466309d84ee8728ef759d3621353334cda7ddbfeaa85c62f6c6f`. Contiene runtime, informe Trivy íntegro, identidad del suministro, LICENSE y prueba de attestation del publicador. Resultados finales de HEAD posteriores se registran en PR/#97/Drive, sin reusar este gate como si validara código posterior.
 
 | Control | Resultado medido |
 | --- | --- |

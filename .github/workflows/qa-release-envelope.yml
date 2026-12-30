@@ -115,17 +115,17 @@ jobs:
         run: |
           set -euo pipefail
           npm ci --prefix frontend --ignore-scripts --no-audit --no-fund --loglevel=error
-          VITE_USE_MOCKS=true VITE_BASE_PATH=/Modernizaci-n-GLMC-Milenio/ VITE_API_BASE_URL= \
+          VITE_USE_MOCKS=true VITE_BASE_PATH=/Modernizacion-GLMC-Centenario/ VITE_API_BASE_URL= \
             VITE_OIDC_AUTHORITY= VITE_OIDC_CLIENT_ID= VITE_SHOWCASE_SHA="$GITHUB_SHA" \
-            npx --prefix frontend vite build frontend --outDir "$RUNNER_TEMP/site/Modernizaci-n-GLMC-Milenio"
+            npx --prefix frontend vite build frontend --outDir "$RUNNER_TEMP/site/Modernizacion-GLMC-Centenario"
           python3 -m http.server 4173 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site" >/dev/null 2>&1 &
-          for i in $(seq 1 40); do curl -fsS http://127.0.0.1:4173/Modernizaci-n-GLMC-Milenio/ >/dev/null && break; sleep 0.5; done
+          for i in $(seq 1 40); do curl -fsS http://127.0.0.1:4173/Modernizacion-GLMC-Centenario/ >/dev/null && break; sleep 0.5; done
           BROWSER="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
           mkdir -p "$RUNNER_TEMP/e2e"
           # Record only: a failed walk or console errors make the F4-B shadow verdict MANUAL; they
           # never block the F4-A envelope.
           PMGM_VISUAL_MODE=pr node .github/scripts/capture-showcase-views.mjs "$BROWSER" \
-            http://127.0.0.1:4173/Modernizaci-n-GLMC-Milenio/ "$RUNNER_TEMP/e2e" || true
+            http://127.0.0.1:4173/Modernizacion-GLMC-Centenario/ "$RUNNER_TEMP/e2e" || true
           test -f "$RUNNER_TEMP/e2e/console-errors.json" || echo '{}' > "$RUNNER_TEMP/e2e/console-errors.json"
       - name: F4-B shadow AST facts (TypeScript compiler runs here, never in the signing job)
         env:

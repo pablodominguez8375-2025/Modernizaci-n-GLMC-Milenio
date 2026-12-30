@@ -2,7 +2,7 @@
 
 **Ámbito:** pruebas herméticas exclusivamente; NO es un motor APPLY, no captura el host, no persiste journal, no escribe APPLIED o ROLLED_BACK y no sustituye supervisión del Sponsor.
 
-Fuente del diseño: Claude [PR #846 comentario 6667365120](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/846#issuecomment-6667365120); plan de aceleración Sponsor 05-11-2026. Contrato de 5 locks y una sola ruta física: PR #847 integrado dev@02372aa8. Vínculo de admisión externo: PR #849 DRAFT, en paralelo. Verificador terminal read-only: Claude PR #848 DRAFT, en paralelo. Las ramas no comparten módulos; el merge de `tests/test_qa_agent_readiness.py` es serializado y debe preservar todos los imports.
+Fuente del diseño: Claude [PR #846 comentario 6667365120](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/846#issuecomment-6667365120); plan de aceleración Sponsor 05-11-2026. Contrato de 5 locks y una sola ruta física: PR #847 integrado dev@02372aa8. Vínculo de admisión externo: PR #849 DRAFT, en paralelo. Verificador terminal read-only: Claude PR #848 DRAFT, en paralelo. Las ramas no comparten módulos; el merge de `tests/test_qa_agent_readiness.py` es serializado y debe preservar todos los imports.
 
 ## Qué sí hace el código
 

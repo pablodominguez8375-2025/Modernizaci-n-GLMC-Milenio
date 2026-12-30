@@ -25,7 +25,7 @@ Este bloque es una fotografía del último estado revisado, no reemplaza la veri
 
 ### Estado del proyecto verificado — 27-09-2026
 
-- Repositorio: `pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio`.
+- Repositorio: `pablodominguez8375-2025/Modernizacion-GLMC-Centenario`.
 - HEAD verificado después de integrar PR #193: `dev@435a0a6870a7db645d98256a7b8fbdac411d307d`; `main@6dfb9546a4873baff15955cf86abfd7d47e3d111` sin cambio.
 - PR #187, #189, #192 y #193 están fusionadas en `dev`. PR #193 corrigió el rate limit de ECR usando la imagen oficial AWS CLI de Docker Hub fijada en 2.32.25 y formalizó la política de integración sin aprobación redundante de terceros.
 - Sobre el HEAD integrado: PMGM CI #1620 SUCCESS; Showcase #911 SUCCESS (artifact Pages y paso Deploy showcase SUCCESS); QA Installable #549 y Pre-UAT #381 SUCCESS. Artefactos no significan instalación/UAT.
@@ -43,7 +43,7 @@ Este bloque es una fotografía del último estado revisado, no reemplaza la veri
 
 ### Instrucción reutilizable para iniciar otro chat o IA
 
-> Continúa el Proyecto Centenario desde las fuentes persistentes. No uses conversaciones ni memoria como fuente de verdad. Consulta el HEAD vivo de `dev` y `main` en `pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio`; lee `START-HERE.md`, `AGENTS.md`, README, BASE/NEXT, GOV-001/GOV-002, ADR y documentación relacionada en ese mismo SHA. Consulta en Drive la Línea Base Maestra y los documentos oficiales aplicables. Compara ambas fuentes antes de cambiar código o reglas. Conserva `main` y respeta la pausa vigente de `srv01`; no declares QA/UAT por CI o artefactos. Continúa sólo el alcance aprobado, por feature branch y PR a `dev`. Registra el avance en GitHub y Drive y termina con un handoff verificable.
+> Continúa el Proyecto Centenario desde las fuentes persistentes. No uses conversaciones ni memoria como fuente de verdad. Consulta el HEAD vivo de `dev` y `main` en `pablodominguez8375-2025/Modernizacion-GLMC-Centenario`; lee `START-HERE.md`, `AGENTS.md`, README, BASE/NEXT, GOV-001/GOV-002, ADR y documentación relacionada en ese mismo SHA. Consulta en Drive la Línea Base Maestra y los documentos oficiales aplicables. Compara ambas fuentes antes de cambiar código o reglas. Conserva `main` y respeta la pausa vigente de `srv01`; no declares QA/UAT por CI o artefactos. Continúa sólo el alcance aprobado, por feature branch y PR a `dev`. Registra el avance en GitHub y Drive y termina con un handoff verificable.
 
 
 **Estado:** vigente al integrarse en `dev`  

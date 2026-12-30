@@ -24,7 +24,7 @@ ORIGIN = 'https://sistema.granlogiamixta.cl'
 BACKUP = Path('/home/soporte/centenario-qa-g6-CIFRADO-20261027T115953Z.tar.gz')
 BACKUP_SHA = 'e4184cb798e3b44414c09d85735db6e6b2002e75027de67da8ed5b930a7ca8a6'
 BACKUP_TIME = 1793102393  # 2026-10-27T11:59:53Z, not file mtime.
-API_URL = 'https://api.github.com/repos/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio'
+API_URL = 'https://api.github.com/repos/pablodominguez8375-2025/Modernizacion-GLMC-Centenario'
 
 
 class Blocked(Exception):

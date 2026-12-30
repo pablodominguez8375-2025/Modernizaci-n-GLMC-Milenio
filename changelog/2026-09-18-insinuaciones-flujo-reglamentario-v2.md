@@ -35,7 +35,7 @@ Cambios principales:
 
 - `dev`: `125635e5cbf23919d135965311f7c24bb086cea1`;
 - Pages deployment: success para el mismo SHA;
-- Pages URL: `https://pablodominguez8375-2025.github.io/Modernizaci-n-GLMC-Milenio/`;
+- Pages URL: `https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/`;
 - ZIP QA público: `Proyecto-Centenario-QA-srv01-125635e5cbf2.zip`;
 - SHA-256 ZIP público: `49f6df5eea488e996919884abd726cb6253a3b6e7dfbdc32d7e473d1e0408c1a`;
 - Artifact Actions QA: ID `10567925634`;

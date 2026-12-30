@@ -8,6 +8,6 @@ PR #338 integrada por squash desde HEAD `5d061aca5a6ccf2ae2fe51bb4b08b48ecc12a34
 
 Solapes históricos revisados: #116 (ChatGPT, NO MERGE, base antigua) contiene App.tsx/pmgmApi; no otro agente activo sobre App. #60 solapa TreasuryEndpoints no hot; #58 no solapa. Ramas ajenas/históricas intactas; #116 deberá rebasar si se autoriza retomar. Este PR modifica sólo START-HERE con una línea y este handoff nuevo, sin cambios de modelo/contratos/reglas de datos.
 
-[Recibo persistente de entrega](https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio/pull/338#issuecomment-6016312724): acredita HEAD documental exacto, merge final, workflows, Pages/qa-current/SOURCE_SHA/checksum y adenda/lectura de retorno Drive una vez completos; no fijar como publicado un SHA aún en curso.
+[Recibo persistente de entrega](https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario/pull/338#issuecomment-6016312724): acredita HEAD documental exacto, merge final, workflows, Pages/qa-current/SOURCE_SHA/checksum y adenda/lectura de retorno Drive una vez completos; no fijar como publicado un SHA aún en curso.
 
 Consistencia institucional: verificador de todos los Talleres entregado, con ID/zona cache/zona recalculada/corrección. Ejecución sobre srv01 pendiente por #97; no hay listado real ni schema instalado acreditado. Caso sintético Ficha Santiago/cache Perú detectado y reconciliado mediante Ficha con tres auditorías. Main congelado, no instalación física/smoke/UAT institucional.

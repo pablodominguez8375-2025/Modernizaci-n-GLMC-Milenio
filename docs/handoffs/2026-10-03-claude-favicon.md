@@ -16,7 +16,7 @@
 
 - Vista previa revisada a 16, 24, 32, 48 y 64 px, sobre fondo claro y oscuro.
 - Resultados: 315 tests en verde, tsc y oxlint OK.
-- El build demo incluye los enlaces con la ruta base `/Modernizaci-n-GLMC-Milenio/brand/...`.
+- El build demo incluye los enlaces con la ruta base `/Modernizacion-GLMC-Centenario/brand/...`.
 
 ## Impacto en datos
 
