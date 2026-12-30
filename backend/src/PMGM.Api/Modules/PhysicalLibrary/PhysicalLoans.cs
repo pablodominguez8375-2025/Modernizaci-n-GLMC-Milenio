@@ -49,11 +49,13 @@ public sealed class PhysicalLoanSettings
     public int HoldDays { get; set; } = 7;
     /// <summary>Quien tiene un libro atrasado no puede pedir ni llevar otro hasta devolverlo.</summary>
     public bool BlockWhenOverdue { get; set; } = true;
+    /// <summary>Además de la bandeja, los avisos de préstamo salen por correo si el Hermano tiene uno registrado y el correo del sistema está configurado.</summary>
+    public bool EmailNotices { get; set; } = true;
     public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     public string? UpdatedBySubject { get; set; }
 }
 
-public sealed record LoanSettingsRequest(int LoanDays, int RenewalDays, int MaxRenewals, int MaxLoans, int NoticeDaysBefore, int HoldDays, bool BlockWhenOverdue);
+public sealed record LoanSettingsRequest(int LoanDays, int RenewalDays, int MaxRenewals, int MaxLoans, int NoticeDaysBefore, int HoldDays, bool BlockWhenOverdue, bool EmailNotices = true);
 public sealed record BookRequestRequest(Guid BookId, Guid PlaceId);
 public sealed record LendRequest(Guid MemberId, string? Label);
 public sealed record HoldRequest(string? Label);

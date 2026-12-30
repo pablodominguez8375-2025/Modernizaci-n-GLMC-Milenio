@@ -20,7 +20,7 @@ export interface ReportResult { counts: ReportCounts; truncated: boolean; items:
 
 export interface LoanRow { id: string; label: string; title: string; author: string; minimumDegree: number; place: string; member: string; loanedOn: string; dueOn: string; returnedOn: string | null; renewals: number; overdueDays: number }
 export interface LoanReportResult { counts: ReportCounts; truncated: boolean; items: LoanRow[] }
-export interface LoanSettings { loanDays: number; renewalDays: number; maxRenewals: number; maxLoans: number; noticeDaysBefore: number; holdDays: number; blockWhenOverdue: boolean }
+export interface LoanSettings { loanDays: number; renewalDays: number; maxRenewals: number; maxLoans: number; noticeDaysBefore: number; holdDays: number; blockWhenOverdue: boolean; emailNotices: boolean }
 export type LoanStatus = 'requested' | 'ready' | 'active' | 'returned'
 export interface MyBook { id: string; status: LoanStatus; title: string; author: string; place: string; label: string | null; pickupBy: string | null; loanedOn: string | null; dueOn: string | null; returnedOn: string | null; overdue: boolean; canRenew: boolean; renewalNote: string | null }
 export interface DeskItem { id: string; status: LoanStatus; title: string; minimumDegree: number; placeId: string; place: string; label: string | null; member: string; memberActive: boolean; requestedOn: string; pickupBy: string | null; loanedOn: string | null; dueOn: string | null; renewals: number; overdueDays: number; canRenew: boolean; copyAvailable: boolean }

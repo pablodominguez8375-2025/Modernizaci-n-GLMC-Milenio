@@ -47,7 +47,7 @@ public static class PhysicalLoanEndpoints
     private static IResult Missing() => Results.NotFound(new { message = "El pedido o préstamo no existe." });
     private static bool IsDuplicate(DbUpdateException ex) => ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
     private static async Task<PhysicalLoanSettings> SettingsAsync(PmgmDbContext db, CancellationToken ct) => await db.PhysicalLoanSettings.AsNoTracking().SingleOrDefaultAsync(ct) ?? new PhysicalLoanSettings();
-    private static object SettingsDto(PhysicalLoanSettings s) => new { s.LoanDays, s.RenewalDays, s.MaxRenewals, s.MaxLoans, s.NoticeDaysBefore, s.HoldDays, s.BlockWhenOverdue };
+    private static object SettingsDto(PhysicalLoanSettings s) => new { s.LoanDays, s.RenewalDays, s.MaxRenewals, s.MaxLoans, s.NoticeDaysBefore, s.HoldDays, s.BlockWhenOverdue, s.EmailNotices };
 
     /// <summary>Serializa las operaciones de un mismo Hermano: el máximo de libros no se supera con dos solicitudes simultáneas.</summary>
     private static Task LockMemberAsync(PmgmDbContext db, Guid memberId, CancellationToken ct)
@@ -349,7 +349,7 @@ public static class PhysicalLoanEndpoints
         var before = SettingsDto(settings ?? new PhysicalLoanSettings());
         if (settings is null) db.PhysicalLoanSettings.Add(settings = new PhysicalLoanSettings());
         settings.LoanDays = request.LoanDays; settings.RenewalDays = request.RenewalDays; settings.MaxRenewals = request.MaxRenewals; settings.MaxLoans = request.MaxLoans;
-        settings.NoticeDaysBefore = request.NoticeDaysBefore; settings.HoldDays = request.HoldDays; settings.BlockWhenOverdue = request.BlockWhenOverdue;
+        settings.NoticeDaysBefore = request.NoticeDaysBefore; settings.HoldDays = request.HoldDays; settings.BlockWhenOverdue = request.BlockWhenOverdue; settings.EmailNotices = request.EmailNotices;
         settings.UpdatedAtUtc = DateTimeOffset.UtcNow; settings.UpdatedBySubject = Subject(http);
         db.AuditEvents.Add(AuditEventFactory.Create(http, "biblioteca_fisica.parametros.editados", nameof(PhysicalLoanSettings), "1", null, AuditResults.Success, new { before, after = SettingsDto(settings) }));
         try { await db.SaveChangesAsync(ct); }

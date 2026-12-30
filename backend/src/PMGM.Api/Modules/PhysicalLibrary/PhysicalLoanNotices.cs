@@ -5,7 +5,7 @@ using PMGM.Api.Modules.Notifications;
 
 namespace PMGM.Api.Modules.PhysicalLibrary;
 
-/// <summary>Avisos internos (bandeja) al Hermano sobre sus libros. Un aviso que falla nunca deshace el préstamo.</summary>
+/// <summary>Avisos al Hermano (bandeja y, si corresponde, correo) sobre sus libros. Un aviso que falla nunca deshace el préstamo.</summary>
 public sealed class PhysicalLoanNotifier(PmgmDbContext db, IInstitutionalNotificationService notifications, ILogger<PhysicalLoanNotifier> logger)
 {
     public const string Template = "physical_library.loan";
@@ -16,10 +16,20 @@ public sealed class PhysicalLoanNotifier(PmgmDbContext db, IInstitutionalNotific
         {
             var subjects = await db.Database.SqlQuery<string>(
                 $"SELECT DISTINCT \"Subject\" AS \"Value\" FROM core.member_identity_links WHERE \"MemberId\" = {memberId} AND \"RevokedAtUtc\" IS NULL").ToListAsync(ct);
+            var emailOn = await db.PhysicalLoanSettings.AsNoTracking().Select(x => (bool?)x.EmailNotices).SingleOrDefaultAsync(ct) ?? true;
+            var email = emailOn ? PhysicalLoanMail.CleanEmail(await db.Members.AsNoTracking().Where(m => m.Id == memberId).Select(m => m.Person.Email).SingleOrDefaultAsync(ct)) : null;
+            if (subjects.Count == 0 && email is not null) subjects.Add($"member:{memberId:D}");
+            var first = true;
             foreach (var subject in subjects)
-                await notifications.QueueAsync(new QueueNotificationCommand(Template, null, Template, subject, null, [NotificationCodes.Channel.Internal],
+            {
+                // El correo sale una sola vez por aviso, aunque el Hermano tenga más de una identidad.
+                var withMail = first && email is not null;
+                first = false;
+                var channels = withMail ? new[] { NotificationCodes.Channel.Internal, NotificationCodes.Channel.Email } : [NotificationCodes.Channel.Internal];
+                await notifications.QueueAsync(new QueueNotificationCommand(Template, null, Template, subject, withMail ? email : null, channels,
                     new Dictionary<string, string?> { ["title"] = title, ["detail"] = detail }, $"physical-loan:{loanId:N}:{key}:{subject}", loanId.ToString("N"),
                     loanId.ToString(), "/my-books", false, null, false, null, "physical_book_loan", loanId.ToString()), ct);
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { logger.LogError(ex, "No se pudo enviar el aviso de Biblioteca física del préstamo {LoanId}.", loanId); }
     }
