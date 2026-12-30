@@ -23,6 +23,7 @@
 .book-card-text strong { font-size: 1.15rem; line-height: 1.2; color: var(--navy, #06148E); }
 .book-card-text .book-place { font-weight: 700; }
 .book-cover { flex: none; width: 64px; height: 92px; border-radius: 5px; box-shadow: inset 8px 0 0 rgba(255, 255, 255, .22); }
+.book-cover.has-image { object-fit: cover; background: #eef2fb; box-shadow: none; border: 1px solid #c9d3e6; }
 .book-cover.large { width: 120px; height: 172px; box-shadow: inset 14px 0 0 rgba(255, 255, 255, .22); }
 .book-pages { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: center; }
 .book-back { justify-self: start; }

@@ -24,6 +24,7 @@ public static class PhysicalLibraryEndpoints
         group.MapGet("", ListAsync);
         group.MapPost("/libros", CreateBookAsync);
         group.MapPut("/libros/{id:guid}", UpdateBookAsync);
+        group.MapPhysicalBookCoverEndpoints();
         group.MapPut("/ejemplares/{id:guid}", UpdateCopyAsync);
         group.MapPost("/ejemplares/{id:guid}/baja", RegisterWithdrawalAsync);
         group.MapPost("/ubicaciones", CreatePlaceAsync);
@@ -79,7 +80,7 @@ public static class PhysicalLibraryEndpoints
             places = places.Select(PlaceDto),
             items = rows.Select(b => new
             {
-                b.Id, b.Title, b.Author, b.Description, b.Isbn, b.Publisher, b.PublicationYear, b.MinimumDegree,
+                b.Id, b.Title, b.Author, b.Description, b.Isbn, b.Publisher, b.PublicationYear, b.MinimumDegree, hasCover = b.CoverObjectKey != null, coverVersion = b.CoverVersion, coverAlt = b.CoverAlt,
                 copies = copies.Where(c => c.BookId == b.Id).Select(c => new
                 { c.Id, label = PhysicalLibraryCodes.Label(c.Number), c.PlaceId, place = c.Place.Name, c.Shelf, c.Condition,
                     availability = !taken.TryGetValue(c.Id, out var t) ? "available" : t.Status == PhysicalLoanStatus.Active ? "loaned" : "held", dueOn = t?.Status == PhysicalLoanStatus.Active ? t.DueOn : null })

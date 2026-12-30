@@ -1,3 +1,5 @@
+import ModuleHeading from './ModuleHeading'
+import type { PmgmApiClient } from './api/pmgmApi'
 import { useEffect, useMemo, useState } from 'react'
 import { audienceLabel, type GrandArchiveApiClient, type GrandArchiveRecord } from './api/grandArchiveApi'
 import './grandArchive.css'
@@ -9,7 +11,7 @@ const TYPES = [
 const TYPE_ONE: Record<string, string> = { decree: 'Decreto', communication: 'Comunicado', resolution: 'Resolución', regulation: 'Reglamento', minute: 'Acta', other: 'Documento' }
 
 /** Vista de solo lectura para todos los Hermanos: el servidor entrega únicamente lo publicado para su grado (#653). */
-export default function OfficialDocumentsPage({ archiveApi }: { archiveApi: GrandArchiveApiClient }) {
+export default function OfficialDocumentsPage({ archiveApi, api }: { archiveApi: GrandArchiveApiClient; api?: PmgmApiClient }) {
   const [items, setItems] = useState<GrandArchiveRecord[]>([])
   const [recordType, setRecordType] = useState('')
   const [search, setSearch] = useState('')
@@ -40,9 +42,8 @@ export default function OfficialDocumentsPage({ archiveApi }: { archiveApi: Gran
   }
 
   return <div className="archive-page official-docs">
-    <section className="page-heading archive-heading">
-      <div><p className="eyebrow">Gran Archivero · Gran Logia</p><h1>Documentos oficiales</h1><p>Decretos, comunicados, reglamentos y resoluciones de la Orden publicados para usted según su grado.</p></div>
-    </section>
+    <ModuleHeading api={api} module="documentos-oficiales" eyebrow="Gran Archivero · Gran Logia" title="Documentos oficiales"
+      fallbackText="Decretos, comunicados, reglamentos y resoluciones de la Orden publicados para usted según su grado." className="archive-heading" />
     <section className="panel archive-filters">
       <label><span>Tipo de documento</span><select value={recordType} onChange={event => setRecordType(event.target.value)}><option value="">Todos</option>{TYPES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
       <label className="archive-search"><span>Buscar</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Título o código…" /></label>

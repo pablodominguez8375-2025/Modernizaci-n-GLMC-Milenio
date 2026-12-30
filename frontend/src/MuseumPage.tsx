@@ -1,3 +1,4 @@
+import ModuleHeading from './ModuleHeading'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { MuseumEntry, MuseumKind, PmgmApiClient } from './api/pmgmApi'
 import type { DocumentApiClient } from './api/documentApi'
@@ -46,7 +47,7 @@ export default function MuseumPage({ api, documentApi, canManage }: { api: PmgmA
   const byKind = (kind: MuseumKind) => items.filter(x => x.kind === kind)
 
   return <div className="museum-page">
-    <section className="page-heading"><div><p className="eyebrow">Gran Logia Mixta de Chile</p><h1>Museo de la Orden</h1><p>La historia, los personajes y las noticias del Museo, publicados para usted según su grado.</p></div></section>
+    <ModuleHeading api={api} module="museo" eyebrow="Gran Logia Mixta de Chile" title="Museo de la Orden" fallbackText="La historia, los personajes y las noticias del Museo, publicados para usted según su grado." />
     <div className="museum-tabs" role="tablist" aria-label="Secciones del Museo">
       {tabs.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'active' : ''} onClick={() => { setTab(key); setOpen(null) }}>{label}</button>)}
     </div>

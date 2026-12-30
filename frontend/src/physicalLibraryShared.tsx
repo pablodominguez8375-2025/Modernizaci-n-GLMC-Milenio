@@ -72,3 +72,28 @@ export function LabelSheet({ labels }: { labels: BookLabel[] }) {
 
 /** Un plazo vencido no se anuncia como fecha de vuelta: ya pasó y confundiría a quien espera el libro. */
 export const loanedText = (dueOn: string | null) => dueOn && dueOn >= today() ? `Prestado, vuelve el ${longDate(dueOn)}` : 'Prestado, aún no devuelto'
+
+/** Portada opcional del libro (PNG o JPG hasta 1 MB) y su descripción para quienes no pueden verla. */
+export interface CoverDraft { file: File | null; alt: string }
+export const emptyCover = (): CoverDraft => ({ file: null, alt: '' })
+export function CoverInputs({ value, onChange, current }: { value: CoverDraft; onChange: (next: CoverDraft) => void; current?: { has: boolean; alt?: string | null; onRemove?: () => void } }) {
+  return <>
+    <Field wide label="Portada (opcional)" hint="Imagen PNG o JPG de hasta 1 MB. Se muestra como icono del libro en el listado.">
+      <input type="file" accept="image/png,image/jpeg" onChange={e => onChange({ ...value, file: e.target.files?.[0] ?? null })} /></Field>
+    {(value.file || current?.has) && <Field wide label="Descripción de la portada" hint="Para quienes no pueden verla, por ejemplo: «Tapa azul con el título en dorado».">
+      <input maxLength={200} required={value.file !== null} value={value.alt} placeholder={current?.alt ?? ''} onChange={e => onChange({ ...value, alt: e.target.value })} /></Field>}
+    {current?.has && current.onRemove && <button type="button" className="action-trigger secondary wide" onClick={current.onRemove}>Quitar portada actual</button>}
+  </>
+}
+
+/** Portada del libro en el listado: la imagen si el Bibliotecario la subió; si no, el icono de siempre. */
+export function useCoverUrl(client: PhysicalLibraryClient | null, bookId: string, has: boolean | undefined, version: number | undefined): string | null {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!client || !has) { setUrl(null); return undefined }
+    let live = true; let made: string | null = null
+    void client.coverUrl(bookId).then(next => { if (live) { made = next; setUrl(next) } else if (next) URL.revokeObjectURL(next) }).catch(() => { if (live) setUrl(null) })
+    return () => { live = false; if (made) URL.revokeObjectURL(made) }
+  }, [client, bookId, has, version])
+  return url
+}

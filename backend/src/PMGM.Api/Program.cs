@@ -330,6 +330,7 @@ api.MapFormSchemaAdministrationEndpoints();
 api.MapUserAccountEndpoints();
 PMGM.Api.Modules.Museum.MuseumEndpoints.MapMuseumEndpoints(api);
 PMGM.Api.Modules.PhysicalLibrary.PhysicalLibraryEndpoints.MapPhysicalLibraryEndpoints(api);
+PMGM.Api.Modules.ModuleBanners.ModuleBannerEndpoints.MapModuleBannerEndpoints(api);
 api.MapSupportViewAsEndpoints();
 api.MapSupportCorrectionEndpoints();
 api.MapDynamicAccessEndpoints();

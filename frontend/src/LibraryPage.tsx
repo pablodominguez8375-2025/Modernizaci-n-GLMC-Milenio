@@ -1,3 +1,5 @@
+import ModuleHeading from './ModuleHeading'
+import type { PmgmApiClient } from './api/pmgmApi'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import InstitutionalIcon from './InstitutionalIcon'
 import { libraryCoverMaxBytes, type DocumentApiClient, type LibraryCatalogItem, type WorkPaperReview, type ManagedPublication, type LibraryFacetItem, type LibraryFacetsResponse } from './api/documentApi'
@@ -44,7 +46,7 @@ const builtInCategoryCodes = ['work_paper', 'book', 'magazine', 'bulletin', 'off
 
 export type LibraryEditorRole = 'librarian' | 'communications' | null
 
-export default function LibraryPage({ documentApi, editorRole = null, demoProfileKey }: { documentApi: DocumentApiClient; editorRole?: LibraryEditorRole; demoProfileKey?: string }) {
+export default function LibraryPage({ documentApi, editorRole = null, demoProfileKey, api }: { documentApi: DocumentApiClient; editorRole?: LibraryEditorRole; demoProfileKey?: string; api?: PmgmApiClient }) {
   const viewerRoles = demoProfileKey ? DEMO_PROFILE_ROLES[demoProfileKey] ?? [] : []
   const pageSize = useIsNarrow() ? pageSizeMobile : pageSizeDesktop
   const [items, setItems] = useState<LibraryCatalogItem[]>([])
@@ -255,14 +257,9 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
   }
 
   return <div className="library-page">
-    <section className="page-heading library-heading">
-      <div>
-        <p className="eyebrow">Conocimiento institucional</p>
-        <h1>Biblioteca Virtual</h1>
-        <p>Planchas de Trabajo, libros, la revista Horizonte Masónico, el Boletín mensual de la Orden y documentos oficiales catalogados para encontrar el material autorizado con mayor precisión.</p>
-      </div>
-      <span className="count-badge">{loading && !documentApi.useMocks ? 'cargando…' : publicationCountLabel(visibleTotal)}</span>
-    </section>
+    <ModuleHeading api={api} refreshKey={demoProfileKey} module="biblioteca-virtual" eyebrow="Conocimiento institucional" title="Biblioteca Virtual"
+      fallbackText="Planchas de Trabajo, libros, la revista Horizonte Masónico, el Boletín mensual de la Orden y documentos oficiales catalogados para encontrar el material autorizado con mayor precisión."
+      badge={<span className="count-badge">{loading && !documentApi.useMocks ? 'cargando…' : publicationCountLabel(visibleTotal)}</span>} />
 
     {error && <div className="error-banner" role="alert"><strong>No fue posible completar la consulta de Biblioteca.</strong><span>{error}</span></div>}
 
