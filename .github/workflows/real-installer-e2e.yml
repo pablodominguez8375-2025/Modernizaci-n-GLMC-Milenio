@@ -31,7 +31,7 @@ jobs:
   silo-scan:
     name: Escanear Silo del servidor real (Trivy)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,11 +67,31 @@ jobs:
               print("  %s %s %s -> %s (%s)" % r)
           sys.exit(1 if fixable else 0)
           PY
+      - name: Construir Keycloak propio y exigir glibc corregido (CVE-2026-136270)
+        run: |
+          docker build -q -t centenario-real-keycloak:scan -f infrastructure/keycloak/Dockerfile infrastructure
+          echo "glibc de Keycloak:"
+          docker run --rm --entrypoint /bin/cat centenario-real-keycloak:scan /etc/pmgm-keycloak-glibc.txt
+          /tmp/trivy image --quiet --scanners vuln --pkg-types os --severity HIGH,CRITICAL --format json -o out/keycloak-trivy.json centenario-real-keycloak:scan
+          python3 - <<'PY'
+          import json, sys
+          data = json.load(open("out/keycloak-trivy.json"))
+          rows = [(v["VulnerabilityID"], v["PkgName"], v.get("InstalledVersion"), v.get("FixedVersion") or "")
+                  for r in data.get("Results", []) for v in r.get("Vulnerabilities") or []]
+          glibc = [r for r in rows if r[1].startswith("glibc") and r[3]]
+          print("KEYCLOAK_OS_HIGH_CRITICAL total=%d glibc_con_corrección=%d" % (len(rows), len(glibc)))
+          for r in rows:
+              print("  %s %s %s -> %s" % r)
+          sys.exit(1 if glibc else 0)
+          PY
+          echo "KEYCLOAK_GLIBC_OK"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: silo-trivy-servidor-real
-          path: out/silo-trivy.json
+          path: |
+            out/silo-trivy.json
+            out/keycloak-trivy.json
           retention-days: 30
 
   production:
