@@ -32,10 +32,16 @@ public sealed class InstitutionalBootstrapPostgreSqlTests
         Assert.Contains("20260909220500_AddInstitutionalBootstrap", applied);
 
         var suffix = Guid.NewGuid().ToString("N")[..8];
+        // La base de integración es compartida entre clases: otra prueba (p. ej. OrderOfficeHttpTests) puede haber creado ya la
+        // institución matriz con otro nombre y el orden de ejecución no está garantizado. El bootstrap solo admite UNA matriz,
+        // así que se reutiliza la existente (el paquete debe coincidir con ella) o se crea «Gran Logia Mixta de Chile».
+        var existingGrandLodge = await bootstrapDb.Organizations.AsNoTracking()
+            .Where(x => x.Type == "grand_lodge").Select(x => x.Name).SingleOrDefaultAsync(cancellationToken);
+        var institutionName = existingGrandLodge ?? "Gran Logia Mixta de Chile";
         var package = new InstitutionalBootstrapRequest(
             $"glmch-pilot-{suffix}",
             1,
-            new BootstrapInstitution("Gran Logia Mixta de Chile"),
+            new BootstrapInstitution(institutionName),
             new[] { new BootstrapWorkshop("Respetable Logia Libertad Nº 23", $"23-{suffix}") });
 
         // Legacy institutional setup is still allowed BEFORE initial-load
@@ -47,19 +53,19 @@ public sealed class InstitutionalBootstrapPostgreSqlTests
 
         var service = new InstitutionalBootstrapService(bootstrapDb);
         var plan = await service.PlanAsync(package, cancellationToken);
-        Assert.True(plan.Valid);
+        Assert.True(plan.Valid, string.Join("; ", plan.Errors));
         Assert.False(plan.AlreadyApplied);
-        Assert.Equal(1, plan.Changes.InstitutionsToCreate);
+        Assert.Equal(existingGrandLodge is null ? 1 : 0, plan.Changes.InstitutionsToCreate);
         Assert.Equal(1, plan.Changes.WorkshopsToCreate);
-        Assert.Equal(BootstrapCodes.SecurityProfiles.Count, plan.Changes.SecurityProfilesToCreate);
-        Assert.Equal(BootstrapCodes.WorkshopOffices.Count, plan.Changes.OfficeDefinitionsToCreate);
+        Assert.InRange(plan.Changes.SecurityProfilesToCreate, 0, BootstrapCodes.SecurityProfiles.Count); // otras clases pueden haber sembrado ya los perfiles
+        Assert.InRange(plan.Changes.OfficeDefinitionsToCreate, 0, BootstrapCodes.WorkshopOffices.Count);
 
         var httpContext = CreateSuperAdminContext($"bootstrap-test-{suffix}");
         var appliedResult = await service.ApplyAsync(httpContext, package, cancellationToken);
         Assert.True(appliedResult.Applied);
         Assert.False(appliedResult.AlreadyApplied);
         Assert.NotNull(appliedResult.Institution);
-        Assert.Equal("Gran Logia Mixta de Chile", appliedResult.Institution!.Name);
+        Assert.Equal(institutionName, appliedResult.Institution!.Name);
         Assert.Single(appliedResult.Workshops);
         Assert.Equal("Respetable Logia Libertad Nº 23", appliedResult.Workshops[0].Name);
         Assert.Equal(appliedResult.Institution.Id, appliedResult.Workshops[0].ParentOrganizationId);
