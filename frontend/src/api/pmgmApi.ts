@@ -65,6 +65,8 @@ export interface SessionCapabilities {
   /** Cualquier Hermano autenticado consulta los documentos oficiales publicados según su grado. */
   canReadOfficialDocuments?: boolean
   canReadMuseum?: boolean
+  /** Solo el perfil Bibliotecario administra la Biblioteca física y ve sus reportes. */
+  canManagePhysicalLibrary?: boolean
   /** Solo el perfil Gran Archivero publica y retira publicaciones. */
   canPublishOfficialDocuments?: boolean
   canEditOrderOffices?: boolean
@@ -1763,6 +1765,8 @@ export class PmgmApiClient {
   closeOrderOffice(id: string, p: { endDate?: string | null; reason?: string | null } = {}): Promise<OrderOffice> { return this.orderOffice(`/${encodeURIComponent(id)}/cerrar`, { method: 'POST', body: JSON.stringify(p) }, d => d.close(id, p)) }
 
   // Museo de la Orden: la demo se carga solo al usarla; la API real filtra por el grado del Hermano.
+  /** Biblioteca física (#1323): cliente bajo demanda; en la demo administra el perfil Bibliotecario. */
+  physicalLibrary(): Promise<import('./physicalLibrary').PhysicalLibraryClient> { return import('./physicalLibrary').then(m => new m.PhysicalLibraryClient((p, i) => this.request(p, i), this.useMocks, () => this.demoAccessSubject === 'demo:librarian')) }
   private museum<T>(path: string, init: RequestInit | undefined, demo: (d: import('./museumDemo').MuseumDemo) => T): Promise<T> {
     if (!this.useMocks) return this.request<T>(`/api/museo${path}`, init)
     return import('./museumDemo').then(m => demo(m.sharedMuseumDemo))

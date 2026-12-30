@@ -4,13 +4,13 @@
 
 export type HelpAccessKey =
   | 'everyone' | 'member' | 'calendar' | 'notifications' | 'lodgeSecretariat' | 'grandSecretariat'
-  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage'
+  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage'
 
-export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage'>, boolean> & { orderOffices?: boolean; orderOfficesRead?: boolean; museumManage?: boolean; lodgeTreasury?: boolean; lodgeHospitalaria?: boolean }
+export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage'>, boolean> & { physicalLibraryManage?: boolean; orderOffices?: boolean; orderOfficesRead?: boolean; museumManage?: boolean; lodgeTreasury?: boolean; lodgeHospitalaria?: boolean }
 
 export type HelpTarget =
   | 'dashboard' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'calendar' | 'notifications'
-  | 'privacy' | 'platformAccount' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'hospitalaria' | 'museum'
+  | 'privacy' | 'platformAccount' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'hospitalaria' | 'museum' | 'physicalLibrary' | 'physicalLibraryReports'
 
 export type HelpTopic = 'Primeros pasos' | 'Mi espacio' | 'Mi Taller' | 'Gran Logia' | 'Sistema'
 
@@ -31,6 +31,48 @@ export type HelpGuide = {
 export const helpTopics: HelpTopic[] = ['Primeros pasos', 'Mi espacio', 'Mi Taller', 'Gran Logia', 'Sistema']
 
 export const helpGuides: HelpGuide[] = [
+  {
+    id: 'biblioteca-fisica-buscar', novelty: '2026-12-30', topic: 'Mi espacio', needs: 'library',
+    title: 'Buscar un libro en la Biblioteca física',
+    summary: 'Vea qué libros de papel tiene la Orden para su grado y en qué biblioteca y estante están.',
+    steps: [
+      'Abra «Biblioteca física» en el menú lateral, bajo «Biblioteca y documentos».',
+      'Escriba el título o el autor. También puede elegir la ubicación (por ejemplo, Valparaíso) y el grado.',
+      'Pulse el libro para ver en qué bibliotecas está, el estante y su número (LIB-…).',
+      'Para llevarlo, pídalo al Bibliotecario con ese número.',
+    ],
+    tip: 'Usted ve los libros de su grado y de los grados anteriores. Un Maestro ve todos.',
+    target: { view: 'physicalLibrary', label: 'Abrir la Biblioteca física' },
+    keywords: 'biblioteca fisica libro papel buscar estante ubicacion valparaiso grado',
+  },
+  {
+    id: 'biblioteca-fisica-administrar', novelty: '2026-12-30', topic: 'Gran Logia', needs: 'physicalLibraryManage',
+    title: 'Registrar libros en la Biblioteca física',
+    summary: 'Cree las ubicaciones, registre libros uno a uno o por planilla, imprima etiquetas y dé de baja.',
+    steps: [
+      'Abra «Biblioteca física» y pulse «Ubicaciones» para crear cada biblioteca (por ejemplo, Valparaíso).',
+      'Pulse «Nuevo libro»: escriba título y autor, elija el grado que puede verlo, la ubicación, el estante y el origen (donación, compra, transferencia o ya existía).',
+      'Al guardar, el libro recibe su número fijo. Pulse «Imprimir etiqueta» y péguela en el libro.',
+      'Para muchos libros use «Cargar planilla»: descargue la plantilla, complétela en Excel, pegue las celdas y pulse «Revisar». Si hay errores no se guarda nada; corrija y pulse «Cargar libros».',
+      'Abra un libro para editarlo, agregar otro ejemplar, cambiarlo de ubicación o «Dar de baja» con su motivo.',
+    ],
+    tip: 'Un libro dado de baja no se borra: queda en el reporte «Dados de baja». El donante o proveedor solo lo ve el Bibliotecario.',
+    target: { view: 'physicalLibrary', label: 'Abrir la Biblioteca física' },
+    keywords: 'biblioteca fisica bibliotecario nuevo libro donacion compra etiqueta codigo de barras planilla excel baja ubicacion estante ejemplar',
+  },
+  {
+    id: 'biblioteca-fisica-reportes', novelty: '2026-12-30', topic: 'Gran Logia', needs: 'physicalLibraryManage',
+    title: 'Reportes de libros',
+    summary: 'Inventario, libros nuevos que ingresaron y libros dados de baja, con la biblioteca donde están.',
+    steps: [
+      'Abra «Reportes de libros» en el menú lateral.',
+      'Elija «Inventario», «Libros nuevos» o «Dados de baja».',
+      'Filtre por ubicación; en libros nuevos y bajas, también por período.',
+      'Pulse «Imprimir» o «Descargar para Excel».',
+    ],
+    target: { view: 'physicalLibraryReports', label: 'Abrir los reportes' },
+    keywords: 'reportes libros inventario ingresos nuevos bajas imprimir excel biblioteca fisica',
+  },
   {
     id: 'biblioteca-audiencia-cargo', novelty: '2026-12-30', topic: 'Mi espacio', needs: 'library',
     title: 'Manuales por cargo en la Biblioteca Virtual',

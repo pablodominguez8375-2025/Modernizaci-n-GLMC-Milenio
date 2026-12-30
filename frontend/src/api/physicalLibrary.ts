@@ -1,0 +1,79 @@
+/** Cliente de la Biblioteca física (#1323). Mismo contrato en la demo y en el sistema; se carga bajo demanda. */
+export type BookCondition = 'good' | 'regular' | 'deteriorated'
+export type BookOrigin = 'purchase' | 'donation' | 'transfer' | 'initial'
+export type WithdrawalKind = 'damage' | 'loss' | 'transfer' | 'obsolete'
+export type BookReport = 'inventario' | 'nuevos' | 'bajas'
+export interface LibraryPlace { id: string; name: string; active: boolean }
+export interface BookCopy { id: string; label: string; placeId: string; place: string; shelf: string | null; condition: BookCondition }
+export interface PhysicalBook { id: string; title: string; author: string; description: string | null; isbn: string | null; publisher: string | null; publicationYear: number | null; minimumDegree: number; copies: BookCopy[] }
+export interface BookCatalog { canManage: boolean; degree: number; total: number; page: number; pageSize: number; places: LibraryPlace[]; items: PhysicalBook[] }
+export interface CatalogFilter { q?: string; placeId?: string; degree?: number; page?: number }
+export interface BookFields { title: string; author: string; minimumDegree: number; description?: string | null; isbn?: string | null; publisher?: string | null; publicationYear?: number | null }
+export interface NewBook extends BookFields { placeId: string; shelf?: string | null; condition: BookCondition; origin: BookOrigin; acquiredOn?: string | null; originReference?: string | null; quantity: number }
+export interface SheetRow { title: string; author: string; degree: string; place: string; shelf: string; quantity: string; origin: string; acquiredOn: string }
+export interface ImportResult { applied: boolean; rows: number; newBooks: number; copies: number; errors: Array<{ row: number; title: string | null; message: string }> }
+export interface ReportRow { id: string; label: string; title: string; author: string; minimumDegree: number; place: string; shelf: string | null; condition: BookCondition; origin: BookOrigin; acquiredOn: string | null; originReference: string | null; status: 'active' | 'withdrawn'; withdrawnOn: string | null; withdrawalKind: WithdrawalKind | null; withdrawalNote: string | null }
+export interface ReportResult { counts: Record<BookReport, number>; truncated: boolean; items: ReportRow[] }
+
+export const DEGREE_LABEL: Record<number, string> = { 1: 'Aprendiz', 2: 'Compañero', 3: 'Maestro' }
+export const CONDITION_LABEL: Record<BookCondition, string> = { good: 'Bueno', regular: 'Regular', deteriorated: 'Deteriorado' }
+export const ORIGIN_LABEL: Record<BookOrigin, string> = { donation: 'Donación', purchase: 'Compra', transfer: 'Transferencia', initial: 'Ya existía' }
+export const WITHDRAWAL_LABEL: Record<WithdrawalKind, string> = { damage: 'Dañado', loss: 'Perdido', transfer: 'Entregado a otra institución', obsolete: 'En desuso' }
+export const MAX_SHEET_ROWS = 1000
+
+export const SHEET_HEADERS = ['Título', 'Autor', 'Grado', 'Ubicación', 'Estante', 'Cantidad', 'Origen', 'Fecha de ingreso']
+const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+
+/** Lee lo pegado desde Excel (tabulaciones) o un CSV con «;» o «,», incluidas las comillas. Se salta la fila de títulos y las vacías. */
+export function parseSheet(text: string): SheetRow[] {
+  const clean = text.replace(/^\uFEFF/, '')
+  const first = clean.split(/\r?\n/, 1)[0] ?? ''
+  const separator = first.includes('\t') ? '\t' : first.includes(';') ? ';' : ','
+  const rows: string[][] = []; let row: string[] = []; let cell = ''; let quoted = false
+  for (let i = 0; i < clean.length; i++) {
+    const c = clean[i]
+    if (quoted) { if (c === '"' && clean[i + 1] === '"') { cell += '"'; i++ } else if (c === '"') quoted = false; else cell += c }
+    else if (c === '"' && cell === '') quoted = true
+    else if (c === separator) { row.push(cell); cell = '' }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = '' }
+    else if (c !== '\r') cell += c
+  }
+  row.push(cell); rows.push(row)
+  return rows.filter(r => r.some(x => x.trim() !== ''))
+    .filter((r, i) => !(i === 0 && fold(r[0] ?? '') === 'titulo'))
+    .map(r => { const at = (i: number) => (r[i] ?? '').trim(); return { title: at(0), author: at(1), degree: at(2), place: at(3), shelf: at(4), quantity: at(5), origin: at(6), acquiredOn: at(7) } })
+}
+
+/** Excel en Windows suele guardar el CSV en Windows-1252: si no es UTF-8 válido, se lee así para no perder las tildes. */
+export function decodeSheet(bytes: ArrayBuffer): string {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes) } catch { return new TextDecoder('windows-1252').decode(bytes) }
+}
+
+export class PhysicalLibraryClient {
+  constructor(private request: <T>(path: string, init?: RequestInit) => Promise<T>, private useMocks: boolean, private canManage: () => boolean) {}
+  private async call<T>(path: string, init: RequestInit | undefined, demo: (d: import('./physicalLibraryDemo').PhysicalLibraryDemo) => T): Promise<T> {
+    if (!this.useMocks) return this.request<T>(`/api/biblioteca-fisica${path}`, init)
+    const store = (await import('./physicalLibraryDemo')).sharedPhysicalLibraryDemo
+    if (init && !this.canManage()) throw new Error('No tiene permiso para realizar esta acción.')
+    return demo(store)
+  }
+  private send<T>(method: 'POST' | 'PUT', path: string, body: unknown, demo: (d: import('./physicalLibraryDemo').PhysicalLibraryDemo) => T) { return this.call(path, { method, body: JSON.stringify(body) }, demo) }
+
+  list(f: CatalogFilter = {}): Promise<BookCatalog> {
+    const q = new URLSearchParams()
+    if (f.q?.trim()) q.set('q', f.q.trim()); if (f.placeId) q.set('ubicacion', f.placeId); if (f.degree) q.set('grado', String(f.degree)); if (f.page) q.set('pagina', String(f.page))
+    return this.call(q.size ? `?${q}` : '', undefined, d => d.list(f, this.canManage()))
+  }
+  createBook(p: NewBook): Promise<{ id: string; labels: string[] }> { return this.send('POST', '/libros', p, d => d.createBook(p)) }
+  updateBook(id: string, p: BookFields): Promise<{ id: string }> { return this.send('PUT', `/libros/${encodeURIComponent(id)}`, p, d => d.updateBook(id, p)) }
+  updateCopy(id: string, p: { placeId: string; shelf: string | null; condition: BookCondition }): Promise<{ id: string }> { return this.send('PUT', `/ejemplares/${encodeURIComponent(id)}`, p, d => d.updateCopy(id, p)) }
+  withdrawCopy(id: string, p: { kind: WithdrawalKind; on: string; note: string }): Promise<{ id: string }> { return this.send('POST', `/ejemplares/${encodeURIComponent(id)}/baja`, p, d => d.withdrawCopy(id, p)) }
+  createPlace(name: string): Promise<LibraryPlace> { return this.send('POST', '/ubicaciones', { name }, d => d.createPlace(name)) }
+  updatePlace(id: string, p: { name: string; active: boolean }): Promise<LibraryPlace> { return this.send('PUT', `/ubicaciones/${encodeURIComponent(id)}`, p, d => d.updatePlace(id, p)) }
+  importSheet(rows: SheetRow[], apply: boolean): Promise<ImportResult> { return this.send('POST', '/carga', { rows, apply }, d => d.importSheet(rows, apply)) }
+  report(type: BookReport, f: { placeId?: string; from?: string; to?: string } = {}): Promise<ReportResult> {
+    const q = new URLSearchParams()
+    if (f.placeId) q.set('ubicacion', f.placeId); if (f.from) q.set('desde', f.from); if (f.to) q.set('hasta', f.to)
+    return this.call(`/reportes/${type}${q.size ? `?${q}` : ''}`, undefined, d => { if (!this.canManage()) throw new Error('No tiene permiso para realizar esta acción.'); return d.report(type, f) })
+  }
+}

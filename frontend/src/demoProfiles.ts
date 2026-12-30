@@ -175,7 +175,7 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
   librarian: {
     displayName: 'Bibliotecario · Demostración',
     accessScope: 'order',
-    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLibrary: true, canManageCommunications: false, canManageDocuments: false, canManageGrandArchive: false },
+    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageLibrary: true, canManagePhysicalLibrary: true, canManageCommunications: false, canManageDocuments: false, canManageGrandArchive: false },
   },
   communications: {
     displayName: 'Comunicaciones · Demostración',

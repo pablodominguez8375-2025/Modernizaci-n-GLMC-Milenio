@@ -78,6 +78,9 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
     public DbSet<CeremonyAnnexDocument> CeremonyAnnexDocuments => Set<CeremonyAnnexDocument>();
     public DbSet<CandidatePublication> CandidatePublications => Set<CandidatePublication>();
     public DbSet<InstitutionalRuleSetting> InstitutionalRuleSettings => Set<InstitutionalRuleSetting>();
+    public DbSet<PMGM.Api.Modules.PhysicalLibrary.PhysicalLibraryPlace> PhysicalLibraryPlaces => Set<PMGM.Api.Modules.PhysicalLibrary.PhysicalLibraryPlace>();
+    public DbSet<PMGM.Api.Modules.PhysicalLibrary.PhysicalBook> PhysicalBooks => Set<PMGM.Api.Modules.PhysicalLibrary.PhysicalBook>();
+    public DbSet<PMGM.Api.Modules.PhysicalLibrary.PhysicalBookCopy> PhysicalBookCopies => Set<PMGM.Api.Modules.PhysicalLibrary.PhysicalBookCopy>();
     public DbSet<PMGM.Api.Modules.Museum.MuseumFile> MuseumFiles => Set<PMGM.Api.Modules.Museum.MuseumFile>();
     public DbSet<PMGM.Api.Modules.Museum.MuseumEntry> MuseumEntries => Set<PMGM.Api.Modules.Museum.MuseumEntry>();
     public DbSet<PMGM.Api.Modules.UserAccounts.PlatformAccountProfile> PlatformAccountProfiles => Set<PMGM.Api.Modules.UserAccounts.PlatformAccountProfile>();
@@ -1079,6 +1082,50 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
             entity.HasOne(x => x.Organization).WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(x => new { x.PersonId, x.PublishedFromUtc });
             entity.HasIndex(x => new { x.OrganizationId, x.Status });
+        });
+
+        modelBuilder.HasSequence<int>("physical_book_number_seq");
+        modelBuilder.Entity<PMGM.Api.Modules.PhysicalLibrary.PhysicalLibraryPlace>(entity =>
+        {
+            entity.ToTable("physical_library_places");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.NameKey).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.UpdatedBySubject).HasMaxLength(320);
+            entity.HasIndex(x => x.NameKey).IsUnique();
+        });
+        modelBuilder.Entity<PMGM.Api.Modules.PhysicalLibrary.PhysicalBook>(entity =>
+        {
+            entity.ToTable("physical_books");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Author).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.WorkKey).HasMaxLength(420).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.Property(x => x.Isbn).HasMaxLength(20);
+            entity.Property(x => x.Publisher).HasMaxLength(200);
+            entity.Property(x => x.UpdatedBySubject).HasMaxLength(320);
+            entity.HasIndex(x => x.WorkKey).IsUnique();
+        });
+        modelBuilder.Entity<PMGM.Api.Modules.PhysicalLibrary.PhysicalBookCopy>(entity =>
+        {
+            entity.ToTable("physical_book_copies");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Number).HasDefaultValueSql("nextval('core.physical_book_number_seq')").ValueGeneratedOnAdd();
+            entity.Property(x => x.Shelf).HasMaxLength(60);
+            entity.Property(x => x.Condition).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.Origin).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.OriginReference).HasMaxLength(300);
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.WithdrawalKind).HasMaxLength(20);
+            entity.Property(x => x.WithdrawalNote).HasMaxLength(300);
+            entity.Property(x => x.CreatedBySubject).HasMaxLength(320);
+            entity.Property(x => x.UpdatedBySubject).HasMaxLength(320);
+            entity.HasIndex(x => x.Number).IsUnique();
+            entity.HasIndex(x => new { x.BookId, x.Status });
+            entity.HasIndex(x => new { x.PlaceId, x.Status });
+            entity.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Place).WithMany().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<PMGM.Api.Modules.Museum.MuseumFile>(entity =>
