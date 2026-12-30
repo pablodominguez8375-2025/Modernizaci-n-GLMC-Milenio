@@ -26,7 +26,7 @@ PINNED_CODE = {
     "qa-lite-web-build.py": "299aa40b12df1ae615a8aaa1cbc6437effc2fd0bf1d83211b5a97550084c1aef",
     "qa-lite-web-transaction.py": "a06fd6faec00e3a58e5ecd9f3b4fa3f26e7ab869b7afe8b1402e73cd974ddae5",
     "qa-public-release-download.py": "bb0907d480298e9866b007bebbc284359dfc5a1008f7e8f93524812457dcc871",
-    "qa-signed-staging.py": "aff971daed4c346acfb562ff388653cf790d1dd2274cf2c11376aec9b9589127"
+    "qa-signed-staging.py": "da7b4b15a77b0abea7cbccd5cfbde7900733671b03125054aab4ba06a2cc2a9a"
 }
 
 

@@ -19,6 +19,10 @@ import zipfile
 
 REPO = "pablodominguez8375-2025/Modernizacion-GLMC-Centenario"
 WORKFLOW = REPO + "/.github/workflows/qa-silo-rebuild.yml"
+# Renombre del repositorio (30-12-2026): los artefactos firmados ANTES del cambio llevan el nombre antiguo en su identidad
+# de firma. Se verifica primero con el nombre actual y luego con ESTE nombre antiguo exacto; ningún otro se acepta.
+LEGACY_REPO = "pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio"
+LEGACY_WORKFLOW = LEGACY_REPO + "/.github/workflows/qa-silo-rebuild.yml"
 SHA = re.compile(r"^[0-9a-f]{40}$")
 DIGEST = re.compile(r"^sha256:([0-9a-f]{64})$")
 MANIFEST_LINE = re.compile(r"^([0-9a-f]{64})  (\./[^\n]+)$")
@@ -159,11 +163,12 @@ def stage(artifact, expected_sha256, source_sha, output, *, tokenless=False,
                          allowed={archive_name, bundle_name, verification_name})
         signed = envelope / archive_name
         bundle = envelope / bundle_name
-        command = ["gh", "attestation", "verify", str(signed),
-                   "--repo", REPO, "--bundle", str(bundle),
-                   "--signer-workflow", WORKFLOW,
-                   "--source-digest", source_sha, "--deny-self-hosted-runners",
-                   "--format", "json"]
+        def build(repo, workflow):
+            return ["gh", "attestation", "verify", str(signed),
+                    "--repo", repo, "--bundle", str(bundle),
+                    "--signer-workflow", workflow,
+                    "--source-digest", source_sha, "--deny-self-hosted-runners",
+                    "--format", "json"]
         options = {}
         if tokenless:
             empty_config = tmp / "gh-noauth"
@@ -172,10 +177,16 @@ def stage(artifact, expected_sha256, source_sha, output, *, tokenless=False,
                 "GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"}}
             clean_env["GH_CONFIG_DIR"] = str(empty_config)
             options["env"] = clean_env
-        try:
-            subprocess.run(command, check=True, stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL, timeout=120, **options)
-        except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        verified = False
+        for repo, workflow in ((REPO, WORKFLOW), (LEGACY_REPO, LEGACY_WORKFLOW)):
+            try:
+                subprocess.run(build(repo, workflow), check=True, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=120, **options)
+                verified = True
+                break
+            except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                continue
+        if not verified:
             raise Blocked("INSTALLABLE_ATTESTATION_FAILED") from None
         if attestation_output is not None:
             attestation_output = Path(attestation_output)
