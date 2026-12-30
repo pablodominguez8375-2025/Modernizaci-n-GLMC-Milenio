@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real Keycloak 26.7.3 behavior test for the differentiated password policy.
+"""Real Keycloak 26.8.4 behavior test for the differentiated password policy.
 
 The test builds the versioned provider image, starts an isolated disposable
 realm, and changes passwords through the Keycloak Admin REST API. It never
@@ -153,7 +153,7 @@ def main():
             run(["docker", "rm", "-f", container], check=False, timeout=60)
             run(["docker", "image", "rm", "-f", IMAGE], check=False, timeout=60)
 
-    print("REAL KEYCLOAK 26.7.3 PASSWORD POLICY OK")
+    print("REAL KEYCLOAK 26.8.4 PASSWORD POLICY OK")
 
 
 if __name__ == "__main__":

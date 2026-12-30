@@ -191,6 +191,7 @@ jobs:
         run: |
           sudo bash scripts/real/instalar.sh | tee /tmp/instalar.log
           grep -q '^CUENTAS_OK' /tmp/instalar.log
+          grep -q '^AUDIENCIA_API_OK' /tmp/instalar.log
 
       - name: Prueba funcional
         run: sudo bash scripts/real/probar-instalacion.sh

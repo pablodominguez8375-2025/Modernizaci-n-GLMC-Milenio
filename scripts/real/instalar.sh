@@ -211,6 +211,20 @@ if [ -z "$id" ]; then $K create clients --config $C -r pmgm -s clientId="$PMGM_C
 else $K update "clients/$id" --config $C -r pmgm "${comun[@]}"; fi
 $K add-roles --config $C -r pmgm --uusername "service-account-$PMGM_CLIENTE" --cclientid realm-management \
   --rolename view-users --rolename manage-users --rolename view-realm
+# Keycloak 26.8 ya no agrega «aud» de un cliente que no existe en el realm: la audiencia pmgm-api del cliente
+# pmgm-web pasa a audiencia fija (custom). Corrige también realms importados antes de 26.8 (idempotente).
+web="$($K get clients --config $C -r pmgm -q clientId=pmgm-web --fields id --format csv --noquotes)"
+if [ -n "$web" ]; then
+  mid=""  # sin awk/grep en la imagen de Keycloak: solo bash
+  while IFS=, read -r i n; do if [ "$n" = pmgm-api-audience ]; then mid="$i"; fi; done \
+    < <($K get "clients/$web/protocol-mappers/models" --config $C -r pmgm --fields id,name --format csv --noquotes)
+  if [ -n "$mid" ]; then
+    $K update "clients/$web/protocol-mappers/models/$mid" --config $C -r pmgm -s id="$mid" -s name=pmgm-api-audience \
+      -s protocol=openid-connect -s protocolMapper=oidc-audience-mapper \
+      -s "config={\"included.custom.audience\":\"pmgm-api\",\"access.token.claim\":\"true\",\"id.token.claim\":\"false\"}"
+    echo "AUDIENCIA_API_OK"
+  fi
+fi
 ' </dev/null || die "no se pudo preparar el cliente de cuentas en Keycloak"
 token_ok="$("${curl_local[@]}" -X POST "$PMGM_REAL_PUBLIC_URL/identity/realms/pmgm/protocol/openid-connect/token" \
   --data-urlencode grant_type=client_credentials --data-urlencode "client_id=${PMGM_ACCOUNT_CLIENT_ID:-pmgm-account-admin}" \
