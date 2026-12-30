@@ -216,7 +216,7 @@ $K add-roles --config $C -r pmgm --uusername "service-account-$PMGM_CLIENTE" --c
 web="$($K get clients --config $C -r pmgm -q clientId=pmgm-web --fields id --format csv --noquotes)"
 if [ -n "$web" ]; then
   mid=""  # sin awk/grep en la imagen de Keycloak: solo bash
-  while IFS=, read -r i n; do [ "$n" = pmgm-api-audience ] && mid="$i"; done \
+  while IFS=, read -r i n; do if [ "$n" = pmgm-api-audience ]; then mid="$i"; fi; done \
     < <($K get "clients/$web/protocol-mappers/models" --config $C -r pmgm --fields id,name --format csv --noquotes)
   if [ -n "$mid" ]; then
     $K update "clients/$web/protocol-mappers/models/$mid" --config $C -r pmgm -s id="$mid" -s name=pmgm-api-audience \
