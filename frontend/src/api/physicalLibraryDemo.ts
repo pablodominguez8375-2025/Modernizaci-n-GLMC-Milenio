@@ -1,6 +1,7 @@
 import { PhysicalLoansDemo, todayInChile } from './physicalLoansDemo'
 import type { BookCatalog, BookCondition, BookCopy, BookFields, BookOrigin, BookReport, CatalogFilter, ImportResult, LibraryPlace, LoanReport, LoanReportResult, NewBook, ReportCounts, PhysicalBook, ReportResult, ReportRow, SheetRow, WithdrawalKind } from './physicalLibrary'
 
+import { cleanDewey, deweyClassOf, validateDewey, DEWEY_INVALID } from './dewey'
 /**
  * Demo de la Biblioteca física: mismas reglas y mensajes que PhysicalLibraryEndpoints/PhysicalLibraryRules, con datos sintéticos.
  * La demo lee como Maestro (ve todos los grados); en el sistema real el servidor entrega solo los del grado del Hermano e inferiores.
@@ -23,6 +24,7 @@ function bookError(p: BookFields): string | null {
   if (![1, 2, 3].includes(p.minimumDegree)) return 'Elija el grado que puede verlo: Aprendiz, Compañero o Maestro.'
   if ((p.description?.length ?? 0) > 1000) return 'La descripción admite hasta 1.000 caracteres.'
   if ((p.isbn?.length ?? 0) > 20) return 'El ISBN admite hasta 20 caracteres.'
+  if (validateDewey(p.deweyNumber)) return DEWEY_INVALID
   if ((p.publisher?.length ?? 0) > 200) return 'La editorial admite hasta 200 caracteres.'
   if (p.publicationYear != null && (p.publicationYear < 1400 || p.publicationYear > 2100)) return 'El año de publicación no es válido.'
   return null
@@ -70,6 +72,8 @@ export class PhysicalLibraryDemo {
     add('Reflexiones de Maestro', 3, 'Texto sintético de demostración.', [{ placeId: 'lugar-valparaiso', shelf: 'B-3', origin: 'donation', acquiredOn: '2026-12-03' }])
     add('Cartas a un Aprendiz', 1, 'Texto sintético de demostración.', [{ placeId: 'lugar-valparaiso', shelf: 'A-1', withdrawnOn: '2026-08-20', withdrawalKind: 'loss', withdrawalNote: 'No apareció en el conteo (ejemplo)' }])
     add('Manual antiguo', 3, 'Texto sintético de demostración.', [{ placeId: 'lugar-santiago', shelf: 'C-1', withdrawnOn: '2026-12-09', withdrawalKind: 'damage', withdrawalNote: 'Dañado por humedad (ejemplo)' }])
+    const dewey: Record<string, string> = { 'Símbolos y valores': '366.1', 'Historia de la Orden': '366.109', 'Ética y fraternidad': '170', 'Geometría y construcción': '516' }
+    for (const w of this.works) w.deweyNumber = dewey[w.title] ?? null
     this.loans.seed()
   }
 
@@ -85,7 +89,7 @@ export class PhysicalLibraryDemo {
     const q = clean(f.q)?.toLowerCase()
     const byLabel = canManage && q ? /^lib-(\d+)$/.exec(q) : null
     const match = this.copies.filter(c => !c.withdrawnOn && (!f.placeId || c.placeId === f.placeId) && (!byLabel || c.number === Number(byLabel[1])))
-    const works = this.works.filter(w => match.some(c => c.bookId === w.id) && (!f.degree || w.minimumDegree === f.degree)
+    const works = this.works.filter(w => match.some(c => c.bookId === w.id) && (!f.degree || w.minimumDegree === f.degree) && (!f.deweyClass || deweyClassOf(w.deweyNumber) === f.deweyClass)
       && (!q || byLabel || w.title.toLowerCase().includes(q) || w.author.toLowerCase().includes(q))).sort((a, b) => a.title.localeCompare(b.title, 'es'))
     const page = Math.min(Math.max(f.page ?? 1, 1), Math.max(1, Math.ceil(works.length / PAGE_SIZE)))
     return {
@@ -97,7 +101,7 @@ export class PhysicalLibraryDemo {
 
   private apply(w: Work, p: BookFields) {
     w.title = clean(p.title)!; w.author = clean(p.author)!; w.minimumDegree = p.minimumDegree; w.description = p.description?.trim() || null
-    w.isbn = clean(p.isbn); w.publisher = clean(p.publisher); w.publicationYear = p.publicationYear ?? null
+    w.isbn = clean(p.isbn); w.deweyNumber = cleanDewey(p.deweyNumber); w.publisher = clean(p.publisher); w.publicationYear = p.publicationYear ?? null
   }
   private addCopies(bookId: string, p: Pick<NewBook, 'placeId' | 'shelf' | 'condition' | 'origin' | 'acquiredOn' | 'originReference' | 'quantity'>): string[] {
     return Array.from({ length: p.quantity }, () => {

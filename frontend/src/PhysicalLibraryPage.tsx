@@ -1,6 +1,7 @@
 import ModuleHeading from './ModuleHeading'
 import { useCallback, useEffect, useState } from 'react'
 import type { PmgmApiClient } from './api/pmgmApi'
+import { DEWEY_CLASSES, deweyLabel } from './api/dewey'
 import { CONDITION_LABEL, DEGREE_LABEL, type BookCatalog, type BookCopy, type PhysicalBook, type PhysicalLibraryClient } from './api/physicalLibrary'
 import { EditBookDrawer, EditCopyDrawer, ImportDrawer, NewBookDrawer, PlacesDrawer, WithdrawDrawer } from './PhysicalLibraryManage'
 import { LabelSheet, loanedText, today, messageOf, useCoverUrl, usePhysicalLibrary, usePrintSheet, type BookLabel } from './physicalLibraryShared'
@@ -30,6 +31,7 @@ export default function PhysicalLibraryPage({ api, onMyBooks }: { api: PmgmApiCl
   const [q, setQ] = useState('')
   const [placeId, setPlaceId] = useState('')
   const [degree, setDegree] = useState(0)
+  const [deweyClass, setDeweyClass] = useState('')
   const [page, setPage] = useState(1)
   const [data, setData] = useState<BookCatalog | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
@@ -43,14 +45,14 @@ export default function PhysicalLibraryPage({ api, onMyBooks }: { api: PmgmApiCl
   useEffect(() => {
     if (!client) return undefined
     let live = true
-    client.list({ q, placeId, degree, page }).then(r => { if (live) { setData(r); setError('') } }).catch(reason => { if (live) setError(messageOf(reason)) })
+    client.list({ q, placeId, degree, deweyClass: deweyClass || undefined, page }).then(r => { if (live) { setData(r); setError('') } }).catch(reason => { if (live) setError(messageOf(reason)) })
     return () => { live = false }
-  }, [client, q, placeId, degree, page, revision])
+  }, [client, q, placeId, degree, deweyClass, page, revision])
   const done = useCallback((message: string, created: BookLabel[] = []) => { setNotice(message); setLabels(created); setRevision(n => n + 1) }, [])
 
   const book = openId ? data?.items.find(x => x.id === openId) ?? null : null
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
-  const filtered = Boolean(q.trim() || placeId || degree)
+  const filtered = Boolean(q.trim() || placeId || degree || deweyClass)
   const degrees = [1, 2, 3].filter(d => d <= (data?.degree ?? 0))
   const hasPlaces = data?.places.some(p => p.active) ?? false
 
@@ -71,6 +73,7 @@ export default function PhysicalLibraryPage({ api, onMyBooks }: { api: PmgmApiCl
       <section className="panel book-filters" aria-label="Buscar libros">
         <label className="book-field grow"><span>Buscar libro</span><input type="search" placeholder={data?.canManage ? 'Título, autor o número LIB' : 'Título o autor'} value={text} onChange={e => setText(e.target.value)} /></label>
         <label className="book-field"><span>Ubicación</span><select value={placeId} onChange={e => { setPlaceId(e.target.value); setPage(1) }}><option value="">Todas las bibliotecas</option>{data?.places.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label className="book-field"><span>Clase Dewey</span><select value={deweyClass} onChange={e => { setDeweyClass(e.target.value); setPage(1) }}><option value="">Todas las clases</option>{DEWEY_CLASSES.map(c => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}</select></label>
         {degrees.length > 1 && <div className="book-degrees" role="group" aria-label="Grado">{[0, ...degrees].map(d => <button key={d} type="button" aria-pressed={degree === d} onClick={() => { setDegree(d); setPage(1) }}>{d === 0 ? 'Todos' : DEGREE_LABEL[d]}</button>)}</div>}
       </section>
       {!data ? !error && <p className="muted" role="status">Cargando los libros…</p>
@@ -86,7 +89,7 @@ export default function PhysicalLibraryPage({ api, onMyBooks }: { api: PmgmApiCl
 }
 
 function BookDetail({ book, data, client, onBack, onMyBooks, onDone, onPrint }: { onMyBooks?: () => void; book: PhysicalBook; data: BookCatalog; client: PhysicalLibraryClient; onBack: () => void; onDone: (notice: string, labels?: BookLabel[]) => void; onPrint: (labels: BookLabel[]) => void }) {
-  const meta = [book.publisher, book.publicationYear, book.isbn && `ISBN ${book.isbn}`].filter(Boolean).join(' · ')
+  const meta = [book.publisher, book.publicationYear, book.isbn && `ISBN ${book.isbn}`, deweyLabel(book.deweyNumber)].filter(Boolean).join(' · ')
   return <>
     <button type="button" className="secondary-action book-back" onClick={onBack}>← Volver a Biblioteca física</button>
     <article className="book-detail">

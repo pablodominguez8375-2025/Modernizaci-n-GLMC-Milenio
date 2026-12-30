@@ -7,10 +7,10 @@ export type LoanReport = 'prestamos' | 'ultimos'
 export type Availability = 'available' | 'loaned' | 'held'
 export interface LibraryPlace { id: string; name: string; active: boolean }
 export interface BookCopy { id: string; label: string; placeId: string; place: string; shelf: string | null; condition: BookCondition; availability: Availability; dueOn: string | null }
-export interface PhysicalBook { hasCover?: boolean; coverVersion?: number; coverAlt?: string | null; id: string; title: string; author: string; description: string | null; isbn: string | null; publisher: string | null; publicationYear: number | null; minimumDegree: number; copies: BookCopy[] }
+export interface PhysicalBook { hasCover?: boolean; coverVersion?: number; coverAlt?: string | null; id: string; title: string; author: string; description: string | null; isbn: string | null; deweyNumber?: string | null; deweyClass?: string | null; publisher: string | null; publicationYear: number | null; minimumDegree: number; copies: BookCopy[] }
 export interface BookCatalog { canManage: boolean; degree: number; total: number; page: number; pageSize: number; places: LibraryPlace[]; items: PhysicalBook[] }
-export interface CatalogFilter { q?: string; placeId?: string; degree?: number; page?: number }
-export interface BookFields { title: string; author: string; minimumDegree: number; description?: string | null; isbn?: string | null; publisher?: string | null; publicationYear?: number | null }
+export interface CatalogFilter { q?: string; placeId?: string; degree?: number; deweyClass?: string; page?: number }
+export interface BookFields { title: string; author: string; minimumDegree: number; description?: string | null; isbn?: string | null; deweyNumber?: string | null; publisher?: string | null; publicationYear?: number | null }
 export interface NewBook extends BookFields { placeId: string; shelf?: string | null; condition: BookCondition; origin: BookOrigin; acquiredOn?: string | null; originReference?: string | null; quantity: number }
 export interface SheetRow { title: string; author: string; degree: string; place: string; shelf: string; quantity: string; origin: string; acquiredOn: string }
 export interface ImportResult { applied: boolean; rows: number; newBooks: number; copies: number; errors: Array<{ row: number; title: string | null; message: string }> }
@@ -96,7 +96,7 @@ export class PhysicalLibraryClient {
 
   list(f: CatalogFilter = {}): Promise<BookCatalog> {
     const q = new URLSearchParams()
-    if (f.q?.trim()) q.set('q', f.q.trim()); if (f.placeId) q.set('ubicacion', f.placeId); if (f.degree) q.set('grado', String(f.degree)); if (f.page) q.set('pagina', String(f.page))
+    if (f.q?.trim()) q.set('q', f.q.trim()); if (f.placeId) q.set('ubicacion', f.placeId); if (f.degree) q.set('grado', String(f.degree)); if (f.deweyClass) q.set('clase', f.deweyClass); if (f.page) q.set('pagina', String(f.page))
     return this.call(q.size ? `?${q}` : '', undefined, d => d.list(f, this.canManage())).then(catalog => this.useMocks
       ? { ...catalog, items: catalog.items.map(b => { const cover = demoCovers.get(b.id); return cover ? { ...b, hasCover: true, coverVersion: cover.version, coverAlt: cover.alt } : b }) }
       : catalog)

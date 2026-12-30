@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CONDITION_LABEL, DEGREE_LABEL, MAX_SHEET_ROWS, ORIGIN_LABEL, SHEET_HEADERS, WITHDRAWAL_LABEL, decodeSheet, parseSheet, type BookCondition, type BookCopy, type BookFields, type BookOrigin, type ImportResult, type LibraryPlace, type PhysicalBook, type PhysicalLibraryClient, type SheetRow, type WithdrawalKind } from './api/physicalLibrary'
 import { ActionDrawer } from './actionKit'
+import { deweyClassName, deweyClassOf } from './api/dewey'
 import { CoverInputs, emptyCover, Field, FormDrawer, messageOf, today, type BookLabel, type CoverDraft } from './physicalLibraryShared'
 import { COVER_IMAGE_MAX_BYTES, validateImage } from './api/moduleBanners'
 
@@ -17,9 +18,9 @@ function ConditionSelect({ value, onChange }: { value: BookCondition; onChange: 
   return <Field label="Estado del libro"><select value={value} onChange={e => onChange(e.target.value as BookCondition)}>{entries(CONDITION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
 }
 
-interface BookDraft { title: string; author: string; degree: string; description: string; isbn: string; publisher: string; year: string }
-const bookDraft = (b?: PhysicalBook): BookDraft => ({ title: b?.title ?? '', author: b?.author ?? '', degree: b ? String(b.minimumDegree) : '', description: b?.description ?? '', isbn: b?.isbn ?? '', publisher: b?.publisher ?? '', year: b?.publicationYear ? String(b.publicationYear) : '' })
-const toFields = (d: BookDraft): BookFields => ({ title: d.title, author: d.author, minimumDegree: Number(d.degree), description: d.description || null, isbn: d.isbn || null, publisher: d.publisher || null, publicationYear: d.year ? Number(d.year) : null })
+interface BookDraft { title: string; author: string; degree: string; description: string; isbn: string; dewey: string; publisher: string; year: string }
+const bookDraft = (b?: PhysicalBook): BookDraft => ({ title: b?.title ?? '', author: b?.author ?? '', degree: b ? String(b.minimumDegree) : '', description: b?.description ?? '', isbn: b?.isbn ?? '', dewey: b?.deweyNumber ?? '', publisher: b?.publisher ?? '', year: b?.publicationYear ? String(b.publicationYear) : '' })
+const toFields = (d: BookDraft): BookFields => ({ title: d.title, author: d.author, minimumDegree: Number(d.degree), description: d.description || null, isbn: d.isbn || null, deweyNumber: d.dewey || null, publisher: d.publisher || null, publicationYear: d.year ? Number(d.year) : null })
 function BookInputs({ draft, set }: { draft: BookDraft; set: (d: BookDraft) => void }) {
   return <>
     <Field wide label="Título"><input required minLength={2} maxLength={200} value={draft.title} onChange={e => set({ ...draft, title: e.target.value })} /></Field>
@@ -33,6 +34,7 @@ function MoreInputs({ draft, set }: { draft: BookDraft; set: (d: BookDraft) => v
     <Field label="Editorial"><input maxLength={200} value={draft.publisher} onChange={e => set({ ...draft, publisher: e.target.value })} /></Field>
     <Field label="Año"><input type="number" min={1400} max={2100} value={draft.year} onChange={e => set({ ...draft, year: e.target.value })} /></Field>
     <Field label="ISBN"><input maxLength={20} value={draft.isbn} onChange={e => set({ ...draft, isbn: e.target.value })} /></Field>
+    <Field label="Número Dewey (opcional)"><input maxLength={20} inputMode="decimal" placeholder="Por ejemplo 297.4" value={draft.dewey} onChange={e => set({ ...draft, dewey: e.target.value })} />{deweyClassOf(draft.dewey) && <small>Clase {deweyClassOf(draft.dewey)}: {deweyClassName(deweyClassOf(draft.dewey))}</small>}</Field>
   </div></details>
 }
 
