@@ -23,7 +23,7 @@ export default function MuseumAdmin({ api, files, onChanged }: { api: PmgmApiCli
   return <div className="museum-admin">
     <nav className="museum-admin-cards" aria-label="Administración del Museo">
       <button type="button" className={`museum-admin-card ${section === 'new' ? 'active' : ''}`} aria-pressed={section === 'new'} onClick={() => go('new')}>
-        <strong>Nuevo contenido</strong><span>Escribir una noticia, un personaje, un hito o una galería, con sus fotos y documentos.</span></button>
+        <strong>Nuevo contenido</strong><span>Escribir una noticia, una persona destacada, un hito, una galería o la Historia del Museo, con sus fotos y documentos.</span></button>
       <button type="button" className={`museum-admin-card ${section === 'edit' ? 'active' : ''}`} aria-pressed={section === 'edit'} onClick={() => go('edit')}>
         <strong>Editar contenido</strong><span>Buscar, filtrar, corregir, publicar o despublicar lo que ya existe.</span></button>
     </nav>
@@ -178,7 +178,7 @@ function EntryEditor({ api, files, entry, onDone, onCancel }: { api: PmgmApiClie
     <div className="museum-editor-grid">
       <div className="museum-form">
         <label><span>Tipo</span><select value={draft.kind} disabled={!!entryId} onChange={e => set({ kind: e.target.value, category: e.target.value === 'person' ? 'other' : null, birthYear: null, deathYear: null, eventYear: null })}>
-          <option value="news">Noticia</option><option value="person">Personaje histórico</option><option value="milestone">Hito de la línea de tiempo</option><option value="album">Galería de fotografías y documentos</option></select></label>
+          <option value="news">Noticia</option><option value="person">Persona destacada</option><option value="milestone">Hito de la historia de la Logia</option><option value="album">Galería de fotografías y documentos</option><option value="museum_history">Historia del Museo (una sola página)</option></select>{draft.kind === 'museum_history' && !entryId && <small>La Historia del Museo es una sola página. Si ya existe, edítela desde «Editar contenido».</small>}</label>
         <label><span>Título</span><input value={draft.title ?? ''} maxLength={200} onChange={e => set({ title: e.target.value })} /></label>
         <label><span>Resumen (hasta 500 caracteres)</span><textarea rows={2} maxLength={500} value={draft.summary ?? ''} onChange={e => set({ summary: e.target.value })} /></label>
         <label><span>Historia o texto completo</span><textarea rows={8} maxLength={20000} value={draft.body ?? ''} onChange={e => set({ body: e.target.value })} /></label>

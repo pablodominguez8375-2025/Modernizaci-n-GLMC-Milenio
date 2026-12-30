@@ -68,7 +68,8 @@ public sealed class MuseumRulesTests
     public void Announcer_labels_each_kind_in_plain_spanish()
     {
         Assert.Equal("una noticia", MuseumAnnouncer.KindLabel(MuseumCodes.Kind.News));
-        Assert.Contains("personaje", MuseumAnnouncer.KindLabel(MuseumCodes.Kind.Person));
+        Assert.Contains("persona destacada", MuseumAnnouncer.KindLabel(MuseumCodes.Kind.Person));
+        Assert.Contains("Museo", MuseumAnnouncer.KindLabel(MuseumCodes.Kind.MuseumHistory));
     }
 }
 
@@ -99,6 +100,15 @@ public sealed class MuseumFileRulesTests
         Assert.Contains("historia", MuseumFileRules.Validate(new MuseumFileRequest("Fotografía", new string('a', 4001), null, null)));
         Assert.Contains("crédito", MuseumFileRules.Validate(new MuseumFileRequest("Fotografía", null, new string('a', 301), null)));
         Assert.Contains("orden", MuseumFileRules.Validate(new MuseumFileRequest("Fotografía", null, null, -1)));
+    }
+
+    [Fact]
+    public void The_museum_history_is_a_valid_kind_without_category_or_years()
+    {
+        var history = new MuseumEntryRequest(MuseumCodes.Kind.MuseumHistory, "Historia del Museo", null, "Texto", null, null, null, null, null, 1);
+        Assert.Null(MuseumRules.Validate(history));
+        Assert.Contains(MuseumCodes.Kind.MuseumHistory, MuseumCodes.Kind.All);
+        Assert.Contains("ya existe", MuseumRules.HistoryExists);
     }
 
     [Fact]

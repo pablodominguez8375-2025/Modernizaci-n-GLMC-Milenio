@@ -1201,6 +1201,7 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
             entity.Property(x => x.CreatedBySubject).HasMaxLength(320);
             entity.Property(x => x.UpdatedBySubject).HasMaxLength(320);
             entity.HasIndex(x => new { x.Status, x.Kind, x.PublishedAtUtc });
+            entity.HasIndex(x => x.Kind).IsUnique().HasDatabaseName("UX_museum_entries_history").HasFilter("\"Kind\" = 'museum_history'");
         });
 
         modelBuilder.Entity<PMGM.Api.Modules.UserAccounts.PlatformAccountProfile>(entity =>

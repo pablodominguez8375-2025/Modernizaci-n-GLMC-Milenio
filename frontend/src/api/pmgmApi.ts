@@ -76,7 +76,7 @@ export interface SessionCapabilities {
 export interface PlatformAccount { accountType: 'master' | 'superuser'; displayName: string; mobilePhone: string; loginName: string; email: string; loginNameFollowsEmail: boolean }
 export interface SessionProfile { displayName: string; accessScope: 'order' | 'organization' | 'authenticated' | 'retired_workshop'; capabilities: SessionCapabilities; canChangeOwnEmail?: boolean }
 export interface OrderOffice { id:string; memberId:string; officeType:string; period:string; startDate:string|null; endDate:string|null; reason?:string|null; supportType?:string|null; supportReference?:string|null; supportDate?:string|null; supportAuthority?:string|null; member?:string }
-export type MuseumKind = 'news' | 'person' | 'milestone' | 'album'
+export type MuseumKind = 'news' | 'person' | 'milestone' | 'album' | 'museum_history'
 export interface MuseumEntry { id:string; kind:MuseumKind|string; title:string; summary:string|null; body:string|null; sources:string|null; category:string|null; birthYear:number|null; deathYear:number|null; eventYear:number|null; minimumDegree:number; imagePlacement?:string; status:string; publishedAtUtc:string|null; notifiedAtUtc:string|null; updatedAtUtc:string }
 export interface MuseumEntryInput { kind?:string; title?:string; summary?:string|null; body?:string|null; sources?:string|null; category?:string|null; birthYear?:number|null; deathYear?:number|null; eventYear?:number|null; minimumDegree?:number; imagePlacement?:string }
 export interface MuseumManagementFilter { kind?:string; status?:string; degree?:number; q?:string; page?:number; pageSize?:number }
