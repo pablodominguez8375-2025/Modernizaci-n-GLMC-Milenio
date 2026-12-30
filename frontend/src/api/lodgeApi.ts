@@ -100,6 +100,8 @@ export type LodgeWithdrawalType = 'voluntary' | 'forced'
 export interface LodgeWithdrawal { id: string; memberId: string; originOrganizationId: string; withdrawalType: LodgeWithdrawalType; requestedEffectiveDate: string; status: 'pending' | 'approved' | 'rejected'; resolution: string | null; createdAtUtc: string; decidedAtUtc: string | null; hasMemberRequestLetter?: boolean; hasLodgeLetter?: boolean }
 export type LodgeWithdrawalLetterKind = 'solicitud_hermano' | 'carta_taller'
 export interface LodgeWithdrawalsResponse { total: number; items: LodgeWithdrawal[] }
+export interface WithdrawalClearanceItem { area: 'tesoreria' | 'hospitalaria' | 'biblioteca_fisica'; label: string; ok: boolean; summary: string }
+export interface WithdrawalClearance { upToDate: boolean; items: WithdrawalClearanceItem[] }
 export interface CreateLodgeWithdrawalRequest { memberId: string; organizationId: string; withdrawalType: LodgeWithdrawalType; requestedEffectiveDate: string; reason: string; evidenceReference: string }
 
 export type MemberRegistrationStatus = 'pending' | 'approved' | 'rejected'
@@ -390,6 +392,19 @@ export class LodgeApiClient {
   /** Alta de hermanos (solicitud de la Secretaría, resolución de Régimen Interior); el servidor autoriza cada operación. */
   memberRegistrations() {
     return import('./memberRegistrationApi').then(m => m.registrationOps({ mock: this.useMocks, store: this.mockRegistrations, get: <T,>(path: string) => this.request<T>(path), post: <T,>(path: string, body: unknown) => this.postJson<T>(path, body) }))
+  }
+
+  /** Situación del Hermano con Tesorería, Hospitalaria y Biblioteca física antes de la carta de retiro (solo alerta). */
+  async getWithdrawalClearance(organizationId: string, memberId: string): Promise<WithdrawalClearance> {
+    if (this.useMocks) {
+      const items: WithdrawalClearanceItem[] = [
+        { area: 'tesoreria', label: 'Tesorería del Taller', ok: true, summary: 'Al día.' },
+        { area: 'hospitalaria', label: 'Hospitalaria', ok: true, summary: 'Al día.' },
+        { area: 'biblioteca_fisica', label: 'Biblioteca física', ok: true, summary: 'Al día.' }
+      ]
+      return { upToDate: true, items }
+    }
+    return this.request<WithdrawalClearance>(`/api/gestion-logial/retiros/situacion?organizationId=${encodeURIComponent(organizationId)}&memberId=${encodeURIComponent(memberId)}`)
   }
 
   async createWithdrawal(payload: CreateLodgeWithdrawalRequest): Promise<LodgeWithdrawal> {

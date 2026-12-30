@@ -24,6 +24,7 @@ public static class WithdrawalEndpoints
 
         group.MapPost("/", CreateAsync);
         group.MapGet("/", ListAsync);
+        group.MapGet("/situacion", ClearanceAsync);
         group.MapPost("/{requestId:guid}/decision", DecideAsync);
         group.MapPost("/{requestId:guid}/firmar-orador", SignByOratorAsync);
         group.MapPost("/{requestId:guid}/cartas/{kind}", UploadLetterAsync).DisableAntiforgery();
@@ -37,6 +38,8 @@ public static class WithdrawalEndpoints
         PmgmDbContext db,
         IInstitutionalAccessService access,
         IAuditService audit,
+        PMGM.Api.Modules.Notifications.IInstitutionalNotificationService notifications,
+        ILoggerFactory loggers,
         CancellationToken cancellationToken)
     {
         if (!access.CanManageOrganization(httpContext.User, request.OrganizationId)) return Results.Forbid();
@@ -76,7 +79,26 @@ public static class WithdrawalEndpoints
         audit.Add(httpContext, "membership.withdrawal.requested", nameof(MemberWithdrawalRequest), withdrawal.Id.ToString(), request.OrganizationId,
             AuditResults.Success, new { withdrawal.MemberId, withdrawal.WithdrawalType, withdrawal.RequestedEffectiveDate });
         await db.SaveChangesAsync(cancellationToken);
+
+        // Retiro voluntario: se avisa a la Secretaría y al Venerable si el Hermano no está al día. Es una alerta; no bloquea.
+        if (withdrawal.WithdrawalType == MembershipCodes.WithdrawalType.Voluntary)
+        {
+            var today = DynamicAccessEndpoints.Today();
+            var pending = (await WithdrawalClearance.ReadAsync(db, withdrawal.MemberId, request.OrganizationId, today, cancellationToken)).Where(x => !x.Ok).ToList();
+            await WithdrawalClearance.NotifyAsync(db, notifications, request.OrganizationId, withdrawal.MemberId, withdrawal.Id, pending, today, loggers.CreateLogger("WithdrawalClearance"), cancellationToken);
+        }
         return Results.Created($"/api/gestion-logial/retiros/{withdrawal.Id}", ToDto(withdrawal));
+    }
+
+    /// <summary>Situación del Hermano con Tesorería, Hospitalaria y Biblioteca física, para mostrarla antes de la carta de retiro.</summary>
+    private static async Task<IResult> ClearanceAsync(Guid memberId, Guid organizationId, HttpContext httpContext, PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
+    {
+        if (!access.CanManageOrganization(httpContext.User, organizationId)) return Results.Forbid();
+        var belongs = await db.Memberships.AsNoTracking().AnyAsync(x => x.MemberId == memberId && x.OrganizationId == organizationId && x.Status == MembershipCodes.MembershipStatus.Active && x.EndDate == null, ct);
+        if (!belongs) return Results.NotFound(new { message = "El hermano no posee una pertenencia activa en este Taller." });
+        httpContext.Response.Headers.CacheControl = "private, no-store";
+        var items = await WithdrawalClearance.ReadAsync(db, memberId, organizationId, DynamicAccessEndpoints.Today(), ct);
+        return Results.Ok(new { upToDate = items.All(x => x.Ok), items });
     }
 
     private static async Task<IResult> ListAsync(

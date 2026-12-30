@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react'
-import { type LodgeApiClient, type LodgeMemberOption, type LodgeWithdrawal, type LodgeWithdrawalLetterKind, type LodgeWithdrawalType } from './api/lodgeApi'
+import { type LodgeApiClient, type LodgeMemberOption, type LodgeWithdrawal, type WithdrawalClearance, type LodgeWithdrawalLetterKind, type LodgeWithdrawalType } from './api/lodgeApi'
 import { ActionDrawer } from './actionKit'
 
 export default function LodgeWithdrawalsPanel({ lodgeApi, organizationId, members }: { lodgeApi: LodgeApiClient; organizationId: string; members: LodgeMemberOption[] }) {
@@ -14,7 +14,14 @@ export default function LodgeWithdrawalsPanel({ lodgeApi, organizationId, member
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [clearance, setClearance] = useState<WithdrawalClearance | null>(null)
 
+  useEffect(() => {
+    let live = true
+    if (!memberId || !organizationId || type !== 'voluntary') { setClearance(null); return }
+    lodgeApi.getWithdrawalClearance(organizationId, memberId).then(r => { if (live) setClearance(r) }).catch(() => { if (live) setClearance(null) })
+    return () => { live = false }
+  }, [memberId, organizationId, type])
   useEffect(() => { if (!memberId && members.length) setMemberId(members[0].id) }, [memberId, members])
   useEffect(() => {
     if (!organizationId) { setItems([]); return }
@@ -56,6 +63,7 @@ export default function LodgeWithdrawalsPanel({ lodgeApi, organizationId, member
       <ActionDrawer label="Registrar carta de retiro" description="Retiro voluntario o renuncia presentada por un hermano del Taller." confirmMessage="La carta de retiro cambiará el estado del hermano según el tipo de retiro y quedará auditada."><form className="regularity-form lodge-withdrawal-form" onSubmit={submit}>
         <label className="regularity-field"><span>Hermano</span><select value={memberId} onChange={event => setMemberId(event.target.value)} required>{members.map(member => <option key={member.id} value={member.id}>{member.displayName}</option>)}</select></label>
         <label className="regularity-field"><span>Tipo de carta</span><select value={type} onChange={event => setType(event.target.value as LodgeWithdrawalType)}><option value="voluntary">Retiro voluntario · sueño</option><option value="forced">Retiro forzoso · inhabilitación</option></select></label>
+        {clearance && !clearance.upToDate && <div role="alert" className="regularity-field"><strong>Q:.H:., antes de la carta de retiro voluntario hay pendientes por revisar</strong><ul>{clearance.items.filter(x => !x.ok).map(x => <li key={x.area}><strong>{x.label}:</strong> {x.summary}</li>)}</ul><span className="muted">Al registrar la solicitud se avisará a la Secretaría y al Venerable Maestro de nuestro Taller. Es una alerta: usted decide cómo proceder.</span></div>}
         <label className="regularity-field"><span>Fecha efectiva propuesta</span><input type="date" value={date} onChange={event => setDate(event.target.value)} required /></label>
         <label className="regularity-field"><span>Referencia documental</span><input value={evidence} onChange={event => setEvidence(event.target.value)} maxLength={500} placeholder="Ej.: CARTA-RET-2026-001" required /></label>
         <label className="regularity-field"><span>Carta de retiro del Taller (PDF o Word, hasta 15 MB)</span><input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={event => setLodgeLetter(event.target.files?.[0] ?? null)} required /></label>
