@@ -487,6 +487,7 @@
       "canManageGrandSecretariat": false,
       "canManageHospitalariaRegularity": false,
       "canManageLibrary": true,
+      "canManagePhysicalLibrary": true,
       "canManageLodgeSecretariat": false,
       "canManagePrivacy": false,
       "canManageTreasuryRegularity": false,
