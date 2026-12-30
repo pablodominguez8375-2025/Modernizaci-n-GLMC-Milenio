@@ -25,7 +25,7 @@ FROM scratch
 COPY --from=patched /rootfs/ /
 LABEL org.opencontainers.image.title="Silo del servidor real con glibc corregido" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
-      org.opencontainers.image.source="https://github.com/pablodominguez8375-2025/Modernizacion-GLMC-Centenario" \
+      org.opencontainers.image.source="https://github.com/pablodominguez8375-2025/Modernizaci-n-GLMC-Milenio" \
       org.pmgm.real.vendor-image="sha256:e4c99e238f95c277084ff4ea3d1767cda5cd53739d1405d86f5bb6cfa5022d8f"
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     MINIO_ACCESS_KEY_FILE=access_key MINIO_SECRET_KEY_FILE=secret_key \

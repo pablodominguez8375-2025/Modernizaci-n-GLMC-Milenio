@@ -5,9 +5,10 @@ El Sponsor renombró el repositorio a **`pablodominguez8375-2025/Modernizacion-G
 - Demo: https://pablodominguez8375-2025.github.io/Modernizacion-GLMC-Centenario/
 
 ## Qué cambia este PR
-Workflows (`showcase-pages`, `qa-release-envelope`, `preuat-installable-package`), Dockerfiles, `scripts/ai-pr-status.sh`, `scripts/deploy-srv01-from-pages.sh`, `scripts/qa-ui/pasada-ui-qa.mjs`, README, START-HERE, AGENTS, ADR-001.
+Workflows (`showcase-pages`, `qa-release-envelope`, `preuat-installable-package`), `scripts/ai-pr-status.sh`, `scripts/deploy-srv01-from-pages.sh`, `scripts/qa-ui/pasada-ui-qa.mjs`, README, START-HERE, AGENTS, ADR-001.
 
 ## Qué NO se cambió (a propósito)
+- `infrastructure/**` (Dockerfile del Silo: su workflow `validate / rebuild` verifica la firma contra el nombre antiguo fijado en `scripts/qa`; se migra junto con ellos).
 - `scripts/qa/**`, `ops/qa525/**` y `tests/**`: sus bytes están fijados por hash (tests «pinned reviewed bytes», instalador autoweb generado). Cambiarlos exige re-fijar hashes y una revisión del chat «Actualizador automático». Siguen funcionando porque GitHub redirige el nombre antiguo.
 - `docs/**`, `changelog/**`: historial; los enlaces antiguos redirigen. El verificador de snapshot de estado exige el nombre antiguo.
 
