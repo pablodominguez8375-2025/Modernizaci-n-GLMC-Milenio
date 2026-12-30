@@ -18,6 +18,7 @@ public static class MemberSelfEndpoints
         endpoints.MapMemberOwnHistoryEndpoints();
         group.MapGet("/profile", GetSelfProfileAsync);
         group.MapPut("/contact", UpdateSelfContactAsync);
+        group.MapGet("/rut/accesos", GetRutAccessAsync);
         return endpoints;
     }
 
@@ -45,6 +46,41 @@ public static class MemberSelfEndpoints
         {
             return generic;
         }
+    }
+
+    /// <summary>
+    /// Transparencia (Sponsor, 29-12-2026): el propio Hermano ve quién abrió su RUT completo con «Ver completo», cuándo y por qué motivo.
+    /// Sale de la auditoría que se guarda antes de mostrar el RUT; nunca incluye el RUT.
+    /// </summary>
+    private static async Task<IResult> GetRutAccessAsync(
+        HttpContext httpContext,
+        PmgmDbContext db,
+        IInstitutionalMemberContextResolver resolver,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store, private";
+        var context = await resolver.ResolveAsync(httpContext.User, cancellationToken);
+        if (context is null) return Results.NotFound(new { message = await UnlinkedReasonAsync(httpContext.User, db, cancellationToken) });
+        var memberId = context.MemberId.ToString();
+        var rows = await db.AuditEvents.AsNoTracking()
+            .Where(x => x.Action == "member.rut.revealed" && x.EntityId == memberId)
+            .OrderByDescending(x => x.OccurredAtUtc).Take(200)
+            .Select(x => new { x.OccurredAtUtc, x.ActorDisplayName, x.MetadataJson })
+            .ToListAsync(cancellationToken);
+        var items = rows.Select(x => new { occurredAtUtc = x.OccurredAtUtc, actor = x.ActorDisplayName ?? "Usuario de la plataforma", reason = ReasonOf(x.MetadataJson) });
+        return Results.Ok(new { items });
+    }
+
+    private static string? ReasonOf(string? metadataJson)
+    {
+        if (string.IsNullOrWhiteSpace(metadataJson)) return null;
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(metadataJson);
+            return document.RootElement.TryGetProperty("reason", out var reason) ? reason.GetString()
+                : document.RootElement.TryGetProperty("Reason", out var upper) ? upper.GetString() : null;
+        }
+        catch (System.Text.Json.JsonException) { return null; }
     }
 
     private static async Task<IResult> GetSelfProfileAsync(

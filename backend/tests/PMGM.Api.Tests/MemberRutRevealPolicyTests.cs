@@ -16,9 +16,11 @@ public sealed class MemberRutRevealPolicyTests
     [Theory]
     [InlineData(InstitutionalRoles.TallerVenerable, true)]
     [InlineData(InstitutionalRoles.TallerSecretaria, true)]
+    [InlineData(InstitutionalRoles.TallerTesoreria, true)]
+    [InlineData(InstitutionalRoles.TallerHospitalaria, true)]
     [InlineData(InstitutionalRoles.TallerOrador, false)]
-    [InlineData(InstitutionalRoles.TallerTesoreria, false)]
-    public void El_venerable_y_la_secretaria_ven_el_rut_de_su_propio_taller(string role, bool expected)
+    [InlineData(InstitutionalRoles.TallerPrimerVigilante, false)]
+    public void Tesoreria_secretaria_venerable_y_hospitalaria_ven_el_rut_de_su_propio_taller(string role, bool expected)
     {
         var access = new InstitutionalAccessService();
         Assert.Equal(expected, MemberProfilePrivacy.CanRevealRut(access, Lodge(role), [Own]));
@@ -30,5 +32,19 @@ public sealed class MemberRutRevealPolicyTests
         var access = new InstitutionalAccessService();
         Assert.False(MemberProfilePrivacy.CanRevealRut(access, Lodge(InstitutionalRoles.TallerVenerable), [Other]));
         Assert.False(MemberProfilePrivacy.CanRevealRut(access, Lodge(InstitutionalRoles.TallerVenerable), []));
+    }
+
+    [Theory]
+    [InlineData(InstitutionalRoles.GranSecretaria, true)]
+    [InlineData(InstitutionalRoles.GranMaestria, true)]
+    [InlineData(InstitutionalRoles.RegimenInterior, true)]
+    [InlineData(InstitutionalRoles.GranTesoreria, true)]
+    [InlineData(InstitutionalRoles.GranHospitalaria, true)]
+    [InlineData(InstitutionalRoles.GranOrador, false)]
+    public void Los_cargos_de_la_orden_indicados_ven_el_rut_de_cualquier_hermano(string role, bool expected)
+    {
+        var access = new InstitutionalAccessService();
+        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim(InstitutionalClaims.Role, role), new Claim(InstitutionalClaims.Scope, "order")], "test"));
+        Assert.Equal(expected, MemberProfilePrivacy.CanRevealRut(access, user, [Other]));
     }
 }

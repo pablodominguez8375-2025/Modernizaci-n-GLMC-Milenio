@@ -62,7 +62,7 @@ public static class MembershipEndpoints
             audit.Add(httpContext, "member.rut.reveal_denied", "Member", id.ToString(), organizationId,
                 AuditResults.Rejected, new { reason });
             try { await db.SaveChangesAsync(cancellationToken); } catch (DbUpdateException) { db.ChangeTracker.Clear(); }
-            return Results.Json(new { message = "Su cargo no puede ver el RUT completo de este hermano. Lo ven el Venerable y la Secretaría de su Taller, y la administración de la Orden." }, statusCode: StatusCodes.Status403Forbidden);
+            return Results.Json(new { message = "Su cargo no puede ver el RUT completo de este hermano. Lo ven la Gran Secretaría, la Gran Maestría, Régimen Interior, la Gran Tesorería y la Gran Hospitalaria, y en el Taller la Tesorería, la Secretaría, el Venerable y la Hospitalaria." }, statusCode: StatusCodes.Status403Forbidden);
         }
 
         if (!ChileanRut.TryNormalize(member.Rut, out _, out var formatted))

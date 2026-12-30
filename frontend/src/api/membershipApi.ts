@@ -163,6 +163,8 @@ const demoSelfProfile: MemberSelfProfile = {
   },
 }
 
+export interface RutAccessEntry { occurredAtUtc: string; actor: string; reason: string | null }
+
 export class MembershipApiClient {
   private readonly baseUrl: string
   private readonly getAccessToken?: MembershipAccessTokenProvider
@@ -239,6 +241,15 @@ export class MembershipApiClient {
     return this.request(`/api/members/${encodeURIComponent(memberId)}/rut/reveal`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }),
     })
+  }
+
+  /** Quién abrió mi RUT completo, cuándo y con qué motivo (transparencia para el propio Hermano). */
+  async getMyRutAccess(): Promise<RutAccessEntry[]> {
+    if (this.useMocks) return [
+      { occurredAtUtc: '2026-12-22T15:20:00Z', actor: 'Secretaría del Taller · Demostración', reason: 'identity_verification' },
+      { occurredAtUtc: '2026-12-10T13:05:00Z', actor: 'Venerable Maestro · Demostración', reason: 'authorized_procedure' },
+    ]
+    return (await this.request<{ items: RutAccessEntry[] }>('/api/member-self/rut/accesos')).items
   }
 
   private mockPhoto: { url: string; visible: boolean } | null = null

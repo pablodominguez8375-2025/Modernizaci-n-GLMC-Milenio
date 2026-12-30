@@ -5,6 +5,7 @@ import type { MembershipApiClient, MemberSelfProfile } from './api/membershipApi
 import type { SessionProfile } from './api/pmgmApi'
 import type { DocumentApiClient } from './api/documentApi'
 import { maskRut } from './MaskedRut'
+import RutAccessLog from './RutAccessLog'
 import { cropToSquareJpeg } from './photoCrop'
 import { formatChileanRut } from './chileanRut'
 import MemberWorkPapersPanel from './MemberWorkPapersPanel'
@@ -303,6 +304,7 @@ export default function MemberPortalPage({ section = 'datos', profile, useMocks,
             <MemberDatum label="Profesión" value={personal.profession || 'Sin registrar'} />
             <MemberDatum label={useMocks ? 'Ciudad' : 'Domicilio'} value={useMocks ? personal.city : (personal.address || 'Sin registrar')} />
           </div>
+          <RutAccessLog load={() => membershipApi.getMyRutAccess()} />
           {useMocks && <p className="member-rut-hint">En otros módulos tu RUT aparece protegido: <strong>{maskRut('12.345.678-5')}</strong></p>}
           {canEdit && <div className="member-photo-actions">
             <ActionDrawer label={photoUrl ? 'Cambiar foto' : 'Subir foto'} tone="secondary" title="Mi foto de perfil" description="JPG o PNG. Se recorta en formato cuadrado y se guarda sin datos de la cámara ni ubicación.">

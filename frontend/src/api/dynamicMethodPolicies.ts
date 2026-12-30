@@ -62,7 +62,8 @@ export const dynamicMethodPolicies: Record<string, Record<string, DynamicMethodP
   membershipApi: {
     getMembers: { view: 'members', action: 'view', organizationArg: 0 },
     getProfile: { view: 'members', action: 'view' },
-    revealMemberRut: { view: 'members', action: 'write' },
+    revealMemberRut: { view: 'members', action: 'view' },
+    getMyRutAccess: { view: 'member', action: 'view' },
     uploadOwnPhoto: { view: 'member', action: 'edit' },
     removeOwnPhoto: { view: 'member', action: 'edit' },
     setOwnPhotoVisibility: { view: 'member', action: 'edit' },
