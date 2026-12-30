@@ -3,8 +3,10 @@ export type BookCondition = 'good' | 'regular' | 'deteriorated'
 export type BookOrigin = 'purchase' | 'donation' | 'transfer' | 'initial'
 export type WithdrawalKind = 'damage' | 'loss' | 'transfer' | 'obsolete'
 export type BookReport = 'inventario' | 'nuevos' | 'bajas'
+export type LoanReport = 'prestamos' | 'ultimos'
+export type Availability = 'available' | 'loaned' | 'held'
 export interface LibraryPlace { id: string; name: string; active: boolean }
-export interface BookCopy { id: string; label: string; placeId: string; place: string; shelf: string | null; condition: BookCondition }
+export interface BookCopy { id: string; label: string; placeId: string; place: string; shelf: string | null; condition: BookCondition; availability: Availability; dueOn: string | null }
 export interface PhysicalBook { id: string; title: string; author: string; description: string | null; isbn: string | null; publisher: string | null; publicationYear: number | null; minimumDegree: number; copies: BookCopy[] }
 export interface BookCatalog { canManage: boolean; degree: number; total: number; page: number; pageSize: number; places: LibraryPlace[]; items: PhysicalBook[] }
 export interface CatalogFilter { q?: string; placeId?: string; degree?: number; page?: number }
@@ -12,8 +14,17 @@ export interface BookFields { title: string; author: string; minimumDegree: numb
 export interface NewBook extends BookFields { placeId: string; shelf?: string | null; condition: BookCondition; origin: BookOrigin; acquiredOn?: string | null; originReference?: string | null; quantity: number }
 export interface SheetRow { title: string; author: string; degree: string; place: string; shelf: string; quantity: string; origin: string; acquiredOn: string }
 export interface ImportResult { applied: boolean; rows: number; newBooks: number; copies: number; errors: Array<{ row: number; title: string | null; message: string }> }
-export interface ReportRow { id: string; label: string; title: string; author: string; minimumDegree: number; place: string; shelf: string | null; condition: BookCondition; origin: BookOrigin; acquiredOn: string | null; originReference: string | null; status: 'active' | 'withdrawn'; withdrawnOn: string | null; withdrawalKind: WithdrawalKind | null; withdrawalNote: string | null }
-export interface ReportResult { counts: Record<BookReport, number>; truncated: boolean; items: ReportRow[] }
+export interface ReportRow { id: string; label: string; title: string; author: string; minimumDegree: number; place: string; shelf: string | null; condition: BookCondition; origin: BookOrigin; acquiredOn: string | null; originReference: string | null; status: 'active' | 'withdrawn'; withdrawnOn: string | null; withdrawalKind: WithdrawalKind | null; withdrawalNote: string | null; availability: Availability; dueOn: string | null }
+export type ReportCounts = Record<BookReport | LoanReport, number>
+export interface ReportResult { counts: ReportCounts; truncated: boolean; items: ReportRow[] }
+
+export interface LoanRow { id: string; label: string; title: string; author: string; minimumDegree: number; place: string; member: string; loanedOn: string; dueOn: string; returnedOn: string | null; renewals: number; overdueDays: number }
+export interface LoanReportResult { counts: ReportCounts; truncated: boolean; items: LoanRow[] }
+export interface LoanSettings { loanDays: number; renewalDays: number; maxRenewals: number; maxLoans: number; noticeDaysBefore: number; holdDays: number; blockWhenOverdue: boolean }
+export type LoanStatus = 'requested' | 'ready' | 'active' | 'returned'
+export interface MyBook { id: string; status: LoanStatus; title: string; author: string; place: string; label: string | null; pickupBy: string | null; loanedOn: string | null; dueOn: string | null; returnedOn: string | null; overdue: boolean; canRenew: boolean; renewalNote: string | null }
+export interface DeskItem { id: string; status: LoanStatus; title: string; minimumDegree: number; placeId: string; place: string; label: string | null; member: string; memberActive: boolean; requestedOn: string; pickupBy: string | null; loanedOn: string | null; dueOn: string | null; renewals: number; overdueDays: number; canRenew: boolean; copyAvailable: boolean }
+export interface LoanMember { id: string; name: string; workshop: string }
 
 export const DEGREE_LABEL: Record<number, string> = { 1: 'Aprendiz', 2: 'Compañero', 3: 'Maestro' }
 export const CONDITION_LABEL: Record<BookCondition, string> = { good: 'Bueno', regular: 'Regular', deteriorated: 'Deteriorado' }
@@ -50,11 +61,11 @@ export function decodeSheet(bytes: ArrayBuffer): string {
 }
 
 export class PhysicalLibraryClient {
-  constructor(private request: <T>(path: string, init?: RequestInit) => Promise<T>, private useMocks: boolean, private canManage: () => boolean) {}
-  private async call<T>(path: string, init: RequestInit | undefined, demo: (d: import('./physicalLibraryDemo').PhysicalLibraryDemo) => T): Promise<T> {
+  constructor(private request: <T>(path: string, init?: RequestInit) => Promise<T>, private useMocks: boolean, private canManage: () => boolean, private me: () => string = () => 'demo:brother') {}
+  private async call<T>(path: string, init: RequestInit | undefined, demo: (d: import('./physicalLibraryDemo').PhysicalLibraryDemo) => T, own = false): Promise<T> {
     if (!this.useMocks) return this.request<T>(`/api/biblioteca-fisica${path}`, init)
     const store = (await import('./physicalLibraryDemo')).sharedPhysicalLibraryDemo
-    if (init && !this.canManage()) throw new Error('No tiene permiso para realizar esta acción.')
+    if (init && !own && !this.canManage()) throw new Error('No tiene permiso para realizar esta acción.')
     return demo(store)
   }
   private send<T>(method: 'POST' | 'PUT', path: string, body: unknown, demo: (d: import('./physicalLibraryDemo').PhysicalLibraryDemo) => T) { return this.call(path, { method, body: JSON.stringify(body) }, demo) }
@@ -71,9 +82,36 @@ export class PhysicalLibraryClient {
   createPlace(name: string): Promise<LibraryPlace> { return this.send('POST', '/ubicaciones', { name }, d => d.createPlace(name)) }
   updatePlace(id: string, p: { name: string; active: boolean }): Promise<LibraryPlace> { return this.send('PUT', `/ubicaciones/${encodeURIComponent(id)}`, p, d => d.updatePlace(id, p)) }
   importSheet(rows: SheetRow[], apply: boolean): Promise<ImportResult> { return this.send('POST', '/carga', { rows, apply }, d => d.importSheet(rows, apply)) }
+  private manage<T>(path: string, demo: (d: import('./physicalLibraryDemo').PhysicalLibraryDemo) => T): Promise<T> { return this.call(path, undefined, d => { if (!this.canManage()) throw new Error('No tiene permiso para realizar esta acción.'); return demo(d) }) }
+  private own<T>(path: string, body: unknown, demo: (d: import('./physicalLibraryDemo').PhysicalLibraryDemo) => T): Promise<T> { return this.call(path, { method: 'POST', body: JSON.stringify(body) }, demo, true) }
+
+  mine(): Promise<{ settings: LoanSettings; items: MyBook[] }> { return this.call('/mis-libros', undefined, d => d.loans.mine(this.me())) }
+  requestBook(bookId: string, placeId: string): Promise<{ id: string }> { return this.own('/pedidos', { bookId, placeId }, d => d.loans.request(this.me(), bookId, placeId)) }
+  cancelMine(id: string): Promise<{ id: string }> { return this.own(`/mis-libros/${encodeURIComponent(id)}/anular`, {}, d => d.loans.cancel(id, this.me())) }
+  renewMine(id: string): Promise<{ id: string; dueOn: string }> { return this.own(`/mis-libros/${encodeURIComponent(id)}/renovar`, {}, d => d.loans.renew(id, this.me())) }
+  desk(): Promise<{ settings: LoanSettings; items: DeskItem[] }> { return this.manage('/mesa', d => d.loans.desk()) }
+  async searchMembers(q: string): Promise<LoanMember[]> { return (await this.manage<{ items: LoanMember[] }>(`/hermanos?q=${encodeURIComponent(q)}`, d => ({ items: d.loans.searchMembers(q) }))).items }
+  hold(id: string, label?: string): Promise<{ id: string; pickupBy: string }> { return this.send('POST', `/pedidos/${encodeURIComponent(id)}/apartar`, { label: label || null }, d => d.loans.hold(id, label)) }
+  deliver(id: string): Promise<{ id: string; dueOn: string }> { return this.send('POST', `/pedidos/${encodeURIComponent(id)}/entregar`, {}, d => d.loans.deliver(id)) }
+  cancelRequest(id: string): Promise<{ id: string }> { return this.send('POST', `/pedidos/${encodeURIComponent(id)}/anular`, {}, d => d.loans.cancel(id)) }
+  lend(memberId: string, label: string): Promise<{ id: string; dueOn: string; title: string }> { return this.send('POST', '/prestamos', { memberId, label }, d => d.loans.lend(memberId, label)) }
+  returnLoan(id: string, condition: BookCondition): Promise<{ id: string; waiting: number }> { return this.send('POST', `/prestamos/${encodeURIComponent(id)}/devolver`, { condition }, d => d.loans.giveBack(id, condition)) }
+  renewLoan(id: string): Promise<{ id: string; dueOn: string }> { return this.send('POST', `/prestamos/${encodeURIComponent(id)}/renovar`, {}, d => d.loans.renew(id)) }
+  updateSettings(p: LoanSettings): Promise<LoanSettings> { return this.send('PUT', '/parametros', p, d => d.loans.updateSettings(p)) }
+  loanReport(type: LoanReport, f: { placeId?: string; from?: string; to?: string } = {}): Promise<LoanReportResult> {
+    const q = new URLSearchParams()
+    if (f.placeId) q.set('ubicacion', f.placeId); if (f.from) q.set('desde', f.from); if (f.to) q.set('hasta', f.to)
+    return this.manage(`/reportes/${type}${q.size ? `?${q}` : ''}`, d => d.loanReport(type, f))
+  }
   report(type: BookReport, f: { placeId?: string; from?: string; to?: string } = {}): Promise<ReportResult> {
     const q = new URLSearchParams()
     if (f.placeId) q.set('ubicacion', f.placeId); if (f.from) q.set('desde', f.from); if (f.to) q.set('hasta', f.to)
     return this.call(`/reportes/${type}${q.size ? `?${q}` : ''}`, undefined, d => { if (!this.canManage()) throw new Error('No tiene permiso para realizar esta acción.'); return d.report(type, f) })
   }
+}
+
+/** Número escrito o leído con el lector: «LIB-000014», «lib 14» o «14» (mismo criterio que el servidor). */
+export function parseLabel(value?: string | null): string | null {
+  const m = /^(?:LIB[-' ]*)?(\d{1,9})$/.exec((value ?? '').trim().toUpperCase())
+  return m && Number(m[1]) > 0 ? `LIB-${String(Number(m[1])).padStart(6, '0')}` : null
 }

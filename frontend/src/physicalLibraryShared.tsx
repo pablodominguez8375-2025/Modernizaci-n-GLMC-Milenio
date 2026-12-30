@@ -69,3 +69,6 @@ export function LabelSheet({ labels }: { labels: BookLabel[] }) {
     <strong>{x.title}</strong><Barcode value={x.label} /><b>{x.label}</b><span>{x.place}{x.shelf ? ` · Estante ${x.shelf}` : ''}</span>
   </div>)}</div>
 }
+
+/** Un plazo vencido no se anuncia como fecha de vuelta: ya pasó y confundiría a quien espera el libro. */
+export const loanedText = (dueOn: string | null) => dueOn && dueOn >= today() ? `Prestado, vuelve el ${longDate(dueOn)}` : 'Prestado, aún no devuelto'

@@ -80,6 +80,8 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
     public DbSet<InstitutionalRuleSetting> InstitutionalRuleSettings => Set<InstitutionalRuleSetting>();
     public DbSet<PMGM.Api.Modules.PhysicalLibrary.PhysicalLibraryPlace> PhysicalLibraryPlaces => Set<PMGM.Api.Modules.PhysicalLibrary.PhysicalLibraryPlace>();
     public DbSet<PMGM.Api.Modules.PhysicalLibrary.PhysicalBook> PhysicalBooks => Set<PMGM.Api.Modules.PhysicalLibrary.PhysicalBook>();
+    public DbSet<PMGM.Api.Modules.PhysicalLibrary.PhysicalBookLoan> PhysicalBookLoans => Set<PMGM.Api.Modules.PhysicalLibrary.PhysicalBookLoan>();
+    public DbSet<PMGM.Api.Modules.PhysicalLibrary.PhysicalLoanSettings> PhysicalLoanSettings => Set<PMGM.Api.Modules.PhysicalLibrary.PhysicalLoanSettings>();
     public DbSet<PMGM.Api.Modules.PhysicalLibrary.PhysicalBookCopy> PhysicalBookCopies => Set<PMGM.Api.Modules.PhysicalLibrary.PhysicalBookCopy>();
     public DbSet<PMGM.Api.Modules.Museum.MuseumFile> MuseumFiles => Set<PMGM.Api.Modules.Museum.MuseumFile>();
     public DbSet<PMGM.Api.Modules.Museum.MuseumEntry> MuseumEntries => Set<PMGM.Api.Modules.Museum.MuseumEntry>();
@@ -1106,6 +1108,29 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
             entity.Property(x => x.Publisher).HasMaxLength(200);
             entity.Property(x => x.UpdatedBySubject).HasMaxLength(320);
             entity.HasIndex(x => x.WorkKey).IsUnique();
+        });
+        modelBuilder.Entity<PMGM.Api.Modules.PhysicalLibrary.PhysicalLoanSettings>(entity =>
+        {
+            entity.ToTable("physical_loan_settings");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).ValueGeneratedNever();
+            entity.Property(x => x.UpdatedBySubject).HasMaxLength(320);
+        });
+        modelBuilder.Entity<PMGM.Api.Modules.PhysicalLibrary.PhysicalBookLoan>(entity =>
+        {
+            entity.ToTable("physical_book_loans");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            entity.Property(x => x.CancelledBy).HasMaxLength(20);
+            entity.Property(x => x.UpdatedBySubject).HasMaxLength(320);
+            entity.HasIndex(x => x.CopyId).IsUnique().HasDatabaseName("UX_physical_book_loans_open_copy").HasFilter("\"Status\" IN ('ready','active')");
+            entity.HasIndex(x => new { x.MemberId, x.BookId }).IsUnique().HasDatabaseName("UX_physical_book_loans_open_member_book").HasFilter("\"Status\" IN ('requested','ready','active')");
+            entity.HasIndex(x => new { x.Status, x.DueOn });
+            entity.HasIndex(x => new { x.BookId, x.Status });
+            entity.HasOne<Member>().WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Place).WithMany().HasForeignKey(x => x.PlaceId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(x => x.Copy).WithMany().HasForeignKey(x => x.CopyId).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<PMGM.Api.Modules.PhysicalLibrary.PhysicalBookCopy>(entity =>
         {

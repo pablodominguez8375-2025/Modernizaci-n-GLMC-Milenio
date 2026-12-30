@@ -1766,7 +1766,7 @@ export class PmgmApiClient {
 
   // Museo de la Orden: la demo se carga solo al usarla; la API real filtra por el grado del Hermano.
   /** Biblioteca física (#1323): cliente bajo demanda; en la demo administra el perfil Bibliotecario. */
-  physicalLibrary(): Promise<import('./physicalLibrary').PhysicalLibraryClient> { return import('./physicalLibrary').then(m => new m.PhysicalLibraryClient((p, i) => this.request(p, i), this.useMocks, () => this.demoAccessSubject === 'demo:librarian')) }
+  physicalLibrary(): Promise<import('./physicalLibrary').PhysicalLibraryClient> { return import('./physicalLibrary').then(m => new m.PhysicalLibraryClient((p, i) => this.request(p, i), this.useMocks, () => this.demoAccessSubject === 'demo:librarian', () => this.demoAccessSubject)) }
   private museum<T>(path: string, init: RequestInit | undefined, demo: (d: import('./museumDemo').MuseumDemo) => T): Promise<T> {
     if (!this.useMocks) return this.request<T>(`/api/museo${path}`, init)
     return import('./museumDemo').then(m => demo(m.sharedMuseumDemo))

@@ -10,7 +10,7 @@ export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'orderOf
 
 export type HelpTarget =
   | 'dashboard' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'calendar' | 'notifications'
-  | 'privacy' | 'platformAccount' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'hospitalaria' | 'museum' | 'physicalLibrary' | 'physicalLibraryReports'
+  | 'privacy' | 'platformAccount' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'hospitalaria' | 'museum' | 'physicalLibrary' | 'physicalLibraryReports' | 'physicalLibraryDesk' | 'myBooks'
 
 export type HelpTopic = 'Primeros pasos' | 'Mi espacio' | 'Mi Taller' | 'Gran Logia' | 'Sistema'
 
@@ -34,16 +34,46 @@ export const helpGuides: HelpGuide[] = [
   {
     id: 'biblioteca-fisica-buscar', novelty: '2026-12-30', topic: 'Mi espacio', needs: 'library',
     title: 'Buscar un libro en la Biblioteca física',
-    summary: 'Vea qué libros de papel tiene la Orden para su grado y en qué biblioteca y estante están.',
+    summary: 'Vea qué libros de papel tiene nuestra Orden para su grado y en qué biblioteca y estante están.',
     steps: [
       'Abra «Biblioteca física» en el menú lateral, bajo «Biblioteca y documentos».',
       'Escriba el título o el autor. También puede elegir la ubicación (por ejemplo, Valparaíso) y el grado.',
       'Pulse el libro para ver en qué bibliotecas está, el estante y su número (LIB-…).',
-      'Para llevarlo, pídalo al Bibliotecario con ese número.',
+      'Presione «Pedir este libro» y elija dónde retirarlo. El pedido queda en «Mis libros».',
     ],
     tip: 'Usted ve los libros de su grado y de los grados anteriores. Un Maestro ve todos.',
     target: { view: 'physicalLibrary', label: 'Abrir la Biblioteca física' },
     keywords: 'biblioteca fisica libro papel buscar estante ubicacion valparaiso grado',
+  },
+  {
+    id: 'biblioteca-fisica-mis-libros', novelty: '2026-12-30', topic: 'Mi espacio', needs: 'member',
+    title: 'Pedir un libro y revisar «Mis libros»',
+    summary: 'El Q:.H:. puede pedir un libro de la Biblioteca física, saber cuándo retirarlo y cuándo devolverlo.',
+    steps: [
+      'En «Biblioteca física», abra el libro y presione «Pedir este libro».',
+      'Cuando el Bibliotecario lo aparte, llegará un aviso con la biblioteca y la fecha para retirarlo.',
+      'En «Mis libros», bajo «Mis asistencias», se ven los pedidos, los libros en su poder y la fecha de devolución.',
+      'Si necesita más tiempo, presione «Pedir más días». No se puede renovar si otro hermano espera el libro o si ya está atrasado.',
+      'Si ya no lo necesita, presione «Anular pedido».',
+    ],
+    tip: 'Nadie más ve sus libros, salvo el Bibliotecario. Se avisa antes del vencimiento, el mismo día y si hay atraso.',
+    target: { view: 'myBooks', label: 'Abrir «Mis libros»' },
+    keywords: 'mis libros pedir prestamo devolver renovar mas dias anular pedido biblioteca fisica',
+  },
+  {
+    id: 'biblioteca-fisica-mesa', novelty: '2026-12-30', topic: 'Gran Logia', needs: 'physicalLibraryManage',
+    title: 'Mesa de préstamos',
+    summary: 'Entregue, reciba y renueve libros, atienda los pedidos y defina los plazos.',
+    steps: [
+      'Abra «Mesa de préstamos» en el menú lateral.',
+      'En «Pedidos por atender» presione «Apartar libro»: el hermano recibe un aviso para retirarlo. Al entregarlo, presione «Entregar».',
+      'Para un préstamo directo presione «Prestar», busque al hermano por su nombre y lea el código de barras del libro (o escriba su número).',
+      'Para recibir un libro presione «Devolver», lea el código y elija en qué estado vuelve. «Renovar» funciona igual.',
+      'En «Parámetros» se cambian los días de préstamo, la cantidad de libros, las renovaciones, los avisos y los días para retirar.',
+    ],
+    tip: 'Los parámetros nuevos rigen para los préstamos siguientes; las fechas ya entregadas no cambian. Un libro prestado no se puede dar de baja.',
+    target: { view: 'physicalLibraryDesk', label: 'Abrir la Mesa de préstamos' },
+    keywords: 'mesa prestamos prestar devolver renovar pedidos apartar entregar parametros plazos dias cantidad libros bibliotecario',
   },
   {
     id: 'biblioteca-fisica-administrar', novelty: '2026-12-30', topic: 'Gran Logia', needs: 'physicalLibraryManage',
@@ -63,11 +93,11 @@ export const helpGuides: HelpGuide[] = [
   {
     id: 'biblioteca-fisica-reportes', novelty: '2026-12-30', topic: 'Gran Logia', needs: 'physicalLibraryManage',
     title: 'Reportes de libros',
-    summary: 'Inventario, libros nuevos que ingresaron y libros dados de baja, con la biblioteca donde están.',
+    summary: 'Inventario, libros en préstamo, últimos préstamos, libros nuevos y dados de baja, con la biblioteca donde están.',
     steps: [
       'Abra «Reportes de libros» en el menú lateral.',
-      'Elija «Inventario», «Libros nuevos» o «Dados de baja».',
-      'Filtre por ubicación; en libros nuevos y bajas, también por período.',
+      'Elija «Inventario», «En préstamo», «Últimos préstamos», «Libros nuevos» o «Dados de baja».',
+      'Filtre por ubicación; en últimos préstamos, libros nuevos y bajas, también por período.',
       'Pulse «Imprimir» o «Descargar para Excel».',
     ],
     target: { view: 'physicalLibraryReports', label: 'Abrir los reportes' },

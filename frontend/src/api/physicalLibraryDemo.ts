@@ -1,19 +1,19 @@
-import type { BookCatalog, BookCondition, BookCopy, BookFields, BookOrigin, BookReport, CatalogFilter, ImportResult, LibraryPlace, NewBook, PhysicalBook, ReportResult, ReportRow, SheetRow, WithdrawalKind } from './physicalLibrary'
+import { PhysicalLoansDemo, todayInChile } from './physicalLoansDemo'
+import type { BookCatalog, BookCondition, BookCopy, BookFields, BookOrigin, BookReport, CatalogFilter, ImportResult, LibraryPlace, LoanReport, LoanReportResult, NewBook, ReportCounts, PhysicalBook, ReportResult, ReportRow, SheetRow, WithdrawalKind } from './physicalLibrary'
 
 /**
  * Demo de la Biblioteca física: mismas reglas y mensajes que PhysicalLibraryEndpoints/PhysicalLibraryRules, con datos sintéticos.
  * La demo lee como Maestro (ve todos los grados); en el sistema real el servidor entrega solo los del grado del Hermano e inferiores.
  */
-type Work = Omit<PhysicalBook, 'copies'>
-interface Copy { id: string; number: number; bookId: string; placeId: string; shelf: string | null; condition: BookCondition; origin: BookOrigin; acquiredOn: string | null; originReference: string | null; withdrawnOn: string | null; withdrawalKind: WithdrawalKind | null; withdrawalNote: string | null }
+export type Work = Omit<PhysicalBook, 'copies'>
+export interface Copy { id: string; number: number; bookId: string; placeId: string; shelf: string | null; condition: BookCondition; origin: BookOrigin; acquiredOn: string | null; originReference: string | null; withdrawnOn: string | null; withdrawalKind: WithdrawalKind | null; withdrawalNote: string | null }
 
 const PAGE_SIZE = 24
 const clean = (v?: string | null) => (v ?? '').trim().replace(/\s+/g, ' ') || null
 const key = (v: string) => clean(v)!.toLowerCase()
 const workKey = (title: string, author: string) => `${key(title)}|${key(author)}`
 const fold = (v?: string | null) => (clean(v) ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-const label = (n: number) => `LIB-${String(n).padStart(6, '0')}`
-export const todayInChile = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date())
+export const label = (n: number) => `LIB-${String(n).padStart(6, '0')}`
 const between = (v: string | null, min: number, max: number) => v !== null && v.length >= min && v.length <= max
 const validDate = (v?: string | null): v is string => Boolean(v && /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= '1900-01-01' && v <= todayInChile())
 
@@ -50,9 +50,10 @@ function sheetDate(v: string): string | null | undefined {
 
 export class PhysicalLibraryDemo {
   private places: LibraryPlace[] = [{ id: 'lugar-valparaiso', name: 'Valparaíso', active: true }, { id: 'lugar-santiago', name: 'Santiago', active: true }, { id: 'lugar-concepcion', name: 'Concepción', active: true }]
-  private works: Work[] = []
-  private copies: Copy[] = []
+  works: Work[] = []
+  copies: Copy[] = []
   private next = 1
+  readonly loans = new PhysicalLoansDemo(this)
 
   constructor() {
     const add = (title: string, minimumDegree: number, description: string, copies: Array<Partial<Copy> & { placeId: string; shelf: string }>) => {
@@ -69,10 +70,11 @@ export class PhysicalLibraryDemo {
     add('Reflexiones de Maestro', 3, 'Texto sintético de demostración.', [{ placeId: 'lugar-valparaiso', shelf: 'B-3', origin: 'donation', acquiredOn: '2026-12-03' }])
     add('Cartas a un Aprendiz', 1, 'Texto sintético de demostración.', [{ placeId: 'lugar-valparaiso', shelf: 'A-1', withdrawnOn: '2026-08-20', withdrawalKind: 'loss', withdrawalNote: 'No apareció en el conteo (ejemplo)' }])
     add('Manual antiguo', 3, 'Texto sintético de demostración.', [{ placeId: 'lugar-santiago', shelf: 'C-1', withdrawnOn: '2026-12-09', withdrawalKind: 'damage', withdrawalNote: 'Dañado por humedad (ejemplo)' }])
+    this.loans.seed()
   }
 
-  private placeName(id: string) { return this.places.find(x => x.id === id)?.name ?? '' }
-  private copyDto(c: Copy): BookCopy { return { id: c.id, label: label(c.number), placeId: c.placeId, place: this.placeName(c.placeId), shelf: c.shelf, condition: c.condition } }
+  placeName(id: string) { return this.places.find(x => x.id === id)?.name ?? '' }
+  private copyDto(c: Copy): BookCopy { return { id: c.id, label: label(c.number), placeId: c.placeId, place: this.placeName(c.placeId), shelf: c.shelf, condition: c.condition, ...this.loans.availability(c.id) } }
   private requirePlace(id: string) { if (!this.places.some(x => x.id === id && x.active)) throw new Error('Elija la ubicación (biblioteca física).') }
   private requireActive(id: string): Copy {
     const c = this.copies.find(x => x.id === id); if (!c) throw new Error('El ejemplar no existe.')
@@ -126,6 +128,7 @@ export class PhysicalLibraryDemo {
   }
   withdrawCopy(id: string, p: { kind: WithdrawalKind; on: string; note: string }): { id: string } {
     const c = this.requireActive(id)
+    if (this.loans.availability(id).availability !== 'available') throw new Error('El libro está prestado o apartado: registre primero su devolución o anule el pedido.')
     if (!['damage', 'loss', 'transfer', 'obsolete'].includes(p.kind)) throw new Error('Elija el motivo de la baja: dañado, perdido, entregado a otra institución o en desuso.')
     if (!validDate(p.on)) throw new Error('Indique la fecha de la baja (no futura).')
     if (c.acquiredOn && p.on < c.acquiredOn) throw new Error('La baja no puede ser anterior al ingreso del libro.')
@@ -169,6 +172,12 @@ export class PhysicalLibraryDemo {
     if (applied) ready.forEach(p => this.createBook(p))
     return { applied, rows: rows.length, newBooks, copies: ready.reduce((n, p) => n + p.quantity, 0), errors }
   }
+  private counts(f: { placeId?: string; from?: string; to?: string }): ReportCounts {
+    const all = this.copies.filter(c => !f.placeId || c.placeId === f.placeId)
+    const inRange = (d: string | null) => d !== null && (!f.from || d >= f.from) && (!f.to || d <= f.to)
+    return { inventario: all.filter(c => !c.withdrawnOn).length, nuevos: all.filter(c => inRange(c.acquiredOn)).length, bajas: all.filter(c => inRange(c.withdrawnOn)).length, prestamos: this.loans.report('prestamos', f).length, ultimos: this.loans.report('ultimos', f).length }
+  }
+  loanReport(type: LoanReport, f: { placeId?: string; from?: string; to?: string }): LoanReportResult { return { counts: this.counts(f), truncated: false, items: this.loans.report(type, f) } }
   report(type: BookReport, f: { placeId?: string; from?: string; to?: string }): ReportResult {
     const all = this.copies.filter(c => !f.placeId || c.placeId === f.placeId)
     const inRange = (d: string | null) => d !== null && (!f.from || d >= f.from) && (!f.to || d <= f.to)
@@ -178,10 +187,10 @@ export class PhysicalLibraryDemo {
       bajas: all.filter(c => inRange(c.withdrawnOn)).sort((a, b) => b.withdrawnOn!.localeCompare(a.withdrawnOn!) || b.number - a.number),
     }
     return {
-      counts: { inventario: sets.inventario.length, nuevos: sets.nuevos.length, bajas: sets.bajas.length }, truncated: false,
+      counts: this.counts(f), truncated: false,
       items: sets[type].map((c): ReportRow => {
         const w = this.works.find(x => x.id === c.bookId)!
-        return { id: c.id, label: label(c.number), title: w.title, author: w.author, minimumDegree: w.minimumDegree, place: this.placeName(c.placeId), shelf: c.shelf, condition: c.condition, origin: c.origin, acquiredOn: c.acquiredOn, originReference: c.originReference, status: c.withdrawnOn ? 'withdrawn' : 'active', withdrawnOn: c.withdrawnOn, withdrawalKind: c.withdrawalKind, withdrawalNote: c.withdrawalNote }
+        return { id: c.id, label: label(c.number), title: w.title, author: w.author, minimumDegree: w.minimumDegree, place: this.placeName(c.placeId), shelf: c.shelf, condition: c.condition, origin: c.origin, acquiredOn: c.acquiredOn, originReference: c.originReference, status: c.withdrawnOn ? 'withdrawn' : 'active', withdrawnOn: c.withdrawnOn, withdrawalKind: c.withdrawalKind, withdrawalNote: c.withdrawalNote, ...this.loans.availability(c.id) }
       }),
     }
   }

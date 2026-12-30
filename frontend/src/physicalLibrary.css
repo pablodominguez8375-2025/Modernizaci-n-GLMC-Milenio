@@ -43,7 +43,7 @@
 .book-file:focus-within { outline: 3px solid var(--gold, #F3C609); outline-offset: 2px; }
 .action-drawer-body .book-actions { margin: .9rem 0; }
 .book-review { padding: .2rem 1rem; background: #F5F8FF; border: 1px solid var(--line, #D8E1F4); border-radius: 8px; }
-.book-report-types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.book-report-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; }
 .book-report-types button { min-height: 76px; padding: .5rem; font: inherit; color: var(--navy, #06148E); background: #fff; border: 3px solid var(--line, #D8E1F4); border-radius: 10px; }
 .book-report-types button[aria-pressed="true"] { background: var(--gold-soft, #FFF8D6); border-color: var(--gold, #F3C609); }
 .book-report-types b { display: block; font-size: 1.7rem; line-height: 1.1; }
@@ -53,7 +53,35 @@
 .book-report thead th { color: var(--navy, #06148E); background: #E6EEFB; }
 .book-report td:first-child { white-space: nowrap; }
 .book-report small { display: block; font-weight: 400; color: var(--muted, #586680); font-size: .9rem; }
+.book-state { font-weight: 700; }
+.book-state.ok, .book-loan.ok .book-state { color: #1F6B4E; }
+.book-state.wait, .book-loan.wait .book-state { color: #7A4B12; }
+.book-loan.info .book-state { color: var(--brand-blue, #004AD4); }
+.book-late, .book-late strong, .book-warn, .book-loan.late .book-state { color: #A13B45; }
+.book-request { display: grid; gap: .8rem; justify-items: start; padding-top: 1rem; border-top: 1px solid var(--line, #D8E1F4); }
+.book-request p { margin: 0; }
+.book-request .book-field { width: min(100%, 24rem); }
+.book-loans { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
+.book-loan { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: .8rem 1.5rem; align-items: center; }
+.book-loan.late { border: 2px solid #A13B45; }
+.physical-library .book-loan h2 { margin: .2rem 0; }
+.book-loan p { margin: 0; line-height: 1.5; }
+.book-past { list-style: none; margin: 0; padding: 0; }
+.book-past li { display: flex; flex-wrap: wrap; gap: .3rem 1rem; justify-content: space-between; padding: .6rem 0; border-top: 1px solid var(--line, #D8E1F4); }
+.book-desk > .action-trigger { flex: 1 1 9rem; min-height: 60px; font-size: 1.15rem; }
+.book-desk-list { list-style: none; margin: 0; padding: 0; }
+.book-desk-list li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 1.8fr); gap: .5rem 1.25rem; align-items: center; padding: .8rem 0; border-top: 1px solid var(--line, #D8E1F4); overflow-wrap: anywhere; }
+.book-desk-list small, .book-chosen small, .book-members small { display: block; color: var(--muted, #586680); }
+.book-desk-list small.book-warn { color: #A13B45; }
+.book-chosen { margin: 0; display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; padding: .8rem 1rem; background: #F5F8FF; border: 1px solid var(--line, #D8E1F4); border-radius: 8px; }
+.book-members { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line, #D8E1F4); border-radius: 8px; max-height: 16rem; overflow-y: auto; }
+.book-members li:not(:has(button)) { padding: .8rem 1rem; }
+.book-members button { width: 100%; min-height: 52px; padding: .5rem 1rem; text-align: left; font: inherit; color: inherit; background: #fff; border: 0; border-bottom: 1px solid var(--line, #D8E1F4); cursor: pointer; }
+.book-members button:hover, .book-members button:focus-visible { background: var(--gold-soft, #FFF8D6); }
+.action-drawer-body .book-check { display: flex; flex-direction: row; gap: .7rem; align-items: center; font-weight: 700; color: var(--navy, #06148E); }
+.action-drawer-body .book-check input { flex: none; width: 24px; height: 24px; min-height: 0; margin: 0; }
 @media (max-width: 45rem) {
+  .book-loan, .book-desk-list li { grid-template-columns: minmax(0, 1fr); }
   .physical-library .book-report, .physical-library .book-report tbody { display: block; }
   .physical-library .book-report thead { display: none; }
   .physical-library .book-report tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: .2rem; padding: .8rem 0; border-bottom: 1px solid var(--line, #D8E1F4); }

@@ -30,6 +30,7 @@ public static class PhysicalLibraryEndpoints
         group.MapPut("/ubicaciones/{id:guid}", UpdatePlaceAsync);
         group.MapPost("/carga", ImportAsync);
         group.MapGet("/reportes/{tipo}", ReportAsync);
+        group.MapPhysicalLoanEndpoints();
         return endpoints;
     }
 
@@ -67,6 +68,10 @@ public static class PhysicalLibraryEndpoints
         // El detalle muestra todas las ubicaciones del libro, aunque se haya filtrado por una.
         var copies = await db.PhysicalBookCopies.AsNoTracking().Include(x => x.Place)
             .Where(x => ids.Contains(x.BookId) && x.Status == PhysicalLibraryCodes.Active).OrderBy(x => x.Number).ToListAsync(ct);
+        var copyIds = copies.Select(x => x.Id).ToArray();
+        // Disponibilidad sin identidad: el catálogo nunca dice quién tiene el libro.
+        var taken = await db.PhysicalBookLoans.AsNoTracking().Where(x => x.CopyId != null && copyIds.Contains(x.CopyId.Value) && PhysicalLoanEndpoints.HoldsCopy.Contains(x.Status))
+            .Select(x => new { CopyId = x.CopyId!.Value, x.Status, x.DueOn }).ToDictionaryAsync(x => x.CopyId, ct);
         var places = await db.PhysicalLibraryPlaces.AsNoTracking().Where(x => manage || x.Active).OrderBy(x => x.Name).ToListAsync(ct);
         return Results.Ok(new
         {
@@ -76,7 +81,8 @@ public static class PhysicalLibraryEndpoints
             {
                 b.Id, b.Title, b.Author, b.Description, b.Isbn, b.Publisher, b.PublicationYear, b.MinimumDegree,
                 copies = copies.Where(c => c.BookId == b.Id).Select(c => new
-                { c.Id, label = PhysicalLibraryCodes.Label(c.Number), c.PlaceId, place = c.Place.Name, c.Shelf, c.Condition })
+                { c.Id, label = PhysicalLibraryCodes.Label(c.Number), c.PlaceId, place = c.Place.Name, c.Shelf, c.Condition,
+                    availability = !taken.TryGetValue(c.Id, out var t) ? "available" : t.Status == PhysicalLoanStatus.Active ? "loaned" : "held", dueOn = t?.Status == PhysicalLoanStatus.Active ? t.DueOn : null })
             })
         });
     }
@@ -172,6 +178,9 @@ public static class PhysicalLibraryEndpoints
         if (PhysicalLibraryRules.ValidateWithdrawal(request, copy.AcquiredOn, DynamicAccessEndpoints.Today()) is { } error) return Bad(error);
         var note = PhysicalLibraryRules.Clean(request.Note); var subject = Subject(http); var now = DateTimeOffset.UtcNow;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await PhysicalLoanEndpoints.LockCopyAsync(db, id, ct);
+        if (await db.PhysicalBookLoans.AnyAsync(x => x.CopyId == id && PhysicalLoanEndpoints.HoldsCopy.Contains(x.Status), ct))
+            return Results.Conflict(new { message = "El libro está prestado o apartado: registre primero su devolución o anule el pedido." });
         // Condicional: dos bajas simultáneas del mismo ejemplar no se pisan.
         var changed = await db.PhysicalBookCopies.Where(x => x.Id == id && x.Status == PhysicalLibraryCodes.Active).ExecuteUpdateAsync(s => s
             .SetProperty(x => x.Status, PhysicalLibraryCodes.Withdrawn).SetProperty(x => x.WithdrawnOn, request.On).SetProperty(x => x.WithdrawalKind, request.Kind)
@@ -267,6 +276,18 @@ public static class PhysicalLibraryEndpoints
         // Un libro nuevo que después se dio de baja sigue contando como ingreso del período.
         var added = all.Where(x => x.AcquiredOn != null && (desde == null || x.AcquiredOn >= desde) && (hasta == null || x.AcquiredOn <= hasta));
         var withdrawn = all.Where(x => x.Status == PhysicalLibraryCodes.Withdrawn && (desde == null || x.WithdrawnOn >= desde) && (hasta == null || x.WithdrawnOn <= hasta));
+        var loans = db.PhysicalBookLoans.AsNoTracking().Where(x => ubicacion == null || x.PlaceId == ubicacion);
+        var current = loans.Where(x => x.Status == PhysicalLoanStatus.Active);
+        var recent = loans.Where(x => x.LoanedOn != null && x.Status != PhysicalLoanStatus.Cancelled && (desde == null || x.LoanedOn >= desde) && (hasta == null || x.LoanedOn <= hasta));
+        async Task<object> CountsAsync() => new
+        {
+            inventario = await inventory.CountAsync(ct), prestamos = await current.CountAsync(ct), ultimos = await recent.CountAsync(ct), nuevos = await added.CountAsync(ct), bajas = await withdrawn.CountAsync(ct)
+        };
+        if (tipo is "prestamos" or "ultimos")
+        {
+            var lent = await PhysicalLoanEndpoints.ReportRowsAsync(tipo, tipo == "prestamos" ? current : recent, db, MaxReportRows, ct);
+            return Results.Ok(new { counts = await CountsAsync(), truncated = lent.Count == MaxReportRows, items = lent });
+        }
         var query = tipo switch
         {
             "inventario" => inventory.OrderBy(x => x.Number),
@@ -278,16 +299,18 @@ public static class PhysicalLibraryEndpoints
         var rows = await query.Take(MaxReportRows).Select(x => new
         {
             x.Id, x.Number, x.Book.Title, x.Book.Author, x.Book.MinimumDegree, Place = x.Place.Name, x.Shelf, x.Condition, x.Origin, x.AcquiredOn,
-            x.OriginReference, x.Status, x.WithdrawnOn, x.WithdrawalKind, x.WithdrawalNote
+            x.OriginReference, x.Status, x.WithdrawnOn, x.WithdrawalKind, x.WithdrawalNote,
+            Loan = db.PhysicalBookLoans.Where(l => l.CopyId == x.Id && PhysicalLoanEndpoints.HoldsCopy.Contains(l.Status)).Select(l => new { l.Status, l.DueOn }).FirstOrDefault()
         }).ToListAsync(ct);
         return Results.Ok(new
         {
-            counts = new { inventario = await inventory.CountAsync(ct), nuevos = await added.CountAsync(ct), bajas = await withdrawn.CountAsync(ct) },
+            counts = await CountsAsync(),
             truncated = rows.Count == MaxReportRows,
             items = rows.Select(x => new
             {
                 x.Id, label = PhysicalLibraryCodes.Label(x.Number), x.Title, x.Author, x.MinimumDegree, x.Place, x.Shelf, x.Condition, x.Origin,
-                x.AcquiredOn, x.OriginReference, x.Status, x.WithdrawnOn, x.WithdrawalKind, x.WithdrawalNote
+                x.AcquiredOn, x.OriginReference, x.Status, x.WithdrawnOn, x.WithdrawalKind, x.WithdrawalNote,
+                availability = x.Loan == null ? "available" : x.Loan.Status == PhysicalLoanStatus.Active ? "loaned" : "held", dueOn = x.Loan?.DueOn
             })
         });
     }
