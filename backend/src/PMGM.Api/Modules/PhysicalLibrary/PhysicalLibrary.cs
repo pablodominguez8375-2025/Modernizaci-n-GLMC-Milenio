@@ -41,6 +41,12 @@ public sealed class PhysicalBook
     public string? Publisher { get; set; }
     public int? PublicationYear { get; set; }
     public int MinimumDegree { get; set; } = 1;
+    /// <summary>Portada opcional (PNG o JPG de hasta 1 MB). Sin portada el listado muestra el icono del libro.</summary>
+    public string? CoverObjectKey { get; set; }
+    public string? CoverContentType { get; set; }
+    public string? CoverSha256 { get; set; }
+    public string? CoverAlt { get; set; }
+    public int CoverVersion { get; set; }
     public DateTimeOffset CreatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     public string? UpdatedBySubject { get; set; }

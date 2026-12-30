@@ -7,7 +7,7 @@ export type LoanReport = 'prestamos' | 'ultimos'
 export type Availability = 'available' | 'loaned' | 'held'
 export interface LibraryPlace { id: string; name: string; active: boolean }
 export interface BookCopy { id: string; label: string; placeId: string; place: string; shelf: string | null; condition: BookCondition; availability: Availability; dueOn: string | null }
-export interface PhysicalBook { id: string; title: string; author: string; description: string | null; isbn: string | null; publisher: string | null; publicationYear: number | null; minimumDegree: number; copies: BookCopy[] }
+export interface PhysicalBook { hasCover?: boolean; coverVersion?: number; coverAlt?: string | null; id: string; title: string; author: string; description: string | null; isbn: string | null; publisher: string | null; publicationYear: number | null; minimumDegree: number; copies: BookCopy[] }
 export interface BookCatalog { canManage: boolean; degree: number; total: number; page: number; pageSize: number; places: LibraryPlace[]; items: PhysicalBook[] }
 export interface CatalogFilter { q?: string; placeId?: string; degree?: number; page?: number }
 export interface BookFields { title: string; author: string; minimumDegree: number; description?: string | null; isbn?: string | null; publisher?: string | null; publicationYear?: number | null }
@@ -60,8 +60,32 @@ export function decodeSheet(bytes: ArrayBuffer): string {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes) } catch { return new TextDecoder('windows-1252').decode(bytes) }
 }
 
+/** Portadas de la demo (en memoria): el contrato es el mismo que el del sistema. */
+const demoCovers = new Map<string, { blob: Blob; alt: string; version: number }>()
+export type CoverFetcher = (path: string, init?: RequestInit, accept?: string) => Promise<Response>
+
 export class PhysicalLibraryClient {
-  constructor(private request: <T>(path: string, init?: RequestInit) => Promise<T>, private useMocks: boolean, private canManage: () => boolean, private me: () => string = () => 'demo:brother') {}
+  constructor(private request: <T>(path: string, init?: RequestInit) => Promise<T>, private useMocks: boolean, private canManage: () => boolean, private me: () => string = () => 'demo:brother', private fetcher?: CoverFetcher) {}
+
+  /** Portada opcional del libro: PNG o JPG de hasta 1 MB con una descripción para quienes no pueden verla. */
+  async uploadCover(bookId: string, file: File, alt: string): Promise<void> {
+    const { validateImage, COVER_IMAGE_MAX_BYTES } = await import('./moduleBanners')
+    const error = validateImage(file, alt, COVER_IMAGE_MAX_BYTES); if (error) throw new Error(error)
+    if (this.useMocks) { if (!this.canManage()) throw new Error('No tiene permiso para realizar esta acción.'); demoCovers.set(bookId, { blob: file, alt: alt.trim(), version: (demoCovers.get(bookId)?.version ?? 0) + 1 }); return }
+    if (!this.fetcher) throw new Error('No fue posible subir la portada.')
+    await this.fetcher(`/api/biblioteca-fisica/libros/${encodeURIComponent(bookId)}/portada?alt=${encodeURIComponent(alt.trim())}`, { method: 'POST', headers: { 'Content-Type': file.type }, body: file })
+  }
+  async removeCover(bookId: string): Promise<void> {
+    if (this.useMocks) { if (!this.canManage()) throw new Error('No tiene permiso para realizar esta acción.'); demoCovers.delete(bookId); return }
+    if (!this.fetcher) throw new Error('No fue posible quitar la portada.')
+    await this.fetcher(`/api/biblioteca-fisica/libros/${encodeURIComponent(bookId)}/portada`, { method: 'DELETE' })
+  }
+  /** Dirección temporal de la portada para mostrarla; quien la pide debe liberarla con URL.revokeObjectURL. */
+  async coverUrl(bookId: string): Promise<string | null> {
+    if (this.useMocks) { const cover = demoCovers.get(bookId); return cover ? URL.createObjectURL(cover.blob) : null }
+    if (!this.fetcher) return null
+    return URL.createObjectURL(await (await this.fetcher(`/api/biblioteca-fisica/libros/${encodeURIComponent(bookId)}/portada`, {}, 'image/*')).blob())
+  }
   private async call<T>(path: string, init: RequestInit | undefined, demo: (d: import('./physicalLibraryDemo').PhysicalLibraryDemo) => T, own = false): Promise<T> {
     if (!this.useMocks) return this.request<T>(`/api/biblioteca-fisica${path}`, init)
     const store = (await import('./physicalLibraryDemo')).sharedPhysicalLibraryDemo
@@ -73,7 +97,9 @@ export class PhysicalLibraryClient {
   list(f: CatalogFilter = {}): Promise<BookCatalog> {
     const q = new URLSearchParams()
     if (f.q?.trim()) q.set('q', f.q.trim()); if (f.placeId) q.set('ubicacion', f.placeId); if (f.degree) q.set('grado', String(f.degree)); if (f.page) q.set('pagina', String(f.page))
-    return this.call(q.size ? `?${q}` : '', undefined, d => d.list(f, this.canManage()))
+    return this.call(q.size ? `?${q}` : '', undefined, d => d.list(f, this.canManage())).then(catalog => this.useMocks
+      ? { ...catalog, items: catalog.items.map(b => { const cover = demoCovers.get(b.id); return cover ? { ...b, hasCover: true, coverVersion: cover.version, coverAlt: cover.alt } : b }) }
+      : catalog)
   }
   createBook(p: NewBook): Promise<{ id: string; labels: string[] }> { return this.send('POST', '/libros', p, d => d.createBook(p)) }
   updateBook(id: string, p: BookFields): Promise<{ id: string }> { return this.send('PUT', `/libros/${encodeURIComponent(id)}`, p, d => d.updateBook(id, p)) }

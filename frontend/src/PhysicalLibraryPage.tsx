@@ -1,12 +1,15 @@
+import ModuleHeading from './ModuleHeading'
 import { useCallback, useEffect, useState } from 'react'
 import type { PmgmApiClient } from './api/pmgmApi'
 import { CONDITION_LABEL, DEGREE_LABEL, type BookCatalog, type BookCopy, type PhysicalBook, type PhysicalLibraryClient } from './api/physicalLibrary'
 import { EditBookDrawer, EditCopyDrawer, ImportDrawer, NewBookDrawer, PlacesDrawer, WithdrawDrawer } from './PhysicalLibraryManage'
-import { LabelSheet, loanedText, today, messageOf, usePhysicalLibrary, usePrintSheet, type BookLabel } from './physicalLibraryShared'
+import { LabelSheet, loanedText, today, messageOf, useCoverUrl, usePhysicalLibrary, usePrintSheet, type BookLabel } from './physicalLibraryShared'
 import './physicalLibrary.css'
 
 const SPINES = ['#06148E', '#7A4B12', '#28785A', '#6B2440', '#3E4C6D', '#4A3B7C']
-function Cover({ book, large = false }: { book: PhysicalBook; large?: boolean }) {
+function Cover({ book, client, large = false }: { book: PhysicalBook; client: PhysicalLibraryClient | null; large?: boolean }) {
+  const image = useCoverUrl(client, book.id, book.hasCover, book.coverVersion)
+  if (image) return <img className={large ? 'book-cover large has-image' : 'book-cover has-image'} src={image} alt={book.coverAlt ?? `Portada de «${book.title}»`} loading="lazy" />
   const tone = [...book.title].reduce((n, c) => n + c.charCodeAt(0), 0) % SPINES.length
   return <span className={large ? 'book-cover large' : 'book-cover'} style={{ background: SPINES[tone] }} aria-hidden="true" />
 }
@@ -52,7 +55,9 @@ export default function PhysicalLibraryPage({ api, onMyBooks }: { api: PmgmApiCl
   const hasPlaces = data?.places.some(p => p.active) ?? false
 
   return <div className="physical-library">
-    <section className="page-heading"><div><p className="eyebrow">Biblioteca y documentos</p><h1>Biblioteca física</h1><p>Libros de papel de nuestra Orden: busque un libro, vea en qué biblioteca está y pídalo.</p></div></section>
+    <ModuleHeading api={api} module="biblioteca-fisica" eyebrow="Biblioteca y documentos" title="Biblioteca física"
+      fallbackText="Libros de papel de nuestra Orden: busque un libro, vea en qué biblioteca está y pídalo."
+      badge={data ? <span className="count-badge">{data.total === 1 ? '1 libro' : `${data.total} libros`}</span> : undefined} />
     {error && <div className="error-banner" role="alert"><strong>Biblioteca física</strong><span>{error}</span></div>}
     {notice && <div className="panel book-notice" role="status"><strong>{notice}</strong>
       {labels.length > 0 && <button type="button" className="action-trigger primary" onClick={() => print(<LabelSheet labels={labels} />)}>{labels.length === 1 ? 'Imprimir etiqueta' : `Imprimir ${labels.length} etiquetas`}</button>}</div>}
@@ -72,7 +77,7 @@ export default function PhysicalLibraryPage({ api, onMyBooks }: { api: PmgmApiCl
         : data.items.length === 0 ? <section className="panel"><p>{filtered ? 'No hay libros con esa búsqueda. Pruebe con otra ubicación o grado.' : 'Aún no hay libros registrados para su grado.'}</p></section>
           : <><p className="book-count" aria-live="polite">{data.total === 1 ? '1 libro' : `${data.total} libros`}</p>
             <ul className="book-grid">{data.items.map(b => <li key={b.id}><button type="button" className="book-card" onClick={() => { setOpenId(b.id); setNotice(''); setLabels([]); window.scrollTo({ top: 0 }) }}>
-              <Cover book={b} /><span className="book-card-text"><strong>{b.title}</strong><span>{b.author}</span><span>Grado: {DEGREE_LABEL[b.minimumDegree]}</span><span className="book-place">Está en: {placesOf(b)}</span><Status book={b} /></span>
+              <Cover book={b} client={client} /><span className="book-card-text"><strong>{b.title}</strong><span>{b.author}</span><span>Grado: {DEGREE_LABEL[b.minimumDegree]}</span><span className="book-place">Está en: {placesOf(b)}</span><Status book={b} /></span>
             </button></li>)}</ul>
             {pages > 1 && <nav className="book-pages" aria-label="Páginas"><button type="button" className="action-trigger secondary" disabled={data.page <= 1} onClick={() => setPage(data.page - 1)}>Anterior</button><span>Página {data.page} de {pages}</span><button type="button" className="action-trigger secondary" disabled={data.page >= pages} onClick={() => setPage(data.page + 1)}>Siguiente</button></nav>}</>}
     </>}
@@ -85,7 +90,7 @@ function BookDetail({ book, data, client, onBack, onMyBooks, onDone, onPrint }: 
   return <>
     <button type="button" className="secondary-action book-back" onClick={onBack}>← Volver a Biblioteca física</button>
     <article className="book-detail">
-      <div className="panel book-detail-main"><Cover book={book} large /><div><h2>{book.title}</h2><p>{book.author}</p><p className="book-degree">Grado: {DEGREE_LABEL[book.minimumDegree]}</p>{book.description && <p>{book.description}</p>}{meta && <p className="muted">{meta}</p>}
+      <div className="panel book-detail-main"><Cover book={book} client={client} large /><div><h2>{book.title}</h2><p>{book.author}</p><p className="book-degree">Grado: {DEGREE_LABEL[book.minimumDegree]}</p>{book.description && <p>{book.description}</p>}{meta && <p className="muted">{meta}</p>}
         {data.canManage && <div className="book-actions"><EditBookDrawer client={client} book={book} onDone={onDone} /><NewBookDrawer client={client} places={data.places} book={book} onDone={onDone} /></div>}</div></div>
       <section className="panel" aria-label="Dónde está"><h2>¿Dónde está?</h2>
         <ul className="book-copies">{book.copies.map(c => <li key={c.id}>

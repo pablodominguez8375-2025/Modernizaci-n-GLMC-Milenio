@@ -83,6 +83,7 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
     public DbSet<PMGM.Api.Modules.PhysicalLibrary.PhysicalBookLoan> PhysicalBookLoans => Set<PMGM.Api.Modules.PhysicalLibrary.PhysicalBookLoan>();
     public DbSet<PMGM.Api.Modules.PhysicalLibrary.PhysicalLoanSettings> PhysicalLoanSettings => Set<PMGM.Api.Modules.PhysicalLibrary.PhysicalLoanSettings>();
     public DbSet<PMGM.Api.Modules.PhysicalLibrary.PhysicalBookCopy> PhysicalBookCopies => Set<PMGM.Api.Modules.PhysicalLibrary.PhysicalBookCopy>();
+    public DbSet<PMGM.Api.Modules.ModuleBanners.ModuleBanner> ModuleBanners => Set<PMGM.Api.Modules.ModuleBanners.ModuleBanner>();
     public DbSet<PMGM.Api.Modules.Museum.MuseumFile> MuseumFiles => Set<PMGM.Api.Modules.Museum.MuseumFile>();
     public DbSet<PMGM.Api.Modules.Museum.MuseumEntry> MuseumEntries => Set<PMGM.Api.Modules.Museum.MuseumEntry>();
     public DbSet<PMGM.Api.Modules.UserAccounts.PlatformAccountProfile> PlatformAccountProfiles => Set<PMGM.Api.Modules.UserAccounts.PlatformAccountProfile>();
@@ -1106,8 +1107,24 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
             entity.Property(x => x.Description).HasMaxLength(1000);
             entity.Property(x => x.Isbn).HasMaxLength(20);
             entity.Property(x => x.Publisher).HasMaxLength(200);
+            entity.Property(x => x.CoverObjectKey).HasMaxLength(300);
+            entity.Property(x => x.CoverContentType).HasMaxLength(40);
+            entity.Property(x => x.CoverSha256).HasMaxLength(64);
+            entity.Property(x => x.CoverAlt).HasMaxLength(200);
             entity.Property(x => x.UpdatedBySubject).HasMaxLength(320);
             entity.HasIndex(x => x.WorkKey).IsUnique();
+        });
+        modelBuilder.Entity<PMGM.Api.Modules.ModuleBanners.ModuleBanner>(entity =>
+        {
+            entity.ToTable("module_banners");
+            entity.HasKey(x => x.ModuleKey);
+            entity.Property(x => x.ModuleKey).HasMaxLength(40);
+            entity.Property(x => x.Paragraph).HasMaxLength(400);
+            entity.Property(x => x.ImageObjectKey).HasMaxLength(300);
+            entity.Property(x => x.ImageContentType).HasMaxLength(40);
+            entity.Property(x => x.ImageSha256).HasMaxLength(64);
+            entity.Property(x => x.ImageAlt).HasMaxLength(200);
+            entity.Property(x => x.UpdatedBySubject).HasMaxLength(320);
         });
         modelBuilder.Entity<PMGM.Api.Modules.PhysicalLibrary.PhysicalLoanSettings>(entity =>
         {

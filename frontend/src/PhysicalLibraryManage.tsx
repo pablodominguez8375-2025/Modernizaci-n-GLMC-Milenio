@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { CONDITION_LABEL, DEGREE_LABEL, MAX_SHEET_ROWS, ORIGIN_LABEL, SHEET_HEADERS, WITHDRAWAL_LABEL, decodeSheet, parseSheet, type BookCondition, type BookCopy, type BookFields, type BookOrigin, type ImportResult, type LibraryPlace, type PhysicalBook, type PhysicalLibraryClient, type SheetRow, type WithdrawalKind } from './api/physicalLibrary'
 import { ActionDrawer } from './actionKit'
-import { Field, FormDrawer, messageOf, today, type BookLabel } from './physicalLibraryShared'
+import { CoverInputs, emptyCover, Field, FormDrawer, messageOf, today, type BookLabel, type CoverDraft } from './physicalLibraryShared'
+import { COVER_IMAGE_MAX_BYTES, validateImage } from './api/moduleBanners'
 
 const entries = <K extends string>(map: Record<K, string>) => Object.entries(map) as Array<[K, string]>
 function DegreeSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -41,13 +42,19 @@ export function NewBookDrawer({ client, places, book, onDone }: { client: Physic
   const blank = () => ({ placeId: only(), shelf: '', condition: 'good' as BookCondition, origin: 'donation' as BookOrigin, acquiredOn: today(), reference: '', quantity: '1' })
   const [draft, setDraft] = useState(bookDraft(book))
   const [copy, setCopy] = useState(blank)
+  const [cover, setCover] = useState<CoverDraft>(emptyCover)
   const submit = async () => {
+    const coverError = cover.file ? validateImage(cover.file, cover.alt, COVER_IMAGE_MAX_BYTES) : null
+    if (coverError) throw new Error(coverError)
     const shelf = copy.shelf.trim() || null
     const result = await client.createBook({ ...toFields(draft), placeId: copy.placeId, shelf, condition: copy.condition, origin: copy.origin, acquiredOn: copy.origin === 'initial' ? null : copy.acquiredOn, originReference: copy.reference || null, quantity: Number(copy.quantity) })
     const place = places.find(p => p.id === copy.placeId)?.name ?? ''
-    onDone(`«${draft.title.trim()}» quedó registrado: ${result.labels.join(', ')}.`, result.labels.map(label => ({ label, title: draft.title.trim(), place, shelf })))
+    let coverNote = ''
+    // El libro ya quedó registrado: si la portada falla, se avisa sin deshacer el alta.
+    if (cover.file) { try { await client.uploadCover(result.id, cover.file, cover.alt) } catch (reason) { coverNote = ` La portada no se pudo guardar (${messageOf(reason)}); puede subirla desde «Editar libro».` } }
+    onDone(`«${draft.title.trim()}» quedó registrado: ${result.labels.join(', ')}.${coverNote}`, result.labels.map(label => ({ label, title: draft.title.trim(), place, shelf })))
   }
-  return <FormDrawer label={book ? 'Agregar ejemplar' : 'Nuevo libro'} tone={book ? 'secondary' : 'primary'} submitLabel="Guardar" onOpen={() => { setDraft(bookDraft(book)); setCopy(blank()) }} onSubmit={submit}
+  return <FormDrawer label={book ? 'Agregar ejemplar' : 'Nuevo libro'} tone={book ? 'secondary' : 'primary'} submitLabel="Guardar" onOpen={() => { setDraft(bookDraft(book)); setCopy(blank()); setCover(emptyCover()) }} onSubmit={submit}
     description={book ? `Otro ejemplar de «${book.title}».` : 'Al guardar recibe su número fijo y puede imprimir la etiqueta.'}>
     {!book && <BookInputs draft={draft} set={setDraft} />}
     <PlaceSelect places={places} value={copy.placeId} onChange={placeId => setCopy({ ...copy, placeId })} />
@@ -57,14 +64,27 @@ export function NewBookDrawer({ client, places, book, onDone }: { client: Physic
     <Field label="Origen"><select value={copy.origin} onChange={e => setCopy({ ...copy, origin: e.target.value as BookOrigin })}>{entries(ORIGIN_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
     {copy.origin !== 'initial' && <Field label="Fecha de ingreso"><input type="date" required max={today()} value={copy.acquiredOn} onChange={e => setCopy({ ...copy, acquiredOn: e.target.value })} /></Field>}
     <Field wide label="Donante, proveedor o respaldo (opcional)" hint="Solo lo ve el Bibliotecario."><input maxLength={300} value={copy.reference} onChange={e => setCopy({ ...copy, reference: e.target.value })} /></Field>
+    {!book && <CoverInputs value={cover} onChange={setCover} />}
     {!book && <MoreInputs draft={draft} set={setDraft} />}
   </FormDrawer>
 }
 
 export function EditBookDrawer({ client, book, onDone }: { client: PhysicalLibraryClient; book: PhysicalBook; onDone: (notice: string) => void }) {
   const [draft, setDraft] = useState(bookDraft(book))
-  return <FormDrawer label="Editar libro" submitLabel="Guardar cambios" onOpen={() => setDraft(bookDraft(book))} onSubmit={async () => { await client.updateBook(book.id, toFields(draft)); onDone(`Se actualizó «${draft.title.trim()}».`) }}>
-    <BookInputs draft={draft} set={setDraft} /><MoreInputs draft={draft} set={setDraft} />
+  const [cover, setCover] = useState<CoverDraft>(emptyCover)
+  const [removed, setRemoved] = useState(false)
+  const has = book.hasCover === true && !removed
+  return <FormDrawer label="Editar libro" submitLabel="Guardar cambios" onOpen={() => { setDraft(bookDraft(book)); setCover(emptyCover()); setRemoved(false) }} onSubmit={async () => {
+    const coverError = cover.file ? validateImage(cover.file, cover.alt, COVER_IMAGE_MAX_BYTES) : null
+    if (coverError) throw new Error(coverError)
+    await client.updateBook(book.id, toFields(draft))
+    if (removed && !cover.file) await client.removeCover(book.id)
+    if (cover.file) await client.uploadCover(book.id, cover.file, cover.alt)
+    onDone(`Se actualizó «${draft.title.trim()}».`)
+  }}>
+    <BookInputs draft={draft} set={setDraft} />
+    <CoverInputs value={cover} onChange={setCover} current={{ has, alt: book.coverAlt, onRemove: () => setRemoved(true) }} />
+    <MoreInputs draft={draft} set={setDraft} />
   </FormDrawer>
 }
 

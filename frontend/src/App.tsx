@@ -585,12 +585,12 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
         {view === 'physicalLibraryDesk' && canPhysicalReports && <PhysicalLibraryDesk api={api} />}
         {view === 'physicalLibraryReports' && canPhysicalReports && <PhysicalLibraryReports api={api} />}
         {view === 'museum' && canMuseum && <MuseumPage api={api} documentApi={documentApi} canManage={canManageMuseum} />}
-        {view === 'officialDocuments' && canOfficialDocuments && <OfficialDocumentsPage archiveApi={grandArchiveApi} />}
+        {view === 'officialDocuments' && canOfficialDocuments && <OfficialDocumentsPage archiveApi={grandArchiveApi} api={api} />}
         {view === 'lodge' && canLodge && (capabilities?.canConfirmCeremonyAgreement ?? false) && <Suspense fallback={null}><AdvancementRequestPanel api={api} membershipApi={membershipApi} mode="venerable" /></Suspense>}
         {(view === 'lodge' || (view === 'lodgeProfile' && canLodgeProfile)) && canLodge && <LodgeManagementPage key={view} api={api} lodgeApi={lodgeApi} documentApi={documentApi} canReadSecretariat={canReadLodgeSecretariat} canManageSecretariat={canManageLodgeSecretariat && !isGrandSupervision} instructionGrades={isGrandSupervision ? [] : instructionGrades} pageTitle={isLodgeSecretaryWorkspace ? 'Secretaría del Taller' : lodgeMenuLabel === 'Secretaría' ? 'Gestión Logial' : lodgeMenuLabel} initialTab={view === 'lodgeProfile' ? 'ficha' : undefined} profileSlot={canLodgeProfile ? <LodgeProfilePage api={api} organizationProfileApi={organizationProfileApi} canManageAccess={canManageLodgeSummaryAccess} canEditWorkshopProfile={canManageWorkshopProfile} /> : undefined} />}
         {view === 'lodgeInstruction' && canManageAnyInstruction && <LodgeInstructionPage api={api} lodgeApi={lodgeApi} allowedGrades={instructionGrades} />}
         {view === 'orderInstructionReport' && canReadOrderInstructions && <OrderInstructionReportPage lodgeApi={lodgeApi} allowedGrades={orderInstructionGrades} canReadAll={canReadAllOrderInstructions} />}
-        {view === 'library' && canLibrary && <LibraryPage documentApi={documentApi} editorRole={libraryEditorRole} demoProfileKey={api.useMocks ? demoProfileKey : undefined} />}
+        {view === 'library' && canLibrary && <LibraryPage api={api} documentApi={documentApi} editorRole={libraryEditorRole} demoProfileKey={api.useMocks ? demoProfileKey : undefined} />}
         {view === 'documents' && canDocuments && <DocumentManagementPage api={api} documentApi={documentApi} />}
         </>}
         </Suspense>

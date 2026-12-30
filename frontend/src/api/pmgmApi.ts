@@ -1766,7 +1766,28 @@ export class PmgmApiClient {
 
   // Museo de la Orden: la demo se carga solo al usarla; la API real filtra por el grado del Hermano.
   /** Biblioteca física (#1323): cliente bajo demanda; en la demo administra el perfil Bibliotecario. */
-  physicalLibrary(): Promise<import('./physicalLibrary').PhysicalLibraryClient> { return import('./physicalLibrary').then(m => new m.PhysicalLibraryClient((p, i) => this.request(p, i), this.useMocks, () => this.demoAccessSubject === 'demo:librarian', () => this.demoAccessSubject)) }
+  physicalLibrary(): Promise<import('./physicalLibrary').PhysicalLibraryClient> { return import('./physicalLibrary').then(m => new m.PhysicalLibraryClient((p, i) => this.request(p, i), this.useMocks, () => this.demoAccessSubject === 'demo:librarian', () => this.demoAccessSubject, (p, i, a) => this.authorizedResponse(p, i, a))) }
+  /** Encabezados editables de los módulos de conocimiento: cliente bajo demanda; en la demo edita quien tiene el perfil administrador de cada módulo. */
+  moduleBanners(): Promise<import('./moduleBanners').ModuleBannersClient> {
+    return import('./moduleBanners').then(m => new m.ModuleBannersClient((p, i, a) => this.authorizedResponse(p, i, a), this.useMocks, module => {
+      const caps = getDemoProfile(this.demoAccessSubject.slice(5) as DemoProfileKey).capabilities
+      // Igual que el servidor: ambas bibliotecas las edita el perfil Bibliotecario (no cualquiera con permiso de gestión).
+      return module === 'museo' ? caps.canManageMuseum === true : module === 'documentos-oficiales' ? caps.canManageGrandArchive === true : this.demoAccessSubject === 'demo:librarian'
+    }))
+  }
+  private async authorizedResponse(path: string, init: RequestInit = {}, accept = 'application/json'): Promise<Response> {
+    const headers = new Headers(init.headers); headers.set('Accept', accept)
+    const token = await this.getAccessToken?.(); if (!token) throw new Error('Debe ingresar para consultar la información institucional.'); headers.set('Authorization', `Bearer ${token}`)
+    const response = await fetch(`${this.baseUrl}${path}`, { ...init, credentials: 'omit', redirect: 'error', cache: 'no-store', headers })
+    if (!response.ok) {
+      if (response.status === 401) await this.onUnauthorized?.()
+      let message = ''
+      try { const body = await response.clone().json() as { message?: string }; message = typeof body.message === 'string' ? body.message : '' } catch { /* sin cuerpo JSON */ }
+      if (response.status === 403) message = 'Su cuenta no tiene permiso para realizar esta operación.'
+      throw new PmgmApiHttpError(response.status, message || `La API respondió ${response.status} ${response.statusText}.`)
+    }
+    return response
+  }
   private museum<T>(path: string, init: RequestInit | undefined, demo: (d: import('./museumDemo').MuseumDemo) => T): Promise<T> {
     if (!this.useMocks) return this.request<T>(`/api/museo${path}`, init)
     return import('./museumDemo').then(m => demo(m.sharedMuseumDemo))
