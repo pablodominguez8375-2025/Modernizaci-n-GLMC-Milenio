@@ -89,16 +89,17 @@ function LoanDrawer({ label, items, submitLabel, withCondition = false, onSubmit
   </FormDrawer>
 }
 
-const PARAMS: Array<[Exclude<keyof LoanSettings, 'blockWhenOverdue'>, string, number, number]> = [
+const PARAMS: Array<[Exclude<keyof LoanSettings, 'blockWhenOverdue' | 'emailNotices'>, string, number, number]> = [
   ['loanDays', 'Días que dura un préstamo', 1, 180], ['maxLoans', 'Libros por Hermano a la vez', 1, 20], ['maxRenewals', 'Veces que se puede renovar', 0, 10], ['renewalDays', 'Días que agrega cada renovación', 1, 90],
   ['noticeDaysBefore', 'Días antes del vencimiento para avisar', 1, 15], ['holdDays', 'Días para retirar un libro apartado', 1, 30],
 ]
 function SettingsDrawer({ client, settings, onDone }: { client: PhysicalLibraryClient; settings: LoanSettings; onDone: (text: string) => void }) {
-  const start = () => ({ values: Object.fromEntries(PARAMS.map(([k]) => [k, String(settings[k])])) as Record<string, string>, block: settings.blockWhenOverdue })
+  const start = () => ({ values: Object.fromEntries(PARAMS.map(([k]) => [k, String(settings[k])])) as Record<string, string>, block: settings.blockWhenOverdue, email: settings.emailNotices })
   const [draft, setDraft] = useState(start)
   return <FormDrawer label="Parámetros" title="Parámetros de préstamo" submitLabel="Guardar parámetros" description="Rigen para los préstamos y renovaciones nuevos. Las fechas ya entregadas no cambian." onOpen={() => setDraft(start())}
-    onSubmit={async () => { await client.updateSettings({ ...Object.fromEntries(PARAMS.map(([k]) => [k, Number(draft.values[k])])), blockWhenOverdue: draft.block } as unknown as LoanSettings); onDone('Se guardaron los parámetros de préstamo.') }}>
+    onSubmit={async () => { await client.updateSettings({ ...Object.fromEntries(PARAMS.map(([k]) => [k, Number(draft.values[k])])), blockWhenOverdue: draft.block, emailNotices: draft.email } as unknown as LoanSettings); onDone('Se guardaron los parámetros de préstamo.') }}>
     {PARAMS.map(([k, text, min, max]) => <Field key={k} label={text} hint={`Entre ${min} y ${max}.`}><input type="number" required min={min} max={max} step={1} value={draft.values[k]} onChange={e => setDraft({ ...draft, values: { ...draft.values, [k]: e.target.value } })} /></Field>)}
     <label className="wide book-check"><input type="checkbox" checked={draft.block} onChange={e => setDraft({ ...draft, block: e.target.checked })} /><span>Quien tiene un libro atrasado no puede pedir ni llevar otro</span></label>
+    <label className="wide book-check"><input type="checkbox" checked={draft.email} onChange={e => setDraft({ ...draft, email: e.target.checked })} /><span>Enviar los avisos también al correo del Hermano</span></label>
   </FormDrawer>
 }

@@ -19,7 +19,7 @@ const LIMITS: Array<[keyof LoanSettings, number, number, string]> = [
 ]
 
 export class PhysicalLoansDemo {
-  private settings: LoanSettings = { loanDays: 30, renewalDays: 15, maxRenewals: 1, maxLoans: 2, noticeDaysBefore: 3, holdDays: 7, blockWhenOverdue: true }
+  private settings: LoanSettings = { loanDays: 30, renewalDays: 15, maxRenewals: 1, maxLoans: 2, noticeDaysBefore: 3, holdDays: 7, blockWhenOverdue: true, emailNotices: true }
   private rows: Loan[] = []
   private next = 1
   private members: Member[] = [
