@@ -25,8 +25,33 @@ public sealed class RegionalDelegateRulesTests
     [Fact]
     public void Hay_un_maximo_de_ciudades_y_de_largo_por_nombre()
     {
-        Assert.Equal(RegionalDelegateRules.TooManyCities, RegionalDelegateRules.Clean(Enumerable.Range(1, 41).Select(i => $"Ciudad {i}")).Error);
+        Assert.Equal(RegionalDelegateRules.TooManyCities, RegionalDelegateRules.Clean(Enumerable.Range(1, 61).Select(i => $"Ciudad {i}")).Error);
         Assert.Equal(RegionalDelegateRules.CityTooLong, RegionalDelegateRules.Clean([new string('a', 81)]).Error);
+    }
+
+    [Theory]
+    [InlineData("  Ñuble   y Bío Bío ", "Ñuble y Bío Bío")]
+    [InlineData("Perú", "Perú")]
+    public void El_nombre_de_la_Delegacion_se_limpia(string raw, string expected)
+    {
+        var (name, error) = RegionalDelegateRules.CleanName(raw);
+        Assert.Null(error);
+        Assert.Equal(expected, name);
+    }
+
+    [Theory]
+    [InlineData("ab")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public void El_nombre_de_la_Delegacion_exige_al_menos_tres_caracteres(string? raw)
+        => Assert.Equal(RegionalDelegateRules.NameInvalid, RegionalDelegateRules.CleanName(raw).Error);
+
+    [Fact]
+    public void Las_seis_Delegaciones_actuales_tienen_nombres_distintos_al_normalizarlos()
+    {
+        Assert.Equal(6, RegionalDelegateRules.InitialDelegations.Length);
+        Assert.Equal(6, RegionalDelegateRules.InitialDelegations.Select(RegionalDelegateRules.Key).Distinct().Count());
+        Assert.Equal("nuble y bio bio", RegionalDelegateRules.Key("Ñuble y Bío Bío"));
     }
 
     [Fact]

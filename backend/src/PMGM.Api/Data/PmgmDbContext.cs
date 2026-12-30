@@ -83,7 +83,9 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
     public DbSet<PMGM.Api.Modules.PhysicalLibrary.PhysicalBookLoan> PhysicalBookLoans => Set<PMGM.Api.Modules.PhysicalLibrary.PhysicalBookLoan>();
     public DbSet<PMGM.Api.Modules.PhysicalLibrary.PhysicalLoanSettings> PhysicalLoanSettings => Set<PMGM.Api.Modules.PhysicalLibrary.PhysicalLoanSettings>();
     public DbSet<PMGM.Api.Modules.PhysicalLibrary.PhysicalBookCopy> PhysicalBookCopies => Set<PMGM.Api.Modules.PhysicalLibrary.PhysicalBookCopy>();
-    public DbSet<PMGM.Api.Modules.RegionalDelegates.RegionalDelegateCity> RegionalDelegateCities => Set<PMGM.Api.Modules.RegionalDelegates.RegionalDelegateCity>();
+    public DbSet<PMGM.Api.Modules.RegionalDelegates.RegionalDelegation> RegionalDelegations => Set<PMGM.Api.Modules.RegionalDelegates.RegionalDelegation>();
+    public DbSet<PMGM.Api.Modules.RegionalDelegates.RegionalDelegationCity> RegionalDelegationCities => Set<PMGM.Api.Modules.RegionalDelegates.RegionalDelegationCity>();
+    public DbSet<PMGM.Api.Modules.RegionalDelegates.RegionalDelegateDelegation> RegionalDelegateDelegations => Set<PMGM.Api.Modules.RegionalDelegates.RegionalDelegateDelegation>();
     public DbSet<PMGM.Api.Modules.ModuleBanners.ModuleBanner> ModuleBanners => Set<PMGM.Api.Modules.ModuleBanners.ModuleBanner>();
     public DbSet<PMGM.Api.Modules.Museum.MuseumFile> MuseumFiles => Set<PMGM.Api.Modules.Museum.MuseumFile>();
     public DbSet<PMGM.Api.Modules.Museum.MuseumEntry> MuseumEntries => Set<PMGM.Api.Modules.Museum.MuseumEntry>();
@@ -1115,15 +1117,33 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
             entity.Property(x => x.UpdatedBySubject).HasMaxLength(320);
             entity.HasIndex(x => x.WorkKey).IsUnique();
         });
-        modelBuilder.Entity<PMGM.Api.Modules.RegionalDelegates.RegionalDelegateCity>(entity =>
+        modelBuilder.Entity<PMGM.Api.Modules.RegionalDelegates.RegionalDelegation>(entity =>
         {
-            entity.ToTable("regional_delegate_cities");
+            entity.ToTable("regional_delegations");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(80);
+            entity.Property(x => x.NameKey).HasMaxLength(80);
+            entity.Property(x => x.Status).HasMaxLength(20);
+            entity.Property(x => x.UpdatedBySubject).HasMaxLength(320);
+            entity.HasIndex(x => x.NameKey).IsUnique().HasDatabaseName("UX_regional_delegations_name");
+        });
+        modelBuilder.Entity<PMGM.Api.Modules.RegionalDelegates.RegionalDelegationCity>(entity =>
+        {
+            entity.ToTable("regional_delegation_cities");
             entity.HasKey(x => x.Id);
             entity.Property(x => x.City).HasMaxLength(80);
             entity.Property(x => x.CityKey).HasMaxLength(80);
+            entity.HasIndex(x => x.CityKey).IsUnique().HasDatabaseName("UX_regional_delegation_cities_city");
+            entity.HasOne<PMGM.Api.Modules.RegionalDelegates.RegionalDelegation>().WithMany().HasForeignKey(x => x.DelegationId).HasConstraintName("FK_regional_delegation_cities_delegations").OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<PMGM.Api.Modules.RegionalDelegates.RegionalDelegateDelegation>(entity =>
+        {
+            entity.ToTable("regional_delegate_delegations");
+            entity.HasKey(x => x.Id);
             entity.Property(x => x.AssignedBySubject).HasMaxLength(320);
-            entity.HasIndex(x => new { x.OfficeAssignmentId, x.CityKey }).IsUnique().HasDatabaseName("UX_regional_delegate_cities_office_city");
-            entity.HasOne<PMGM.Api.Modules.Membership.Entities.OfficeAssignment>().WithMany().HasForeignKey(x => x.OfficeAssignmentId).HasConstraintName("FK_regional_delegate_cities_office_assignments").OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(x => new { x.OfficeAssignmentId, x.DelegationId }).IsUnique().HasDatabaseName("UX_regional_delegate_delegations_pair");
+            entity.HasOne<PMGM.Api.Modules.Membership.Entities.OfficeAssignment>().WithMany().HasForeignKey(x => x.OfficeAssignmentId).HasConstraintName("FK_regional_delegate_delegations_office_assignments").OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<PMGM.Api.Modules.RegionalDelegates.RegionalDelegation>().WithMany().HasForeignKey(x => x.DelegationId).HasConstraintName("FK_regional_delegate_delegations_delegations").OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<PMGM.Api.Modules.ModuleBanners.ModuleBanner>(entity =>
         {
