@@ -535,12 +535,13 @@ export const helpGuides: HelpGuide[] = [
     steps: [
       'Abra «Gestión Logial» › «Secretaría» › «Cartas de retiro» y pulse «Registrar carta de retiro».',
       'Elija al Hermano, el tipo de retiro, la fecha y escriba la causal.',
-      'Adjunta la «Carta de retiro del Taller» y la «Carta de solicitud del Hermano» (PDF o Word, hasta 15 MB). En el retiro voluntario ambas son obligatorias.',
-      'Si una carta falla o hay que cambiarla, usa «Subir» o «Reemplazar» en el trámite mientras esté pendiente. «Descargar» abre la carta cargada.',
+      'En el retiro voluntario, antes de enviar, el sistema muestra si el Q:.H:. tiene pendientes con Tesorería del Taller, Hospitalaria o Biblioteca física, y avisa a la Secretaría y al Venerable Maestro de nuestro Taller. Es una alerta: no impide el trámite.',
+      'Adjunte la «Carta de retiro del Taller» y la «Carta de solicitud del Hermano» (PDF o Word, hasta 15 MB). En el retiro voluntario ambas son obligatorias.',
+      'Si una carta falla o hay que cambiarla, use «Subir» o «Reemplazar» en el trámite mientras esté pendiente. «Descargar» abre la carta cargada.',
     ],
     tip: 'Solo la Secretaría de ese Taller, Régimen Interior y Gran Secretaría pueden descargar las cartas; ningún otro Taller. Cuando el retiro se resuelve ya no se pueden cambiar.',
     target: { view: 'lodge', label: 'Abrir Gestión Logial' },
-    keywords: 'retiro voluntario forzoso carta retiro solicitud hermano subir adjuntar pdf word secretaria taller sueño',
+    keywords: 'retiro voluntario forzoso carta retiro pendientes al dia tesoreria hospitalaria biblioteca solicitud hermano subir adjuntar pdf word secretaria taller sueño',
   },
   {
     id: 'subir-documentos-tenida', novelty: '2026-12-22', topic: 'Mi Taller', needs: 'lodgeSecretariat',
