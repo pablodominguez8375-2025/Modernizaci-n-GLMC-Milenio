@@ -1107,6 +1107,7 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
             entity.Property(x => x.Body).HasMaxLength(20000);
             entity.Property(x => x.Sources).HasMaxLength(2000);
             entity.Property(x => x.Category).HasMaxLength(30);
+            entity.Property(x => x.ImagePlacement).HasMaxLength(10).IsRequired().HasDefaultValue("top");
             entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
             entity.Property(x => x.CreatedBySubject).HasMaxLength(320);
             entity.Property(x => x.UpdatedBySubject).HasMaxLength(320);

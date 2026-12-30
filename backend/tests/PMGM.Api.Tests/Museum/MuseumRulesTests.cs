@@ -108,4 +108,18 @@ public sealed class MuseumFileRulesTests
         Assert.Null(MuseumRules.Validate(gallery));
         Assert.Contains("galería", MuseumRules.Validate(gallery with { EventYear = 1950 }), StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void La_ubicacion_de_la_foto_es_arriba_izquierda_o_derecha_y_por_defecto_arriba()
+    {
+        static MuseumEntryRequest News() => new(MuseumCodes.Kind.News, "Noticia del Museo", null, null, null, null, null, null, null, 1);
+        Assert.Null(MuseumRules.Validate(News() with { ImagePlacement = "left" }));
+        Assert.Null(MuseumRules.Validate(News() with { ImagePlacement = "right" }));
+        Assert.Contains("izquierda", MuseumRules.Validate(News() with { ImagePlacement = "centro" }));
+        var entry = new MuseumEntry { Kind = MuseumCodes.Kind.News, Title = "x" };
+        MuseumRules.Apply(entry, News());
+        Assert.Equal("top", entry.ImagePlacement);
+        MuseumRules.Apply(entry, News() with { ImagePlacement = "right" });
+        Assert.Equal("right", entry.ImagePlacement);
+    }
 }

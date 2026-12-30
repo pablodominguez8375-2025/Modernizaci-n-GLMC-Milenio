@@ -866,16 +866,16 @@ export const helpGuides: HelpGuide[] = [
     title: 'Publicar contenido en el Museo',
     summary: 'Cree noticias, biografías de personajes históricos e hitos; defina qué grado puede verlos y avise a los Hermanos.',
     steps: [
-      'Abra «Museo» y entre a la pestaña «Administrar».',
+      'Abra «Museo» y entre a la pestaña «Administrar». Allí hay dos tarjetas: «Nuevo contenido» y «Editar contenido».',
       'En «Nuevo contenido» elija el tipo, escriba título, resumen, historia y fuentes, y marque desde qué grado puede verse.',
-      'Pulse «Guardar borrador»; el contenido aún no lo ve nadie.',
-      'En «Fotos y documentos» de cada contenido suba fotografías (PNG o JPG, hasta 5 MB) o documentos escaneados (PDF, hasta 25 MB) y escriba la historia o el crédito de cada pieza. Use el tipo «Galería» para agrupar varias.',
-      'En «Contenidos del Museo» pulse «Publicar». Si deja marcado el aviso, los Hermanos que pueden verlo reciben una notificación.',
-      'Para retirarlo use «Despublicar»; solo se pueden eliminar borradores y contenidos despublicados.',
+      'Para agregar fotos o documentos, use «Subir foto o documento» (PNG o JPG hasta 5 MB, PDF hasta 25 MB), escriba su título, historia y crédito, y pulse «Agregar a este contenido». La primera foto es la principal.',
+      'Elija si la foto principal va arriba, a la izquierda o a la derecha del texto y revise «Así lo verá un Hermano» en la vista previa, a un costado del formulario.',
+      'Pulse «Guardar borrador»; el contenido aún no lo ve nadie. Las fotos se suben al guardar.',
+      'En «Editar contenido» busque por título o filtre por tipo, estado y público; el listado se muestra de a 10 por página. Allí puede «Editar», «Publicar» (con aviso por la bandeja si deja marcada la casilla), «Despublicar» o «Eliminar» borradores.',
     ],
     tip: 'Antes de publicar personas vivas o fotografías, confirme su autorización y cite siempre la fuente.',
     target: { view: 'museum', label: 'Abrir el Museo' },
-    keywords: 'museo administracion publicar noticia personaje historico hito grado aviso despublicar',
+    keywords: 'museo administracion publicar noticia personaje historico hito grado aviso despublicar foto documento vista previa buscar filtrar editar',
   },
 ]
 
