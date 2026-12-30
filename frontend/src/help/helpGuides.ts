@@ -91,6 +91,19 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'biblioteca fisica bibliotecario nuevo libro donacion compra etiqueta codigo de barras planilla excel baja ubicacion estante ejemplar',
   },
   {
+    id: 'biblioteca-fisica-dewey', novelty: '2026-12-30', topic: 'Gran Logia', needs: 'physicalLibraryManage',
+    title: 'Clasificar un libro con el sistema Dewey',
+    summary: 'Querido hermano, cada libro puede llevar su número Dewey, y el catálogo se puede filtrar por las diez clases principales.',
+    steps: [
+      'En «Nuevo libro» o «Editar libro», escriba el «Número Dewey (opcional)»; por ejemplo 297 o 297.4. Bajo el campo verá la clase que le corresponde.',
+      'Pulse «Guardar». El número aparece junto al libro, en el listado y en el detalle.',
+      'En el catálogo, elija una «Clase Dewey» (000 a 900) para ver solo los libros de esa clase.',
+    ],
+    tip: 'La clase se deduce del primer dígito del número, por eso nunca se contradice con él. Si no conoce el número, déjelo vacío: se puede agregar después.',
+    target: { view: 'physicalLibrary', label: 'Abrir la Biblioteca física' },
+    keywords: 'dewey clasificacion decimal clase numero libro biblioteca fisica catalogo filtrar bibliotecario',
+  },
+  {
     id: 'biblioteca-fisica-portada', novelty: '2026-12-30', topic: 'Gran Logia', needs: 'physicalLibraryManage',
     title: 'Poner portada a un libro',
     summary: 'Al registrar un libro, querido hermano, puede elegir una foto de portada que se verá como icono en el listado.',

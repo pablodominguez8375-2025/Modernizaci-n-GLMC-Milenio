@@ -1100,6 +1100,7 @@ public sealed class PmgmDbContext(DbContextOptions<PmgmDbContext> options) : DbC
         modelBuilder.Entity<PMGM.Api.Modules.PhysicalLibrary.PhysicalBook>(entity =>
         {
             entity.ToTable("physical_books");
+            entity.Property(x => x.DeweyNumber).HasMaxLength(20);
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Title).HasMaxLength(200).IsRequired();
             entity.Property(x => x.Author).HasMaxLength(200).IsRequired();

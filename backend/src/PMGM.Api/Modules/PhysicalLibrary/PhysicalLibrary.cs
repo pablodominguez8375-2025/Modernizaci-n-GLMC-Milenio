@@ -38,6 +38,8 @@ public sealed class PhysicalBook
     public required string WorkKey { get; set; }
     public string? Description { get; set; }
     public string? Isbn { get; set; }
+    /// <summary>Número de clasificación Dewey (opcional), por ejemplo 297.4. La clase principal se deduce de su primer dígito.</summary>
+    public string? DeweyNumber { get; set; }
     public string? Publisher { get; set; }
     public int? PublicationYear { get; set; }
     public int MinimumDegree { get; set; } = 1;
@@ -78,13 +80,13 @@ public sealed class PhysicalBookCopy
     public string? UpdatedBySubject { get; set; }
 }
 
-public sealed record BookFields(string? Title, string? Author, int? MinimumDegree, string? Description = null, string? Isbn = null, string? Publisher = null, int? PublicationYear = null);
+public sealed record BookFields(string? Title, string? Author, int? MinimumDegree, string? Description = null, string? Isbn = null, string? Publisher = null, int? PublicationYear = null, string? DeweyNumber = null);
 
 public sealed record NewBookRequest(
     string? Title, string? Author, int? MinimumDegree, Guid? PlaceId, string? Shelf, string? Condition, string? Origin,
-    DateOnly? AcquiredOn, string? OriginReference, int? Quantity, string? Description, string? Isbn, string? Publisher, int? PublicationYear)
+    DateOnly? AcquiredOn, string? OriginReference, int? Quantity, string? Description, string? Isbn, string? Publisher, int? PublicationYear, string? DeweyNumber = null)
 {
-    public BookFields Fields => new(Title, Author, MinimumDegree, Description, Isbn, Publisher, PublicationYear);
+    public BookFields Fields => new(Title, Author, MinimumDegree, Description, Isbn, Publisher, PublicationYear, DeweyNumber);
 }
 
 public sealed record UpdateCopyRequest(Guid? PlaceId, string? Shelf, string? Condition);
@@ -114,6 +116,7 @@ public static class PhysicalLibraryRules
         if ((r.Isbn?.Length ?? 0) > 20) return "El ISBN admite hasta 20 caracteres.";
         if ((r.Publisher?.Length ?? 0) > 200) return "La editorial admite hasta 200 caracteres.";
         if (r.PublicationYear is < 1400 or > 2100) return "El año de publicación no es válido.";
+        if (DeweyClassification.Validate(r.DeweyNumber) is { } dewey) return dewey;
         return null;
     }
 

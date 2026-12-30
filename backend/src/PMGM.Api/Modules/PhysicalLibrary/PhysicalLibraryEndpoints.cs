@@ -42,7 +42,7 @@ public static class PhysicalLibraryEndpoints
     private static string Like(string text) => $"%{text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
     private static bool IsDuplicate(DbUpdateException ex) => ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 
-    private static async Task<IResult> ListAsync(string? q, Guid? ubicacion, int? grado, int? pagina, HttpContext http, PmgmDbContext db,
+    private static async Task<IResult> ListAsync(string? q, Guid? ubicacion, int? grado, string? clase, int? pagina, HttpContext http, PmgmDbContext db,
         IInstitutionalAccessService access, IInstitutionalMemberContextResolver resolver, CancellationToken ct)
     {
         http.Response.Headers.CacheControl = "private, no-store";
@@ -52,6 +52,12 @@ public static class PhysicalLibraryEndpoints
         var active = db.PhysicalBookCopies.AsNoTracking().Where(x => x.Status == PhysicalLibraryCodes.Active && x.Book.MinimumDegree <= degree);
         if (ubicacion is { } place) active = active.Where(x => x.PlaceId == place);
         if (grado is >= 1 and <= 3) active = active.Where(x => x.Book.MinimumDegree == grado);
+        if (clase is not null)
+        {
+            if (!DeweyClassification.IsClass(clase)) return Bad(DeweyClassification.InvalidClass);
+            var prefix = clase[0].ToString();
+            active = active.Where(x => x.Book.DeweyNumber != null && x.Book.DeweyNumber.StartsWith(prefix));
+        }
         if (PhysicalLibraryRules.Clean(q) is { } text)
         {
             var pattern = Like(text);
@@ -78,9 +84,10 @@ public static class PhysicalLibraryEndpoints
         {
             canManage = manage, degree, total, page, pageSize = PageSize,
             places = places.Select(PlaceDto),
+            deweyClasses = DeweyClassification.Classes.Select(c => new { code = c.Code, name = c.Name }),
             items = rows.Select(b => new
             {
-                b.Id, b.Title, b.Author, b.Description, b.Isbn, b.Publisher, b.PublicationYear, b.MinimumDegree, hasCover = b.CoverObjectKey != null, coverVersion = b.CoverVersion, coverAlt = b.CoverAlt,
+                b.Id, b.Title, b.Author, b.Description, b.Isbn, b.DeweyNumber, deweyClass = DeweyClassification.ClassOf(b.DeweyNumber), b.Publisher, b.PublicationYear, b.MinimumDegree, hasCover = b.CoverObjectKey != null, coverVersion = b.CoverVersion, coverAlt = b.CoverAlt,
                 copies = copies.Where(c => c.BookId == b.Id).Select(c => new
                 { c.Id, label = PhysicalLibraryCodes.Label(c.Number), c.PlaceId, place = c.Place.Name, c.Shelf, c.Condition,
                     availability = !taken.TryGetValue(c.Id, out var t) ? "available" : t.Status == PhysicalLoanStatus.Active ? "loaned" : "held", dueOn = t?.Status == PhysicalLoanStatus.Active ? t.DueOn : null })
@@ -123,7 +130,7 @@ public static class PhysicalLibraryEndpoints
         book.Title = PhysicalLibraryRules.Clean(r.Title)!; book.Author = PhysicalLibraryRules.Clean(r.Author)!;
         book.WorkKey = PhysicalLibraryRules.WorkKey(book.Title, book.Author);
         book.MinimumDegree = r.MinimumDegree!.Value; book.Description = r.Description?.Trim() is { Length: > 0 } d ? d : null;
-        book.Isbn = PhysicalLibraryRules.Clean(r.Isbn); book.Publisher = PhysicalLibraryRules.Clean(r.Publisher); book.PublicationYear = r.PublicationYear;
+        book.Isbn = PhysicalLibraryRules.Clean(r.Isbn); book.DeweyNumber = DeweyClassification.Clean(r.DeweyNumber); book.Publisher = PhysicalLibraryRules.Clean(r.Publisher); book.PublicationYear = r.PublicationYear;
         book.UpdatedAtUtc = DateTimeOffset.UtcNow; book.UpdatedBySubject = subject;
     }
 
