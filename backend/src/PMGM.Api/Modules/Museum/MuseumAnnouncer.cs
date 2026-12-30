@@ -40,7 +40,8 @@ public sealed class MuseumAnnouncer(PmgmDbContext db, IInstitutionalNotification
 
     public static string KindLabel(string kind) => kind switch
     {
-        MuseumCodes.Kind.Person => "un personaje histórico",
+        MuseumCodes.Kind.Person => "una persona destacada",
+        MuseumCodes.Kind.MuseumHistory => "la historia del Museo",
         MuseumCodes.Kind.Milestone => "un hito de la historia de la Orden",
         MuseumCodes.Kind.Album => "una galería de fotografías y documentos",
         _ => "una noticia"

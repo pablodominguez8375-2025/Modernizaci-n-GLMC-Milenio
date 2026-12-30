@@ -10,7 +10,9 @@ public static class MuseumCodes
         public const string Milestone = "milestone";
         /// <summary>Galería: fotografías y documentos escaneados con su historia.</summary>
         public const string Album = "album";
-        public static readonly string[] All = [News, Person, Milestone, Album];
+        /// <summary>Historia del Museo: una sola página de texto con fotos (solo puede existir un contenido de este tipo).</summary>
+        public const string MuseumHistory = "museum_history";
+        public static readonly string[] All = [News, Person, Milestone, Album, MuseumHistory];
     }
 
     public static class Status
@@ -20,7 +22,7 @@ public static class MuseumCodes
         public const string Unpublished = "unpublished";
     }
 
-    /// <summary>Categorías de un personaje histórico.</summary>
+    /// <summary>Categorías de una persona destacada.</summary>
     /// <summary>Dónde se muestra la fotografía principal respecto del texto: arriba, a la izquierda o a la derecha.</summary>
     public static class ImagePlacement
     {
@@ -36,7 +38,7 @@ public static class MuseumCodes
 }
 
 /// <summary>
-/// Contenido del Museo de la Orden: noticia, personaje histórico (biografía) o hito de la línea de tiempo.
+/// Contenido del Museo de la Orden: noticia, persona destacada (biografía), hito de la línea de tiempo, galería o la Historia del Museo.
 /// Es solo lectura para los Hermanos; lo administra el perfil «Administración de Museo».
 /// <see cref="MinimumDegree"/> es el grado mínimo que puede verlo (1 Aprendiz, 2 Compañero, 3 Maestro).
 /// </summary>
@@ -48,7 +50,7 @@ public sealed class MuseumEntry
     public string? Summary { get; set; }
     public string? Body { get; set; }
     public string? Sources { get; set; }
-    /// <summary>Solo personajes: founder, grand_master, pioneer, benefactor, other.</summary>
+    /// <summary>Solo personas destacadas: founder, grand_master, pioneer, benefactor, other.</summary>
     public string? Category { get; set; }
     public int? BirthYear { get; set; }
     public int? DeathYear { get; set; }
@@ -72,13 +74,14 @@ public sealed record MuseumEntryRequest(
 
 public static class MuseumRules
 {
+    public const string HistoryExists = "La Historia del Museo ya existe: edítela en lugar de crear otra.";
     public const int MinYear = 1700;
     public const int MaxYear = 2100;
 
     /// <returns>null si la solicitud es válida; si no, el mensaje en español para quien administra el Museo.</returns>
     public static string? Validate(MuseumEntryRequest request)
     {
-        if (request.Kind is null || !MuseumCodes.Kind.All.Contains(request.Kind)) return "Elija el tipo de contenido: noticia, personaje o hito.";
+        if (request.Kind is null || !MuseumCodes.Kind.All.Contains(request.Kind)) return "Elija el tipo de contenido: noticia, persona destacada, hito, galería o historia del Museo.";
         var title = request.Title?.Trim() ?? "";
         if (title.Length is < 3 or > 200 || title.Any(char.IsControl)) return "Escriba un título de 3 a 200 caracteres.";
         if ((request.Summary?.Trim().Length ?? 0) > 500) return "El resumen admite hasta 500 caracteres.";
@@ -90,10 +93,10 @@ public static class MuseumRules
 
         if (request.Kind == MuseumCodes.Kind.Person)
         {
-            if (request.Category is null || !MuseumCodes.PersonCategories.Contains(request.Category)) return "Elija la categoría del personaje.";
+            if (request.Category is null || !MuseumCodes.PersonCategories.Contains(request.Category)) return "Elija la categoría de la persona destacada.";
             if (!YearOk(request.BirthYear) || !YearOk(request.DeathYear)) return $"Los años deben estar entre {MinYear} y {MaxYear}.";
             if (request.BirthYear is int birth && request.DeathYear is int death && death < birth) return "El año de fallecimiento no puede ser anterior al de nacimiento.";
-            if (request.EventYear is not null) return "Un personaje no lleva año de hito.";
+            if (request.EventYear is not null) return "Una persona destacada no lleva año de hito.";
         }
         else if (request.Kind == MuseumCodes.Kind.Milestone)
         {

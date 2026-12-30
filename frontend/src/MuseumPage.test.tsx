@@ -13,8 +13,10 @@ describe('Museo', () => {
     const documentApi = { museumFiles: () => new Promise(() => undefined) } as unknown as DocumentApiClient
     const reader = renderToStaticMarkup(<MuseumPage api={api} documentApi={documentApi} canManage={false} />)
     expect(reader).toContain('Museo de la Orden')
-    expect(reader).toContain('Personajes históricos')
     expect(reader).toContain('Línea de tiempo')
+    expect(reader).not.toContain('Historia de la Logia')
+    expect(reader).toContain('Historia del Museo')
+    expect(reader).not.toContain('Personajes históricos')
     expect(reader).not.toContain('Administrar')
     expect(renderToStaticMarkup(<MuseumPage api={api} documentApi={documentApi} canManage />)).toContain('Administrar')
   })
@@ -51,13 +53,32 @@ describe('Museo', () => {
   })
 })
 
+describe('Historia del Museo', () => {
+  it('es una sola página: la demo ya trae una y rechaza crear otra', () => {
+    const demo = new MuseumDemo()
+    expect(demo.list('museum_history')).toHaveLength(1)
+    expect(() => demo.create({ kind: 'museum_history', title: 'Otra historia del Museo' })).toThrow('ya existe')
+  })
+  it('se puede crear si todavía no existe y se valida como cualquier contenido', () => {
+    const demo = new MuseumDemo()
+    const existing = demo.all().find(x => x.kind === 'museum_history')!
+    demo.unpublish(existing.id); demo.remove(existing.id)
+    expect(demo.create({ kind: 'museum_history', title: 'Historia del Museo nueva' }).kind).toBe('museum_history')
+    expect(validateMuseumEntry({ kind: 'museum_history', title: 'ab' })).toMatch(/título/)
+  })
+  it('los mensajes usan «persona destacada» y no «personaje»', () => {
+    expect(validateMuseumEntry({ kind: 'otro', title: 'Algo' })).toContain('persona destacada')
+    expect(validateMuseumEntry({ kind: 'person', title: 'Alguien', category: 'x' })).toContain('persona destacada')
+  })
+})
+
 describe('Administración del Museo', () => {
   it('filtra por tipo, estado y texto, y pagina como el servidor', () => {
     const demo = new MuseumDemo()
     expect(demo.manage({}).total).toBe(demo.all().length)
     expect(demo.manage({ kind: 'person' }).items.every(x => x.kind === 'person')).toBe(true)
     expect(demo.manage({ status: 'draft' }).items.map(x => x.title)).toEqual(['Borrador de noticia'])
-    expect(demo.manage({ q: 'PERSONAJE' }).total).toBe(2)
+    expect(demo.manage({ q: 'PERSONA DESTACADA' }).total).toBe(2)
     expect(demo.manage({ degree: 3 }).total).toBe(1)
     const page = demo.manage({ page: 99, pageSize: 3 })
     expect(page.page).toBe(Math.ceil(demo.all().length / 3)); expect(page.items.length).toBeGreaterThan(0)

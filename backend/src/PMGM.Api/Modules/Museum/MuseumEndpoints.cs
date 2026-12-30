@@ -113,13 +113,20 @@ public static class MuseumEndpoints
         if (!access.CanManageMuseum(http.User)) return Results.Forbid();
         var error = MuseumRules.Validate(request);
         if (error is not null) return Results.BadRequest(new { message = error });
+        // La Historia del Museo es una sola página: si ya existe, se edita en lugar de crear otra.
+        if (request.Kind == MuseumCodes.Kind.MuseumHistory && await db.MuseumEntries.AnyAsync(x => x.Kind == MuseumCodes.Kind.MuseumHistory, ct))
+            return Results.BadRequest(new { message = MuseumRules.HistoryExists });
         var subject = http.User.FindFirstValue("sub");
         var entry = new MuseumEntry { Kind = request.Kind!, Title = request.Title!.Trim(), CreatedBySubject = subject, UpdatedBySubject = subject };
         MuseumRules.Apply(entry, request);
         db.MuseumEntries.Add(entry);
         db.AuditEvents.Add(AuditEventFactory.Create(http, "museo.contenido.creado", nameof(MuseumEntry), entry.Id.ToString(), null, AuditResults.Success,
             new { entry.Kind, entry.MinimumDegree }));
-        await db.SaveChangesAsync(ct);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            return Results.BadRequest(new { message = MuseumRules.HistoryExists });
+        }
         return Results.Ok(Detail(entry));
     }
 

@@ -1007,23 +1007,23 @@ export const helpGuides: HelpGuide[] = [
   {
     id: 'museo-leer', novelty: '2026-12-29', topic: 'Mi espacio', needs: 'member',
     title: 'Visitar el Museo de la Orden',
-    summary: 'Lea las novedades, los personajes históricos y la línea de tiempo del Museo; usted ve lo publicado para su grado.',
+    summary: 'Lea las novedades, la línea de tiempo (con las personas destacadas) y la Historia del Museo; usted ve lo publicado para su grado.',
     steps: [
       'Abra «Museo» en el menú lateral, bajo «Biblioteca y documentos».',
-      'Elija la sección: «Novedades», «Personajes históricos», «Línea de tiempo» o «Galerías».',
+      'Elija la sección: «Novedades», «Línea de tiempo», «Historia del Museo» o «Galerías». Al final de la «Línea de tiempo» están las «Personas destacadas».',
       'Pulse «Leer», «Ver biografía» o «Ver detalle» para abrir el contenido completo, con sus fuentes.',
     ],
     tip: 'El Museo es de solo lectura: no hay comentarios. Si aparece una noticia nueva para su grado, le llegará un aviso a la bandeja.',
     target: { view: 'museum', label: 'Abrir el Museo' },
-    keywords: 'museo historia personajes biografias linea de tiempo noticias orden masonica',
+    keywords: 'museo historia de la logia historia del museo personas destacadas personajes biografias linea de tiempo noticias orden masonica',
   },
   {
     id: 'museo-administrar', novelty: '2026-12-29', topic: 'Gran Logia', needs: 'museumManage',
     title: 'Publicar contenido en el Museo',
-    summary: 'Cree noticias, biografías de personajes históricos e hitos; defina qué grado puede verlos y avise a los Hermanos.',
+    summary: 'Cree noticias, biografías de personas destacadas, hitos, galerías y la Historia del Museo; defina qué grado puede verlos y avise a los Hermanos.',
     steps: [
       'Abra «Museo» y entre a la pestaña «Administrar». Allí hay dos tarjetas: «Nuevo contenido» y «Editar contenido».',
-      'En «Nuevo contenido» elija el tipo, escriba título, resumen, historia y fuentes, y marque desde qué grado puede verse.',
+      'En «Nuevo contenido» elija el tipo, escriba título, resumen, historia y fuentes, y marque desde qué grado puede verse. La «Historia del Museo» es una sola página: si ya existe, edítela desde «Editar contenido».',
       'Para agregar fotos o documentos, use «Subir foto o documento» (PNG o JPG hasta 5 MB, PDF hasta 25 MB), escriba su título, historia y crédito, y pulse «Agregar a este contenido». La primera foto es la principal.',
       'Elija si la foto principal va arriba, a la izquierda o a la derecha del texto y revise «Así lo verá un Hermano» en la vista previa, a un costado del formulario.',
       'Pulse «Guardar borrador»; el contenido aún no lo ve nadie. Las fotos se suben al guardar.',
@@ -1031,7 +1031,7 @@ export const helpGuides: HelpGuide[] = [
     ],
     tip: 'Antes de publicar personas vivas o fotografías, confirme su autorización y cite siempre la fuente.',
     target: { view: 'museum', label: 'Abrir el Museo' },
-    keywords: 'museo administracion publicar noticia personaje historico hito grado aviso despublicar foto documento vista previa buscar filtrar editar',
+    keywords: 'museo administracion publicar noticia persona destacada personaje historico historia del museo hito grado aviso despublicar foto documento vista previa buscar filtrar editar',
   },
 ]
 

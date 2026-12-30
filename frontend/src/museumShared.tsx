@@ -3,12 +3,12 @@ import type { MuseumEntry } from './api/pmgmApi'
 import type { MuseumFile, MuseumFilesClient } from './api/museumFiles'
 
 export const MUSEUM_CATEGORIES: Record<string, string> = {
-  founder: 'Fundadores y fundadoras', grand_master: 'Grandes Maestros y Grandes Maestras', pioneer: 'Pioneros y pioneras', benefactor: 'Benefactores', other: 'Otros personajes',
+  founder: 'Fundadores y fundadoras', grand_master: 'Grandes Maestros y Grandes Maestras', pioneer: 'Pioneros y pioneras', benefactor: 'Benefactores', other: 'Otras personas destacadas',
 }
 export const MUSEUM_AUDIENCES: Array<{ degree: number; label: string }> = [
   { degree: 1, label: 'Todos los Hermanos' }, { degree: 2, label: 'Desde Compañero' }, { degree: 3, label: 'Solo Maestros' },
 ]
-export const KIND_LABEL: Record<string, string> = { news: 'Noticia', person: 'Personaje histórico', milestone: 'Hito de la historia', album: 'Galería' }
+export const KIND_LABEL: Record<string, string> = { news: 'Noticia', person: 'Persona destacada', milestone: 'Hito de la historia', album: 'Galería', museum_history: 'Historia del Museo' }
 
 export const audienceName = (degree: number): string => MUSEUM_AUDIENCES.find(x => x.degree === degree)?.label ?? 'Todos los Hermanos'
 export const lifeSpan = (e: Pick<MuseumEntry, 'birthYear' | 'deathYear'>): string =>
