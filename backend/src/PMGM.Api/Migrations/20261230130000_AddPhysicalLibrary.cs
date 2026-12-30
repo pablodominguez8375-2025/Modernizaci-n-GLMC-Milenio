@@ -69,8 +69,8 @@ public sealed class AddPhysicalLibrary : Migration
         {
             table.PrimaryKey("PK_physical_book_copies", x => x.Id);
             table.CheckConstraint("CK_physical_book_copies_withdrawal", "(\"Status\" = 'active' AND \"WithdrawnOn\" IS NULL) OR (\"Status\" = 'withdrawn' AND \"WithdrawnOn\" IS NOT NULL AND \"WithdrawalKind\" IS NOT NULL)");
-            table.ForeignKey("FK_physical_book_copies_physical_books_BookId", x => x.BookId, principalSchema: "core", principalTable: "physical_books", principalColumn: "Id", onDelete: ReferentialAction.Restrict);
-            table.ForeignKey("FK_physical_book_copies_physical_library_places_PlaceId", x => x.PlaceId, principalSchema: "core", principalTable: "physical_library_places", principalColumn: "Id", onDelete: ReferentialAction.Restrict);
+            table.ForeignKey(name: "FK_physical_book_copies_physical_books_BookId", column: x => x.BookId, principalSchema: "core", principalTable: "physical_books", principalColumn: "Id", onDelete: ReferentialAction.Restrict);
+            table.ForeignKey(name: "FK_physical_book_copies_physical_library_places_PlaceId", column: x => x.PlaceId, principalSchema: "core", principalTable: "physical_library_places", principalColumn: "Id", onDelete: ReferentialAction.Restrict);
         });
 
         migrationBuilder.CreateIndex(name: "IX_physical_library_places_NameKey", schema: "core", table: "physical_library_places", column: "NameKey", unique: true);
