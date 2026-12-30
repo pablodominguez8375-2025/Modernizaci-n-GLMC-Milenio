@@ -1007,10 +1007,10 @@ export const helpGuides: HelpGuide[] = [
   {
     id: 'museo-leer', novelty: '2026-12-29', topic: 'Mi espacio', needs: 'member',
     title: 'Visitar el Museo de la Orden',
-    summary: 'Lea las novedades, la Historia de la Logia (línea de tiempo y personas destacadas) y la Historia del Museo; usted ve lo publicado para su grado.',
+    summary: 'Lea las novedades, la línea de tiempo (con las personas destacadas) y la Historia del Museo; usted ve lo publicado para su grado.',
     steps: [
       'Abra «Museo» en el menú lateral, bajo «Biblioteca y documentos».',
-      'Elija la sección: «Novedades», «Historia de la Logia», «Historia del Museo» o «Galerías». Dentro de «Historia de la Logia» están la «Línea de tiempo» y las «Personas destacadas».',
+      'Elija la sección: «Novedades», «Línea de tiempo», «Historia del Museo» o «Galerías». Al final de la «Línea de tiempo» están las «Personas destacadas».',
       'Pulse «Leer», «Ver biografía» o «Ver detalle» para abrir el contenido completo, con sus fuentes.',
     ],
     tip: 'El Museo es de solo lectura: no hay comentarios. Si aparece una noticia nueva para su grado, le llegará un aviso a la bandeja.',

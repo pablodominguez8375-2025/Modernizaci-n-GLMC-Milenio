@@ -13,7 +13,8 @@ describe('Museo', () => {
     const documentApi = { museumFiles: () => new Promise(() => undefined) } as unknown as DocumentApiClient
     const reader = renderToStaticMarkup(<MuseumPage api={api} documentApi={documentApi} canManage={false} />)
     expect(reader).toContain('Museo de la Orden')
-    expect(reader).toContain('Historia de la Logia')
+    expect(reader).toContain('Línea de tiempo')
+    expect(reader).not.toContain('Historia de la Logia')
     expect(reader).toContain('Historia del Museo')
     expect(reader).not.toContain('Personajes históricos')
     expect(reader).not.toContain('Administrar')

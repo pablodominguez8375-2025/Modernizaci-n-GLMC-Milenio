@@ -8,7 +8,6 @@ import MuseumAdmin from './MuseumAdmin'
 import { MUSEUM_CATEGORIES, lifeSpan, formatDate, MuseumImage, openDocument, MuseumArticle } from './museumShared'
 export { MUSEUM_CATEGORIES, MUSEUM_AUDIENCES, audienceName, lifeSpan, formatDate } from './museumShared'
 type Tab = 'news' | 'lodge' | 'museumHistory' | 'album' | 'manage'
-type LodgePart = 'timeline' | 'people'
 
 /** Museo de la Orden: solo lectura para los Hermanos (el servidor entrega lo publicado para su grado); administra «Administración de Museo». */
 function useFilesClient(documentApi: DocumentApiClient): MuseumFilesClient | null {
@@ -29,7 +28,6 @@ function MuseumGallery({ files, items, setError }: { files: MuseumFilesClient; i
 export default function MuseumPage({ api, documentApi, canManage }: { api: PmgmApiClient; documentApi: DocumentApiClient; canManage: boolean }) {
   const files = useFilesClient(documentApi)
   const [tab, setTab] = useState<Tab>('news')
-  const [part, setPart] = useState<LodgePart>('timeline')
   const [items, setItems] = useState<MuseumEntry[]>([])
   const [open, setOpen] = useState<MuseumEntry | null>(null)
   const [loading, setLoading] = useState(true)
@@ -45,7 +43,7 @@ export default function MuseumPage({ api, documentApi, canManage }: { api: PmgmA
     setError('')
     try { setOpen(await api.getMuseumEntry(entry.id)) } catch (e) { setError(e instanceof Error ? e.message : 'No fue posible abrir el contenido.') }
   }
-  const tabs: Array<[Tab, string]> = [['news', 'Novedades'], ['lodge', 'Historia de la Logia'], ['museumHistory', 'Historia del Museo'], ['album', 'Galerías'], ...(canManage ? [['manage', 'Administrar'] as [Tab, string]] : [])]
+  const tabs: Array<[Tab, string]> = [['news', 'Novedades'], ['lodge', 'Línea de tiempo'], ['museumHistory', 'Historia del Museo'], ['album', 'Galerías'], ...(canManage ? [['manage', 'Administrar'] as [Tab, string]] : [])]
   const byKind = (kind: MuseumKind) => items.filter(x => x.kind === kind)
 
   return <div className="museum-page">
@@ -61,7 +59,7 @@ export default function MuseumPage({ api, documentApi, canManage }: { api: PmgmA
           : tab === 'news' ? <NewsList items={byKind('news')} onOpen={show} />
             : tab === 'album' ? <AlbumList items={byKind('album')} onOpen={show} />
             : tab === 'museumHistory' ? <MuseumHistory api={api} files={files} items={byKind('museum_history')} />
-              : <LodgeHistory part={part} onPart={setPart} timeline={byKind('milestone')} people={byKind('person')} onOpen={show} />}
+              : <LodgeHistory timeline={byKind('milestone')} people={byKind('person')} onOpen={show} />}
   </div>
 }
 
@@ -104,15 +102,15 @@ function Timeline({ items, onOpen }: { items: MuseumEntry[]; onOpen: (e: MuseumE
   </li>)}</ol>
 }
 
-/** Historia de la Logia: la línea de tiempo y las personas destacadas, en una misma sección. */
-function LodgeHistory({ part, onPart, timeline, people, onOpen }: { part: LodgePart; onPart: (p: LodgePart) => void; timeline: MuseumEntry[]; people: MuseumEntry[]; onOpen: (e: MuseumEntry) => void }) {
-  const parts: Array<[LodgePart, string]> = [['timeline', 'Línea de tiempo'], ['people', 'Personas destacadas']]
-  return <section aria-label="Historia de la Logia">
-    <div className="museum-subtabs" role="tablist" aria-label="Partes de la Historia de la Logia">
-      {parts.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={part === key} className={part === key ? 'active' : ''} onClick={() => onPart(key)}>{label}</button>)}
-    </div>
-    {part === 'timeline' ? <Timeline items={timeline} onOpen={onOpen} /> : <PeopleGallery items={people} onOpen={onOpen} />}
-  </section>
+/** Línea de tiempo: los hitos y, a continuación, las personas destacadas de la historia de la Logia. */
+function LodgeHistory({ timeline, people, onOpen }: { timeline: MuseumEntry[]; people: MuseumEntry[]; onOpen: (e: MuseumEntry) => void }) {
+  return <>
+    <section aria-label="Línea de tiempo"><Timeline items={timeline} onOpen={onOpen} /></section>
+    <section aria-labelledby="museum-people-title" className="museum-people-section">
+      <h2 id="museum-people-title">Personas destacadas</h2>
+      <PeopleGallery items={people} onOpen={onOpen} />
+    </section>
+  </>
 }
 
 /** Historia del Museo: una sola página de texto con fotos, escrita por quien administra el Museo. */

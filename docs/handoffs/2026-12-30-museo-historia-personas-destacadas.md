@@ -1,10 +1,10 @@
-# Museo: Historia de la Logia, Personas destacadas e Historia del Museo (2026-12-30)
+# Museo: Personas destacadas dentro de la Línea de tiempo e Historia del Museo (2026-12-30)
 
 Pedido del Sponsor: los personajes históricos pasan al interior de la historia de la Logia, junto con la línea de tiempo; «personajes» se renombra «Personas destacadas»; se agrega «Historia del Museo».
 
 ## Qué cambia
-- Pestañas del Museo: Novedades | Historia de la Logia | Historia del Museo | Galerías | Administrar.
-- «Historia de la Logia» tiene dos partes: «Línea de tiempo» (hitos) y «Personas destacadas».
+- Pestañas del Museo: Novedades | Línea de tiempo | Historia del Museo | Galerías | Administrar.
+- «Línea de tiempo» (nombre original) muestra los hitos y, a continuación, las «Personas destacadas».
 - «Historia del Museo»: una sola página de texto con fotos. Nuevo tipo `museum_history`; solo puede existir una (índice único parcial `UX_museum_entries_history`, migración `20261230190000_AddMuseumHistoryUniqueIndex`; el servidor responde 400 si ya existe). La crea y edita Administración de Museo desde «Administrar».
 - Los códigos de datos `person` y `milestone` no cambian; solo los textos.
 - Demo: misma estructura, con una Historia del Museo de ejemplo y regla de página única.

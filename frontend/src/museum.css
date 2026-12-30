@@ -56,8 +56,6 @@
 .museum-article.placement-right .museum-article-text,.museum-article.placement-left .museum-article-text{grid-column:1;grid-row:2}}
 .museum-article.placement-top .museum-lead-figure img{display:block;max-height:24rem;width:auto;max-width:100%;margin:0 auto}
 
-/* Subpestañas de «Historia de la Logia» (Línea de tiempo y Personas destacadas). */
-.museum-subtabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
-.museum-subtabs button { min-height: 2.75rem; padding: .5rem 1rem; border: 1px solid #06148E; border-radius: .375rem; background: #fff; color: #06148E; font: inherit; font-size: .9375rem; cursor: pointer; }
-.museum-subtabs button.active { background: #06148E; color: #fff; }
-.museum-subtabs button:focus-visible { outline: .1875rem solid #FBAE17; outline-offset: .125rem; }
+/* Personas destacadas, al final de la Línea de tiempo. */
+.museum-people-section { margin-top: 2rem; }
+.museum-people-section > h2 { color: #06148E; font-size: 1.5rem; }

@@ -406,7 +406,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
       ...entry(canMyBooks, 'myBooks', 'Mis libros', 'Portal del Hermano', 'library', 'libros prestados pedidos devolver renovar biblioteca fisica'),
       ...entry(canPhysicalReports, 'physicalLibraryDesk', 'Mesa de préstamos', 'Conocimiento', 'tasks', 'prestar devolver renovar pedidos parametros libros'),
       ...entry(canPhysicalReports, 'physicalLibraryReports', 'Reportes de libros', 'Conocimiento', 'report', 'inventario libros nuevos bajas'),
-      ...entry(canMuseum, 'museum', 'Museo', 'Conocimiento', 'archive', 'historia de la logia historia del museo personas destacadas personajes biografias linea de tiempo noticias museo masonico'),
+      ...entry(canMuseum, 'museum', 'Museo', 'Conocimiento', 'archive', 'historia del museo personas destacadas personajes biografias linea de tiempo noticias museo masonico'),
       ...entry(canOfficialDocuments, 'officialDocuments', 'Documentos oficiales', 'Conocimiento', 'archive', 'decretos comunicados reglamentos resoluciones'),
       ...entry(canDocuments, 'documents', 'Gestor Documental', 'Conocimiento', 'documents', 'pdf archivos'),
     ]
