@@ -142,3 +142,13 @@ La aprobación técnica y la aprobación institucional son estados distintos:
 - Fijar el SHA aprobado en `PMGM-UI-BASELINE-001.md`.
 - Integrar el PR aprobado a `dev` y verificar el despliegue real de GitHub Pages.
 - Ampliar la matriz representativa a tablet para módulos específicos sólo si el UAT detecta una necesidad adicional; los siete tamaños de aceptación ya se mantienen cubiertos por Mi ficha.
+
+## Lenguaje de menús, vistas y textos (instrucción del Sponsor, 30-12-2026)
+
+Los textos de menús, vistas, ayudas y explicaciones siguen el lenguaje de las presentaciones y manuales de la Orden:
+
+- Registro respetuoso y formal; **evitar el tuteo** («tú», «puedes», «haz clic») y usar fórmulas impersonales o de respeto («se puede», «el Q:.H:. puede», «presione»).
+- Para dirigirse al hermano: **«querido hermano»**, abreviado **Q:.H:.**; plural **QQ:.HH:.**; para hermanas **Q:.Ha:.** (plural según uso de la Orden). Sin abusar: en párrafos y explicaciones, no en etiquetas cortas de botones o columnas.
+- Hablar de la institución en primera persona plural: **«para nuestra Orden»**, **«para nuestro Taller»**.
+- Mantener la terminología oficial de AGENTS.md §8.1 y la grafía de abreviaturas masónicas con los tres puntos (`:.`).
+- Toda ficha del Centro de ayuda, aviso y texto nuevo debe respetarlo; los textos existentes se adecúan por etapas, sin romper pruebas ni la paridad demo = sistema.
