@@ -19,6 +19,7 @@ public static class MemberSelfEndpoints
         group.MapGet("/profile", GetSelfProfileAsync);
         group.MapPut("/contact", UpdateSelfContactAsync);
         group.MapGet("/rut/accesos", GetRutAccessAsync);
+        group.MapMemberDataExportEndpoints();
         return endpoints;
     }
 

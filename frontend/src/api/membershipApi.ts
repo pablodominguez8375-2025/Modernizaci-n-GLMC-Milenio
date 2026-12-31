@@ -252,6 +252,8 @@ export class MembershipApiClient {
     return (await this.request<{ items: RutAccessEntry[] }>('/api/member-self/rut/accesos')).items
   }
 
+  async downloadMyData() { return (await import('./memberDataExport')).downloadMemberData({ useMocks: this.useMocks, baseUrl: this.baseUrl, token: await this.getAccessToken?.(), onUnauthorized: this.onUnauthorized }) }
+
   private mockPhoto: { url: string; visible: boolean } | null = null
   private readonly photoUrlCache = new Map<string, string>()
 

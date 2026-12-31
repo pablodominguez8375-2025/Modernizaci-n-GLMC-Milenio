@@ -64,6 +64,7 @@ export const dynamicMethodPolicies: Record<string, Record<string, DynamicMethodP
     getProfile: { view: 'members', action: 'view' },
     revealMemberRut: { view: 'members', action: 'view' },
     getMyRutAccess: { view: 'member', action: 'view' },
+    downloadMyData: { view: 'member', action: 'view' },
     uploadOwnPhoto: { view: 'member', action: 'edit' },
     removeOwnPhoto: { view: 'member', action: 'edit' },
     setOwnPhotoVisibility: { view: 'member', action: 'edit' },
