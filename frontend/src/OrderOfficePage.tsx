@@ -15,6 +15,7 @@ export default function OrderOfficePage({ api, canEdit = true }: { api: PmgmApiC
   const [results, setResults] = useState<OrderOfficeMember[]>([])
   const [picked, setPicked] = useState<OrderOfficeMember | null>(null)
   const [closing, setClosing] = useState<{ id: string; endDate: string; reason: string } | null>(null)
+  const [revision, setRevision] = useState(0)
   const load = useCallback(() => api.getOrderOfficeCatalog().then(setData).catch(e => setMessage(e instanceof Error ? e.message : 'No fue posible cargar los cargos.')), [api])
   useEffect(() => { void load() }, [load])
   const names = new Map(data.officeOptions.map(o => [o.code, o.name]))
@@ -29,7 +30,7 @@ export default function OrderOfficePage({ api, canEdit = true }: { api: PmgmApiC
       const payload = { ...draft, endDate: draft.endDate || null }
       if (editingId) await api.updateOrderOffice(editingId, payload); else await api.registerOrderOffice(payload)
       setMessage(editingId ? 'Cargo de la Orden actualizado.' : 'Cargo de la Orden registrado.')
-      reset(); await load()
+      reset(); await load(); setRevision(x => x + 1)
     } catch (e) { setMessage(e instanceof Error ? e.message : 'No fue posible guardar el cargo.') }
   }
   const edit = (o: OrderOffice) => {
@@ -39,7 +40,7 @@ export default function OrderOfficePage({ api, canEdit = true }: { api: PmgmApiC
   const confirmClose = async () => {
     if (!closing) return
     setMessage('')
-    try { await api.closeOrderOffice(closing.id, { endDate: closing.endDate || null, reason: closing.reason || null }); setClosing(null); setMessage('Cargo cerrado.'); await load() }
+    try { await api.closeOrderOffice(closing.id, { endDate: closing.endDate || null, reason: closing.reason || null }); setClosing(null); setMessage('Cargo cerrado.'); await load(); setRevision(x => x + 1) }
     catch (e) { setMessage(e instanceof Error ? e.message : 'No fue posible cerrar el cargo.') }
   }
   const today = new Date().toISOString().slice(0, 10)
@@ -75,6 +76,6 @@ export default function OrderOfficePage({ api, canEdit = true }: { api: PmgmApiC
     {data.offices.length === 0 ? <p>Aún no hay cargos de la Orden registrados.</p> : <ul>{data.offices.map((o: OrderOffice) => <li key={o.id}>{names.get(o.officeType) ?? o.officeType} · {o.member ?? o.memberId} · desde {o.startDate ?? '—'}{o.endDate ? ` · hasta ${o.endDate}` : ''} · {isOpen(o) ? 'vigente' : 'cerrado'}
       {canEdit && <>{' '}<button type="button" onClick={() => edit(o)}>Editar</button></>}{canEdit && isOpen(o) && <> <button type="button" onClick={() => setClosing({ id: o.id, endDate: '', reason: '' })}>Cerrar</button></>}</li>)}</ul>}
   </section>
-  <DelegationsPanel api={api} canEdit={canEdit} />
+  <DelegationsPanel api={api} canEdit={canEdit} revision={revision} />
   </>
 }

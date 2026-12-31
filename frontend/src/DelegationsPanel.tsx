@@ -6,9 +6,9 @@ const messageOf = (e: unknown, fallback: string) => e instanceof Error ? e.messa
 
 /**
  * Delegaciones de la Orden: nombre y ciudades de cada una, y su asignación a los Delegados Regionales.
- * Con `canEdit` en falso es una consulta. Una ciudad pertenece a una sola Delegación.
+ * Con `canEdit` en falso es una consulta. `revision` cambia cuando se registra, edita o cierra un cargo, para releer los Delegados. Una ciudad pertenece a una sola Delegación.
  */
-export default function DelegationsPanel({ api, canEdit }: { api: PmgmApiClient; canEdit: boolean }) {
+export default function DelegationsPanel({ api, canEdit, revision = 0 }: { api: PmgmApiClient; canEdit: boolean; revision?: number }) {
   const [client, setClient] = useState<DelegationsClient | null>(null)
   const [delegations, setDelegations] = useState<Delegation[]>([])
   const [delegates, setDelegates] = useState<DelegateRow[]>([])
@@ -25,7 +25,7 @@ export default function DelegationsPanel({ api, canEdit }: { api: PmgmApiClient;
       setDelegations(d); setDelegates(p); setCities(c); setError('')
     } catch (e) { setError(messageOf(e, 'No fue posible cargar las Delegaciones.')) }
   }, [client, canEdit])
-  useEffect(() => { void load() }, [load])
+  useEffect(() => { void load() }, [load, revision])
 
   const run = async (action: () => Promise<void>, done: string) => {
     setMessage(''); setError('')
