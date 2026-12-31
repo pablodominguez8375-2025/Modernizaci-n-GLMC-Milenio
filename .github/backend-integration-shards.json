@@ -27,6 +27,7 @@
       "PostgreSqlHttpWorkflowTests",
       "AdvancementRuleHttpTests",
       "AdvancementSeniorityRuleHttpTests",
+      "AdvancementRuleSettingsHttpTests",
       "LibraryCatalogHttpTests",
       "CandidatePublicationEvidenceHttpTests",
       "LodgeReceiptAdjustmentPostgreSqlTests",

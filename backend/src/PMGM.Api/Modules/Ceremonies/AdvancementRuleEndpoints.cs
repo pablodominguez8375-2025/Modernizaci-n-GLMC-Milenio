@@ -14,7 +14,7 @@ public static class AdvancementRuleEndpoints
         group.MapGet("/reglas/avance", GetAsync);
     }
 
-    private static async Task<IResult> SetAsync(
+    internal static async Task<IResult> SetAsync(
         AdvancementRuleRequest request,
         HttpContext httpContext,
         PmgmDbContext db,
@@ -22,9 +22,8 @@ public static class AdvancementRuleEndpoints
         IAuditService audit,
         CancellationToken cancellationToken)
     {
-        // No atribuye competencias nuevas a cargos de Taller ni a Gran Secretaría.
-        if (!access.HasOrderScope(httpContext.User) ||
-            !access.HasRole(httpContext.User, InstitutionalRoles.GranLogiaAdmin))
+        // Solo el Máster y la administración de Gran Logia; ningún cargo de Taller ni Gran Secretaría.
+        if (!AdvancementRuleAccess.CanManage(access, httpContext.User))
             return Results.Forbid();
 
         var code = AdvancementRulePolicy.CodeFor(request.CeremonyType);
@@ -112,7 +111,8 @@ public static class AdvancementRuleEndpoints
         CancellationToken cancellationToken)
     {
         if (!access.CanEvaluateCeremonies(httpContext.User) &&
-            !access.HasOrderScope(httpContext.User))
+            !access.HasOrderScope(httpContext.User) &&
+            !access.IsPlatformSuperAdmin(httpContext.User))
             return Results.Forbid();
 
         var code = AdvancementRulePolicy.CodeFor(ceremonyType);
