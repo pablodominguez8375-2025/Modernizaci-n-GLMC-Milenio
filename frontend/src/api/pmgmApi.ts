@@ -743,13 +743,7 @@ export class PmgmApiClient {
   async getSystemSettingVersions(code: string): Promise<SystemSettingVersionsResponse> { if(this.useMocks){const items=this.mockSystemSettingVersions.get(code)??[];return{total:items.length,items:items.map(item=>({...item}))}} return this.request<SystemSettingVersionsResponse>(`/api/system/settings/${encodeURIComponent(code)}/versions`) }
   async getAuditLog(query:AuditLogQuery={}):Promise<AuditLogResponse>{
     const page=Math.max(1,query.page??1),pageSize=Math.min(200,Math.max(1,query.pageSize??50))
-    if(this.useMocks){
-      const m=[['Sistema','Usuarios','Asignó perfil temporal','system.access.assignment.created'],['Sistema','Correo','Probó configuración SMTP','system.mail.connection.tested'],['Acceso','Inicio de sesión','Intento de autenticación rechazado','identity.login.rejected'],['Acceso','Inicio de sesión','Inicio de sesión','identity.login.succeeded']]
-      const all:AuditLogEvent[]=Array.from({length:120},(_,n)=>({id:`audit-${n+1}`,occurredAtUtc:new Date(Date.UTC(2026,11,31,15)-n*36e5).toISOString(),user:['Administrador QA','Usuario QA','Secretaría QA'][n%3],ipAddress:`192.0.2.${10+n%20}`,menu:m[n%4][0],submenu:m[n%4][1],summary:m[n%4][2],action:m[n%4][3],result:n%4===2?'rejected':'success',correlationId:`qa-audit-${n+1}`}))
-      const t=(v?:string)=>v?Date.parse(v):NaN,a=t(query.from),b=t(query.to),w=query.user?.trim().toLowerCase()??''
-      const f=all.filter(x=>x.user.toLowerCase().includes(w)&&(!query.result||x.result===query.result)&&!(Date.parse(x.occurredAtUtc)<a)&&!(Date.parse(x.occurredAtUtc)>b))
-      return{total:f.length,page,pageSize,immutable:true,items:f.slice((page-1)*pageSize,page*pageSize)}
-    }
+    if(this.useMocks)return (await import('./auditLogMock')).mockAuditLog(query,page,pageSize)
     const p=new URLSearchParams({page:String(page),pageSize:String(pageSize)})
     for(const k of ['user','menu','result','from','to'] as const){const v=query[k]?.trim();if(v)p.set(k,v)}
     return this.request<AuditLogResponse>(`/api/system/audit-events?${p}`)
