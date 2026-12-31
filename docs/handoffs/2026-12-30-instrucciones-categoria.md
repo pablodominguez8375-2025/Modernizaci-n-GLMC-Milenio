@@ -19,5 +19,6 @@
 - Demo con la misma regla: `frontend/src/api/instructionCategories.ts`.
 - API y WEB se actualizan juntas: el servidor nuevo exige `category`.
 
-## Límite conocido
-Una instrucción registrada no se edita, así que una categoría mal escrita permanece en la lista. Corregirla o renombrarla queda por decidir.
+## Corregir una categoría (decisión del Sponsor, 30-12-2026 22:11 CLT)
+- Botón «Corregir una categoría» en «Docencia del Taller», visible si el Taller creó alguna. La usa cualquiera de los tres cargos.
+- `PUT /api/gestion-logial/talleres/{id}/instrucciones/categorias` {name, newName}: cambia el nombre en todas las instrucciones del Taller, con auditoría `lodge.instruction.category_renamed`. Si el nombre nuevo ya existe, ambas quedan unidas. Las cinco base no se modifican. Sin migración.

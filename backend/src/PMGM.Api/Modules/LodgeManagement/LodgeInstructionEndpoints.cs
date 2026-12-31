@@ -18,6 +18,7 @@ public static class LodgeInstructionEndpoints
 
         group.MapPost("/talleres/{organizationId:guid}/instrucciones", CreateInstructionAsync);
         group.MapGet("/talleres/{organizationId:guid}/instrucciones", GetInstructionsAsync);
+        group.MapPut("/talleres/{organizationId:guid}/instrucciones/categorias", RenameInstructionCategoryAsync);
         group.MapGet("/instrucciones/orden", GetOrderInstructionReportAsync);
         group.MapPost("/instrucciones/{instructionId:guid}/realizar", CompleteInstructionAsync);
         group.MapPost("/instrucciones/{instructionId:guid}/asistencia", RecordInstructionAttendanceAsync);
@@ -201,6 +202,40 @@ public static class LodgeInstructionEndpoints
         return Results.Created(
             $"/api/gestion-logial/instrucciones/{instruction.Id}",
             ToInstructionDto(instruction));
+    }
+
+    /// <summary>Corrige el nombre de una categoría creada por el Taller en todas sus instrucciones. Si el nombre nuevo ya existe, quedan unidas.</summary>
+    private static async Task<IResult> RenameInstructionCategoryAsync(
+        Guid organizationId,
+        RenameInstructionCategoryRequest request,
+        HttpContext httpContext,
+        LodgeManagementDbContext db,
+        IInstitutionalAccessService access,
+        CancellationToken cancellationToken)
+    {
+        // La lista es una sola para el Taller: la corrige cualquiera de los tres cargos que registran instrucciones.
+        if (!Enumerable.Range(1, 3).Any(degree => access.CanManageLodgeInstruction(httpContext.User, organizationId, degree))) return Results.Forbid();
+
+        var current = request.Name?.Trim() ?? string.Empty;
+        if (LodgeInstructionCategories.IsBase(current))
+            return Results.Conflict(new { message = "Las categorías base de nuestra Orden no se modifican." });
+        var used = await UsedCategoriesAsync(db, organizationId, cancellationToken);
+        if (!used.Contains(current)) return Results.NotFound(new { message = "La categoría indicada no existe en el Taller." });
+        var newName = LodgeInstructionCategories.Resolve(request.NewName, used.Where(x => x != current));
+        if (newName is null)
+            return Results.BadRequest(new { message = $"El nombre nuevo es obligatorio y no puede exceder {LodgeInstructionCategories.MaxLength} caracteres." });
+        if (newName == current) return Results.BadRequest(new { message = "El nombre nuevo es igual al actual." });
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var updated = await db.LodgeInstructionSessions
+            .Where(x => x.OrganizationId == organizationId && x.Category == current)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Category, newName), cancellationToken);
+        db.AuditEvents.Add(AuditEventFactory.Create(
+            httpContext, "lodge.instruction.category_renamed", nameof(LodgeInstructionSession), organizationId.ToString(),
+            organizationId, AuditResults.Success, new { Previous = current, Current = newName, Updated = updated }));
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Results.Ok(new { category = newName, updated });
     }
 
     private static async Task<IResult> CompleteInstructionAsync(
@@ -532,6 +567,8 @@ public sealed record CreateLodgeInstructionRequest(
     string? Topic,
     string? Category,
     Guid? InstructorMemberId);
+
+public sealed record RenameInstructionCategoryRequest(string? Name, string? NewName);
 
 public sealed record LodgeInstructionAttendanceItemRequest(Guid MemberId, string Status);
 

@@ -42,9 +42,9 @@ export const helpGuides: HelpGuide[] = [
       'Escriba el tema tratado y presione «Registrar sesión».',
       'Marque la asistencia de cada hermano y presione «Marcar realizada y guardar asistencia».',
     ],
-    tip: 'Las categorías nuevas son de nuestro Taller y las comparten los tres cargos. Revise el nombre antes de guardar.',
+    tip: 'Las categorías nuevas son de nuestro Taller y las comparten los tres cargos. Si un nombre quedó mal escrito, presione «Corregir una categoría».',
     target: { view: 'lodgeInstruction', label: 'Abrir «Docencia del Taller»' },
-    keywords: 'instruccion docencia categoria tema simbolismo esoterismo ritual liturgia filosofia moral historia legislacion jurisprudencia vigilante ex venerable registrar sesion asistencia',
+    keywords: 'instruccion docencia categoria corregir nombre tema simbolismo esoterismo ritual liturgia filosofia moral historia legislacion jurisprudencia vigilante ex venerable registrar sesion asistencia',
   },
   {
     id: 'biblioteca-fisica-buscar', novelty: '2026-12-30', topic: 'Mi espacio', needs: 'library',
