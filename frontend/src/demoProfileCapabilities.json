@@ -35,6 +35,7 @@
       "canBootstrapInstitutional": false,
       "canEditLodgeOffices": true,
       "canEvaluateCeremonies": false,
+      "canManageAnyWorkshopProfile": true,
       "canManageDocuments": true,
       "canManageGrandArchive": false,
       "canManageGrandSecretariat": false,

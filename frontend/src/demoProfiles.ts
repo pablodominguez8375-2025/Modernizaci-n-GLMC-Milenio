@@ -71,6 +71,7 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
       canReadOrderOffices: true,
       ...deniedCoreCapabilities,
       canReadLibrary: true,
+      canManageAnyWorkshopProfile: true,
       canManageLodgeOperations: true,
       canReadLodgeSecretariat: true,
       canManageLodgeSecretariat: false,
