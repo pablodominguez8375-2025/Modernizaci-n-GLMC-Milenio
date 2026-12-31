@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import MuseumPage, { audienceName, lifeSpan } from './MuseumPage'
+import MuseumPage, { Timeline, audienceName, lifeSpan, timelineYear } from './MuseumPage'
 import { MuseumDemo, validateMuseumEntry } from './api/museumDemo'
 import { MuseumArticle } from './museumShared'
 import type { PmgmApiClient } from './api/pmgmApi'
@@ -19,6 +19,21 @@ describe('Museo', () => {
     expect(reader).not.toContain('Personajes históricos')
     expect(reader).not.toContain('Administrar')
     expect(renderToStaticMarkup(<MuseumPage api={api} documentApi={documentApi} canManage />)).toContain('Administrar')
+  })
+
+  it('mezcla hitos y personas en la línea de tiempo según el año', () => {
+    const demo = new MuseumDemo()
+    const items = demo.list().filter(e => e.kind === 'milestone' || e.kind === 'person')
+    const html = renderToStaticMarkup(<Timeline items={items} onOpen={() => undefined} />)
+    const order = ['Persona destacada Demo Uno', 'Persona destacada Demo Dos', 'Fundación de la Orden', 'Primer templo propio'].map(t => html.indexOf(t))
+    expect(order.every(i => i >= 0)).toBe(true)
+    expect([...order]).toEqual([...order].sort((a, b) => a - b))
+    expect(html).toContain('Ver biografía')
+    expect(html).toContain('Ver detalle')
+    expect(html).not.toContain('Personas destacadas')
+    expect(timelineYear({ eventYear: null, birthYear: 1850, deathYear: 1920 } as never)).toBe(1850)
+    expect(timelineYear({ eventYear: 1926, birthYear: null, deathYear: null } as never)).toBe(1926)
+    expect(timelineYear({ eventYear: null, birthYear: null, deathYear: null } as never)).toBeNull()
   })
 
   it('formatea años de vida y audiencias', () => {

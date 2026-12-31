@@ -1,5 +1,5 @@
 import ModuleHeading from './ModuleHeading'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { MuseumEntry, MuseumKind, PmgmApiClient } from './api/pmgmApi'
 import type { DocumentApiClient } from './api/documentApi'
 import type { MuseumFile, MuseumFilesClient } from './api/museumFiles'
@@ -81,36 +81,32 @@ function AlbumList({ items, onOpen }: { items: MuseumEntry[]; onOpen: (e: Museum
   </li>)}</ul>
 }
 
-function PeopleGallery({ items, onOpen }: { items: MuseumEntry[]; onOpen: (e: MuseumEntry) => void }) {
-  const groups = useMemo(() => Object.keys(MUSEUM_CATEGORIES).map(code => [code, items.filter(x => x.category === code)] as const).filter(([, list]) => list.length > 0), [items])
-  if (items.length === 0) return <Empty text="Aún no hay personas destacadas publicadas para su grado." />
-  return <>{groups.map(([code, list]) => <section key={code} aria-label={MUSEUM_CATEGORIES[code]}>
-    <h2 className="museum-group">{MUSEUM_CATEGORIES[code]}</h2>
-    <ul className="museum-cards">{list.map(e => <li key={e.id} className="panel">
-      <h3>{e.title}</h3>{lifeSpan(e) && <p className="eyebrow">{lifeSpan(e)}</p>}{e.summary && <p>{e.summary}</p>}
-      <button type="button" className="secondary-action" onClick={() => onOpen(e)}>Ver biografía</button>
-    </li>)}</ul>
-  </section>)}</>
+/** Año con que una entrada se ubica en la línea de tiempo: el del hito o, en una persona, el de su nacimiento. */
+export const timelineYear = (e: MuseumEntry): number | null => e.eventYear ?? e.birthYear ?? e.deathYear ?? null
+
+/** Línea de tiempo: hitos y personas destacadas mezclados y ordenados por año (las entradas sin año, al final). */
+export function Timeline({ items, onOpen }: { items: MuseumEntry[]; onOpen: (e: MuseumEntry) => void }) {
+  if (items.length === 0) return <Empty text="Aún no hay hitos ni personas destacadas publicados para su grado." />
+  const sorted = [...items].sort((a, b) => (timelineYear(a) ?? Infinity) - (timelineYear(b) ?? Infinity) || (a.kind === b.kind ? 0 : a.kind === 'milestone' ? -1 : 1))
+  return <ol className="museum-timeline">{sorted.map(e => {
+    const person = e.kind === 'person'
+    const year = timelineYear(e)
+    return <li key={e.id} className={person ? 'museum-timeline-person' : undefined}>
+      <span className="museum-year">{year ?? 'Sin año'}</span>
+      <div className="panel">
+        {person && <p className="eyebrow">Persona destacada{e.category && MUSEUM_CATEGORIES[e.category] ? ` · ${MUSEUM_CATEGORIES[e.category]}` : ''}</p>}
+        <h3>{e.title}</h3>
+        {person && lifeSpan(e) && <p className="eyebrow">{lifeSpan(e)}</p>}
+        {e.summary && <p>{e.summary}</p>}
+        <button type="button" className="secondary-action" onClick={() => onOpen(e)}>{person ? 'Ver biografía' : 'Ver detalle'}</button>
+      </div>
+    </li>
+  })}</ol>
 }
 
-function Timeline({ items, onOpen }: { items: MuseumEntry[]; onOpen: (e: MuseumEntry) => void }) {
-  if (items.length === 0) return <Empty text="Aún no hay hitos publicados para su grado." />
-  const sorted = [...items].sort((a, b) => (a.eventYear ?? 0) - (b.eventYear ?? 0))
-  return <ol className="museum-timeline">{sorted.map(e => <li key={e.id}>
-    <span className="museum-year">{e.eventYear}</span>
-    <div className="panel"><h3>{e.title}</h3>{e.summary && <p>{e.summary}</p>}<button type="button" className="secondary-action" onClick={() => onOpen(e)}>Ver detalle</button></div>
-  </li>)}</ol>
-}
-
-/** Línea de tiempo: los hitos y, a continuación, las personas destacadas de la historia de la Logia. */
+/** Línea de tiempo de la Logia: los hitos y las personas destacadas, juntos y por año. */
 function LodgeHistory({ timeline, people, onOpen }: { timeline: MuseumEntry[]; people: MuseumEntry[]; onOpen: (e: MuseumEntry) => void }) {
-  return <>
-    <section aria-label="Línea de tiempo"><Timeline items={timeline} onOpen={onOpen} /></section>
-    <section aria-labelledby="museum-people-title" className="museum-people-section">
-      <h2 id="museum-people-title">Personas destacadas</h2>
-      <PeopleGallery items={people} onOpen={onOpen} />
-    </section>
-  </>
+  return <section aria-label="Línea de tiempo"><Timeline items={[...timeline, ...people]} onOpen={onOpen} /></section>
 }
 
 /** Historia del Museo: una sola página de texto con fotos, escrita por quien administra el Museo. */
