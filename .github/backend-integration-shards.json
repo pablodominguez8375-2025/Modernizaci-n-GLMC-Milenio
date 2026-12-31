@@ -157,7 +157,8 @@
       "CalendarActivityAnnouncementPostgreSqlTests",
       "CalendarAnnouncementOutboxPostgreSqlTests",
       "LodgeInventoryHttpTests",
-      "CeremonyReviewDecisionHttpTests"
+      "CeremonyReviewDecisionHttpTests",
+      "RegionalDelegateWorkshopsHttpTests"
     ]
   }
 }

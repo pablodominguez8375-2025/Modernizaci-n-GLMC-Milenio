@@ -332,6 +332,7 @@ PMGM.Api.Modules.Museum.MuseumEndpoints.MapMuseumEndpoints(api);
 PMGM.Api.Modules.PhysicalLibrary.PhysicalLibraryEndpoints.MapPhysicalLibraryEndpoints(api);
 PMGM.Api.Modules.ModuleBanners.ModuleBannerEndpoints.MapModuleBannerEndpoints(api);
 PMGM.Api.Modules.RegionalDelegates.RegionalDelegateEndpoints.MapRegionalDelegateEndpoints(api);
+PMGM.Api.Modules.RegionalDelegates.RegionalDelegateWorkshopEndpoints.MapRegionalDelegateWorkshopEndpoints(api);
 api.MapSupportViewAsEndpoints();
 api.MapSupportCorrectionEndpoints();
 api.MapDynamicAccessEndpoints();
