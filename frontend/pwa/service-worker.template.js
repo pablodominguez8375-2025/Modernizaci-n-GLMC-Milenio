@@ -54,8 +54,10 @@ self.addEventListener('fetch', event => {
       try {
         return await fetch(request, { cache: 'no-store' })
       } catch {
-        const cache = await caches.open(CACHE_NAME)
-        return (await cache.match(origin + OFFLINE)) || Response.error()
+        try {
+          const cache = await caches.open(CACHE_NAME)
+          return (await cache.match(origin + OFFLINE)) || Response.error()
+        } catch { return Response.error() }
       }
     })())
     return
@@ -64,9 +66,15 @@ self.addEventListener('fetch', event => {
   const file = staticFiles.get(url.pathname)
   if (!file || request.destination !== file.destination) return
   event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME)
-    const hit = await cache.match(url.href)
-    if (hit) return hit
+    let cache
+    try {
+      cache = await caches.open(CACHE_NAME)
+      const hit = await cache.match(url.href)
+      if (hit) return hit
+    } catch {
+      // Safari/privacidad/cuota: la falta de CacheStorage no impide usar la web.
+      return fetch(request, { cache: 'no-store' })
+    }
     // Asegurar que el recurso previsto es el único que puede entrar en caché.
     // Si no es apto, no cachearlo: conservar el comportamiento normal de la red.
     let response

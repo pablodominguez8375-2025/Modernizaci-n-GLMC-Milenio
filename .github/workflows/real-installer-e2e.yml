@@ -219,11 +219,13 @@ jobs:
           BROWSER="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
           export BROWSER
           PWA_TEST_CA_CERT="$(mktemp)"
-          trap 'rm -f "$PWA_TEST_CA_CERT"' EXIT
+          # Segunda red de seguridad para el gateway efímero de CI, incluso si Node termina abruptamente.
+          trap 'sudo docker compose -p centenario-real --env-file /etc/pmgm/real.env -f infrastructure/real/docker-compose.real.yml start gateway >/dev/null 2>&1 || true; rm -f "$PWA_TEST_CA_CERT"' EXIT
           sudo docker compose -p centenario-real --env-file /etc/pmgm/real.env -f infrastructure/real/docker-compose.real.yml exec -T gateway cat /data/caddy/pki/authorities/local/root.crt > "$PWA_TEST_CA_CERT"
           export PWA_TEST_CA_CERT
           PWA_TEST_PASSWORD="$(sudo bash -c 'set -e; . /etc/pmgm/real.env; test "$PMGM_REAL_SYNTHETIC_USERS" = true; printf "%s" "$PMGM_REAL_SYNTHETIC_USER_PASSWORD"')"
           export PWA_TEST_PASSWORD
+          export PWA_TEST_CI_GATEWAY=true
           xvfb-run -a node frontend/pwa/browser-smoke.mjs https://127.0.0.1
           unset PWA_TEST_PASSWORD
 

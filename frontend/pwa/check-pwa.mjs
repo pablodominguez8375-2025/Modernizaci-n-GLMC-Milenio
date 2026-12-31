@@ -24,11 +24,12 @@ async function fixture(t) {
 
 function worker(source) {
   const handlers = {}, stores = new Map(), requests = []
-  let fail = false, privateResponse = false, wrongType = false, redirected = false
+  let fail = false, privateResponse = false, wrongType = false, redirected = false, storageUnavailable = false, privateVary = false
   const caches = {
     keys: async () => [...stores.keys()],
     delete: async key => stores.delete(key),
     open: async key => {
+      if (storageUnavailable) throw new Error('CacheStorage unavailable')
       if (!stores.has(key)) stores.set(key, new Map())
       const store = stores.get(key)
       return { put: async (url, response) => store.set(url, response),
@@ -46,7 +47,7 @@ function worker(source) {
     if (fail) throw new Error('Simulated offline')
     const type = wrongType ? 'application/json' : url.endsWith('.js') ? 'text/javascript' : 'text/html'
     const response = new Response(url.endsWith('pwa-offline.html') ? 'Sin conexión' : 'sintético', {
-      headers: { 'content-type': type, 'cache-control': privateResponse ? 'private, no-store' : 'public' },
+      headers: { 'content-type': type, 'cache-control': privateResponse ? 'private, no-store' : 'public', ...(privateVary ? { vary: 'Accept-Encoding, Cookie' } : {}) },
     })
     Object.defineProperties(response, { url: { value: url }, redirected: { value: redirected } })
     return response
@@ -62,7 +63,7 @@ function worker(source) {
   })
   return { event, request, stores, requests, setOffline: value => { fail = value },
     setPrivate: value => { privateResponse = value }, setWrongType: value => { wrongType = value },
-    setRedirect: value => { redirected = value } }
+    setRedirect: value => { redirected = value }, setStorage: value => { storageUnavailable = value }, setVary: value => { privateVary = value } }
 }
 
 test('manifiesto instalable: alcance, tamaños reales PNG, máscara y versión por build', async t => {
@@ -131,12 +132,16 @@ test('worker: caché exclusivamente estática, sin identidad ni datos ni HTML de
   assert.equal(w.request(appAsset, { headers: new Headers({ Range: 'bytes=0-42' }) }), undefined)
   assert.equal(w.requests.length, 1, 'solo página sin conexión')
   // Respuestas con cabeceras privadas, redirects o MIME incorrecto no se escriben.
-  for (const toggle of [w.setPrivate, w.setRedirect, w.setWrongType]) {
+  for (const toggle of [w.setPrivate, w.setRedirect, w.setWrongType, w.setVary]) {
     toggle(true)
     await w.request(appAsset)
     assert.equal(current.size, 1)
     toggle(false)
   }
+  w.setStorage(true)
+  assert(await w.request(appAsset))
+  assert.equal(current.size, 1)
+  w.setStorage(false)
   await w.request(appAsset)
   assert(current.has(origin + appAsset))
   assert(w.requests.some(r => r.url.endsWith(appAsset) && r.options.credentials === 'omit'))

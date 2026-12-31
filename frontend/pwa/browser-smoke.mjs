@@ -13,10 +13,18 @@ const username = process.env.PWA_TEST_USERNAME || 'qa.hermano1'
 const ca = process.env.PWA_TEST_CA_CERT
 assert(/^https:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin), 'Solo servidor de ensayo local HTTPS')
 assert(password && ca, 'Se exige cuenta sintética y CA de ensayo')
+assert(process.env.GITHUB_ACTIONS === 'true' && process.env.PWA_TEST_CI_GATEWAY === 'true' &&
+  origin === 'https://127.0.0.1', 'El corte real de conectividad solo se prueba en runner CI sintético local')
+function gateway(action) {
+  execFileSync('sudo', ['docker', 'compose', '-p', 'centenario-real', '--env-file', '/etc/pmgm/real.env',
+    '-f', 'infrastructure/real/docker-compose.real.yml', action, ...(action === 'stop' ? ['-t', '5'] : []), 'gateway'],
+  { stdio: 'ignore', timeout: 40_000 })
+}
 const dir = await mkdtemp(join(tmpdir(), 'glmch-pwa-browser-'))
-let browser, stage = 'iniciar Chrome'
+let browser, gatewayInterrupted = false, stage = 'iniciar Chrome'
 const pending = new Map()
-const seen = { api: 0, identity: 0, intercepted: false }
+const seen = { api: 0, identity: 0, intercepted: false, loginAuthorize: false, loginCallback: false, logoutIdentity: false, logoutCallback: false, offlineServed: false }
+let observedSession
 let id = 0
 const until = async (fn, timeout = 60_000) => {
   const end = Date.now() + timeout
@@ -50,7 +58,10 @@ async function checkCache(session) {
     const keys = []
     for (const name of await caches.keys()) {
       if (!name.startsWith('glmch-intranet-static-')) continue
-      for (const r of await (await caches.open(name)).keys()) keys.push(new URL(r.url).pathname)
+      for (const r of await (await caches.open(name)).keys()) {
+        const url = new URL(r.url)
+        keys.push(url.origin === location.origin ? url.pathname + url.search : 'origen-ajeno')
+      }
     }
     return keys
   })()`)
@@ -87,6 +98,21 @@ try {
       if (data.error) p.reject(new Error('CDP ' + p.method + ' ' + data.error.code))
       else p.resolve(data.result)
     }
+    // Solo la sesión CDP elegida de la PWA instalada (no una pestaña normal).
+    if (!observedSession || data.sessionId !== observedSession) return
+    if (data.method === 'Network.requestWillBeSent') {
+      const u = new URL(data.params.request.url)
+      if (u.origin !== origin) return
+      if (/^\/identity\/.*\/protocol\/openid-connect\/auth$/.test(u.pathname)) seen.loginAuthorize = true
+      if (u.pathname === '/auth/callback') seen.loginCallback = true
+      if (/^\/identity\/.*\/protocol\/openid-connect\/logout$/.test(u.pathname)) seen.logoutIdentity = true
+      if (u.pathname === '/auth/logout') seen.logoutCallback = true
+      const redirect = data.params.redirectResponse
+      if (redirect?.fromServiceWorker) {
+        const from = new URL(redirect.url)
+        if (from.origin === origin && /^\/(api|identity|auth)(?:\/|$)/.test(from.pathname)) seen.intercepted = true
+      }
+    }
     if (data.method === 'Network.responseReceived') {
       const response = data.params.response
       const u = new URL(response.url)
@@ -96,6 +122,8 @@ try {
       if (api) seen.api++
       if (identity) seen.identity++
       if ((api || identity) && response.fromServiceWorker) seen.intercepted = true
+      if (response.fromServiceWorker && data.params.type === 'Document' &&
+          (u.pathname === '/' || u.pathname === '/pwa-offline.html')) seen.offlineServed = true
     }
   }
   let buffered = Buffer.alloc(0)
@@ -162,6 +190,7 @@ try {
     app = await until(findApp, 60_000)
   }
   assert(await evaluate(app, standalone))
+  observedSession = app
   await checkCache(app)
   console.log('PWA_STANDALONE_OK')
   stage = 'ingreso con Keycloak en aplicación instalada'
@@ -178,26 +207,40 @@ try {
     (!!document.querySelector('.user-menu-trigger') || [...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Cerrar sesión')) &&
     matchMedia('(display-mode: standalone)').matches`))
   await checkCache(app)
-  assert(seen.identity > 0 && seen.api > 0 && !seen.intercepted)
+  assert(seen.loginAuthorize && seen.loginCallback && seen.identity > 0 && seen.api > 0 && !seen.intercepted)
   console.log('PWA_OIDC_INGRESO_OK')
   stage = 'cierre de sesión en aplicación instalada'
   await evaluate(app, "document.querySelector('.user-menu-trigger')?.click(); true")
   await until(() => evaluate(app, "[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Cerrar sesión')"))
   await evaluate(app, "[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Cerrar sesión').click(); true")
-  await until(() => evaluate(app, `(() => {
+  await until(async () => {
+    const ready = await evaluate(app, `(() => {
     if (location.pathname.startsWith('/identity/')) {
       document.querySelector('#kc-logout, #kc-logout-confirm')?.click(); return false;
     }
     return location.pathname === '/' && !!document.querySelector('.access-button:not([disabled])') &&
+      document.querySelector('.access-message.info')?.textContent.trim() === 'Ingrese con su cuenta institucional.' &&
       matchMedia('(display-mode: standalone)').matches;
-  })()`))
+    })()`)
+    // La sesión local se invalida antes del redirect. Exigir también el logout
+    // del proveedor y el callback real para no aprobar una salida solo local.
+    return ready && seen.logoutIdentity && seen.logoutCallback
+  })
   await checkCache(app)
-  assert(!seen.intercepted)
+  assert(seen.logoutIdentity && seen.logoutCallback && !seen.intercepted)
   console.log('PWA_OIDC_SALIDA_OK; API e identidad nunca desde service worker')
+  // No emular solo la red de una página: el SW tiene su propio contexto
+  // de red. Cortar la puerta de entrada REAL del runner local desechable.
+  // Se restablece en finally y también por trap en el workflow.
+  stage = 'interrumpir gateway del runner CI sintético'
+  gatewayInterrupted = true
+  gateway('stop')
+  console.log('PWA_CI_GATEWAY_STOPPED')
   stage = 'página sin conexión'
-  await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 }, app)
-  await send('Page.navigate', { url: origin + '/' }, app)
+  seen.offlineServed = false
+  await send('Page.reload', { ignoreCache: false }, app)
   await until(() => evaluate(app, "document.querySelector('h1')?.textContent === 'Sin conexión'"))
+  assert(seen.offlineServed)
   console.log('PWA_OFFLINE_OK')
 } catch (error) {
   // No registrar expresiones CDP, URLs de autorización, contraseñas ni tokens.
@@ -205,6 +248,15 @@ try {
   console.error('PWA_BROWSER_FALLA: ' + stage + diagnostic)
   process.exitCode = 1
 } finally {
+  if (gatewayInterrupted) {
+    try {
+      gateway('start')
+      console.log('PWA_CI_GATEWAY_RESTORED')
+    } catch {
+      console.error('PWA_CI_GATEWAY_RESTART_FALLA')
+      process.exitCode = 1
+    }
+  }
   browser?.stdio[3]?.end()
   browser?.kill()
   for (const p of pending.values()) clearTimeout(p.timer)
