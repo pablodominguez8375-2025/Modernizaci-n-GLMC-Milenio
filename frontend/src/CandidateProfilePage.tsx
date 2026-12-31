@@ -59,15 +59,18 @@ export const candidateDemoData = {
 interface CandidateProfilePageProps {
   api: CandidateIntakeApiClient
   canReview: boolean
+  /** El Máster consulta la bandeja y corrige el inicio de la publicación, sin aprobar ni rechazar. */
+  canMaster?: boolean
   onBack?: () => void
 }
 
-export default function CandidateProfilePage({ api, canReview, onBack }: CandidateProfilePageProps) {
+export default function CandidateProfilePage({ api, canReview, canMaster = false, onBack }: CandidateProfilePageProps) {
+  const canSee = canReview || canMaster
   const [queue, setQueue] = useState<CandidateReviewQueueItem[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [profile, setProfile] = useState<CandidateIntakeProfile | null>(null)
   const [photoSrc, setPhotoSrc] = useState<string | null>(null)
-  const [loading, setLoading] = useState(api.useMocks || canReview)
+  const [loading, setLoading] = useState(api.useMocks || canSee)
   const [busy, setBusy] = useState(false)
   const [notes, setNotes] = useState('')
   const [message, setMessage] = useState<string | null>(null)
@@ -75,7 +78,7 @@ export default function CandidateProfilePage({ api, canReview, onBack }: Candida
 
   useEffect(() => {
     let active = true
-    if (!api.useMocks && !canReview) {
+    if (!api.useMocks && !canSee) {
       setLoading(false)
       return () => { active = false }
     }
@@ -91,7 +94,7 @@ export default function CandidateProfilePage({ api, canReview, onBack }: Candida
       .finally(() => { if (active) setLoading(false) })
 
     return () => { active = false }
-  }, [api, canReview])
+  }, [api, canSee])
 
   useEffect(() => {
     let active = true
@@ -187,7 +190,7 @@ export default function CandidateProfilePage({ api, canReview, onBack }: Candida
     }
   }
 
-  if (!api.useMocks && !canReview) {
+  if (!api.useMocks && !canSee) {
     return <div className="candidate-profile-page">
       <section className="candidate-profile-heading"><div><p className="candidate-profile-breadcrumb">Secretaría Logial <span>›</span> Insinuados</p><h1>Ficha de Insinuado</h1><p>El expediente privado se abre desde la solicitud correspondiente del Taller.</p></div>{onBack && <button className="candidate-secondary-button" type="button" onClick={onBack}>Volver</button>}</section>
       <div className="candidate-protected-notice">La bandeja de revisión y aprobación de publicaciones es exclusiva de Gran Secretaría. Los datos sensibles no se muestran fuera del ámbito autorizado.</div>
@@ -314,6 +317,8 @@ export default function CandidateProfilePage({ api, canReview, onBack }: Candida
         </div>
       </section>}
 
+      {(canReview || canMaster) && <PublicationStartCorrection key={profile.ceremonyRequestId} api={api} requestId={profile.ceremonyRequestId} />}
+
       {profile.reviewStatus === 'approved' && <div className="candidate-protected-notice"><strong>Publicación aprobada.</strong> El expediente privado permanece protegido; en el portal de Hermanos sólo aparece la información autorizada para publicación.</div>}
     </>}
   </div>
@@ -351,4 +356,66 @@ function formatDateOnly(value: string | null) {
 function formatDateTime(value: string) {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Santiago' }).format(date)
+}
+
+
+/** Corrige el inicio de la publicación del insinuado para que se cumplan los plazos; deja motivo y fechas en la auditoría. */
+function PublicationStartCorrection({ api, requestId }: { api: CandidateIntakeApiClient; requestId: string }) {
+  const [current, setCurrent] = useState<string | null>(null)
+  const [hasPublication, setHasPublication] = useState<boolean | null>(null)
+  const [date, setDate] = useState('')
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' })
+
+  useEffect(() => {
+    let active = true
+    api.getWorkflow(requestId)
+      .then(workflow => {
+        if (!active) return
+        const from = workflow.publication?.publishedFromUtc ?? null
+        setHasPublication(Boolean(workflow.publication))
+        setCurrent(from)
+        if (from) setDate(new Date(from).toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }))
+      })
+      .catch(() => { if (active) setHasPublication(false) })
+    return () => { active = false }
+  }, [api, requestId])
+
+  async function save() {
+    if (busy) return
+    if (!date) { setError('Indique la nueva fecha de inicio.'); return }
+    if (reason.trim().length < 10) { setError('Indique el motivo de la corrección, de al menos 10 caracteres.'); return }
+    setBusy(true); setError(null); setMessage(null)
+    try {
+      await api.correctPublicationStart(requestId, date, reason.trim())
+      setCurrent(`${date}T12:00:00Z`)
+      setReason('')
+      setMessage('El inicio de la publicación quedó corregido y auditado con la fecha anterior, la nueva y el motivo.')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No fue posible corregir el inicio de la publicación.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (hasPublication === null) return null
+  return <section className="candidate-product-card candidate-history-card" aria-label="Corregir inicio de la publicación">
+    <div className="candidate-section-title"><span>▤</span><h2>Corregir inicio de la publicación</h2><em>Auditable</em></div>
+    {!hasPublication
+      ? <p>Este expediente aún no tiene una publicación vigente. Cuando se publique, aquí podrá corregir su fecha de inicio.</p>
+      : <>
+        <p>Querido hermano, los días mínimos de publicación se cuentan desde la fecha de inicio. Si el expediente comenzó antes, corríjala aquí: quedará registrada con la fecha anterior, la nueva y el motivo.</p>
+        {current && <p><strong>Inicio actual:</strong> {new Date(current).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' })}</p>}
+        {error && <div className="error-banner" role="alert"><span>{error}</span></div>}
+        {message && <div className="candidate-protected-notice" role="status">{message}</div>}
+        <label className="search-field"><span>Nueva fecha de inicio</span><input type="date" value={date} max={today} onChange={event => setDate(event.target.value)} /></label>
+        <label className="search-field" style={{ maxWidth: '100%' }}><span>Motivo de la corrección</span><textarea value={reason} onChange={event => setReason(event.target.value)} rows={3} maxLength={500} /></label>
+        <div className="candidate-heading-actions" style={{ justifyContent: 'flex-start', marginTop: '1rem' }}>
+          <button className="candidate-primary-button" type="button" disabled={busy} onClick={() => { void save() }}>{busy ? 'Guardando…' : 'Corregir inicio de la publicación'}</button>
+        </div>
+      </>}
+  </section>
 }

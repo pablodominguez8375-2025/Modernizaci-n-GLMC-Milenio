@@ -227,7 +227,7 @@ public static class CandidateIntakeEndpoints
         IInstitutionalAccessService access,
         CancellationToken cancellationToken)
     {
-        if (!access.CanManageGrandSecretariat(httpContext.User)) return Results.Forbid();
+        if (!access.CanManageGrandSecretariat(httpContext.User) && !access.IsPlatformSuperAdmin(httpContext.User)) return Results.Forbid();
         if (!string.IsNullOrWhiteSpace(status) && !CandidateIntakeCodes.ReviewStatus.IsValid(status))
             return Results.BadRequest(new { message = "El estado de revisión indicado no es válido." });
 

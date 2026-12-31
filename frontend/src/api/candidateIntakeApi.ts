@@ -747,6 +747,14 @@ export class CandidateIntakeApiClient {
     })
   }
 
+  /** Corrección auditada del inicio de la publicación (Máster y Gran Secretaría; motivo obligatorio). */
+  async correctPublicationStart(requestId: string, newStartDate: string, reason: string): Promise<void> {
+    if (this.useMocks) return
+    await this.request(`/api/insinuados/solicitudes/${encodeURIComponent(requestId)}/publicacion/inicio`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ newStartDate, reason }),
+    })
+  }
+
   async createWorkshopRequest(payload: CreateCandidateWorkshopRequest): Promise<CandidateWorkshopQueueItem> {
     if (this.useMocks) {
       if (payload.identityType && payload.identityType !== 'chilean_rut' && payload.identityType !== 'other')

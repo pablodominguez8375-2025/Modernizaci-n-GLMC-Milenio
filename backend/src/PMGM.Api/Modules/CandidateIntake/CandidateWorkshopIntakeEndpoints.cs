@@ -54,7 +54,7 @@ public static class CandidateWorkshopIntakeEndpoints
             .Where(id => access.CanManageLodgeSecretariat(httpContext.User, id))
             .ToArray();
         if (organizationIds.Length == 0 && access.HasOrderScope(httpContext.User) &&
-            access.HasRole(httpContext.User, InstitutionalRoles.GranLogiaAdmin))
+            (access.HasRole(httpContext.User, InstitutionalRoles.GranLogiaAdmin) || access.IsPlatformSuperAdmin(httpContext.User)))
         {
             organizationIds = await coreDb.Organizations.AsNoTracking()
                 .Where(x => x.Type == "lodge" || x.Type == "workshop")
@@ -473,7 +473,7 @@ public static class CandidateWorkshopIntakeEndpoints
         CancellationToken cancellationToken)
     {
         // El Venerable y los demás cargos del Taller consultan los insinuados de su Taller (solo lectura).
-        if (!access.CanViewLodgeManagement(httpContext.User) && !access.CanManageGrandSecretariat(httpContext.User))
+        if (!access.CanViewLodgeManagement(httpContext.User) && !access.CanManageGrandSecretariat(httpContext.User) && !access.IsPlatformSuperAdmin(httpContext.User))
             return Results.Forbid();
 
         var candidates = await coreDb.CeremonyRequests
@@ -499,7 +499,7 @@ public static class CandidateWorkshopIntakeEndpoints
             .ToListAsync(cancellationToken);
 
         var allowed = candidates
-            .Where(x => access.CanReadLodgeCandidates(httpContext.User, x.OrganizationId) || access.CanManageGrandSecretariat(httpContext.User))
+            .Where(x => access.CanReadLodgeCandidates(httpContext.User, x.OrganizationId) || access.CanManageGrandSecretariat(httpContext.User) || access.IsPlatformSuperAdmin(httpContext.User))
             .ToList();
 
         var requestIds = allowed.Select(x => x.Id).ToArray();
