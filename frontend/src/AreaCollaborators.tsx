@@ -72,7 +72,7 @@ export default function AreaCollaboratorsSection({ documentApi, area, title = 'C
   const label = (v: string) => categories.find(c => c.value === v)?.label ?? v
 
   return <section className="panel area-collaborators" aria-label={`Colaboradores de ${areaTitle[area]}`}>
-    <header><div><h2>{title}</h2><p>Personas con acceso limitado a una categoría de {areaTitle[area]}. No pueden dar acceso a otros ni salir de su categoría.</p></div>
+    <header><div><h2>{title}</h2><p>Personas con acceso limitado a una categoría de {areaTitle[area]}. {area === 'communications' ? 'Preparan borradores; publicar queda en manos de Comunicaciones. ' : ''}No pueden dar acceso a otros ni salir de su categoría.</p></div>
       <ActionDrawer label="Agregar colaborador" title="Agregar colaborador" description="Elija la persona, la categoría, lo que puede hacer y hasta cuándo." keepOpen>
         <form className="library-admin-form" onSubmit={event => void add(event)}>
           {people.length > 0 && !manual
@@ -82,7 +82,7 @@ export default function AreaCollaboratorsSection({ documentApi, area, title = 'C
           <fieldset className="area-collaborators-actions"><legend>Qué puede hacer</legend>
             <label><input type="checkbox" checked disabled /> {collaboratorActionLabels.view} <small>(siempre)</small></label>
             {(['create', 'edit', 'delete'] as CollaboratorAction[]).map(a => <label key={a}><input type="checkbox" checked={actions.includes(a)} disabled={busy} onChange={() => toggle(a)} /> {collaboratorActionLabels[a]}</label>)}
-            {upload ? <label><input type="checkbox" checked={actions.includes('write')} disabled={busy} onChange={() => toggle('write')} /> {collaboratorActionLabels.write}</label> : <small>Subir y publicar contenido solo se delega para la Revista y el Boletín.</small>}
+            {upload ? <label><input type="checkbox" checked={actions.includes('write')} disabled={busy} onChange={() => toggle('write')} /> {collaboratorActionLabels.write}</label> : <small>Subir archivos solo se delega en las categorías de Comunicaciones.</small>}
           </fieldset>
           <label><span>Desde</span><input type="date" required value={from} disabled={busy} onChange={e => setFrom(e.target.value)} /></label>
           <label><span>Hasta (opcional)</span><input type="date" min={from} value={until} disabled={busy} onChange={e => setUntil(e.target.value)} /></label>

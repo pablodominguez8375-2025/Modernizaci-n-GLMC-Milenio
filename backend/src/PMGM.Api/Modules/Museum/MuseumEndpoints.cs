@@ -32,15 +32,9 @@ public static class MuseumEndpoints
         group.MapDelete("/{id:guid}", DeleteAsync);
     }
 
-    /// <summary>Grado con el que se lee: el efectivo del Hermano; quien administra el Museo ve como Maestro.</summary>
-    private static async Task<int?> ReaderDegreeAsync(
-        HttpContext http, IInstitutionalAccessService access, IInstitutionalMemberContextResolver resolver, CancellationToken ct)
-    {
-        if (PublicationArea.Of(http).CanManage(access, http.User)) return 3;
-        var context = await resolver.ResolveAsync(http.User, ct);
-        // Las Novedades no distinguen «sin ficha de Hermano» de «sin novedades»: la lista llega vacía. El Museo conserva su rechazo.
-        return context?.EffectiveDegree ?? (PublicationArea.Of(http) == PublicationArea.OrderNews ? 0 : null);
-    }
+    private static Task<PublicationRights> RightsAsync(
+        HttpContext http, IInstitutionalAccessService access, IInstitutionalMemberContextResolver resolver, PmgmDbContext db, CancellationToken ct)
+        => PublicationArea.Of(http).RightsAsync(http, access, resolver, db, ct);
 
     private static object Card(MuseumEntry x) => new
     {
@@ -60,8 +54,8 @@ public static class MuseumEndpoints
         string? kind, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access,
         IInstitutionalMemberContextResolver resolver, CancellationToken ct)
     {
-        var degree = await ReaderDegreeAsync(http, access, resolver, ct);
-        if (degree is null) return Results.Forbid();
+        var rights = await RightsAsync(http, access, resolver, db, ct);
+        if (rights.Degree is not { } degree) return Results.Forbid();
         http.Response.Headers.CacheControl = "private, no-store";
         var query = PublicationArea.Of(http).Entries(db).AsNoTracking()
             .Where(x => x.Status == MuseumCodes.Status.Published && x.MinimumDegree <= degree);
@@ -72,17 +66,19 @@ public static class MuseumEndpoints
         }
 
         var rows = await query.OrderByDescending(x => x.PublishedAtUtc).Take(500).ToListAsync(ct);
-        return Results.Ok(new { items = rows.Select(Card) });
+        return Results.Ok(new { items = rows.Select(Card), rights = rights.Dto });
     }
 
     /// <summary>Listado de administración con filtros (tipo, estado, grado), búsqueda por título/resumen y paginación en el servidor.</summary>
     private static async Task<IResult> ListForManagementAsync(
         string? tipo, string? estado, int? grado, string? q, int? pagina, int? tamano,
-        HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
+        HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, IInstitutionalMemberContextResolver resolver, CancellationToken ct)
     {
-        if (!PublicationArea.Of(http).CanManage(access, http.User)) return Results.Forbid();
+        var rights = await RightsAsync(http, access, resolver, db, ct);
+        if (!rights.Can("view")) return Results.Forbid();
         http.Response.Headers.CacheControl = "private, no-store";
         var query = PublicationArea.Of(http).Entries(db).AsNoTracking().AsQueryable();
+        if (!rights.Manage) query = query.Where(x => x.MinimumDegree <= rights.Degree);
         if (!string.IsNullOrWhiteSpace(tipo)) query = query.Where(x => x.Kind == tipo);
         if (!string.IsNullOrWhiteSpace(estado)) query = query.Where(x => x.Status == estado);
         if (grado is >= 1 and <= 3) query = query.Where(x => x.MinimumDegree == grado);
@@ -97,28 +93,28 @@ public static class MuseumEndpoints
         var pages = Math.Max(1, (int)Math.Ceiling(total / (double)size));
         var page = Math.Clamp(pagina ?? 1, 1, pages);
         var rows = await query.OrderByDescending(x => x.UpdatedAtUtc).Skip((page - 1) * size).Take(size).ToListAsync(ct);
-        return Results.Ok(new { items = rows.Select(Detail), total, page, pageSize = size });
+        return Results.Ok(new { items = rows.Select(Detail), total, page, pageSize = size, rights = rights.Dto });
     }
 
     private static async Task<IResult> GetAsync(
         Guid id, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access,
         IInstitutionalMemberContextResolver resolver, CancellationToken ct)
     {
-        var degree = await ReaderDegreeAsync(http, access, resolver, ct);
-        if (degree is null) return Results.Forbid();
+        var rights = await RightsAsync(http, access, resolver, db, ct);
+        if (rights.Degree is not { } degree) return Results.Forbid();
         http.Response.Headers.CacheControl = "private, no-store";
         var entry = await PublicationArea.Of(http).Entries(db).AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
-        var manager = PublicationArea.Of(http).CanManage(access, http.User);
         // Un borrador, un contenido retirado o de un grado superior se ve como inexistente para quien no administra.
-        if (entry is null || (!manager && (entry.Status != MuseumCodes.Status.Published || entry.MinimumDegree > degree)))
+        if (entry is null || (!rights.SeesDraft(entry) && (entry.Status != MuseumCodes.Status.Published || entry.MinimumDegree > degree)))
             return Results.NotFound(new { message = "El contenido no existe." });
         return Results.Ok(Detail(entry));
     }
 
     private static async Task<IResult> CreateAsync(
-        MuseumEntryRequest request, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
+        MuseumEntryRequest request, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, IInstitutionalMemberContextResolver resolver, CancellationToken ct)
     {
-        if (!PublicationArea.Of(http).CanManage(access, http.User)) return Results.Forbid();
+        var rights = await RightsAsync(http, access, resolver, db, ct);
+        if (!rights.Can("create")) return Results.Forbid();
         var area = PublicationArea.Of(http);
         // En Novedades el tipo es siempre el mismo; en el Museo no se puede crear una novedad de Comunicaciones.
         if (area == PublicationArea.OrderNews) request = request with { Kind = MuseumCodes.Kind.OrderNews };
@@ -128,6 +124,7 @@ public static class MuseumEndpoints
         // La Historia del Museo es una sola página: si ya existe, se edita en lugar de crear otra.
         if (request.Kind == MuseumCodes.Kind.MuseumHistory && await db.MuseumEntries.AnyAsync(x => x.Kind == MuseumCodes.Kind.MuseumHistory, ct))
             return Results.BadRequest(new { message = MuseumRules.HistoryExists });
+        if (!rights.Manage && (request.MinimumDegree ?? 1) > rights.Degree) return Results.BadRequest(new { message = "Puede preparar novedades hasta su propio grado." });
         var subject = http.User.FindFirstValue("sub");
         var entry = new MuseumEntry { Kind = request.Kind!, Title = request.Title!.Trim(), CreatedBySubject = subject, UpdatedBySubject = subject };
         MuseumRules.Apply(entry, request);
@@ -143,14 +140,18 @@ public static class MuseumEndpoints
     }
 
     private static async Task<IResult> UpdateAsync(
-        Guid id, MuseumEntryRequest request, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
+        Guid id, MuseumEntryRequest request, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, IInstitutionalMemberContextResolver resolver, CancellationToken ct)
     {
-        if (!PublicationArea.Of(http).CanManage(access, http.User)) return Results.Forbid();
+        var rights = await RightsAsync(http, access, resolver, db, ct);
+        if (!rights.Can("edit")) return Results.Forbid();
         var entry = await PublicationArea.Of(http).Entries(db).SingleOrDefaultAsync(x => x.Id == id, ct);
         if (entry is null) return Results.NotFound(new { message = "El contenido no existe." });
+        if (!rights.SeesDraft(entry)) return Results.NotFound(new { message = "El contenido no existe." });
+        if (!rights.CanChange(entry, "edit")) return Results.Forbid();
         if (request.Kind is not null && request.Kind != entry.Kind) return Results.BadRequest(new { message = "No se puede cambiar el tipo de un contenido ya creado." });
         var error = MuseumRules.Validate(request with { Kind = entry.Kind });
         if (error is not null) return Results.BadRequest(new { message = error });
+        if (!rights.Manage && (request.MinimumDegree ?? 1) > rights.Degree) return Results.BadRequest(new { message = "Puede preparar novedades hasta su propio grado." });
         var before = new { entry.MinimumDegree, entry.Status };
         MuseumRules.Apply(entry, request with { Kind = entry.Kind });
         entry.UpdatedBySubject = http.User.FindFirstValue("sub");
@@ -211,12 +212,15 @@ public static class MuseumEndpoints
     }
 
     private static async Task<IResult> DeleteAsync(
-        Guid id, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access,
+        Guid id, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, IInstitutionalMemberContextResolver resolver,
         PMGM.Api.Modules.DocumentManagement.IDocumentObjectStore objectStore, CancellationToken ct)
     {
-        if (!PublicationArea.Of(http).CanManage(access, http.User)) return Results.Forbid();
+        var rights = await RightsAsync(http, access, resolver, db, ct);
+        if (!rights.Can("delete")) return Results.Forbid();
         var entry = await PublicationArea.Of(http).Entries(db).SingleOrDefaultAsync(x => x.Id == id, ct);
         if (entry is null) return Results.NotFound(new { message = "El contenido no existe." });
+        if (!rights.SeesDraft(entry)) return Results.NotFound(new { message = "El contenido no existe." });
+        if (!rights.CanChange(entry, "delete")) return Results.Forbid();
         if (entry.Status == MuseumCodes.Status.Published)
             return Results.Conflict(new { message = "Despublique el contenido antes de eliminarlo." });
         var keys = await db.MuseumFiles.Where(x => x.EntryId == id).Select(x => x.ObjectKey).ToListAsync(ct);

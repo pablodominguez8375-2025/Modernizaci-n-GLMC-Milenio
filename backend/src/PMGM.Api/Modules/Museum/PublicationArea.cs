@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using PMGM.Api.Data;
 using PMGM.Api.Modules.Authorization;
+using PMGM.Api.Modules.DocumentManagement;
 
 namespace PMGM.Api.Modules.Museum;
 
@@ -37,4 +38,41 @@ public sealed class PublicationArea
     public bool CanManage(IInstitutionalAccessService access, ClaimsPrincipal user) => canManage(access, user);
 
     public IQueryable<MuseumEntry> Entries(PmgmDbContext db) => db.MuseumEntries.Where(x => Kinds.Contains(x.Kind));
+
+    /// <summary>Categoría con que Comunicaciones delega las Novedades a sus colaboradores.</summary>
+    public const string OrderNewsCategory = "order_news";
+
+    /// <summary>
+    /// Qué puede hacer la persona en el área. Quien la administra puede todo. En Novedades, Comunicaciones puede nombrar colaboradores que
+    /// preparan borradores según lo delegado (crear, editar, subir fotos, eliminar), sin publicar ni pasar del grado que tienen.
+    /// </summary>
+    public async Task<PublicationRights> RightsAsync(
+        HttpContext http, IInstitutionalAccessService access, IInstitutionalMemberContextResolver resolver, PmgmDbContext db, CancellationToken ct)
+    {
+        if (CanManage(access, http.User)) return new PublicationRights(true, 3, ["view", "create", "write", "edit", "delete"]);
+        var degree = (await resolver.ResolveAsync(http.User, ct))?.EffectiveDegree;
+        if (this != OrderNews) return new PublicationRights(false, degree, []);
+        // Sin ficha de Hermano no hay grado: la lista llega vacía en lugar de revelar que existen novedades. El Museo conserva su rechazo.
+        if (!LibraryMagazineMetadataAuthorization.HasInstitutionalIdentity(http.User, access)) return new PublicationRights(false, degree ?? 0, []);
+        var catalog = await DynamicAccessEndpoints.LoadAsync(db, ct);
+        var subject = DynamicTreasuryAccess.Subject(http.User);
+        var actions = new[] { "view", "create", "write", "edit", "delete" }
+            .Where(action => DynamicAccessEndpoints.IsCategoryGranted(catalog, subject, "library", action, OrderNewsCategory, null, DynamicAccessEndpoints.Today()))
+            .ToArray();
+        return new PublicationRights(false, degree ?? 0, actions);
+    }
+}
+
+/// <param name="Manage">Administra el área: además publica, retira y ve todo.</param>
+/// <param name="Degree">Grado con que lee; nulo si no puede leer el área.</param>
+/// <param name="Actions">Acciones de preparación: view, create, write (fotos), edit, delete.</param>
+public sealed record PublicationRights(bool Manage, int? Degree, string[] Actions)
+{
+    public bool Can(string action) => Manage || Actions.Contains(action);
+    /// <summary>Ve borradores: quien administra o un colaborador, éste solo hasta su grado.</summary>
+    public bool SeesDraft(MuseumEntry entry) => Manage || (Can("view") && entry.MinimumDegree <= Degree);
+    /// <summary>Un colaborador solo cambia lo que aún no está publicado; lo publicado lo corrige quien administra.</summary>
+    public bool CanChange(MuseumEntry entry, string action)
+        => Manage || (Can(action) && entry.Status != MuseumCodes.Status.Published && entry.MinimumDegree <= Degree);
+    public object Dto => new { manage = Manage, actions = Actions };
 }

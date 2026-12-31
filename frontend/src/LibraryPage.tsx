@@ -83,8 +83,6 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
   const [reloadKey, setReloadKey] = useState(0)
   const [reviews, setReviews] = useState<WorkPaperReview[]>([])
   const [reviewKey, setReviewKey] = useState(0)
-  // Conteo de todo el catálogo: al administrar categorías, el Bibliotecario ve también cuántas revistas y boletines hay.
-  const [allTypes, setAllTypes] = useState<LibraryFacetItem[]>([])
   const [managed, setManaged] = useState<ManagedPublication[]>([])
   const submissionsTouched = useRef(false)
 
@@ -107,7 +105,8 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
   const categoryActions = {
     create: (label: string, parent?: string, audience?: string[]) => categoryAction(() => documentApi.createLibraryCategory(label, parent, audience), parent ? `Subcategoría «${label}» creada. Ya puede recibir documentos.` : `Categoría «${label}» creada. Ya puede recibir documentos.`),
     patch: (code: string, patch: { label?: string; active?: boolean; audience?: string[] }) => categoryAction(() => documentApi.updateLibraryCategory(code, patch), patch.audience ? 'Audiencia actualizada y registrada en auditoría.' : 'Categoría actualizada y registrada en auditoría.'),
-    reorder: (codes: string[]) => categoryAction(() => documentApi.reorderLibraryCategories(codes)),
+    // El servidor pide todas las categorías: las de Comunicaciones, que aquí no se administran, conservan su lugar al final.
+    reorder: (codes: string[]) => categoryAction(() => documentApi.reorderLibraryCategories([...codes, ...categories.map(c => c.value).filter(c => !codes.includes(c) && !fixedCategories.some(f => f.value === c))])),
   }
 
   useEffect(() => {
@@ -120,7 +119,6 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
   useEffect(() => {
     if (editorRole !== 'librarian' || editorial) { setManaged([]); return }
     let active = true
-    documentApi.getLibraryFacets().then(all => { if (active) setAllTypes(all.documentTypes) }).catch(() => { if (active) setAllTypes([]) })
     documentApi.listManagedPublications().then(list => { if (active) setManaged(list) }).catch(() => { if (active) setManaged([]) })
     return () => { active = false }
   }, [documentApi, editorRole, editorial, reloadKey])
@@ -206,7 +204,7 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
   const pageItems = documentApi.useMocks ? visibleItems.slice((page - 1) * pageSize, page * pageSize) : visibleItems
   const activeCategories = categories.filter(category => sectionOf(category.value) === section && category.active && (!category.parent || categories.some(parent => parent.value === category.parent && parent.active)))
   const railCategories = topLevel(activeCategories)
-  const managementCounts = editorial ? categoryCounts : documentApi.useMocks ? buildCategoryCounts(fullDemoCatalog) : buildCategoryCountsFromFacets(allTypes)
+  const libraryCategories = categories.filter(c => sectionOf(c.value) === 'biblioteca')
   const selectedTop = editorial ?? (documentType ? topLevelOf(activeCategories, documentType) : '')
   const subcategories = selectedTop ? childrenOf(activeCategories, selectedTop) : []
   const countOf = (code: string) => countWithChildren(activeCategories, categoryCounts, code)
@@ -283,13 +281,12 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
     {error && <div className="error-banner" role="alert"><strong>No fue posible completar la consulta.</strong><span>{error}</span></div>}
 
     {editorRole === 'librarian' && !editorial && <AreaCollaboratorsSection documentApi={documentApi} area="library" title="Colaboradores de Biblioteca" />}
-    {editorRole === 'communications' && editorial && <AreaCollaboratorsSection documentApi={documentApi} area="communications" title="Colaboradores de Comunicaciones" />}
-    {editorial && <LibraryMagazineEditorial only={editorial} key={editorial} documentApi={documentApi} editorRole={editorRole} onChanged={() => setReloadKey(value => value + 1)} />}
-    {editorRole && (editorial ? documentApi.useMocks : editorRole === 'librarian') && <>
+    {editorial && <LibraryMagazineEditorial only={editorial} key={editorial} documentApi={documentApi} editorRole={editorRole === 'communications' ? editorRole : null} onChanged={() => setReloadKey(value => value + 1)} />}
+    {(editorial ? editorRole === 'communications' && documentApi.useMocks : editorRole === 'librarian') && <>
       {notice && <p className="library-admin-notice" role="status">{notice}</p>}
-      <LibraryManagement mode={editorial ? 'communications' : 'librarian'} only={editorial} categories={categories} categoryActions={categoryActions} counts={managementCounts} submissions={allSubmissions} collectionId={demoCollectionId} notify={setNotice}
+      <LibraryManagement mode={editorial ? 'communications' : 'librarian'} only={editorial} categories={editorial ? categories : libraryCategories} categoryActions={categoryActions} counts={categoryCounts} submissions={allSubmissions} collectionId={demoCollectionId} notify={setNotice}
         reviews={reviews} reviewActions={reviewActions} uploadEnabled={documentApi.useMocks && Boolean(editorial)}
-        extraActions={!editorial ? <LibraryManagedUpload api={documentApi} categories={categories.filter(c => sectionOf(c.value) === 'biblioteca')} drafts={managed} notify={setNotice} onChanged={() => setReloadKey(k => k + 1)} onPublished={item => { if (documentApi.useMocks) setAddedItems(current => [{ id: item.id, collectionId: demoCollectionId, title: item.title, documentType: item.categoryCode, collectionName: 'Biblioteca Virtual', versionNumber: 1, contentType: 'application/pdf', sizeBytes: 1_200_000, publishedAtUtc: new Date().toISOString(), minimumDegreeRequired: item.degree, authorName: item.author, topic: item.topic, edition: item.edition, abstractText: item.description, shortDescription: item.description }, ...current]) }} /> : undefined}
+        extraActions={!editorial ? <LibraryManagedUpload api={documentApi} categories={libraryCategories} drafts={managed} notify={setNotice} onChanged={() => setReloadKey(k => k + 1)} onPublished={item => { if (documentApi.useMocks) setAddedItems(current => [{ id: item.id, collectionId: demoCollectionId, title: item.title, documentType: item.categoryCode, collectionName: 'Biblioteca Virtual', versionNumber: 1, contentType: 'application/pdf', sizeBytes: 1_200_000, publishedAtUtc: new Date().toISOString(), minimumDegreeRequired: item.degree, authorName: item.author, topic: item.topic, edition: item.edition, abstractText: item.description, shortDescription: item.description }, ...current]) }} /> : undefined}
         onSubmission={next => { submissionsTouched.current = true; setSubmissions(next) }}
         onPublish={item => setAddedItems(current => [item, ...current])} />
     </>}
@@ -349,9 +346,8 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
 }
 
 function canEditCoverFor(editorRole: LibraryEditorRole, item: LibraryCatalogItem) {
-  if (editorRole === 'librarian') return true
   const kind = canonicalCatalogType(item.documentType)
-  return editorRole === 'communications' && (kind === 'magazine' || kind === 'bulletin')
+  return editorRole === (kind === 'magazine' || kind === 'bulletin' ? 'communications' : 'librarian')
 }
 
 function LibraryCard({ item, api, downloading, viewing, hasCover, coverRevision, canEditCover, onDownload, onView, onCover, onRemoveCover }: {

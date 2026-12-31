@@ -1796,7 +1796,7 @@ export class PmgmApiClient {
     }
     return response
   }
-  orderNews(): Promise<import('./orderNews').OrderNewsClient> { return import('./orderNews').then(m => new m.OrderNewsClient((p, i, a) => this.authorizedResponse(p, i, a), this.useMocks)) }
+  orderNews(): Promise<import('./orderNews').OrderNewsClient> { return import('./orderNews').then(m => new m.OrderNewsClient((p, i, a) => this.authorizedResponse(p, i, a), this.useMocks, () => m.demoNewsRights(this.demoAccessSubject, getDemoProfile(this.demoAccessSubject.slice(5) as DemoProfileKey).capabilities.canManageCommunications === true))) }
   private museum<T>(path: string, init: RequestInit | undefined, demo: (d: import('./museumDemo').MuseumDemo) => T): Promise<T> {
     if (!this.useMocks) return this.request<T>(`/api/museo${path}`, init)
     return import('./museumDemo').then(m => demo(m.sharedMuseumDemo))

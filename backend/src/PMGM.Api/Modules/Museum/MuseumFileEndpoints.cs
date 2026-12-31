@@ -40,12 +40,21 @@ public static class MuseumFileEndpoints
     private static object Item(MuseumFile x) => new { x.Id, x.EntryId, x.Kind, x.Title, x.Story, x.Credit, x.ContentType, x.SizeBytes, x.SortOrder };
 
     private static async Task<bool> CanSeeEntryAsync(
-        MuseumEntry entry, HttpContext http, IInstitutionalAccessService access, IInstitutionalMemberContextResolver resolver, CancellationToken ct)
+        MuseumEntry entry, HttpContext http, IInstitutionalAccessService access, IInstitutionalMemberContextResolver resolver, PmgmDbContext db, CancellationToken ct)
     {
-        if (PublicationArea.Of(http).CanManage(access, http.User)) return true;
-        if (entry.Status != MuseumCodes.Status.Published) return false;
-        var context = await resolver.ResolveAsync(http.User, ct);
-        return context is not null && entry.MinimumDegree <= context.EffectiveDegree;
+        var rights = await PublicationArea.Of(http).RightsAsync(http, access, resolver, db, ct);
+        return rights.SeesDraft(entry) || (entry.Status == MuseumCodes.Status.Published && entry.MinimumDegree <= rights.Degree);
+    }
+
+    /// <summary>Subir, corregir o quitar archivos: quien administra o un colaborador con «subir contenido», este último solo en borradores.</summary>
+    private static async Task<bool> CanChangeFilesAsync(
+        Guid entryId, HttpContext http, IInstitutionalAccessService access, IInstitutionalMemberContextResolver resolver, PmgmDbContext db, CancellationToken ct)
+    {
+        var area = PublicationArea.Of(http);
+        var rights = await area.RightsAsync(http, access, resolver, db, ct);
+        if (rights.Manage) return true;
+        var entry = rights.Can("write") ? await area.Entries(db).AsNoTracking().SingleOrDefaultAsync(x => x.Id == entryId, ct) : null;
+        return entry is not null && rights.CanChange(entry, "write");
     }
 
     private static async Task<IResult> ListAsync(
@@ -53,7 +62,7 @@ public static class MuseumFileEndpoints
         IInstitutionalMemberContextResolver resolver, CancellationToken ct)
     {
         var entry = await PublicationArea.Of(http).Entries(db).AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
-        if (entry is null || !await CanSeeEntryAsync(entry, http, access, resolver, ct)) return Results.NotFound(new { message = "El contenido no existe." });
+        if (entry is null || !await CanSeeEntryAsync(entry, http, access, resolver, db, ct)) return Results.NotFound(new { message = "El contenido no existe." });
         http.Response.Headers.CacheControl = "private, no-store";
         var rows = await db.MuseumFiles.AsNoTracking().Where(x => x.EntryId == id).OrderBy(x => x.SortOrder).ThenBy(x => x.CreatedAtUtc).ToListAsync(ct);
         return Results.Ok(new { items = rows.Select(Item) });
@@ -65,7 +74,7 @@ public static class MuseumFileEndpoints
     {
         var file = await db.MuseumFiles.AsNoTracking().SingleOrDefaultAsync(x => x.Id == fileId, ct);
         var entry = file is null ? null : await PublicationArea.Of(http).Entries(db).AsNoTracking().SingleOrDefaultAsync(x => x.Id == file.EntryId, ct);
-        if (file is null || entry is null || !await CanSeeEntryAsync(entry, http, access, resolver, ct)) return Results.NotFound();
+        if (file is null || entry is null || !await CanSeeEntryAsync(entry, http, access, resolver, db, ct)) return Results.NotFound();
         if (!await store.ExistsAsync(file.ObjectKey, ct)) return Results.NotFound();
         var content = await store.OpenReadAsync(file.ObjectKey, ct);
         http.Response.Headers.CacheControl = "private, no-store";
@@ -75,9 +84,9 @@ public static class MuseumFileEndpoints
 
     private static async Task<IResult> UploadAsync(
         Guid id, string? titulo, string? historia, string? credito, HttpContext http, PmgmDbContext db,
-        IInstitutionalAccessService access, IDocumentObjectStore store, IDocumentMalwareScanner scanner, CancellationToken ct)
+        IInstitutionalAccessService access, IInstitutionalMemberContextResolver resolver, IDocumentObjectStore store, IDocumentMalwareScanner scanner, CancellationToken ct)
     {
-        if (!PublicationArea.Of(http).CanManage(access, http.User)) return Results.Forbid();
+        if (!await CanChangeFilesAsync(id, http, access, resolver, db, ct)) return Results.Forbid();
         var entry = await PublicationArea.Of(http).Entries(db).AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
         if (entry is null) return Results.NotFound(new { message = "El contenido no existe." });
         var meta = new MuseumFileRequest(titulo, historia, credito, null);
@@ -148,10 +157,10 @@ public static class MuseumFileEndpoints
     }
 
     private static async Task<IResult> UpdateAsync(
-        Guid fileId, MuseumFileRequest request, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
+        Guid fileId, MuseumFileRequest request, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, IInstitutionalMemberContextResolver resolver, CancellationToken ct)
     {
-        if (!PublicationArea.Of(http).CanManage(access, http.User)) return Results.Forbid();
         var file = await AreaFiles(http, db).SingleOrDefaultAsync(x => x.Id == fileId, ct);
+        if (!await CanChangeFilesAsync(file?.EntryId ?? Guid.Empty, http, access, resolver, db, ct)) return Results.Forbid();
         if (file is null) return Results.NotFound(new { message = "El archivo no existe." });
         var error = MuseumFileRules.Validate(request);
         if (error is not null) return Results.BadRequest(new { message = error });
@@ -165,10 +174,10 @@ public static class MuseumFileEndpoints
     }
 
     private static async Task<IResult> DeleteAsync(
-        Guid fileId, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, IDocumentObjectStore store, CancellationToken ct)
+        Guid fileId, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, IInstitutionalMemberContextResolver resolver, IDocumentObjectStore store, CancellationToken ct)
     {
-        if (!PublicationArea.Of(http).CanManage(access, http.User)) return Results.Forbid();
         var file = await AreaFiles(http, db).SingleOrDefaultAsync(x => x.Id == fileId, ct);
+        if (!await CanChangeFilesAsync(file?.EntryId ?? Guid.Empty, http, access, resolver, db, ct)) return Results.Forbid();
         if (file is null) return Results.NotFound(new { message = "El archivo no existe." });
         db.MuseumFiles.Remove(file);
         db.AuditEvents.Add(AuditEventFactory.Create(http, $"{PublicationArea.Of(http).AuditPrefix}.archivo.eliminado", nameof(MuseumEntry), file.EntryId.ToString(), null, AuditResults.Success, new { file.Kind }));

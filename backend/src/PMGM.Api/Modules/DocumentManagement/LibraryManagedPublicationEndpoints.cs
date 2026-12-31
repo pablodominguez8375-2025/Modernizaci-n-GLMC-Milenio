@@ -39,6 +39,25 @@ public static class LibraryManagedPublicationEndpoints
         return v.Length > max || v.Any(char.IsControl) ? string.Empty : v;
     }
 
+    /// <summary>Colección de publicaciones de la Orden; se crea la primera vez que alguien autorizado publica.</summary>
+    internal static async Task<DocumentCollection> OrderCollectionAsync(HttpContext ctx, DocumentManagementDbContext db, CancellationToken ct)
+    {
+        var collection = await db.DocumentCollections.SingleOrDefaultAsync(x => x.Code == OrderCollectionCode, ct);
+        if (collection is null)
+        {
+            collection = new DocumentCollection
+            {
+                Code = OrderCollectionCode, Name = "Biblioteca de la Orden",
+                Description = "Publicaciones que gestiona el Bibliotecario.",
+                Scope = DocumentManagementCodes.Scope.Order, OrganizationId = null,
+                CreatedBySubject = DynamicTreasuryAccess.Subject(ctx.User) ?? string.Empty
+            };
+            db.DocumentCollections.Add(collection);
+        }
+
+        return collection;
+    }
+
     private static async Task<IResult> ListManagedPublicationsAsync(
         HttpContext ctx, DocumentManagementDbContext db, IInstitutionalAccessService access, CancellationToken ct)
     {
@@ -86,18 +105,7 @@ public static class LibraryManagedPublicationEndpoints
         if (code == "book" && (author is null || topic is null || edition is null || description is null))
             return Results.BadRequest(new { message = "Un libro requiere autor, tema, edición y abstract." });
 
-        var collection = await db.DocumentCollections.SingleOrDefaultAsync(x => x.Code == OrderCollectionCode, ct);
-        if (collection is null)
-        {
-            collection = new DocumentCollection
-            {
-                Code = OrderCollectionCode, Name = "Biblioteca de la Orden",
-                Description = "Publicaciones que gestiona el Bibliotecario.",
-                Scope = DocumentManagementCodes.Scope.Order, OrganizationId = null,
-                CreatedBySubject = DynamicTreasuryAccess.Subject(ctx.User) ?? string.Empty
-            };
-            db.DocumentCollections.Add(collection);
-        }
+        var collection = await OrderCollectionAsync(ctx, db, ct);
         if (collection.Scope != DocumentManagementCodes.Scope.Order || collection.OrganizationId is not null ||
             collection.Status != DocumentManagementCodes.CollectionStatus.Active)
             return Results.Conflict(new { message = "La colección de la Biblioteca de la Orden no está activa." });

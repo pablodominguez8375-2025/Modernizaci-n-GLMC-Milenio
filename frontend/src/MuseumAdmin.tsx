@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MuseumEntry, MuseumEntryInput, MuseumManagementPage } from './api/pmgmApi'
-import type { PublicationApi } from './api/orderNews'
+import type { NewsRights, PublicationApi } from './api/orderNews'
 import { NewsMeeting, meetingDraftOf, meetingInput, meetingProblem, noMeeting, type MeetingDraft } from './newsMeeting'
 import { validateMuseumUpload, type MuseumFile, type MuseumFilesClient } from './api/museumFiles'
 import { IMAGE_PLACEMENTS, KIND_LABEL, MUSEUM_AUDIENCES, MUSEUM_CATEGORIES, MuseumArticle, audienceName, placementOf, type ImagePlacement } from './museumShared'
@@ -13,32 +13,35 @@ const PAGE_SIZE = 10
 /** Foto o documento de un contenido en edición: ya guardado (existing) o recién elegido y aún sin subir (file). */
 interface Attachment { key: string; existing?: MuseumFile; file?: File; kind: 'image' | 'document'; title: string; story: string; credit: string; preview: string }
 
+const FULL: NewsRights = { manage: true, actions: ['view', 'create', 'write', 'edit', 'delete'] }
+const can = (rights: NewsRights, action: string) => rights.manage || rights.actions.includes(action)
+
 type Section = 'new' | 'edit'
 const errorText = (e: unknown, fallback: string) => e instanceof Error ? e.message : fallback
 
 /** «Administración de Museo» y, con `orderNews`, administración de las Novedades de Comunicaciones (un solo tipo de contenido): dos tarjetas de menú, «Nuevo contenido» y «Editar contenido» (con filtros, búsqueda y páginas). */
-export default function MuseumAdmin({ api, files, onChanged, orderNews = false }: { api: PublicationApi; files: MuseumFilesClient | null; onChanged: () => Promise<void>; orderNews?: boolean }) {
-  const [section, setSection] = useState<Section>('new')
+export default function MuseumAdmin({ api, files, onChanged, orderNews = false, rights = FULL }: { rights?: NewsRights; api: PublicationApi; files: MuseumFilesClient | null; onChanged: () => Promise<void>; orderNews?: boolean }) {
+  const [section, setSection] = useState<Section>(can(rights, 'create') ? 'new' : 'edit')
   const [editing, setEditing] = useState<MuseumEntry | null>(null)
   const [notice, setNotice] = useState('')
   const go = (next: Section) => { setSection(next); setEditing(null); setNotice('') }
   return <div className="museum-admin">
     <nav className="museum-admin-cards" aria-label={orderNews ? 'Administración de novedades' : 'Administración del Museo'}>
-      <button type="button" className={`museum-admin-card ${section === 'new' ? 'active' : ''}`} aria-pressed={section === 'new'} onClick={() => go('new')}>
-        <strong>{orderNews ? 'Nueva novedad' : 'Nuevo contenido'}</strong><span>{orderNews ? 'Escribir una noticia con sus fotos y ver cómo quedará antes de publicarla.' : 'Escribir una noticia, una persona destacada, un hito histórico de la Gran Logia Mixta, una galería o la Historia del Museo, con sus fotos y documentos.'}</span></button>
+      {can(rights, 'create') && <button type="button" className={`museum-admin-card ${section === 'new' ? 'active' : ''}`} aria-pressed={section === 'new'} onClick={() => go('new')}>
+        <strong>{orderNews ? 'Nueva novedad' : 'Nuevo contenido'}</strong><span>{orderNews ? 'Escribir una noticia con sus fotos y ver cómo quedará antes de publicarla.' : 'Escribir una noticia, una persona destacada, un hito histórico de la Gran Logia Mixta, una galería o la Historia del Museo, con sus fotos y documentos.'}</span></button>}
       <button type="button" className={`museum-admin-card ${section === 'edit' ? 'active' : ''}`} aria-pressed={section === 'edit'} onClick={() => go('edit')}>
         <strong>{orderNews ? 'Editar novedades' : 'Editar contenido'}</strong><span>Buscar, filtrar, corregir, publicar o despublicar lo que ya existe.</span></button>
     </nav>
     {notice && <div className="success-banner" role="status">{notice}</div>}
-    {section === 'new' && <EntryEditor orderNews={orderNews} key="new" api={api} files={files} entry={null} onDone={async text => { setNotice(text); await onChanged() }} />}
+    {section === 'new' && <EntryEditor rights={rights} orderNews={orderNews} key="new" api={api} files={files} entry={null} onDone={async text => { setNotice(text); await onChanged() }} />}
     {section === 'edit' && (editing
-      ? <EntryEditor orderNews={orderNews} key={editing.id} api={api} files={files} entry={editing} onCancel={() => setEditing(null)} onDone={async text => { setNotice(text); setEditing(null); await onChanged() }} />
-      : <EntryBrowser orderNews={orderNews} api={api} onEdit={e => { setNotice(''); setEditing(e) }} onChanged={onChanged} />)}
+      ? <EntryEditor rights={rights} orderNews={orderNews} key={editing.id} api={api} files={files} entry={editing} onCancel={() => setEditing(null)} onDone={async text => { setNotice(text); setEditing(null); await onChanged() }} />
+      : <EntryBrowser rights={rights} orderNews={orderNews} api={api} onEdit={e => { setNotice(''); setEditing(e) }} onChanged={onChanged} />)}
   </div>
 }
 
 /** Listado de contenidos existentes con búsqueda, filtros por tipo, estado y público, y páginas de a 10. */
-function EntryBrowser({ api, onEdit, onChanged, orderNews }: { orderNews: boolean; api: PublicationApi; onEdit: (e: MuseumEntry) => void; onChanged: () => Promise<void> }) {
+function EntryBrowser({ api, onEdit, onChanged, orderNews, rights }: { rights: NewsRights; orderNews: boolean; api: PublicationApi; onEdit: (e: MuseumEntry) => void; onChanged: () => Promise<void> }) {
   const [text, setText] = useState('')
   const [q, setQ] = useState('')
   const [kind, setKind] = useState('')
@@ -77,7 +80,7 @@ function EntryBrowser({ api, onEdit, onChanged, orderNews }: { orderNews: boolea
       <label><span>Quiénes lo ven</span><select value={degree} onChange={change(setDegree)}><option value="">Todos los públicos</option>{MUSEUM_AUDIENCES.map(a => <option key={a.degree} value={a.degree}>{a.label}</option>)}</select></label>
       {filtered && <button type="button" className="secondary-action" onClick={clear}>Limpiar filtros</button>}
     </div>
-    <label className="museum-notify"><input type="checkbox" checked={notify} onChange={e => setNotify(e.target.checked)} /> Avisar por la bandeja a los Hermanos que pueden verlo al publicar</label>
+    {rights.manage && <label className="museum-notify"><input type="checkbox" checked={notify} onChange={e => setNotify(e.target.checked)} /> Avisar por la bandeja a los Hermanos que pueden verlo al publicar</label>}
     {(message || error) && <div className={error ? 'error-banner' : 'success-banner'} role={error ? 'alert' : 'status'}>{error || message}</div>}
     <p className="muted" role="status">{loading ? 'Buscando…' : data ? `${data.total} ${data.total === 1 ? 'contenido' : 'contenidos'}${filtered ? ' con estos filtros' : ''} · Página ${data.page} de ${pages}` : ''}</p>
     {data && data.items.length === 0 && !loading
@@ -86,10 +89,10 @@ function EntryBrowser({ api, onEdit, onChanged, orderNews }: { orderNews: boolea
         <div><strong>{e.title}</strong><span className="muted"> · {orderNews ? '' : `${KIND_LABEL[e.kind] ?? e.kind} · `}{audienceName(e.minimumDegree)}</span>
           <span className={`museum-status ${e.status}`}>{STATUS_LABEL[e.status] ?? e.status}</span></div>
         <div className="button-row">
-          <button type="button" className="secondary-action" onClick={() => onEdit(e)}>Editar</button>
-          {e.status !== 'published' && <button type="button" className="primary-action" onClick={() => void run(() => api.publishMuseumEntry(e.id, notify), 'Contenido publicado.')}>Publicar</button>}
-          {e.status === 'published' && <button type="button" className="secondary-action" onClick={() => void run(() => api.unpublishMuseumEntry(e.id), 'Contenido despublicado.')}>Despublicar</button>}
-          {e.status !== 'published' && <button type="button" className="secondary-action" onClick={() => void run(() => api.deleteMuseumEntry(e.id), 'Contenido eliminado.')}>Eliminar</button>}
+          {can(rights, 'edit') && (rights.manage || e.status !== 'published') && <button type="button" className="secondary-action" onClick={() => onEdit(e)}>Editar</button>}
+          {rights.manage && e.status !== 'published' && <button type="button" className="primary-action" onClick={() => void run(() => api.publishMuseumEntry(e.id, notify), 'Contenido publicado.')}>Publicar</button>}
+          {rights.manage && e.status === 'published' && <button type="button" className="secondary-action" onClick={() => void run(() => api.unpublishMuseumEntry(e.id), 'Contenido despublicado.')}>Despublicar</button>}
+          {can(rights, 'delete') && e.status !== 'published' && <button type="button" className="secondary-action" onClick={() => void run(() => api.deleteMuseumEntry(e.id), 'Contenido eliminado.')}>Eliminar</button>}
         </div>
       </li>)}</ul>}
     {pages > 1 && <div className="museum-pager button-row">
@@ -100,7 +103,7 @@ function EntryBrowser({ api, onEdit, onChanged, orderNews }: { orderNews: boolea
 }
 
 /** Formulario de un contenido (nuevo o existente) con fotos y documentos, ubicación de la foto y vista previa. Nada se envía hasta guardar. */
-function EntryEditor({ api, files, entry, onDone, onCancel, orderNews }: { orderNews: boolean; api: PublicationApi; files: MuseumFilesClient | null; entry: MuseumEntry | null; onDone: (message: string) => Promise<void>; onCancel?: () => void }) {
+function EntryEditor({ api, files, entry, onDone, onCancel, orderNews, rights }: { rights: NewsRights; orderNews: boolean; api: PublicationApi; files: MuseumFilesClient | null; entry: MuseumEntry | null; onDone: (message: string) => Promise<void>; onCancel?: () => void }) {
   const [draft, setDraft] = useState<MuseumEntryInput>(() => entry
     ? { kind: entry.kind, title: entry.title, summary: entry.summary ?? '', body: entry.body ?? '', sources: entry.sources ?? '', category: entry.category, birthYear: entry.birthYear, deathYear: entry.deathYear, eventYear: entry.eventYear, eventYearEnd: entry.eventYearEnd ?? null, eventNote: entry.eventNote ?? null, minimumDegree: entry.minimumDegree, imagePlacement: placementOf(entry.imagePlacement) }
     : orderNews ? { ...emptyDraft, kind: 'order_news' } : emptyDraft)
@@ -180,10 +183,11 @@ function EntryEditor({ api, files, entry, onDone, onCancel, orderNews }: { order
       return
     }
     setBusy(false)
-    await onDone(entry || entryId ? 'Contenido actualizado.' : `Contenido guardado como borrador. Puede publicarlo desde «${orderNews ? 'Editar novedades' : 'Editar contenido'}».`)
+    await onDone(entry || entryId ? 'Contenido actualizado.' : `Contenido guardado como borrador. ${rights.manage ? `Puede publicarlo desde «${orderNews ? 'Editar novedades' : 'Editar contenido'}».` : 'Lo publicará Comunicaciones.'}`)
   }
 
   const placement = placementOf(draft.imagePlacement)
+  const canPublish = orderNews && rights.manage && entry?.status !== 'published'
   const heading = orderNews ? entry ? 'Editar novedad' : 'Nueva novedad' : entry ? 'Editar contenido' : 'Nuevo contenido'
   const previewEntry = useMemo(() => ({ kind: draft.kind ?? 'news', title: draft.title ?? '', summary: draft.summary ?? null, body: draft.body ?? null, sources: draft.sources ?? null, eventYear: draft.eventYear ?? null, eventYearEnd: draft.eventYearEnd ?? null, eventNote: draft.eventNote ?? null, birthYear: draft.birthYear ?? null, deathYear: draft.deathYear ?? null, imagePlacement: placement }), [draft, placement])
 
@@ -235,7 +239,8 @@ function EntryEditor({ api, files, entry, onDone, onCancel, orderNews }: { order
             <div className="museum-attachment-meta"><span className="muted">{it.kind === 'image' ? 'Foto' : 'Documento PDF'}{it.file ? ' · se subirá al guardar' : ''}{it === lead ? ' · foto principal' : ''}</span>
               <button type="button" className="secondary-action" onClick={() => removeItem(it)}>Quitar</button></div>
           </li>)}</ul>}
-          <div className="museum-upload">
+          {!can(rights, 'write') && <small>Comunicaciones no le delegó subir archivos.</small>}
+          {can(rights, 'write') && <div className="museum-upload">
             <label><span>Subir foto o documento (PNG o JPG hasta 5 MB, PDF hasta 25 MB)</span><input type="file" accept="image/png,image/jpeg,application/pdf" onChange={e => setPicked(e.target.files?.[0] ?? null)} /></label>
             {picked && <>
               <label><span>Título</span><input value={pTitle} maxLength={200} onChange={e => setPTitle(e.target.value)} /></label>
@@ -243,7 +248,7 @@ function EntryEditor({ api, files, entry, onDone, onCancel, orderNews }: { order
               <label><span>Crédito o fuente</span><input value={pCredit} maxLength={300} onChange={e => setPCredit(e.target.value)} /></label>
               <button type="button" className="secondary-action" onClick={addPicked}>Agregar a este contenido</button>
             </>}
-          </div>
+          </div>}
           <fieldset className="museum-audience"><legend>Ubicación de la foto principal</legend>
             {IMAGE_PLACEMENTS.map(p => <label key={p.code}><input type="radio" name={`museum-placement-${entry?.id ?? 'new'}`} checked={placement === p.code} onChange={() => set({ imagePlacement: p.code as ImagePlacement })} /> {p.label}</label>)}
           </fieldset>
@@ -262,10 +267,10 @@ function EntryEditor({ api, files, entry, onDone, onCancel, orderNews }: { order
       </aside>
     </div>
     {error && <div className="error-banner" role="alert">{error}</div>}
-    {orderNews && entry?.status !== 'published' && <label className="museum-notify"><input type="checkbox" checked={notify} onChange={e => setNotify(e.target.checked)} /> Al publicar, avisar por la bandeja a los Hermanos que pueden verla</label>}
+    {canPublish && <label className="museum-notify"><input type="checkbox" checked={notify} onChange={e => setNotify(e.target.checked)} /> Al publicar, avisar por la bandeja a los Hermanos que pueden verla</label>}
     <div className="button-row">
-      {orderNews && entry?.status !== 'published' && <button type="button" className="primary-action" disabled={busy} onClick={() => void save(true)}>Publicar ahora</button>}
-      <button type="button" className={orderNews && entry?.status !== 'published' ? 'secondary-action' : 'primary-action'} disabled={busy} onClick={() => void save()}>{busy ? 'Guardando…' : entry || entryId ? 'Guardar cambios' : 'Guardar borrador'}</button>
+      {canPublish && <button type="button" className="primary-action" disabled={busy} onClick={() => void save(true)}>Publicar ahora</button>}
+      <button type="button" className={canPublish ? 'secondary-action' : 'primary-action'} disabled={busy} onClick={() => void save()}>{busy ? 'Guardando…' : entry || entryId ? 'Guardar cambios' : 'Guardar borrador'}</button>
       {onCancel && <button type="button" className="secondary-action" onClick={onCancel}>Volver al listado</button>}
     </div>
   </section>

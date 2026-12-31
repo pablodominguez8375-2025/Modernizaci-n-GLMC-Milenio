@@ -44,8 +44,7 @@ public sealed class LibraryPublicationOwnershipTests
     [Fact]
     public void Actor_profile_follows_the_role()
     {
-        Assert.Equal(LibraryPublisherProfiles.Librarian,
-            LibraryMagazineMetadataAuthorization.ActorProfile(Identity(InstitutionalRoles.Librarian, "a"), access));
+        Assert.Null(LibraryMagazineMetadataAuthorization.ActorProfile(Identity(InstitutionalRoles.Librarian, "a"), access));
         Assert.Equal(LibraryPublisherProfiles.Communications,
             LibraryMagazineMetadataAuthorization.ActorProfile(Identity(InstitutionalRoles.Communications, "b"), access));
     }
@@ -81,7 +80,7 @@ public sealed class LibraryPublicationOwnershipTests
     }
 
     [Fact]
-    public void Each_profile_cannot_touch_the_other_profiles_publications()
+    public void Communications_owns_every_magazine_even_those_published_by_the_librarian()
     {
         var catalog = DynamicAccessEndpoints.CreateCatalog();
         var librarian = Identity(InstitutionalRoles.Librarian, "bib");
@@ -92,18 +91,18 @@ public sealed class LibraryPublicationOwnershipTests
         Assert.False(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(librarian, access, catalog, byComms));
         Assert.False(LibraryMagazineMetadataAuthorization.CanEditMetadata(librarian, access, catalog, byComms));
         Assert.False(LibraryMagazineMetadataAuthorization.CanStageMagazineContent(librarian, access, catalog, byComms));
-        Assert.False(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(communications, access, catalog, byLibrarian));
-        Assert.False(LibraryMagazineMetadataAuthorization.CanStageMagazineContent(communications, access, catalog, byLibrarian));
-        Assert.True(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(librarian, access, catalog, byLibrarian));
+        Assert.True(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(communications, access, catalog, byLibrarian));
+        Assert.True(LibraryMagazineMetadataAuthorization.CanStageMagazineContent(communications, access, catalog, byLibrarian));
+        Assert.False(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(librarian, access, catalog, byLibrarian));
     }
 
     [Fact]
-    public void Legacy_documents_without_profile_keep_the_previous_behavior()
+    public void Legacy_documents_without_profile_belong_to_communications()
     {
         var catalog = DynamicAccessEndpoints.CreateCatalog();
         var legacy = Document(null, Published);
 
-        Assert.True(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(
+        Assert.False(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(
             Identity(InstitutionalRoles.Librarian, "bib"), access, catalog, legacy));
         Assert.True(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(
             Identity(InstitutionalRoles.Communications, "com"), access, catalog, legacy));

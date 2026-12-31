@@ -4,6 +4,7 @@ import { santiagoLocalToUtcIso } from '../calendarExport'
 import { demoPublished } from './calendarDemoStore'
 import { demoGeneratedNotices } from './notificationDemoStore'
 import { meetingLabel, newsCalendarEvent } from '../newsMeeting'
+import { demoCollaborations } from './areaCollaborators'
 import { MuseumDemo, seedMuseumEntry } from './museumDemo'
 
 type Fetcher = (path: string, init?: RequestInit, accept?: string) => Promise<Response>
@@ -28,6 +29,10 @@ function demoNotice(entry: MuseumEntry) {
   })
 }
 
+/** Lo que la persona puede hacer en Novedades: administrar todo, o las acciones que Comunicaciones le delegó como colaborador. */
+export interface NewsRights { manage: boolean; actions: string[] }
+const ALL = ['view', 'create', 'write', 'edit', 'delete']
+
 const BASE = '/api/comunicaciones/novedades'
 const KIND = 'order_news'
 
@@ -44,10 +49,20 @@ const demo = new MuseumDemo([
   seedMuseumEntry({ id: 'novedad-demo-3', kind: KIND, title: 'Borrador de novedad', summary: 'Aún no la ve ningún hermano.', status: 'draft', publishedAtUtc: null }),
 ])
 
+/** Demostración: Comunicaciones administra; un perfil nombrado colaborador prepara borradores, igual que en el servidor. */
+export function demoNewsRights(subject: string, manage: boolean): NewsRights {
+  if (manage) return { manage: true, actions: ALL }
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date())
+  const mine = demoCollaborations.items.filter(x => x.isActive && x.area === 'communications' && x.category === 'order_news' && x.subject === subject && x.effectiveFrom <= today && (!x.effectiveTo || x.effectiveTo >= today))
+  return { manage: false, actions: ALL.filter(a => mine.some(x => (x.actions as string[]).includes(a))) }
+}
+
 /** Novedades de Comunicaciones: el mismo motor del Museo (texto, fotos, vista previa y aviso), con contenidos y permisos propios. */
 export class OrderNewsClient implements PublicationApi {
   readonly files: MuseumFilesClient
-  constructor(private readonly fetcher: Fetcher, private readonly useMocks: boolean) { this.files = new MuseumFilesClient(fetcher, useMocks, BASE) }
+  /** Derechos informados por el servidor con el último listado. */
+  rights: NewsRights = { manage: false, actions: [] }
+  constructor(private readonly fetcher: Fetcher, private readonly useMocks: boolean, private readonly demoRights: () => NewsRights = () => ({ manage: true, actions: ALL })) { this.files = new MuseumFilesClient(fetcher, useMocks, BASE) }
 
   private async call<T>(path: string, method: string, body: unknown, run: (d: MuseumDemo) => T): Promise<T> {
     if (this.useMocks) return run(demo)
@@ -55,7 +70,11 @@ export class OrderNewsClient implements PublicationApi {
     return (await this.fetcher(`${BASE}${path}`, init)).json() as Promise<T>
   }
 
-  async getMuseumEntries(): Promise<MuseumEntry[]> { return (await this.call('', 'GET', undefined, d => ({ items: d.list() }))).items }
+  async getMuseumEntries(): Promise<MuseumEntry[]> {
+    const page = await this.call<{ items: MuseumEntry[]; rights?: NewsRights }>('', 'GET', undefined, d => ({ items: d.list(), rights: this.demoRights() }))
+    this.rights = page.rights ?? { manage: false, actions: [] }
+    return page.items
+  }
   getMuseumEntry(id: string): Promise<MuseumEntry> { return this.call(`/${encodeURIComponent(id)}`, 'GET', undefined, d => d.get(id)) }
   getMuseumManagement(f: MuseumManagementFilter = {}): Promise<MuseumManagementPage> {
     const q = new URLSearchParams({ pagina: String(f.page ?? 1), tamano: String(f.pageSize ?? 10) })

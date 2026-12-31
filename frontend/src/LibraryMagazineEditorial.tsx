@@ -22,8 +22,8 @@ const message = (reason: unknown) => reason instanceof DocumentApiHttpError && r
 type Props = {
   documentApi: DocumentApiClient
   onChanged: () => void
-  /** Revista y Boletín son siempre General (todos los grados), para cualquier perfil. */
-  editorRole?: 'librarian' | 'communications' | null
+  /** Revista y Boletín son de Comunicaciones y siempre General (todos los grados). */
+  editorRole?: 'communications' | null
   /** Pantalla que la contiene: Revista Corporativa o Boletines. Solo se listan y se suben publicaciones de ese tipo. */
   only: EditorialType
 }
@@ -31,8 +31,7 @@ type Props = {
 /** Revista y Boletín reales (API editorial). Solo se muestra a quien tiene permiso editorial; nunca simula éxito local. */
 export default function LibraryMagazineEditorial({ documentApi, onChanged, editorRole = null, only }: Props) {
   const [allowed, setAllowed] = useState<boolean | null>(null)
-  // En demostración la titularidad sigue al perfil elegido; con servidor real decide `canCorrect`.
-  const canCorrect = (item: EditorialMagazine) => documentApi.useMocks && editorRole ? item.publisherProfile === editorRole : item.canCorrect !== false
+  const canCorrect = (item: EditorialMagazine) => item.canCorrect !== false
   const [items, setItems] = useState<EditorialMagazine[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
@@ -71,10 +70,7 @@ export default function LibraryMagazineEditorial({ documentApi, onChanged, edito
     setBusy('create'); setNotice(null)
     let documentId: string | null = null
     try {
-      const collections = await documentApi.getCollections()
-      const collection = collections.items.find(item => item.scope === 'order' && item.status === 'active')
-      if (!collection) throw new Error('No hay una colección activa de la Orden para publicaciones. Avise al administrador.')
-      const created = await documentApi.createEditorialMagazine(collection.id, text('title') ?? typeLabel[kind], kind)
+      const created = await documentApi.createEditorialMagazine(text('title') ?? typeLabel[kind], kind)
       documentId = created.documentId
       await documentApi.setLibraryCatalogMetadata(documentId, kind === 'bulletin'
         ? { minimumDegreeRequired: null, authorName: text('author'), documentDate: `${text('month') ?? currentMonth()}-01`, shortDescription: text('description'), abstractText: text('summary') }
@@ -102,7 +98,7 @@ export default function LibraryMagazineEditorial({ documentApi, onChanged, edito
       if (!ready) throw new Error('Aún no hay un archivo verificado y disponible. Cargue el archivo primero.')
       await documentApi.publishEditorialMagazine(item.documentId, ready.id)
       setNotice({ tone: 'ok', text: `«${item.title}» publicado. Ya lo ven los hermanos según su grado.` }); onChanged()
-    } catch (reason) { setNotice({ tone: 'error', text: reason instanceof DocumentApiHttpError && reason.status === 403 ? 'Su perfil no tiene permiso para publicar. Puede preparar el borrador y cargar el archivo; publica el Bibliotecario o Comunicaciones.' : message(reason) }) }
+    } catch (reason) { setNotice({ tone: 'error', text: reason instanceof DocumentApiHttpError && reason.status === 403 ? 'Su perfil no tiene permiso para publicar. Puede preparar el borrador y cargar el archivo; publica Comunicaciones.' : message(reason) }) }
     finally { setBusy(null); await load() }
   }
 
@@ -121,7 +117,7 @@ export default function LibraryMagazineEditorial({ documentApi, onChanged, edito
       const versionId = await stageFile(item.documentId, file, item.documentType)
       await documentApi.publishEditorialMagazine(item.documentId, versionId, reason)
       setNotice({ tone: 'ok', text: `«${item.title}» ahora muestra el archivo nuevo. La versión anterior se conserva en el historial.` }); form.reset(); setFileName(''); onChanged()
-    } catch (reason2) { setNotice({ tone: 'error', text: reason2 instanceof DocumentApiHttpError && reason2.status === 403 ? 'Solo el perfil que publicó puede corregir esta publicación.' : message(reason2) }) }
+    } catch (reason2) { setNotice({ tone: 'error', text: reason2 instanceof DocumentApiHttpError && reason2.status === 403 ? 'Solo Comunicaciones puede corregir lo publicado.' : message(reason2) }) }
     finally { setBusy(null); await load() }
   }
 
@@ -156,7 +152,7 @@ export default function LibraryMagazineEditorial({ documentApi, onChanged, edito
           <div className="library-admin-actions"><button type="submit" className="action-trigger primary" disabled={busy === 'create'}>{busy === 'create' ? 'Guardando…' : 'Guardar borrador'}</button></div>
         </form>
       </ActionDrawer>}
-      <ActionDrawer label={`${names.many}${items.length ? ` (${items.length})` : ''}`} wide title={names.title} description="Estado de cada número. Cada perfil corrige solo lo que publicó: el Bibliotecario sus publicaciones y Comunicaciones las suyas.">
+      <ActionDrawer label={`${names.many}${items.length ? ` (${items.length})` : ''}`} wide title={names.title} description="Estado de cada número. Los gestiona Comunicaciones; sus colaboradores preparan borradores.">
         <div className="library-admin-list">
           {items.length === 0 && <p className="library-admin-empty">Aún no hay publicaciones cargadas.</p>}
           {items.map(item => {
@@ -180,7 +176,7 @@ export default function LibraryMagazineEditorial({ documentApi, onChanged, edito
           </select></label>
           <label className="wide"><span>Archivo PDF corregido</span><input name="file" type="file" accept="application/pdf,.pdf" required /></label>
           <label className="wide"><span>Motivo del reemplazo</span><textarea name="reason" rows={3} required minLength={10} maxLength={2000} placeholder="Ej.: se corrigió una fecha en la página 3." /></label>
-          <p className="library-admin-empty">Solo aparecen las publicaciones que usted publicó. Queda registrado quién, cuándo y por qué.</p>
+          <p className="library-admin-empty">Queda registrado quién, cuándo y por qué.</p>
           <div className="library-admin-actions"><button type="submit" className="action-trigger primary" disabled={busy !== null}>{busy ? 'Reemplazando…' : 'Reemplazar archivo'}</button></div>
         </form>
       </ActionDrawer>}

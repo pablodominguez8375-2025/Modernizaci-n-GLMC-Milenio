@@ -76,7 +76,10 @@ describe('perfiles institucionales Bibliotecario y Comunicaciones (#635)', () =>
     expect(bulletins).toContain('2 publicaciones')
     expect(bulletins).toContain('Boletín de la Orden · Septiembre 2026')
     expect(bulletins).toContain('Subir boletín')
-    expect(bulletins).toContain('Colaboradores de Comunicaciones')
+    // El Bibliotecario no gestiona Comunicaciones: ve los boletines como un lector más.
+    const librarianInBulletins = renderToStaticMarkup(<LibraryPage documentApi={documentApi} editorRole="librarian" editorial="bulletin" />)
+    expect(librarianInBulletins).toContain('2 publicaciones')
+    expect(librarianInBulletins).not.toMatch(/Subir|Elegir portada|Mis borradores|Reemplazar/)
     expect(bulletins).not.toContain('Horizonte Masónico · N° 3')
   })
 

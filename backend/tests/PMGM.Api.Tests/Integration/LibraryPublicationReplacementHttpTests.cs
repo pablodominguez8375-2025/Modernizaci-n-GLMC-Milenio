@@ -118,10 +118,9 @@ public sealed class LibraryPublicationReplacementHttpTests
         using var libWithdraw = await client.PostAsync(
             $"/api/biblioteca/editorial/revistas/{documentId}/retirar-publicacion", null, ct);
         Assert.Equal(HttpStatusCode.Forbidden, libWithdraw.StatusCode);
-        var libList = await client.GetFromJsonAsync<JsonElement>("/api/biblioteca/editorial/revistas", ct);
-        Assert.Contains(libList.GetProperty("items").EnumerateArray(),
-            item => item.GetProperty("documentId").GetGuid() == documentId &&
-                    !item.GetProperty("canCorrect").GetBoolean());
+        // Tampoco abre la gestión de revista y boletín: es de Comunicaciones.
+        using var libList = await client.GetAsync("/api/biblioteca/editorial/revistas", ct);
+        Assert.Equal(HttpStatusCode.Forbidden, libList.StatusCode);
 
         // Otra persona con el mismo cargo/perfil hereda y reemplaza sin despublicar.
         As(InstitutionalRoles.Communications, "com-titular-nuevo");

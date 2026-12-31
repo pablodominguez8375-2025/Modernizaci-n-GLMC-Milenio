@@ -319,6 +319,11 @@ public sealed class DynamicViewAccessFilter(string handler) : IEndpointFilter
                 http.User, access, catalog);
         }
 
+        // Novedades: un colaborador de Comunicaciones entra por su categoría; cada endpoint vuelve a comprobar la acción exacta.
+        if (!allowed && route.StartsWith(PMGM.Api.Modules.Museum.PublicationArea.OrderNewsRoute, StringComparison.OrdinalIgnoreCase))
+            allowed = DynamicAccessEndpoints.IsCategoryGranted(catalog, DynamicTreasuryAccess.Subject(http.User), "library", "view",
+                PMGM.Api.Modules.Museum.PublicationArea.OrderNewsCategory, null, DynamicAccessEndpoints.Today());
+
         if (!allowed) return Results.Forbid();
         http.Response.Headers.CacheControl = "private, no-store";
         return await next(invocation);

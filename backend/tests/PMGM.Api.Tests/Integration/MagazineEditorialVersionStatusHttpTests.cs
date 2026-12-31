@@ -64,9 +64,9 @@ public sealed class MagazineEditorialVersionStatusHttpTests
         }
 
         using var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Add("X-Status-Role", InstitutionalRoles.Librarian);
+        client.DefaultRequestHeaders.Add("X-Status-Role", InstitutionalRoles.Communications);
         var listing = await client.GetFromJsonAsync<JsonElement>(
-            "/api/biblioteca/colaboradores", ct);
+            "/api/comunicaciones/colaboradores", ct);
         var actor = "editor-" + Guid.NewGuid().ToString("N");
         // The persisted subject must match the owner of the reserved version.
         ownedVersion.CreatedBySubject = actor;
@@ -78,7 +78,7 @@ public sealed class MagazineEditorialVersionStatusHttpTests
             await documents.SaveChangesAsync(ct);
         }
         using var assigned = await client.PostAsJsonAsync(
-            "/api/biblioteca/colaboradores",
+            "/api/comunicaciones/colaboradores",
             new
             {
                 subject = actor,
@@ -121,14 +121,14 @@ public sealed class MagazineEditorialVersionStatusHttpTests
         Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
 
         client.DefaultRequestHeaders.Remove("X-Status-Role");
-        client.DefaultRequestHeaders.Add("X-Status-Role", InstitutionalRoles.Librarian);
-        using var librarian = await client.GetAsync(
+        client.DefaultRequestHeaders.Add("X-Status-Role", InstitutionalRoles.Communications);
+        using var owner = await client.GetAsync(
             $"/api/biblioteca/editorial/revistas/{magazine.Id}/versiones", ct);
-        Assert.Equal(HttpStatusCode.OK, librarian.StatusCode);
-        var all = await librarian.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+        Assert.Equal(HttpStatusCode.OK, owner.StatusCode);
+        var all = await owner.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
         Assert.Equal(2, all.GetProperty("total").GetInt32());
         using var revoked = await client.DeleteAsync(
-            $"/api/biblioteca/colaboradores/{granted.GetProperty("assignmentId").GetGuid()}?expectedVersion={granted.GetProperty("version").GetInt32()}", ct);
+            $"/api/comunicaciones/colaboradores/{granted.GetProperty("assignmentId").GetGuid()}?expectedVersion={granted.GetProperty("version").GetInt32()}", ct);
         Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
         client.DefaultRequestHeaders.Remove("X-Status-Role");
         client.DefaultRequestHeaders.Add("X-Status-Role", "collaborator");

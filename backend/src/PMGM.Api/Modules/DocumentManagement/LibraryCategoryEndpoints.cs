@@ -44,6 +44,11 @@ public static class LibraryCategoryEndpoints
     private static bool CanManage(HttpContext ctx, IInstitutionalAccessService access)
         => LibraryMagazineMetadataAuthorization.IsLibrarianProfile(ctx.User, access);
 
+    // Revista y Boletín (y sus subcategorías) son de Comunicaciones: el Bibliotecario no las cambia (Sponsor, 31-12-2026).
+    private static bool BelongsToCommunications(string? code, string? parentCode)
+        => LibraryEditorialTypes.Canonical(code) is not null || LibraryEditorialTypes.Canonical(parentCode) is not null;
+    private static IResult NotYours() => Results.Json(new { code = "LIBRARY_CATEGORY_COMMUNICATIONS", message = "Revista y Boletín los gestiona Comunicaciones." }, statusCode: StatusCodes.Status403Forbidden);
+
     private static async Task<IResult> ListAsync(HttpContext ctx, DocumentManagementDbContext db, IInstitutionalAccessService access, CancellationToken ct)
     {
         ctx.Response.Headers.CacheControl = "private, no-store";
@@ -71,6 +76,7 @@ public static class LibraryCategoryEndpoints
         var all = await db.LibraryCategories.ToListAsync(ct);
         if (all.Count >= MaxCategories) return Results.Conflict(new { code = "LIBRARY_CATEGORY_LIMIT", message = "Se alcanzó el máximo de categorías." });
         var parentCode = string.IsNullOrWhiteSpace(request.Parent) ? null : request.Parent.Trim().ToLowerInvariant();
+        if (BelongsToCommunications(null, parentCode)) return NotYours();
         if (parentCode is not null)
         {
             var parent = all.FirstOrDefault(x => x.Code == parentCode);
@@ -97,6 +103,7 @@ public static class LibraryCategoryEndpoints
         if (!CanManage(ctx, access)) return Results.Forbid();
         var category = await db.LibraryCategories.FirstOrDefaultAsync(x => x.Code == code, ct);
         if (category is null) return Results.NotFound();
+        if (BelongsToCommunications(category.Code, category.ParentCode)) return NotYours();
         var changes = new List<string>();
         if (request.Label is not null)
         {

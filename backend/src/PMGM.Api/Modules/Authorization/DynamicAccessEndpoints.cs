@@ -11,7 +11,7 @@ namespace PMGM.Api.Modules.Authorization;
 public static class DynamicAccessEndpoints
 {
     public static readonly string[] AllowedActions = ["view", "create", "write", "edit", "delete", "search", "print"];
-    public static readonly string[] CatalogCategories = ["magazine", "bulletin", "book", "work_paper", "official_document", "video"];
+    public static readonly string[] CatalogCategories = ["magazine", "bulletin", "order_news", "book", "work_paper", "official_document", "video"];
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private const long CatalogLock = 26620261004;
 
@@ -213,7 +213,7 @@ public static class DynamicAccessEndpoints
         var menu = catalog.Menus.FirstOrDefault(m =>
             m.IsActive && m.Views.Any(v => v.IsActive && v.Code == view));
         if (menu is null) return false;
-        return catalog.Assignments
+        return catalog.Assignments.Concat(catalog.Collaborations)
             .Where(a => a.IsActive && a.Subject == subject &&
                 a.OrganizationId == organizationId &&
                 a.EffectiveFrom <= today &&
@@ -254,7 +254,28 @@ public static class DynamicAccessEndpoints
 
     /// <summary>Catálogo para evaluar accesos del usuario en curso: los alcances «su Taller» y «todos los Talleres» se resuelven al momento.</summary>
     public static async Task<DynamicAccessCatalog> LoadAsync(PmgmDbContext db, CancellationToken ct)
-        => await DynamicScopeExpansion.ApplyAsync(db, await LoadRawAsync(db, ct), ct);
+        => await DynamicScopeExpansion.ApplyAsync(db, WithSeparateCollaborations(await LoadRawAsync(db, ct)), ct);
+
+    public const string CollaboratorPrefix = "collab-";
+
+    /// <summary>
+    /// Ser colaborador de un área SUMA un permiso por categoría: no inscribe a la persona en un perfil que restrinja el resto de su acceso.
+    /// Sin esta separación, nombrar colaborador a un Hermano le cerraba su ficha, su Agenda y todos los demás menús.
+    /// Lo que publica Comunicaciones lo delega solo Comunicaciones: no valen delegaciones antiguas de la Biblioteca sobre esas categorías.
+    /// </summary>
+    public static DynamicAccessCatalog WithSeparateCollaborations(DynamicAccessCatalog catalog)
+    {
+        static bool IsCollaboration(DynamicAssignment a) => a.ProfileCode.StartsWith(CollaboratorPrefix, StringComparison.Ordinal);
+        if (!catalog.Assignments.Any(IsCollaboration)) return catalog;
+        var foreign = catalog.Profiles.Where(p => p.Code.StartsWith(CollaboratorPrefix + "library-", StringComparison.Ordinal) &&
+                p.Grants.Any(g => g.Categories is { } c && c.Any(DocumentAreaCollaboratorEndpoints.CommunicationsCategories.Contains)))
+            .Select(p => p.Code).ToHashSet(StringComparer.Ordinal);
+        return catalog with
+        {
+            Assignments = catalog.Assignments.Where(a => !IsCollaboration(a)).ToList(),
+            Collaborations = catalog.Assignments.Where(a => IsCollaboration(a) && !foreign.Contains(a.ProfileCode)).ToList()
+        };
+    }
 
     /// <summary>Catálogo tal como está guardado (para edición y auditoría); nunca contiene asignaciones derivadas.</summary>
     public static async Task<DynamicAccessCatalog> LoadRawAsync(PmgmDbContext db, CancellationToken ct)
@@ -308,7 +329,12 @@ public static class DynamicAccessEndpoints
     private static IResult Conflict(string message) => Results.Conflict(new { message });
     private static string? ValidateProfile(string? code, string? name, string scope) => code is null || !Regex.IsMatch(code, "^[a-z][a-z0-9-]{0,79}$") ? "Código: letras minúsculas, números y guiones (máximo 80)." : string.IsNullOrWhiteSpace(name) || name.Length > 240 ? "Nombre obligatorio (máximo 240)." : scope is not ("order" or "lodge" or "own-lodge" or "all-lodges") ? "Alcance inválido." : null;
 }
-public sealed record DynamicAccessCatalog(int Version, string[] Actions, List<DynamicMenu> Menus, List<DynamicProfile> Profiles, List<DynamicAssignment> Assignments);
+public sealed record DynamicAccessCatalog(int Version, string[] Actions, List<DynamicMenu> Menus, List<DynamicProfile> Profiles, List<DynamicAssignment> Assignments)
+{
+    /// <summary>Colaboradores por categoría, separados solo en memoria al evaluar (ver WithSeparateCollaborations). Nunca se guarda.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<DynamicAssignment> Collaborations { get; init; } = [];
+}
 public sealed record DynamicMenu(string Code, string Name, bool IsActive, List<DynamicView> Views);
 public sealed record DynamicView(string Code, string Name, bool IsActive);
 public sealed record DynamicProfile(Guid Id, string Code, string Name, string Scope, bool IsSystem, bool IsActive, string[] MenuCodes, List<DynamicGrant> Grants, string[]? BaseRoles = null);

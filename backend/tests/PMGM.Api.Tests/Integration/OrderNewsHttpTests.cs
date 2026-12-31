@@ -199,6 +199,140 @@ public sealed class OrderNewsHttpTests
         Assert.DoesNotContain(actions, x => x.StartsWith("museo.", StringComparison.Ordinal));
     }
 
+    /// <summary>Comunicaciones nombra colaborador a un Hermano: prepara borradores sin publicar y conserva todos sus demás menús.</summary>
+    [Fact]
+    public async Task Communications_names_a_collaborator_who_prepares_drafts_and_keeps_own_access()
+    {
+        var cs = Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");
+        if (string.IsNullOrWhiteSpace(cs)) return;
+        var ct = TestContext.Current.CancellationToken;
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var objectStore = new InMemoryDocumentObjectStore();
+        using var root = new PmgmWebApplicationFactory(cs);
+        using var factory = root.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IDocumentObjectStore>();
+                services.RemoveAll<IDocumentMalwareScanner>();
+                services.AddSingleton<IDocumentObjectStore>(objectStore);
+                services.AddSingleton<IDocumentMalwareScanner>(new CleanDocumentMalwareScanner());
+                services.AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme = SyntheticRoleAuth.Name;
+                    options.DefaultChallengeScheme = SyntheticRoleAuth.Name;
+                    options.DefaultForbidScheme = SyntheticRoleAuth.Name;
+                }).AddScheme<AuthenticationSchemeOptions, SyntheticRoleAuth>(SyntheticRoleAuth.Name, _ => { });
+            }));
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<PmgmDbContext>().Database.MigrateAsync(ct);
+            await scope.ServiceProvider.GetRequiredService<DocumentManagementDbContext>().Database.MigrateAsync(ct);
+            await scope.ServiceProvider.GetRequiredService<NotificationDbContext>().Database.MigrateAsync(ct);
+            await scope.ServiceProvider.GetRequiredService<CalendarDbContext>().Database.MigrateAsync(ct);
+            // El grado se guarda como texto: un aprendiz solo con el grado de su ficha y un maestro con su evento de grado.
+            var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
+            var workshop = new Organization { Name = $"Taller novedades {tag}", Number = $"NV-{tag}", Type = "workshop" };
+            db.Organizations.Add(workshop);
+            foreach (var (name, current, degreeEvent) in new[] { ("aprendiz", "apprentice", (string?)null), ("maestro", "apprentice", "3° grado") })
+            {
+                var member = new Member { Person = new Person { FirstNames = name, LastNames = "Sintético" }, CurrentDegree = current };
+                db.Members.Add(member);
+                db.Memberships.Add(new Membership { Member = member, Organization = workshop, MembershipType = "regular", Status = "active" });
+                if (degreeEvent is not null) db.DegreeEvents.Add(new DegreeEvent { MemberId = member.Id, OrganizationId = workshop.Id, Degree = degreeEvent, EventType = "exaltation", EffectiveDate = new DateOnly(2020, 1, 1) });
+                await db.SaveChangesAsync(ct);
+                await db.Database.ExecuteSqlAsync($"INSERT INTO core.member_identity_links (\"Id\",\"MemberId\",\"Issuer\",\"Subject\",\"CreatedAtUtc\",\"CreatedBySubject\") VALUES ({Guid.NewGuid()},{member.Id},{"urn:pmgm:unspecified-issuer"},{name + tag},{DateTimeOffset.UtcNow},{"qa"})", ct);
+            }
+        }
+        using var client = factory.CreateClient();
+        void As(string role, string subject)
+        {
+            client.DefaultRequestHeaders.Remove("X-Role");
+            client.DefaultRequestHeaders.Remove("X-Subject");
+            client.DefaultRequestHeaders.Add("X-Role", role);
+            client.DefaultRequestHeaders.Add("X-Subject", subject);
+        }
+        static ByteArrayContent Image(byte[] bytes, string contentType)
+        {
+            var content = new ByteArrayContent(bytes);
+            content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+            return content;
+        }
+        var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4, 5, 6, 7, 8 };
+
+
+        async Task<HttpStatusCode> StatusAsync(HttpMethod method, string url, object? json = null)
+        {
+            using var request = new HttpRequestMessage(method, url) { Content = json is null ? null : JsonContent.Create(json) };
+            using var response = await client.SendAsync(request, ct);
+            return response.StatusCode;
+        }
+        async Task<string> JsonAsync(string url) => await (await client.GetAsync(url, ct)).Content.ReadAsStringAsync(ct);
+        const string news = "/api/comunicaciones/novedades";
+        const string collaborators = "/api/comunicaciones/colaboradores";
+        const string magazines = "/api/biblioteca/editorial/revistas";
+        var brother = "maestro" + tag;
+        void AsBrother() { As("reader", brother); client.DefaultRequestHeaders.Remove("X-Lodge"); client.DefaultRequestHeaders.Add("X-Lodge", "1"); }
+        void AsRole(string role) { client.DefaultRequestHeaders.Remove("X-Lodge"); As(role, "cargo-" + role); }
+
+        AsBrother();
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(HttpMethod.Post, news, new { title = "Sin permiso" }));
+        var agendaBefore = await StatusAsync(HttpMethod.Get, "/api/notifications/me");
+
+        AsRole(InstitutionalRoles.Librarian);
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(HttpMethod.Get, collaborators));
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(HttpMethod.Get, magazines));
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(HttpMethod.Post, magazines, new { title = "Revista del Bibliotecario", documentType = "magazine" }));
+        var libraryVersion = JsonDocument.Parse(await JsonAsync("/api/biblioteca/colaboradores")).RootElement.GetProperty("version").GetInt32();
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(HttpMethod.Post, "/api/biblioteca/colaboradores",
+            new { subject = brother, category = "bulletin", actions = new[] { "view", "edit" }, effectiveFrom = "2026-01-01", expectedVersion = libraryVersion }));
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(HttpMethod.Put, "/api/biblioteca/categorias/magazine", new { label = "Otra revista" }));
+
+        AsRole(InstitutionalRoles.Communications);
+        // Comunicaciones crea su boletín sin elegir colección: no tiene Gestión Documental.
+        Assert.Equal(HttpStatusCode.Created, await StatusAsync(HttpMethod.Post, magazines, new { title = "Boletín " + tag, documentType = "bulletin" }));
+        foreach (var (category, actions) in new[] { ("order_news", new[] { "view", "create", "write", "edit" }), ("bulletin", ["view", "create", "edit"]) })
+        {
+            var version = JsonDocument.Parse(await JsonAsync(collaborators)).RootElement.GetProperty("version").GetInt32();
+            Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, collaborators,
+                new { subject = brother, category, actions, effectiveFrom = "2026-01-01", expectedVersion = version }));
+        }
+
+        AsBrother();
+        using var created = await client.PostAsJsonAsync(news, new { title = "Borrador del colaborador " + tag, minimumDegree = 3 }, ct);
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct)).GetProperty("id").GetGuid();
+        Assert.Contains(id.ToString(), await JsonAsync(news + "/gestion"));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Put, $"{news}/{id}", new { title = "Borrador corregido " + tag }));
+        using var photo = await client.PostAsync($"{news}/{id}/archivos?titulo=Foto", Image(png, "image/png"), ct);
+        Assert.Equal(HttpStatusCode.OK, photo.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(HttpMethod.Post, $"{news}/{id}/publicar", new { notify = true }));
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(HttpMethod.Delete, $"{news}/{id}")); // no se le delegó eliminar
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(HttpMethod.Get, collaborators)); // no puede dar acceso a otros
+        Assert.Equal(HttpStatusCode.Created, await StatusAsync(HttpMethod.Post, magazines, new { title = "Boletín del colaborador " + tag, documentType = "bulletin" }));
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(HttpMethod.Post, magazines, new { title = "Revista del colaborador", documentType = "magazine" }));
+        // Conserva lo suyo: la Biblioteca y su bandeja responden igual que antes de ser colaborador.
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Get, "/api/biblioteca/buscar"));
+        Assert.Equal(agendaBefore, await StatusAsync(HttpMethod.Get, "/api/notifications/me"));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Get, "/api/museo"));
+
+        AsRole(InstitutionalRoles.Communications);
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, $"{news}/{id}/publicar", new { notify = false }));
+        AsBrother();
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(HttpMethod.Put, $"{news}/{id}", new { title = "Cambio a lo publicado" }));
+
+        // Un aprendiz colaborador no prepara ni ve novedades de un grado superior al suyo.
+        AsRole(InstitutionalRoles.Communications);
+        var next = JsonDocument.Parse(await JsonAsync(collaborators)).RootElement.GetProperty("version").GetInt32();
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, collaborators,
+            new { subject = "aprendiz" + tag, category = "order_news", actions = new[] { "view", "create" }, effectiveFrom = "2026-01-01", expectedVersion = next }));
+        using var masters = await client.PostAsJsonAsync(news, new { title = "Solo Maestros " + tag, minimumDegree = 3 }, ct);
+        var mastersId = (await masters.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct)).GetProperty("id").GetGuid();
+        As("reader", "aprendiz" + tag); client.DefaultRequestHeaders.Add("X-Lodge", "1");
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(HttpMethod.Post, news, new { title = "Para Maestros", minimumDegree = 3 }));
+        Assert.DoesNotContain(mastersId.ToString(), await JsonAsync(news + "/gestion"));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(HttpMethod.Get, $"{news}/{mastersId}"));
+    }
+
     private sealed class SyntheticRoleAuth(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger, UrlEncoder encoder)
@@ -213,7 +347,8 @@ public sealed class OrderNewsHttpTests
             [
                 new Claim("sub", subject),
                 new Claim("name", subject),
-                new Claim(InstitutionalClaims.Scope, "order"),
+                // X-Lodge: Hermano sin cargo de la Orden, solo con su Taller.
+                Request.Headers.ContainsKey("X-Lodge") ? new Claim(InstitutionalClaims.Organization, Guid.NewGuid().ToString()) : new Claim(InstitutionalClaims.Scope, "order"),
                 new Claim(InstitutionalClaims.Role, role)
             ], Name);
             return Task.FromResult(AuthenticateResult.Success(

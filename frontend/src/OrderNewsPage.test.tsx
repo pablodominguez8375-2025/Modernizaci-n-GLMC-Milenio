@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { OrderNewsClient } from './api/orderNews'
+import { OrderNewsClient, demoNewsRights } from './api/orderNews'
+import { AreaCollaboratorsDemo, collaboratorCategories } from './api/areaCollaborators'
 import { sharedMuseumDemo } from './api/museumDemo'
 import { PmgmApiClient } from './api/pmgmApi'
 import MuseumAdmin from './MuseumAdmin'
@@ -43,15 +44,16 @@ describe('Novedades de Comunicaciones', () => {
     await client.getMuseumEntries()
     await client.createMuseumEntry({ title: 'Novedad' })
     await client.files.list('abc')
+    expect(client.rights).toEqual({ manage: false, actions: [] })
     expect(fetcher.mock.calls.map(c => c[0])).toEqual(['/api/comunicaciones/novedades', '/api/comunicaciones/novedades', '/api/comunicaciones/novedades/abc/archivos'])
   })
 
   it('un lector no ve la administración', () => {
-    expect(renderToStaticMarkup(<OrderNewsPage api={new PmgmApiClient({ useMocks: true })} canManage={false} />)).not.toContain('Administrar')
+    expect(renderToStaticMarkup(<OrderNewsPage api={new PmgmApiClient({ useMocks: true })} />)).not.toContain('Administrar')
   })
 
   it('Comunicaciones es un solo menú con sus categorías adentro y encabezado propio', () => {
-    const html = renderToStaticMarkup(<CommunicationsPage api={new PmgmApiClient({ useMocks: true })} documentApi={new DocumentApiClient({ useMocks: true })} editorRole={null} canManageNews={false} />)
+    const html = renderToStaticMarkup(<CommunicationsPage api={new PmgmApiClient({ useMocks: true })} documentApi={new DocumentApiClient({ useMocks: true })} canManage={false} />)
     expect(html).toContain('<h1>Comunicaciones</h1>')
     expect(html).toContain('aria-label="Categorías de Comunicaciones"')
     expect([...html.matchAll(/aria-pressed="(true|false)">([^<]+)</g)].map(m => `${m[2]}:${m[1]}`)).toEqual(['Novedades:true', 'Revista Corporativa:false', 'Boletines:false'])
@@ -84,5 +86,30 @@ describe('Novedades de Comunicaciones', () => {
     expect(notices[0]).toMatchObject({ actionUrl: `/novedades/${id}` })
     await client.unpublishMuseumEntry(id)
     expect(await titles()).not.toContain('Encuentro de invierno')
+  })
+
+  it('solo Comunicaciones ve la categoría Colaboradores', () => {
+    const page = (canManage: boolean) => renderToStaticMarkup(<CommunicationsPage api={new PmgmApiClient({ useMocks: true })} documentApi={new DocumentApiClient({ useMocks: true })} canManage={canManage} />)
+    expect(page(true)).toContain('Colaboradores')
+    expect(page(false)).not.toContain('Colaboradores')
+  })
+
+  it('un colaborador prepara borradores según lo delegado, sin publicar', async () => {
+    const demo = new AreaCollaboratorsDemo()
+    const from = '2026-01-01'
+    expect(demoNewsRights('demo:brother', false).actions).toEqual([])
+    const { version } = demo.list('communications')
+    const added = demo.add('communications', { subject: 'demo:brother', category: 'order_news', actions: ['view', 'create', 'edit'], effectiveFrom: from, effectiveTo: null, expectedVersion: version })
+    const rights = demoNewsRights('demo:brother', false)
+    expect(rights).toEqual({ manage: false, actions: ['view', 'create', 'edit'] })
+    const client = new OrderNewsClient(() => Promise.reject(new Error('sin red')), true)
+    const html = renderToStaticMarkup(<MuseumAdmin api={client} files={client.files} onChanged={async () => {}} orderNews rights={rights} />)
+    expect(html).toContain('Guardar borrador')
+    expect(html).not.toMatch(/Publicar ahora|Subir foto o documento/)
+    demo.revoke('communications', added.items[0].assignmentId, added.version)
+    expect(demoNewsRights('demo:brother', false).actions).toEqual([])
+    // La Biblioteca no delega lo que es de Comunicaciones.
+    expect(collaboratorCategories.library.map(c => c.value)).not.toEqual(expect.arrayContaining(['magazine']))
+    expect(() => demo.add('library', { subject: 'demo:brother', category: 'bulletin', actions: ['view'], effectiveFrom: from, effectiveTo: null, expectedVersion: demo.list('library').version })).toThrow()
   })
 })

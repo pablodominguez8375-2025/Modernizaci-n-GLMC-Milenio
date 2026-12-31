@@ -540,6 +540,21 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'comunicaciones novedades noticia publicar editar foto vista previa borrador aviso despublicar evento presencial calendario encabezado',
   },
   {
+    id: 'comunicaciones-colaboradores', novelty: '2026-12-31', topic: 'Gran Logia', needs: 'communicationsManage',
+    title: 'Nombrar colaboradores de Comunicaciones',
+    summary: 'Comunicaciones elige quién le ayuda con las Novedades, la Revista o los Boletines, qué puede hacer y hasta cuándo.',
+    steps: [
+      'Abra «Comunicaciones» y elija la categoría «Colaboradores» (solo la ve el perfil Comunicaciones).',
+      'Pulse «Agregar colaborador», elija la persona y la categoría: Novedades, Revista Corporativa o Boletines.',
+      'Marque lo que podrá hacer: crear borradores, subir archivos y fotos, editar o retirar borradores, y ponga una fecha de término si corresponde.',
+      'El colaborador entra a «Comunicaciones» y prepara los borradores; publicar queda siempre en manos de Comunicaciones.',
+      'Para terminar el permiso, pulse «Revocar»: pierde el acceso de inmediato.',
+    ],
+    tip: 'Ser colaborador no le quita al hermano ninguno de sus otros menús. El Bibliotecario administra sus bibliotecas y no gestiona Comunicaciones.',
+    target: { view: 'communications', label: 'Abrir Comunicaciones' },
+    keywords: 'comunicaciones colaboradores ayudante permiso delegar novedades revista boletin revocar',
+  },
+  {
     id: 'biblioteca', novelty: '2026-12-22', topic: 'Mi espacio', needs: 'library',
     title: 'Leer en la Biblioteca Virtual y elegir portadas',
     summary: 'Libros, planchas y documentos según su grado (la revista y los boletines están en el menú Comunicaciones); los PDF se leen en pantalla con «Ver» y cada publicación puede tener su portada.',

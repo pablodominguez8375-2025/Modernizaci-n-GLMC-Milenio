@@ -214,7 +214,7 @@ export class DocumentApiClient {
   private mockEditorial: EditorialMagazine[] = [
     { documentId: 'demo-ed-boletin-oct', title: 'Boletín de la Orden · Octubre 2026', documentType: 'bulletin', collectionName: 'Publicaciones de la Orden', status: 'published', minimumDegreeRequired: null, authorName: 'Comunicaciones', documentDate: '2026-10-01', topic: null, edition: null, shortDescription: 'Actividades de la Orden durante octubre.', createdAtUtc: '2026-10-02T12:00:00Z', publishedAtUtc: '2026-10-03T12:00:00Z', publisherProfile: 'communications', canCorrect: true },
     { documentId: 'demo-ed-horizonte-4', title: 'Horizonte Masónico · N° 4', documentType: 'magazine', collectionName: 'Publicaciones de la Orden', status: 'published', minimumDegreeRequired: null, authorName: 'Comunicaciones', documentDate: '2026-09-15', topic: 'El trabajo en logia', edition: 'N° 4', shortDescription: 'Cuarto número de la revista institucional.', createdAtUtc: '2026-09-10T12:00:00Z', publishedAtUtc: '2026-09-15T12:00:00Z', publisherProfile: 'communications', canCorrect: true },
-    { documentId: 'demo-ed-especial', title: 'Horizonte Masónico · Edición especial', documentType: 'magazine', collectionName: 'Publicaciones de la Orden', status: 'published', minimumDegreeRequired: null, authorName: 'Bibliotecario', documentDate: '2026-08-20', topic: null, edition: 'Especial', shortDescription: 'Edición especial publicada por el Bibliotecario.', createdAtUtc: '2026-08-18T12:00:00Z', publishedAtUtc: '2026-08-20T12:00:00Z', publisherProfile: 'librarian', canCorrect: false },
+    { documentId: 'demo-ed-especial', title: 'Horizonte Masónico · Edición especial', documentType: 'magazine', collectionName: 'Publicaciones de la Orden', status: 'published', minimumDegreeRequired: null, authorName: 'Bibliotecario', documentDate: '2026-08-20', topic: null, edition: 'Especial', shortDescription: 'Edición especial publicada por el Bibliotecario.', createdAtUtc: '2026-08-18T12:00:00Z', publishedAtUtc: '2026-08-20T12:00:00Z', publisherProfile: 'librarian', canCorrect: true },
     { documentId: 'demo-ed-boletin-nov', title: 'Boletín de la Orden · Noviembre 2026', documentType: 'bulletin', collectionName: 'Publicaciones de la Orden', status: 'draft', minimumDegreeRequired: null, authorName: 'Comunicaciones', documentDate: '2026-11-01', topic: null, edition: null, shortDescription: 'Borrador en preparación.', createdAtUtc: '2026-10-20T12:00:00Z', publishedAtUtc: null, publisherProfile: 'communications', canCorrect: true }
   ]
   private mockCovers = new Map<string, Blob>()
@@ -716,9 +716,9 @@ export class DocumentApiClient {
   }
 
   /** Alta de borrador editorial: Revista (por omisión) o Boletín mensual. */
-  async createEditorialMagazine(collectionId: string, title: string, documentType: EditorialType = 'magazine'): Promise<{ documentId: string; status: string }> {
+  async createEditorialMagazine(title: string, documentType: EditorialType = 'magazine'): Promise<{ documentId: string; status: string }> {
     if (this.useMocks) throw new Error('La demostración no crea publicaciones reales.')
-    return this.postJson<{ documentId: string; status: string }>('/api/biblioteca/editorial/revistas', { collectionId, title, documentType })
+    return this.postJson<{ documentId: string; status: string }>('/api/biblioteca/editorial/revistas', { title, documentType })
   }
 
   async listMagazineVersions(documentId: string): Promise<EditorialMagazineVersion[]> {

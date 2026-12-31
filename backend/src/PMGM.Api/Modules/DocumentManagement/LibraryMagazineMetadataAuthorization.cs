@@ -44,8 +44,9 @@ public static class LibraryEditorialTypes
 /// <summary>
 /// Autorización editorial de Revista y Boletín. Combina tres vías, todas
 /// sujetas a las restricciones dinámicas explícitas del catálogo:
-/// el cargo Bibliotecario, el perfil institucional Comunicaciones y los
-/// colaboradores con grant por categoría (sólo su categoría exacta).
+/// el perfil institucional Comunicaciones y los colaboradores que éste nombra,
+/// con grant por categoría (sólo su categoría exacta). El Bibliotecario no
+/// gestiona Revista ni Boletín (Sponsor, 31-12-2026): administra sus bibliotecas.
 /// No autoriza documentos de Taller ni otras categorías o áreas.
 /// </summary>
 public static class LibraryPublisherProfiles
@@ -72,32 +73,22 @@ public static class LibraryMagazineMetadataAuthorization
         => HasOwnRole(user, access, InstitutionalRoles.Communications);
 
     /// <summary>
-    /// Perfil con el que el usuario crea publicaciones. Quien reúne ambos
-    /// cargos o ninguno (colaborador con grant) no fija perfil.
+    /// Perfil con el que el usuario crea una revista o un boletín: Comunicaciones,
+    /// o ninguno si es un colaborador con grant.
     /// </summary>
     public static string? ActorProfile(ClaimsPrincipal user, IInstitutionalAccessService access)
     {
-        var lib = IsLibrarianProfile(user, access);
-        var com = IsCommunicationsProfile(user, access);
-        if (lib == com) return null;
-        return lib ? LibraryPublisherProfiles.Librarian : LibraryPublisherProfiles.Communications;
+        return IsCommunicationsProfile(user, access) ? LibraryPublisherProfiles.Communications : null;
     }
 
     /// <summary>
-    /// «Propio» es por perfil/cargo, no por persona: quien ocupa el cargo con
-    /// ese perfil hereda las publicaciones. Cada perfil no toca lo del otro y
-    /// el administrador de Gran Logia no es titular de ninguno. Documentos sin
-    /// perfil (históricos) no se restringen.
+    /// «Propio» es por perfil/cargo, no por persona. Toda revista o boletín es de
+    /// Comunicaciones, también lo que publicó antes el Bibliotecario. El
+    /// administrador de Gran Logia no es titular.
     /// </summary>
     public static bool OwnsPublication(
         ClaimsPrincipal user, IInstitutionalAccessService access, InstitutionalDocument document)
-        => document.PublisherProfile switch
-        {
-            null => true,
-            LibraryPublisherProfiles.Librarian => IsLibrarianProfile(user, access),
-            LibraryPublisherProfiles.Communications => IsCommunicationsProfile(user, access),
-            _ => false
-        };
+        => LibraryEditorialTypes.Canonical(document.DocumentType) is not null && IsCommunicationsProfile(user, access);
 
     public static bool IsEligible(InstitutionalDocument document)
         => document.OrganizationId is null &&
@@ -132,15 +123,20 @@ public static class LibraryMagazineMetadataAuthorization
                "library", action, null, DynamicAccessEndpoints.Today());
 
     /// <summary>
-    /// Bibliotecario o Comunicaciones institucional, respetando la restricción
+    /// Comunicaciones institucional, respetando la restricción
     /// técnica dinámica de la vista Biblioteca cuando existe para el sujeto.
     /// </summary>
     private static bool IsInstitutionalEditor(
         ClaimsPrincipal user, IInstitutionalAccessService access,
         DynamicAccessCatalog catalog, string action)
-        => (IsLibrarianProfile(user, access) || IsCommunicationsProfile(user, access)) &&
+        => access.HasOrderScope(user) && IsCommunicationsProfile(user, access) &&
            DynamicViewAccess.Allows(catalog, DynamicTreasuryAccess.Subject(user),
                "library", action, null, DynamicAccessEndpoints.Today());
+
+    /// <summary>Alcance de la Orden o al menos un Taller vigente; un Taller de baja no conserva permisos de colaborador.</summary>
+    public static bool HasInstitutionalIdentity(ClaimsPrincipal user, IInstitutionalAccessService access)
+        => access.HasOrderScope(user) ||
+           user.Claims.Any(x => x.Type == InstitutionalClaims.Organization && Guid.TryParse(x.Value, out _));
 
     private static bool CategoryGranted(
         ClaimsPrincipal user, DynamicAccessCatalog catalog, string action, string category)
@@ -152,14 +148,13 @@ public static class LibraryMagazineMetadataAuthorization
         ClaimsPrincipal user, IInstitutionalAccessService access,
         DynamicAccessCatalog catalog, string action, string category,
         InstitutionalDocument? document = null)
-        => access.HasOrderScope(user) &&
-           (CategoryGranted(user, catalog, action, category) ||
+        // El colaborador puede ser un Hermano sin cargo de la Orden: basta su pertenencia vigente y el grant de Comunicaciones.
+        => (CategoryGranted(user, catalog, action, category) && HasInstitutionalIdentity(user, access)) ||
             (IsInstitutionalEditor(user, access, catalog, action) &&
-             (document is null || OwnsPublication(user, access, document))));
+             (document is null || OwnsPublication(user, access, document)));
 
     /// <summary>
-    /// Publicar y retirar requieren competencia institucional (Bibliotecario
-    /// o Comunicaciones); grants de colaborador no otorgan esta capacidad.
+    /// Publicar y retirar requieren el perfil Comunicaciones; grants de colaborador no otorgan esta capacidad.
     /// </summary>
     public static bool CanPublishEditorialMagazine(
         ClaimsPrincipal user, IInstitutionalAccessService access,
@@ -173,7 +168,7 @@ public static class LibraryMagazineMetadataAuthorization
 
     /// <summary>
     /// Portada personalizada: el Bibliotecario (perfil propio, sujeto a la restricción dinámica de la vista
-    /// Biblioteca) la gestiona en TODAS las categorías; Comunicaciones sólo en Revista y Boletín que le pertenecen.
+    /// Biblioteca) la gestiona en las categorías de la Biblioteca; Comunicaciones, en Revista y Boletín.
     /// Los grants de colaborador no la otorgan.
     /// </summary>
     public static bool CanEditCover(
@@ -181,9 +176,8 @@ public static class LibraryMagazineMetadataAuthorization
         DynamicAccessCatalog catalog, InstitutionalDocument document)
     {
         if (document.Status == DocumentManagementCodes.DocumentStatus.Retired || !access.HasOrderScope(user)) return false;
-        if (IsLibrarianFor(user, access, catalog, "edit")) return true;
-        return LibraryEditorialTypes.Canonical(document.DocumentType) is not null &&
-               IsCommunicationsProfile(user, access) &&
+        if (LibraryEditorialTypes.Canonical(document.DocumentType) is null) return IsLibrarianFor(user, access, catalog, "edit");
+        return IsCommunicationsProfile(user, access) &&
                IsInstitutionalEditor(user, access, catalog, "edit") &&
                OwnsPublication(user, access, document);
     }
