@@ -23,7 +23,7 @@ export interface LoanReportResult { counts: ReportCounts; truncated: boolean; it
 export interface LoanSettings { loanDays: number; renewalDays: number; maxRenewals: number; maxLoans: number; noticeDaysBefore: number; holdDays: number; blockWhenOverdue: boolean; emailNotices: boolean }
 export type LoanStatus = 'requested' | 'ready' | 'active' | 'returned'
 export interface MyBook { id: string; status: LoanStatus; title: string; author: string; place: string; label: string | null; pickupBy: string | null; loanedOn: string | null; dueOn: string | null; returnedOn: string | null; overdue: boolean; canRenew: boolean; renewalNote: string | null }
-export interface DeskItem { id: string; status: LoanStatus; title: string; minimumDegree: number; placeId: string; place: string; label: string | null; member: string; memberActive: boolean; requestedOn: string; pickupBy: string | null; loanedOn: string | null; dueOn: string | null; renewals: number; overdueDays: number; canRenew: boolean; copyAvailable: boolean }
+export interface DeskItem { id: string; status: LoanStatus; title: string; minimumDegree: number; placeId: string; place: string; label: string | null; member: string; memberActive: boolean; requestedOn: string; pickupBy: string | null; loanedOn: string | null; dueOn: string | null; renewals: number; overdueDays: number; canRenew: boolean; copyAvailable: boolean; /** Lugar en la espera del mismo título y biblioteca, por orden de llegada; solo en pedidos. */ queuePosition: number | null; queueSize: number | null }
 export interface LoanMember { id: string; name: string; workshop: string }
 
 export const DEGREE_LABEL: Record<number, string> = { 1: 'Aprendiz', 2: 'Compañero', 3: 'Maestro' }

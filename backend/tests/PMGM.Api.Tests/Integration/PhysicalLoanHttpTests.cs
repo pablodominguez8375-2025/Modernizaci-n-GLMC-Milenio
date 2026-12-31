@@ -99,6 +99,15 @@ public sealed class PhysicalLoanHttpTests
         As("inactivo"); await Refused("activo", HttpStatusCode.Conflict, "/pedidos", new { bookId = one.Id, placeId = place });
         As("maestro"); await Refused("no existe", HttpStatusCode.NotFound, $"/mis-libros/{request}/anular");
 
+        // Varios pedidos del mismo título en la misma biblioteca: la Mesa informa el orden de llegada.
+        var second = (await Post("/pedidos", new { bookId = two.Id, placeId = place })).Body.GetProperty("id").GetGuid();
+        As("bibliotecario");
+        var queue = (await Get($"/mesa?ubicacion={place}")).GetProperty("items").EnumerateArray().Where(x => x.GetProperty("title").GetString()!.StartsWith("Dos")).ToArray();
+        Assert.Equal([(1, 2), (2, 2)], queue.Select(x => (x.GetProperty("queuePosition").GetInt32(), x.GetProperty("queueSize").GetInt32())));
+        Assert.StartsWith("aprendiz", queue[0].GetProperty("member").GetString());
+        Assert.Equal(second, queue[1].GetProperty("id").GetGuid());
+        As("maestro"); Assert.Equal(HttpStatusCode.OK, (await Post($"/mis-libros/{second}/anular")).Status);
+
         // Se aparta, se entrega y el catálogo muestra la disponibilidad sin decir quién lo tiene.
         As("bibliotecario");
         Assert.Equal(2, (await Get($"/mesa?ubicacion={place}")).GetProperty("items").GetArrayLength());

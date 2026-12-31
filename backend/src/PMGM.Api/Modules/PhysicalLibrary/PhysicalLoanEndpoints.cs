@@ -207,11 +207,15 @@ public static class PhysicalLoanEndpoints
                 Waits = db.PhysicalBookLoans.Any(w => w.BookId == x.BookId && w.Status == PhysicalLoanStatus.Requested),
                 Free = db.PhysicalBookCopies.Any(c => c.BookId == x.BookId && c.PlaceId == x.PlaceId && c.Status == PhysicalLibraryCodes.Active && !db.PhysicalBookLoans.Any(l => l.CopyId == c.Id && HoldsCopy.Contains(l.Status)))
             }).ToListAsync(ct);
+        // Orden de llegada de los pedidos de un mismo título en una misma biblioteca: las filas ya vienen por fecha de pedido.
+        var queues = rows.Where(x => x.Status == PhysicalLoanStatus.Requested).GroupBy(x => (x.BookId, x.PlaceId))
+            .SelectMany(g => g.Select((x, i) => (x.Id, Position: i + 1, Size: g.Count()))).ToDictionary(x => x.Id);
         return Results.Ok(new
         {
             settings = SettingsDto(settings),
             items = rows.Select(x => new
             {
+                queuePosition = queues.TryGetValue(x.Id, out var q) ? q.Position : (int?)null, queueSize = queues.TryGetValue(x.Id, out var s) ? s.Size : (int?)null,
                 x.Id, x.Status, x.Title, x.MinimumDegree, x.PlaceId, x.Place, label = x.Number is { } n ? PhysicalLibraryCodes.Label(n) : null, x.Member, x.MemberActive,
                 requestedOn = x.CreatedAtUtc, x.PickupBy, x.LoanedOn, x.DueOn, x.Renewals, overdueDays = x.Status == PhysicalLoanStatus.Active && x.DueOn < today ? today.DayNumber - x.DueOn!.Value.DayNumber : 0,
                 canRenew = x.Status == PhysicalLoanStatus.Active && x.MemberActive && !x.Waits && x.Renewals < settings.MaxRenewals, copyAvailable = x.Free

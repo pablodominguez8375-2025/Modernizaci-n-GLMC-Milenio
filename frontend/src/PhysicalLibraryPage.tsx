@@ -4,7 +4,7 @@ import type { PmgmApiClient } from './api/pmgmApi'
 import { DEWEY_CLASSES, deweyLabel } from './api/dewey'
 import { CONDITION_LABEL, DEGREE_LABEL, type BookCatalog, type BookCopy, type PhysicalBook, type PhysicalLibraryClient } from './api/physicalLibrary'
 import { EditBookDrawer, EditCopyDrawer, ImportDrawer, NewBookDrawer, PlacesDrawer, WithdrawDrawer } from './PhysicalLibraryManage'
-import { LabelSheet, loanedText, today, messageOf, useCoverUrl, usePhysicalLibrary, usePrintSheet, type BookLabel } from './physicalLibraryShared'
+import { LabelSheet, loanedText, longDate, today, messageOf, useCoverUrl, usePhysicalLibrary, usePrintSheet, type BookLabel } from './physicalLibraryShared'
 import './physicalLibrary.css'
 
 const SPINES = ['#06148E', '#7A4B12', '#28785A', '#6B2440', '#3E4C6D', '#4A3B7C']
@@ -17,11 +17,20 @@ function Cover({ book, client, large = false }: { book: PhysicalBook; client: Ph
 const placesOf = (book: PhysicalBook) => { const names = [...new Set(book.copies.map(c => c.place))]; return names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)}` : names[0] ?? '' }
 
 const available = (c: BookCopy): [string, string] => c.availability === 'available' ? ['Disponible', 'ok'] : c.availability === 'held' ? ['Apartado', 'wait'] : [loanedText(c.dueOn), 'wait']
+/** Cuántos quedan: «1 disponible» o, con varios ejemplares, «2 de 3 disponibles». */
+const freeText = (copies: BookCopy[]) => { const free = copies.filter(c => c.availability === 'available').length; return `${copies.length > 1 ? `${free} de ${copies.length}` : free} ${free === 1 ? 'disponible' : 'disponibles'}` }
+/** Si no queda ninguno: «Vuelve el…» o, con varios ejemplares, «El más próximo vuelve el…». Con todos los plazos vencidos dice «Debía volver el…»: esa fecha ya pasó. */
+function returnText(copies: BookCopy[]): string | null {
+  if (copies.some(c => c.availability === 'available')) return null
+  const dates = copies.map(c => c.dueOn).filter((d): d is string => Boolean(d)).sort()
+  const next = dates.find(d => d >= today())
+  if (next) return copies.length > 1 ? `El más próximo vuelve el ${longDate(next)}` : `Vuelve el ${longDate(next)}`
+  return dates.length > 0 ? `Debía volver el ${longDate(dates[0])}` : 'Apartado para un hermano'
+}
+const byPlace = (book: PhysicalBook) => { const groups = new Map<string, BookCopy[]>(); for (const c of book.copies) groups.set(c.placeId, [...groups.get(c.placeId) ?? [], c]); return [...groups.values()] }
 function Status({ book }: { book: PhysicalBook }) {
-  if (book.copies.some(c => c.availability === 'available')) return <span className="book-state ok">Disponible</span>
-  const dates = book.copies.map(c => c.dueOn).filter((d): d is string => Boolean(d)).sort()
-  const back = dates.find(d => d >= today()) ?? dates[0]
-  return <span className="book-state wait">{back ? loanedText(back) : 'Apartado'}</span>
+  const back = returnText(book.copies)
+  return <><span className={`book-state ${back ? 'wait' : 'ok'}`}>{freeText(book.copies)}</span>{back && <span className="book-state wait">{back}</span>}</>
 }
 
 /** Biblioteca física (#1323): el Hermano busca los libros de su grado y ve dónde están; el Bibliotecario los administra. */
@@ -96,7 +105,8 @@ function BookDetail({ book, data, client, onBack, onMyBooks, onDone, onPrint }: 
       <div className="panel book-detail-main"><Cover book={book} client={client} large /><div><h2>{book.title}</h2><p>{book.author}</p><p className="book-degree">Grado: {DEGREE_LABEL[book.minimumDegree]}</p>{book.description && <p>{book.description}</p>}{meta && <p className="muted">{meta}</p>}
         {data.canManage && <div className="book-actions"><EditBookDrawer client={client} book={book} onDone={onDone} /><NewBookDrawer client={client} places={data.places} book={book} onDone={onDone} /></div>}</div></div>
       <section className="panel" aria-label="Dónde está"><h2>¿Dónde está?</h2>
-        <ul className="book-copies">{book.copies.map(c => <li key={c.id}>
+        {book.copies.length > 1 && <ul className="book-summary" aria-label="Ejemplares por biblioteca">{byPlace(book).map(g => <li key={g[0].placeId}><strong>{g[0].place}:</strong> {freeText(g)}{returnText(g) && `. ${returnText(g)}`}</li>)}</ul>}
+        <ul className="book-copies">{byPlace(book).flat().map(c => <li key={c.id}>
           <div><strong>{c.place}</strong><span>{c.shelf ? `Estante ${c.shelf} · ` : ''}{c.label}{data.canManage || c.condition !== 'good' ? ` · Estado: ${CONDITION_LABEL[c.condition].toLowerCase()}` : ''}</span><span className={`book-state ${available(c)[1]}`}>{available(c)[0]}</span></div>
           {data.canManage && <div className="book-actions">
             <EditCopyDrawer client={client} places={data.places} copy={c} onDone={onDone} />
@@ -119,7 +129,7 @@ function RequestBook({ book, client, onMyBooks }: { book: PhysicalBook; client: 
   const send = async () => { setBusy(true); setError(''); try { await client.requestBook(book.id, placeId); setSent(true) } catch (reason) { setError(messageOf(reason)) } finally { setBusy(false) } }
   if (sent) return <div className="book-request" role="status"><p><strong>Pedido enviado.</strong> Recibirá un aviso cuando el libro esté listo para retirar en {places.find(([id]) => id === placeId)?.[1]}.</p>{onMyBooks && <button type="button" className="action-trigger secondary" onClick={onMyBooks}>Ver «Mis libros»</button>}</div>
   return <div className="book-request">
-    {places.length > 1 && <label className="book-field"><span>¿Dónde desea retirarlo?</span><select value={placeId} onChange={e => setPlaceId(e.target.value)}>{places.map(([id, name]) => <option key={id} value={id}>{name}{free(id) ? '' : ' (sin ejemplar disponible)'}</option>)}</select></label>}
+    {places.length > 1 && <label className="book-field"><span>¿Dónde desea retirarlo?</span><select value={placeId} onChange={e => setPlaceId(e.target.value)}>{places.map(([id, name]) => <option key={id} value={id}>{name} ({freeText(book.copies.filter(c => c.placeId === id))})</option>)}</select></label>}
     {!free(placeId) && <p>Por ahora no hay un ejemplar disponible. Puede pedirlo y quedará en espera.</p>}
     {error && <p className="error-banner" role="alert">{error}</p>}
     <button type="button" className="action-trigger primary" disabled={busy} onClick={() => void send()}>{busy ? 'Enviando…' : 'Pedir este libro'}</button>
