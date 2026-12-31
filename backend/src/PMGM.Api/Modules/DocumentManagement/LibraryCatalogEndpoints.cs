@@ -25,6 +25,7 @@ public static class LibraryCatalogEndpoints
         string? documentType,
         int? degree,
         string? topic,
+        string? clase,
         string? officialDocumentType,
         int? fromYear,
         int? toYear,
@@ -61,6 +62,9 @@ public static class LibraryCatalogEndpoints
         if (topic is not null && normalizedTopic is null)
             return Results.BadRequest(new { message = "El tema excede el máximo permitido." });
 
+        if (clase is not null && !PMGM.Api.Modules.PhysicalLibrary.DeweyClassification.IsClass(clase))
+            return Results.BadRequest(new { message = PMGM.Api.Modules.PhysicalLibrary.DeweyClassification.InvalidClass });
+
         var normalizedOfficialDocumentType = NormalizeOptional(officialDocumentType, 120);
         if (officialDocumentType is not null && normalizedOfficialDocumentType is null)
             return Results.BadRequest(new { message = "El tipo de documento oficial excede el máximo permitido." });
@@ -91,6 +95,12 @@ public static class LibraryCatalogEndpoints
         {
             var topicNeedle = normalizedTopic.ToLowerInvariant();
             query = query.Where(x => x.Topic != null && x.Topic.ToLower() == topicNeedle);
+        }
+
+        if (clase is not null)
+        {
+            var deweyPrefix = clase[0].ToString();
+            query = query.Where(x => x.DeweyNumber != null && x.DeweyNumber.StartsWith(deweyPrefix));
         }
 
         if (normalizedOfficialDocumentType is not null)
@@ -152,7 +162,8 @@ public static class LibraryCatalogEndpoints
                 x.ShortDescription,
                 x.AbstractText,
                 x.OfficialDocumentType,
-                x.HasCover))
+                x.HasCover,
+                x.DeweyNumber))
             .ToListAsync(cancellationToken);
 
         httpContext.Response.Headers.CacheControl = "private, no-store";
@@ -340,6 +351,7 @@ public static class LibraryCatalogEndpoints
                 AuthorLodgeName = document.AuthorLodgeName,
                 DocumentDate = document.DocumentDate,
                 HasCover = document.CoverObjectKey != null,
+                DeweyNumber = document.DeweyNumber,
                 Topic = document.Topic,
                 Edition = document.Edition,
                 ShortDescription = document.ShortDescription,
@@ -394,6 +406,7 @@ public static class LibraryCatalogEndpoints
         public string? AbstractText { get; init; }
         public string? OfficialDocumentType { get; init; }
         public bool HasCover { get; init; }
+        public string? DeweyNumber { get; init; }
     }
 }
 
@@ -416,7 +429,8 @@ public sealed record LibraryCatalogItemDto(
     string? ShortDescription,
     string? AbstractText,
     string? OfficialDocumentType,
-    bool HasCover);
+    bool HasCover,
+    string? DeweyNumber = null);
 
 public sealed record LibraryCatalogResponse(
     int Total,

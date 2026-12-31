@@ -414,6 +414,10 @@ public static class LibraryCatalogMetadataEndpoints
         var abstractText = Normalize(request.AbstractText);
         var officialDocumentType = Normalize(request.OfficialDocumentType);
         var kind = ResolveCatalogKind(document.DocumentType);
+        if (PMGM.Api.Modules.PhysicalLibrary.DeweyClassification.Validate(request.DeweyNumber) is { } deweyError)
+            return Results.BadRequest(new { message = deweyError });
+        // Solo los libros llevan clasificación Dewey; en los demás tipos se descarta.
+        document.DeweyNumber = kind == LibraryCatalogKind.Book ? PMGM.Api.Modules.PhysicalLibrary.DeweyClassification.Clean(request.DeweyNumber) : null;
 
         switch (kind)
         {
@@ -559,7 +563,8 @@ public static class LibraryCatalogMetadataEndpoints
             document.Edition,
             document.ShortDescription,
             document.AbstractText,
-            document.OfficialDocumentType);
+            document.OfficialDocumentType,
+            document.DeweyNumber);
 
     internal static LibraryCatalogKind ResolveCatalogKind(string documentType)
     {
@@ -607,7 +612,8 @@ public sealed record SetLibraryCatalogMetadataRequest(
     string? Edition,
     string? ShortDescription,
     string? AbstractText,
-    string? OfficialDocumentType);
+    string? OfficialDocumentType,
+    string? DeweyNumber = null);
 
 public sealed record LibraryCatalogMetadataDto(
     Guid DocumentId,
@@ -620,7 +626,8 @@ public sealed record LibraryCatalogMetadataDto(
     string? Edition,
     string? ShortDescription,
     string? AbstractText,
-    string? OfficialDocumentType);
+    string? OfficialDocumentType,
+    string? DeweyNumber = null);
 
 public sealed record EditorialMagazineDto(
     Guid DocumentId,

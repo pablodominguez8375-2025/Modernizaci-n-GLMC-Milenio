@@ -51,7 +51,7 @@ export default function LibraryManagement({ mode = 'librarian', categories, cate
     return {
       id, collectionId, title: g('title') ?? 'Sin título', documentType: type, collectionName: 'Biblioteca Virtual', versionNumber: 1,
       contentType: 'application/pdf', sizeBytes: 1_200_000, publishedAtUtc: new Date().toISOString(), minimumDegreeRequired: degree ? Number(degree) : null,
-      authorName: g('author'), authorLodgeName: g('lodge'), documentDate: type === 'bulletin' ? `${month ?? currentMonth()}-01` : g('date') ?? today(), topic: g('topic'), edition: g('edition'),
+      authorName: g('author'), authorLodgeName: g('lodge'), documentDate: type === 'bulletin' ? `${month ?? currentMonth()}-01` : g('date') ?? today(), topic: g('topic'), edition: g('edition'), deweyNumber: type === 'book' ? g('dewey') : null,
       shortDescription: g('description'), abstractText: g('description'), officialDocumentType: g('officialType'),
     }
   }
@@ -109,6 +109,7 @@ export default function LibraryManagement({ mode = 'librarian', categories, cate
           {type === 'work_paper' && <label><span>Taller</span><input name="lodge" maxLength={160} /></label>}
           {type === 'magazine' && <label><span>N° de edición</span><input name="edition" maxLength={60} placeholder="N° 4" /></label>}
           {type === 'book' && <label><span>Edición / editorial / año</span><input name="edition" maxLength={120} /></label>}
+          {type === 'book' && <label><span>Número Dewey (opcional)</span><input name="dewey" maxLength={20} inputMode="decimal" placeholder="Por ejemplo 297.4" pattern="\d{3}([.,]\d{1,12})?" title="Tres dígitos y, si quiere, decimales; por ejemplo 297 o 297.4." /></label>}
           {type === 'official_document' && <label><span>Tipo de documento (reglamento, manual, ritual…)</span><input name="officialType" maxLength={80} /></label>}
           {(type === 'work_paper' || type === 'book' || type === 'magazine') && <label><span>{type === 'magazine' ? 'Tema principal' : 'Tema'}</span><input name="topic" maxLength={120} /></label>}
           {type === 'bulletin'

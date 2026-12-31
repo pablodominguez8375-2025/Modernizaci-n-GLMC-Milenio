@@ -106,6 +106,19 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'biblioteca fisica bibliotecario nuevo libro donacion compra etiqueta codigo de barras planilla excel baja ubicacion estante ejemplar',
   },
   {
+    id: 'biblioteca-virtual-dewey', novelty: '2026-12-30', topic: 'Mi espacio', needs: 'library',
+    title: 'Buscar libros por clase Dewey en la Biblioteca Virtual',
+    summary: 'Querido hermano, los libros pueden llevar su número Dewey y la Biblioteca Virtual se filtra por las diez clases principales.',
+    steps: [
+      'Abra «Biblioteca Virtual» y elija la categoría «Libros» (o déjela en todas).',
+      'En «Clase Dewey» escoja una de las diez clases, de 000 a 900; verá solo los libros de esa clase.',
+      'Abra un libro: en su ficha, «Clasificación Dewey» muestra el número y la clase. Quien publica el libro puede escribir el número al subirlo; es opcional.',
+    ],
+    tip: 'La clase se deduce del primer dígito del número (por ejemplo, 297.4 es de la clase 200, Religión). Los libros sin número no aparecen al filtrar por clase.',
+    target: { view: 'library', label: 'Abrir la Biblioteca Virtual' },
+    keywords: 'dewey clasificacion decimal clase numero libro biblioteca virtual filtrar buscar catalogo',
+  },
+  {
     id: 'delegaciones-delegados-regionales', novelty: '2026-12-30', topic: 'Gran Logia', needs: 'orderOffices',
     title: 'Crear Delegaciones y asignarlas a los Delegados Regionales',
     summary: 'Querido hermano, cada Delegación lleva un nombre y las ciudades que gestiona; el Delegado Regional ve, solo en lectura, los Talleres de esas ciudades.',

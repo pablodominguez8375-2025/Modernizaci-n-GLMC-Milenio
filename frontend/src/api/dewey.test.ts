@@ -30,3 +30,16 @@ describe('Biblioteca física con Dewey (demo)', () => {
     expect(() => demo.createBook({ title: 'Libro nuevo', author: 'Autor', minimumDegree: 1, deweyNumber: 'xyz', placeId: 'lugar-valparaiso', condition: 'good', origin: 'purchase', quantity: 1 })).toThrow('Dewey')
   })
 })
+
+describe('Biblioteca Virtual con Dewey (demo)', () => {
+  it('filtra los libros por clase y no mezcla otras categorías', async () => {
+    const { DocumentApiClient } = await import('./documentApi')
+    const api = new DocumentApiClient({ baseUrl: '', useMocks: true })
+    const all = await api.searchLibrary({})
+    const social = await api.searchLibrary({ deweyClass: '300' })
+    expect(social.total).toBeGreaterThan(0)
+    expect(social.total).toBeLessThan(all.total)
+    expect(social.items.every(i => (i.deweyNumber ?? '').startsWith('3'))).toBe(true)
+    expect((await api.searchLibrary({ deweyClass: '100' })).items.every(i => (i.deweyNumber ?? '').startsWith('1'))).toBe(true)
+  })
+})

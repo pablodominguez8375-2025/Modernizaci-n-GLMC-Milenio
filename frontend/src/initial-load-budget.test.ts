@@ -68,5 +68,6 @@ it('keeps internal views outside the initial static import graph and within the 
   // 29-12-2026 (noche): +0,6 KB por el cliente «¿Quién ha visto mi RUT?» (contrato y datos de la demo), las políticas de «Ver completo» y la capacidad de lectura de Cargos de la Orden (#1318, #1319, demo = sistema); CI midió 188_412 (12 bytes sobre el límite anterior); las pantallas siguen bajo demanda.
   // 30-12-2026: +0,5 KB por la audiencia por cargo de las categorías de la Biblioteca (contrato del cliente y reglas de la demostración); el catálogo de cargos y la regla de visibilidad se cargan bajo demanda.
   // 30-12-2026 (noche): +0,4 KB por la categoría de las instrucciones (contrato, datos de la demo y acceso a su ayuda); medido 189_603. El campo, las descripciones y las reglas se cargan bajo demanda.
-  expect(compressedBytes).toBeLessThan(189_900)
+  // 30-12-2026 (noche): +0,3 KB por la clasificación Dewey en el cliente documental (contrato, filtro por clase y datos de la demostración) y su ficha de ayuda; las pantallas se cargan bajo demanda.
+  expect(compressedBytes).toBeLessThan(190_500)
 }, 30_000)
