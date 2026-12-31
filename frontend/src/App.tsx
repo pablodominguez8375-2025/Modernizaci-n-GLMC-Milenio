@@ -5,7 +5,7 @@ import { restrictClient } from './api/dynamicViewAccess'
 import { useTreasuryNavigationAccess } from './useTreasuryAccess'
 import { useFinancialNavigationAccess } from './useFinancialNavigationAccess'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useCollapsibleNavGroups } from './navGroups'
+import { useCollapsibleNavGroups, useSidebarScroll } from './navGroups'
 import type { HelpAccess, HelpTarget } from './help/helpGuides'
 import { guideSearchEntries } from './guideSearch'
 import type { MySupportCorrection } from './api/userAccounts'
@@ -273,6 +273,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
   const operational = isOperationalProfile(pendingFlags)
   const navRef = useRef<HTMLElement>(null)
   useCollapsibleNavGroups(navRef, [view, effectiveProfile?.displayName, sidebarCollapsed, operational, canOpenLodgeTreasury])
+  useSidebarScroll(navRef, [view, effectiveProfile?.displayName, sidebarCollapsed, operational, canOpenLodgeTreasury])
   const pendingTasks = useMemo(() => buildPendingTasks(pendingFlags, pendingCounts), [pendingFlags, pendingCounts])
   const badges = useMemo(() => navigationBadges(pendingTasks), [pendingTasks])
   const pendingTotal = totalPending(pendingTasks)

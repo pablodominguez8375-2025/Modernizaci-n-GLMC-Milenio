@@ -27,7 +27,7 @@ export function navGroupsOf(nav: HTMLElement): NavGroup[] {
 function contentHeight(nav: HTMLElement) {
   const top = nav.getBoundingClientRect().top
   const bottoms = (Array.from(nav.children) as HTMLElement[]).filter(child => child.offsetParent !== null).map(child => child.getBoundingClientRect().bottom)
-  return bottoms.length ? Math.max(...bottoms) - top + 24 : 0
+  return bottoms.length ? Math.max(...bottoms) - top + nav.scrollTop + 24 : 0
 }
 
 function readCollapsed(): string[] | null {
@@ -125,6 +125,57 @@ export function useCollapsibleNavGroups(ref: RefObject<HTMLElement | null>, deps
       nav.removeEventListener('keydown', onKey)
       window.removeEventListener('resize', apply)
       window.removeEventListener('pmgm:text-size', apply)
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
+}
+
+/* PMGM-UX menú lateral con scroll propio (31-12-2026).
+   En PC el menú queda fijo bajo la barra superior y se desplaza por su cuenta: la pantalla central ya no se mueve cuando se recorre un menú largo.
+   Dos ayudas para las personas mayores: la opción de la vista actual siempre queda a la vista, y un degradado al pie avisa que hay más opciones abajo. */
+const ACTIVE_MARGIN = 8
+const MORE_MARGIN = 48
+
+/** Cuánto hay que desplazar el menú para que la opción activa quede a la vista (0 si ya lo está). */
+export function sidebarScrollDelta(nav: { top: number; bottom: number }, item: { top: number; bottom: number }) {
+  if (item.top < nav.top + ACTIVE_MARGIN) return item.top - nav.top - ACTIVE_MARGIN
+  if (item.bottom > nav.bottom - MORE_MARGIN) return item.bottom - nav.bottom + MORE_MARGIN
+  return 0
+}
+
+/** ¿Quedan opciones del menú por debajo de lo que se ve? */
+export function hasMoreBelow(scrollTop: number, clientHeight: number, scrollHeight: number) {
+  return scrollHeight - (scrollTop + clientHeight) > 4
+}
+
+export function useSidebarScroll(ref: RefObject<HTMLElement | null>, deps: DependencyList) {
+  useEffect(() => {
+    const nav = ref.current
+    if (!nav) return
+    const desktop = () => typeof window.matchMedia === 'function' && window.matchMedia(DESKTOP_QUERY).matches
+    const mark = () => {
+      nav.dataset.more = desktop() && hasMoreBelow(nav.scrollTop, nav.clientHeight, nav.scrollHeight) ? 'true' : 'false'
+    }
+    const reveal = () => {
+      if (!desktop()) return
+      const active = nav.querySelector<HTMLElement>('.nav-item.active')
+      if (active && active.offsetParent !== null) {
+        const delta = sidebarScrollDelta(nav.getBoundingClientRect(), active.getBoundingClientRect())
+        if (delta !== 0) nav.scrollTop += delta
+      }
+      mark()
+    }
+    reveal()
+    nav.addEventListener('scroll', mark, { passive: true })
+    window.addEventListener('resize', mark)
+    window.addEventListener('pmgm:text-size', mark)
+    /* Al plegar o abrir un grupo cambia el alto del contenido: se vuelve a medir. */
+    nav.addEventListener('click', mark)
+    return () => {
+      nav.removeEventListener('scroll', mark)
+      window.removeEventListener('resize', mark)
+      window.removeEventListener('pmgm:text-size', mark)
+      nav.removeEventListener('click', mark)
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
