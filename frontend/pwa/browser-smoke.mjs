@@ -2,7 +2,7 @@
 // Instala y lanza la aplicación vía CDP PWA (no simula display-mode).
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
-import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -14,7 +14,7 @@ const ca = process.env.PWA_TEST_CA_CERT
 assert(/^https:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin), 'Solo servidor de ensayo local HTTPS')
 assert(password && ca, 'Se exige cuenta sintética y CA de ensayo')
 const dir = await mkdtemp(join(tmpdir(), 'glmch-pwa-browser-'))
-let browser, ws, stage = 'iniciar Chrome'
+let browser, stage = 'iniciar Chrome'
 const pending = new Map()
 const seen = { api: 0, identity: 0, intercepted: false }
 let id = 0
@@ -30,8 +30,8 @@ function send(method, params = {}, sessionId) {
   const current = ++id
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => { pending.delete(current); reject(new Error('CDP timeout ' + method)) }, 40_000)
-    pending.set(current, { resolve, reject, timer })
-    ws.send(JSON.stringify({ id: current, method, params, ...(sessionId ? { sessionId } : {}) }))
+    pending.set(current, { resolve, reject, timer, method })
+    browser.stdio[3].write(JSON.stringify({ id: current, method, params, ...(sessionId ? { sessionId } : {}) }) + '\0')
   })
 }
 async function attach(targetId) {
@@ -68,26 +68,23 @@ try {
   execFileSync('certutil', ['-A', '-d', 'sql:' + nss, '-n', 'GLMCH CI local', '-t', 'C,,', '-i', ca], { stdio: 'ignore' })
   const env = { ...process.env, HOME: home }
   delete env.PWA_TEST_PASSWORD
+  // Los comandos PWA privilegiados no se permiten por el puerto WebSocket
+  // remoto. Usar el pipe local de DevTools, como recomienda Chromium.
   browser = spawn(process.env.BROWSER || 'google-chrome', [
-    '--user-data-dir=' + join(dir, 'profile'), '--remote-debugging-port=0',
+    '--user-data-dir=' + join(dir, 'profile'), '--remote-debugging-pipe',
     '--no-first-run', '--disable-default-apps', '--disable-background-networking',
     '--disable-dev-shm-usage', '--no-sandbox', 'about:blank',
-  ], { env, stdio: 'ignore' })
+  ], { env, stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] })
   browser.on('error', () => {})
-  const portFile = join(dir, 'profile', 'DevToolsActivePort')
-  const [port, endpoint] = (await until(() => readFile(portFile, 'utf8'))).trim().split('\n')
-  ws = new WebSocket('ws://127.0.0.1:' + port + endpoint)
-  await new Promise((resolve, reject) => {
-    ws.addEventListener('open', resolve, { once: true })
-    ws.addEventListener('error', reject, { once: true })
-  })
-  ws.addEventListener('message', event => {
-    const data = JSON.parse(event.data)
+  browser.stdio[3].on('error', () => {})
+  browser.stdio[4].on('error', () => {})
+  const receive = data => {
     if (data.id && pending.has(data.id)) {
       const p = pending.get(data.id)
       pending.delete(data.id)
       clearTimeout(p.timer)
-      if (data.error) p.reject(new Error('CDP error'))
+      // Método y código numérico son diagnósticos seguros; nunca registrar params.
+      if (data.error) p.reject(new Error('CDP ' + p.method + ' ' + data.error.code))
       else p.resolve(data.result)
     }
     if (data.method === 'Network.responseReceived') {
@@ -100,7 +97,19 @@ try {
       if (identity) seen.identity++
       if ((api || identity) && response.fromServiceWorker) seen.intercepted = true
     }
+  }
+  let buffered = Buffer.alloc(0)
+  browser.stdio[4].on('data', chunk => {
+    buffered = Buffer.concat([buffered, chunk])
+    let boundary
+    while ((boundary = buffered.indexOf(0)) !== -1) {
+      const raw = buffered.subarray(0, boundary)
+      buffered = buffered.subarray(boundary + 1)
+      if (raw.length) receive(JSON.parse(raw.toString('utf8')))
+    }
   })
+  const { product } = await send('Browser.getVersion')
+  console.log('PWA_NAVEGADOR: ' + product)
   stage = 'instalabilidad en navegador'
   const targets = await send('Target.getTargets')
   const tab = await attach(targets.targetInfos.find(t => t.type === 'page').targetId)
@@ -109,9 +118,13 @@ try {
   const assessment = await send('Page.getInstallabilityErrors', {}, tab)
   assert.deepEqual(assessment.installabilityErrors, [])
   console.log('PWA_INSTALABLE_OK')
-  stage = 'instalación y lanzamiento standalone CDP'
+  stage = 'instalar PWA vía CDP pipe'
   const manifestId = origin + '/'
   await send('PWA.install', { manifestId, installUrlOrBundleUrl: origin + '/' })
+  // La instalación mediante CDP tiene por defecto modo navegador (preferencia de usuario).
+  stage = 'seleccionar ventana standalone instalada'
+  await send('PWA.changeAppUserSettings', { manifestId, displayMode: 'standalone' })
+  stage = 'lanzar PWA instalada'
   const { targetId } = await send('PWA.launch', { manifestId })
   const app = await attach(targetId)
   await until(() => evaluate(app, "matchMedia('(display-mode: standalone)').matches && !!navigator.serviceWorker?.controller"))
@@ -152,12 +165,13 @@ try {
   await send('Page.navigate', { url: origin + '/' }, app)
   await until(() => evaluate(app, "document.querySelector('h1')?.textContent === 'Sin conexión'"))
   console.log('PWA_OFFLINE_OK')
-} catch {
+} catch (error) {
   // No registrar expresiones CDP, URLs de autorización, contraseñas ni tokens.
-  console.error('PWA_BROWSER_FALLA: ' + stage)
+  const diagnostic = /^CDP [A-Za-z.]+ -?\d+$/.test(error?.message || '') ? ' (' + error.message + ')' : ''
+  console.error('PWA_BROWSER_FALLA: ' + stage + diagnostic)
   process.exitCode = 1
 } finally {
-  ws?.close()
+  browser?.stdio[3]?.end()
   browser?.kill()
   for (const p of pending.values()) clearTimeout(p.timer)
   // Chrome puede tener procesos auxiliares cerrando archivos en el perfil.
