@@ -53,7 +53,7 @@ public static class CandidateIntakeEndpoints
         if (ceremony is null) return Results.NotFound(new { message = "La solicitud de iniciación no existe." });
         if (ceremony.CeremonyType != CeremonyCodes.Type.Initiation || ceremony.CandidatePersonId is null || ceremony.CandidatePerson is null)
             return Results.BadRequest(new { message = "La ficha privada sólo aplica a solicitudes de iniciación." });
-        if (!access.CanManageOrganization(httpContext.User, ceremony.OrganizationId)) return Results.Forbid();
+        if (!access.CanEditCandidateProfile(httpContext.User, ceremony.OrganizationId)) return Results.Forbid();
         if (ceremony.Status is CeremonyCodes.RequestStatus.Authorized or CeremonyCodes.RequestStatus.Rejected)
             return Results.Conflict(new { message = "La solicitud se encuentra cerrada y no admite cambios en la ficha." });
 
@@ -204,7 +204,8 @@ public static class CandidateIntakeEndpoints
         if (profile is null) return Results.NotFound();
 
         if (!access.CanReadLodgeCandidates(httpContext.User, profile.OrganizationId) &&
-            !access.CanManageGrandSecretariat(httpContext.User))
+            !access.CanManageGrandSecretariat(httpContext.User) &&
+            !access.CanEditCandidateProfile(httpContext.User, profile.OrganizationId))
             return Results.Forbid();
 
         var ceremony = await coreDb.CeremonyRequests.AsNoTracking()
@@ -301,7 +302,7 @@ public static class CandidateIntakeEndpoints
     {
         var profile = await intakeDb.CandidateIntakeProfiles.SingleOrDefaultAsync(x => x.CeremonyRequestId == requestId, cancellationToken);
         if (profile is null) return Results.NotFound(new { message = "Primero debe registrar la ficha del insinuado." });
-        if (!access.CanManageOrganization(httpContext.User, profile.OrganizationId)) return Results.Forbid();
+        if (!access.CanEditCandidateProfile(httpContext.User, profile.OrganizationId)) return Results.Forbid();
 
         var version = await documentDb.DocumentVersions.AsNoTracking()
             .Include(x => x.Document)
@@ -351,7 +352,7 @@ public static class CandidateIntakeEndpoints
     {
         var profile = await intakeDb.CandidateIntakeProfiles.SingleOrDefaultAsync(x => x.CeremonyRequestId == requestId, cancellationToken);
         if (profile is null) return Results.NotFound(new { message = "Primero debe guardar la ficha del insinuado." });
-        if (!access.CanManageOrganization(httpContext.User, profile.OrganizationId)) return Results.Forbid();
+        if (!access.CanEditCandidateProfile(httpContext.User, profile.OrganizationId)) return Results.Forbid();
 
         var contentType = httpContext.Request.ContentType?.Split(';', 2)[0].Trim().ToLowerInvariant();
         if (contentType is not ("image/jpeg" or "image/png")) return Results.BadRequest(new { message = "La fotografía debe ser JPG o PNG." });
@@ -417,7 +418,7 @@ public static class CandidateIntakeEndpoints
         var profile = await intakeDb.CandidateIntakeProfiles.AsNoTracking()
             .SingleOrDefaultAsync(x => x.CeremonyRequestId == requestId, cancellationToken);
         if (profile?.PhotoVersionId is null) return Results.NotFound();
-        if (!access.CanManageOrganization(httpContext.User, profile.OrganizationId) &&
+        if (!access.CanEditCandidateProfile(httpContext.User, profile.OrganizationId) &&
             !access.CanManageGrandSecretariat(httpContext.User)) return Results.Forbid();
 
         return await StreamPhotoAsync(profile.PhotoVersionId.Value, httpContext, documentDb, objectStore, cancellationToken);

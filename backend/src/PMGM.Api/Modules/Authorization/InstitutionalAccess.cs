@@ -65,6 +65,8 @@ public interface IInstitutionalAccessService
     bool HasRole(ClaimsPrincipal user, params string[] roles);
     bool CanReadOrganization(ClaimsPrincipal user, Guid organizationId);
     bool CanManageOrganization(ClaimsPrincipal user, Guid organizationId);
+    /// <summary>Ficha privada del insinuado y su foto: quien administra el Taller o la Gran Secretaría, más el Máster (Sponsor, 31-12-2026).</summary>
+    bool CanEditCandidateProfile(ClaimsPrincipal user, Guid organizationId);
     bool CanManageWorkshopProfile(ClaimsPrincipal user, Guid organizationId);
     bool CanEditAnyWorkshopProfile(ClaimsPrincipal user);
     bool CanManageLodgeOperations(ClaimsPrincipal user);
@@ -192,6 +194,13 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
         return HasOrganizationClaim(user, organizationId) &&
                HasRole(user, InstitutionalRoles.TallerAdmin, InstitutionalRoles.TallerSecretaria);
     }
+
+    /// <summary>
+    /// Ficha privada del insinuado y su foto (Sponsor, 31-12-2026): antes de la salida a producción el Máster debe poder editarlas para cumplir los plazos de los insinuados.
+    /// Solo cubre la ficha y la foto: no vota, no balotea ni autoriza ceremonias. Las escrituras quedan auditadas con el usuario.
+    /// </summary>
+    public bool CanEditCandidateProfile(ClaimsPrincipal user, Guid organizationId)
+        => IsPlatformSuperAdmin(user) || CanManageOrganization(user, organizationId);
 
     /// <summary>Ficha y logo del Taller (Sponsor, 30-12-2026): Gran Secretaría, Secretaría del Taller y Venerable Maestro del propio Taller.</summary>
     public bool CanManageWorkshopProfile(ClaimsPrincipal user, Guid organizationId)
