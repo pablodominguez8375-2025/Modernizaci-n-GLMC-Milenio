@@ -13,6 +13,7 @@
       "LibraryCoverHttpTests",
       "PhysicalLibraryHttpTests",
       "PhysicalLoanHttpTests",
+      "OrderNewsHttpTests",
       "LodgeMeetingTempleReservationHttpTests",
       "SignedCeremonyAuthorizationHttpTests",
       "WithdrawalLettersHttpTests",

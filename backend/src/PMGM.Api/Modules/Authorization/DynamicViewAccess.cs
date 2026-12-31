@@ -64,7 +64,7 @@ public static class DynamicViewAccess
         if (route.StartsWith("/api/ceremonias")) return route.Contains("/publicacion-insinuado") || route.Contains("/revision-publicacion-insinuado") ||
             route.Contains("/aprobar-publicacion-insinuado") ? "candidateprofile" : "ceremonies";
         if (route.StartsWith("/api/gran-secretaria") || route.StartsWith("/api/institutional/gran-secretaria")) return "secretariat";
-        if (route.StartsWith("/api/biblioteca")) return "library";
+        if (route.StartsWith("/api/biblioteca") || route.StartsWith("/api/comunicaciones/novedades")) return "library";
         if (route.StartsWith("/api/documentos")) return "documentmanager";
         if (route.StartsWith("/api/grand-archive")) return "grandarchive";
         if (route.StartsWith("/api/publicaciones-oficiales")) return "officialdocuments";

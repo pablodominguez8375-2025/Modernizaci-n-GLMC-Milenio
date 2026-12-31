@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { MuseumEntry, MuseumEntryInput, MuseumManagementPage, PmgmApiClient } from './api/pmgmApi'
+import type { MuseumEntry, MuseumEntryInput, MuseumManagementPage } from './api/pmgmApi'
+import type { PublicationApi } from './api/orderNews'
 import { validateMuseumUpload, type MuseumFile, type MuseumFilesClient } from './api/museumFiles'
 import { IMAGE_PLACEMENTS, KIND_LABEL, MUSEUM_AUDIENCES, MUSEUM_CATEGORIES, MuseumArticle, audienceName, placementOf, type ImagePlacement } from './museumShared'
 
@@ -14,29 +15,29 @@ interface Attachment { key: string; existing?: MuseumFile; file?: File; kind: 'i
 type Section = 'new' | 'edit'
 const errorText = (e: unknown, fallback: string) => e instanceof Error ? e.message : fallback
 
-/** «Administración de Museo»: dos tarjetas de menú, «Nuevo contenido» y «Editar contenido» (con filtros, búsqueda y páginas). */
-export default function MuseumAdmin({ api, files, onChanged }: { api: PmgmApiClient; files: MuseumFilesClient | null; onChanged: () => Promise<void> }) {
+/** «Administración de Museo» y, con `orderNews`, administración de las Novedades de Comunicaciones (un solo tipo de contenido): dos tarjetas de menú, «Nuevo contenido» y «Editar contenido» (con filtros, búsqueda y páginas). */
+export default function MuseumAdmin({ api, files, onChanged, orderNews = false }: { api: PublicationApi; files: MuseumFilesClient | null; onChanged: () => Promise<void>; orderNews?: boolean }) {
   const [section, setSection] = useState<Section>('new')
   const [editing, setEditing] = useState<MuseumEntry | null>(null)
   const [notice, setNotice] = useState('')
   const go = (next: Section) => { setSection(next); setEditing(null); setNotice('') }
   return <div className="museum-admin">
-    <nav className="museum-admin-cards" aria-label="Administración del Museo">
+    <nav className="museum-admin-cards" aria-label={orderNews ? 'Administración de novedades' : 'Administración del Museo'}>
       <button type="button" className={`museum-admin-card ${section === 'new' ? 'active' : ''}`} aria-pressed={section === 'new'} onClick={() => go('new')}>
-        <strong>Nuevo contenido</strong><span>Escribir una noticia, una persona destacada, un hito histórico de la Gran Logia Mixta, una galería o la Historia del Museo, con sus fotos y documentos.</span></button>
+        <strong>{orderNews ? 'Nueva novedad' : 'Nuevo contenido'}</strong><span>{orderNews ? 'Escribir una noticia con sus fotos y ver cómo quedará antes de publicarla.' : 'Escribir una noticia, una persona destacada, un hito histórico de la Gran Logia Mixta, una galería o la Historia del Museo, con sus fotos y documentos.'}</span></button>
       <button type="button" className={`museum-admin-card ${section === 'edit' ? 'active' : ''}`} aria-pressed={section === 'edit'} onClick={() => go('edit')}>
-        <strong>Editar contenido</strong><span>Buscar, filtrar, corregir, publicar o despublicar lo que ya existe.</span></button>
+        <strong>{orderNews ? 'Editar novedades' : 'Editar contenido'}</strong><span>Buscar, filtrar, corregir, publicar o despublicar lo que ya existe.</span></button>
     </nav>
     {notice && <div className="success-banner" role="status">{notice}</div>}
-    {section === 'new' && <EntryEditor key="new" api={api} files={files} entry={null} onDone={async text => { setNotice(text); await onChanged() }} />}
+    {section === 'new' && <EntryEditor orderNews={orderNews} key="new" api={api} files={files} entry={null} onDone={async text => { setNotice(text); await onChanged() }} />}
     {section === 'edit' && (editing
-      ? <EntryEditor key={editing.id} api={api} files={files} entry={editing} onCancel={() => setEditing(null)} onDone={async text => { setNotice(text); setEditing(null); await onChanged() }} />
-      : <EntryBrowser api={api} onEdit={e => { setNotice(''); setEditing(e) }} onChanged={onChanged} />)}
+      ? <EntryEditor orderNews={orderNews} key={editing.id} api={api} files={files} entry={editing} onCancel={() => setEditing(null)} onDone={async text => { setNotice(text); setEditing(null); await onChanged() }} />
+      : <EntryBrowser orderNews={orderNews} api={api} onEdit={e => { setNotice(''); setEditing(e) }} onChanged={onChanged} />)}
   </div>
 }
 
 /** Listado de contenidos existentes con búsqueda, filtros por tipo, estado y público, y páginas de a 10. */
-function EntryBrowser({ api, onEdit, onChanged }: { api: PmgmApiClient; onEdit: (e: MuseumEntry) => void; onChanged: () => Promise<void> }) {
+function EntryBrowser({ api, onEdit, onChanged, orderNews }: { orderNews: boolean; api: PublicationApi; onEdit: (e: MuseumEntry) => void; onChanged: () => Promise<void> }) {
   const [text, setText] = useState('')
   const [q, setQ] = useState('')
   const [kind, setKind] = useState('')
@@ -66,11 +67,11 @@ function EntryBrowser({ api, onEdit, onChanged }: { api: PmgmApiClient; onEdit: 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
   const change = (set: (v: string) => void) => (e: { target: { value: string } }) => { set(e.target.value); setPage(1) }
 
-  return <section className="panel" aria-label="Editar contenido">
-    <h2>Editar contenido</h2>
+  return <section className="panel" aria-label={orderNews ? 'Editar novedades' : 'Editar contenido'}>
+    <h2>{orderNews ? 'Editar novedades' : 'Editar contenido'}</h2>
     <div className="museum-filters" role="search">
       <label className="museum-search"><span>Buscar por título o resumen</span><input type="search" value={text} onChange={e => setText(e.target.value)} placeholder="Escriba parte del título…" /></label>
-      <label><span>Tipo</span><select value={kind} onChange={change(setKind)}><option value="">Todos los tipos</option>{Object.entries(KIND_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      {!orderNews && <label><span>Tipo</span><select value={kind} onChange={change(setKind)}><option value="">Todos los tipos</option>{Object.entries(KIND_LABEL).filter(([k]) => k !== 'order_news').map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
       <label><span>Estado</span><select value={status} onChange={change(setStatus)}><option value="">Todos los estados</option>{Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       <label><span>Quiénes lo ven</span><select value={degree} onChange={change(setDegree)}><option value="">Todos los públicos</option>{MUSEUM_AUDIENCES.map(a => <option key={a.degree} value={a.degree}>{a.label}</option>)}</select></label>
       {filtered && <button type="button" className="secondary-action" onClick={clear}>Limpiar filtros</button>}
@@ -81,7 +82,7 @@ function EntryBrowser({ api, onEdit, onChanged }: { api: PmgmApiClient; onEdit: 
     {data && data.items.length === 0 && !loading
       ? <p className="muted">{filtered ? 'Ningún contenido coincide con la búsqueda y los filtros.' : 'Aún no hay contenidos.'}</p>
       : <ul className="museum-rows">{data?.items.map(e => <li key={e.id}>
-        <div><strong>{e.title}</strong><span className="muted"> · {KIND_LABEL[e.kind] ?? e.kind} · {audienceName(e.minimumDegree)}</span>
+        <div><strong>{e.title}</strong><span className="muted"> · {orderNews ? '' : `${KIND_LABEL[e.kind] ?? e.kind} · `}{audienceName(e.minimumDegree)}</span>
           <span className={`museum-status ${e.status}`}>{STATUS_LABEL[e.status] ?? e.status}</span></div>
         <div className="button-row">
           <button type="button" className="secondary-action" onClick={() => onEdit(e)}>Editar</button>
@@ -98,10 +99,10 @@ function EntryBrowser({ api, onEdit, onChanged }: { api: PmgmApiClient; onEdit: 
 }
 
 /** Formulario de un contenido (nuevo o existente) con fotos y documentos, ubicación de la foto y vista previa. Nada se envía hasta guardar. */
-function EntryEditor({ api, files, entry, onDone, onCancel }: { api: PmgmApiClient; files: MuseumFilesClient | null; entry: MuseumEntry | null; onDone: (message: string) => Promise<void>; onCancel?: () => void }) {
+function EntryEditor({ api, files, entry, onDone, onCancel, orderNews }: { orderNews: boolean; api: PublicationApi; files: MuseumFilesClient | null; entry: MuseumEntry | null; onDone: (message: string) => Promise<void>; onCancel?: () => void }) {
   const [draft, setDraft] = useState<MuseumEntryInput>(() => entry
     ? { kind: entry.kind, title: entry.title, summary: entry.summary ?? '', body: entry.body ?? '', sources: entry.sources ?? '', category: entry.category, birthYear: entry.birthYear, deathYear: entry.deathYear, eventYear: entry.eventYear, eventYearEnd: entry.eventYearEnd ?? null, eventNote: entry.eventNote ?? null, minimumDegree: entry.minimumDegree, imagePlacement: placementOf(entry.imagePlacement) }
-    : emptyDraft)
+    : orderNews ? { ...emptyDraft, kind: 'order_news' } : emptyDraft)
   const [entryId, setEntryId] = useState<string | null>(entry?.id ?? null)
   const [items, setItems] = useState<Attachment[]>([])
   const [removed, setRemoved] = useState<MuseumFile[]>([])
@@ -167,21 +168,22 @@ function EntryEditor({ api, files, entry, onDone, onCancel }: { api: PmgmApiClie
       setError(`El contenido se guardó, pero falló el archivo «${pending?.title ?? ''}»: ${errorText(e, 'no fue posible subirlo')}. Corrija y vuelva a guardar.`); setBusy(false); return
     }
     setBusy(false)
-    await onDone(entry || entryId ? 'Contenido actualizado.' : 'Contenido guardado como borrador. Puede publicarlo desde «Editar contenido».')
+    await onDone(entry || entryId ? 'Contenido actualizado.' : `Contenido guardado como borrador. Puede publicarlo desde «${orderNews ? 'Editar novedades' : 'Editar contenido'}».`)
   }
 
   const placement = placementOf(draft.imagePlacement)
+  const heading = orderNews ? entry ? 'Editar novedad' : 'Nueva novedad' : entry ? 'Editar contenido' : 'Nuevo contenido'
   const previewEntry = useMemo(() => ({ kind: draft.kind ?? 'news', title: draft.title ?? '', summary: draft.summary ?? null, body: draft.body ?? null, sources: draft.sources ?? null, eventYear: draft.eventYear ?? null, eventYearEnd: draft.eventYearEnd ?? null, eventNote: draft.eventNote ?? null, birthYear: draft.birthYear ?? null, deathYear: draft.deathYear ?? null, imagePlacement: placement }), [draft, placement])
 
-  return <section className="panel museum-editor" aria-label={entry ? 'Editar contenido' : 'Nuevo contenido'}>
-    <h2>{entry ? 'Editar contenido' : 'Nuevo contenido'}</h2>
+  return <section className="panel museum-editor" aria-label={heading}>
+    <h2>{heading}</h2>
     <div className="museum-editor-grid">
       <div className="museum-form">
-        <label><span>Tipo</span><select value={draft.kind} disabled={!!entryId} onChange={e => set({ kind: e.target.value, category: e.target.value === 'person' ? 'other' : null, birthYear: null, deathYear: null, eventYear: null, eventYearEnd: null, eventNote: null })}>
-          <option value="news">Noticia</option><option value="person">Persona destacada</option><option value="milestone">Hitos Históricos Gran Logia Mixta</option><option value="album">Galería de fotografías y documentos</option><option value="museum_history">Historia del Museo (una sola página)</option></select>{draft.kind === 'museum_history' && !entryId && <small>La Historia del Museo es una sola página. Si ya existe, edítela desde «Editar contenido».</small>}</label>
+        {!orderNews && <label><span>Tipo</span><select value={draft.kind} disabled={!!entryId} onChange={e => set({ kind: e.target.value, category: e.target.value === 'person' ? 'other' : null, birthYear: null, deathYear: null, eventYear: null, eventYearEnd: null, eventNote: null })}>
+          <option value="news">Noticia</option><option value="person">Persona destacada</option><option value="milestone">Hitos Históricos Gran Logia Mixta</option><option value="album">Galería de fotografías y documentos</option><option value="museum_history">Historia del Museo (una sola página)</option></select>{draft.kind === 'museum_history' && !entryId && <small>La Historia del Museo es una sola página. Si ya existe, edítela desde «Editar contenido».</small>}</label>}
         <label><span>Título</span><input value={draft.title ?? ''} maxLength={200} onChange={e => set({ title: e.target.value })} /></label>
         <label><span>Resumen (hasta 500 caracteres)</span><textarea rows={2} maxLength={500} value={draft.summary ?? ''} onChange={e => set({ summary: e.target.value })} /></label>
-        <label><span>Historia o texto completo</span><textarea rows={8} maxLength={20000} value={draft.body ?? ''} onChange={e => set({ body: e.target.value })} /></label>
+        <label><span>{orderNews ? 'Texto completo' : 'Historia o texto completo'}</span><textarea rows={8} maxLength={20000} value={draft.body ?? ''} onChange={e => set({ body: e.target.value })} /></label>
         {draft.kind === 'person' && <>
           <label><span>Categoría</span><select value={draft.category ?? 'other'} onChange={e => set({ category: e.target.value })}>{Object.entries(MUSEUM_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <label><span>Año en que comenzó su intervención (ubica a la persona en la Línea de tiempo)</span><input type="number" inputMode="numeric" value={draft.eventYear ?? ''} onChange={e => set({ eventYear: numberOrNull(e.target.value) })} /></label>

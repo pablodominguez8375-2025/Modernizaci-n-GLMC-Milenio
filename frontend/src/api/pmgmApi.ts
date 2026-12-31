@@ -1796,6 +1796,7 @@ export class PmgmApiClient {
     }
     return response
   }
+  orderNews(): Promise<import('./orderNews').OrderNewsClient> { return import('./orderNews').then(m => new m.OrderNewsClient((p, i, a) => this.authorizedResponse(p, i, a), this.useMocks)) }
   private museum<T>(path: string, init: RequestInit | undefined, demo: (d: import('./museumDemo').MuseumDemo) => T): Promise<T> {
     if (!this.useMocks) return this.request<T>(`/api/museo${path}`, init)
     return import('./museumDemo').then(m => demo(m.sharedMuseumDemo))

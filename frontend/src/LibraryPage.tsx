@@ -3,7 +3,7 @@ import { DEWEY_CLASSES, deweyClassOf, deweyLabel } from './api/dewey'
 import type { PmgmApiClient } from './api/pmgmApi'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import InstitutionalIcon from './InstitutionalIcon'
-import { libraryCoverMaxBytes, type DocumentApiClient, type LibraryCatalogItem, type WorkPaperReview, type ManagedPublication, type LibraryFacetItem, type LibraryFacetsResponse } from './api/documentApi'
+import { libraryCoverMaxBytes, type DocumentApiClient, type EditorialType, type LibraryCatalogItem, type WorkPaperReview, type ManagedPublication, type LibraryFacetItem, type LibraryFacetsResponse } from './api/documentApi'
 import './documents.css'
 import './library-ppt-enhancement.css'
 import LibraryMagazineEditorial from './LibraryMagazineEditorial'
@@ -45,9 +45,18 @@ const initialCategories: LibraryCategory[] = [
 
 const builtInCategoryCodes = ['work_paper', 'book', 'magazine', 'bulletin', 'official_document', 'video']
 
+/** Lo que publica Comunicaciones tiene su propio menú: la Revista Corporativa y los Boletines salen de la Biblioteca Virtual. */
+const editorialSections: Record<EditorialType, { section: 'revista' | 'boletin'; title: string; text: string; search: string }> = {
+  magazine: { section: 'revista', title: 'Revista Corporativa', text: 'La revista de nuestra Orden, Horizonte Masónico, en PDF y para todos los grados.', search: 'Título, tema, edición o descripción' },
+  bulletin: { section: 'boletin', title: 'Boletines', text: 'El Boletín mensual con las actividades de nuestra Orden, en PDF y para todos los grados.', search: 'Título, mes o descripción' },
+}
+
 export type LibraryEditorRole = 'librarian' | 'communications' | null
 
-export default function LibraryPage({ documentApi, editorRole = null, demoProfileKey, api }: { documentApi: DocumentApiClient; editorRole?: LibraryEditorRole; demoProfileKey?: string; api?: PmgmApiClient }) {
+/** Catálogo de publicaciones. Sin `editorial` es la Biblioteca Virtual; con `editorial` es la Revista Corporativa o los Boletines del menú Comunicaciones. */
+export default function LibraryPage({ documentApi, editorRole = null, demoProfileKey, api, editorial }: { editorial?: EditorialType; documentApi: DocumentApiClient; editorRole?: LibraryEditorRole; demoProfileKey?: string; api?: PmgmApiClient }) {
+  const editorialView = editorial ? editorialSections[editorial] : null
+  const section = editorialView?.section ?? 'biblioteca'
   const viewerRoles = demoProfileKey ? DEMO_PROFILE_ROLES[demoProfileKey] ?? [] : []
   const pageSize = useIsNarrow() ? pageSizeMobile : pageSizeDesktop
   const [items, setItems] = useState<LibraryCatalogItem[]>([])
@@ -74,6 +83,8 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
   const [reloadKey, setReloadKey] = useState(0)
   const [reviews, setReviews] = useState<WorkPaperReview[]>([])
   const [reviewKey, setReviewKey] = useState(0)
+  // Conteo de todo el catálogo: al administrar categorías, el Bibliotecario ve también cuántas revistas y boletines hay.
+  const [allTypes, setAllTypes] = useState<LibraryFacetItem[]>([])
   const [managed, setManaged] = useState<ManagedPublication[]>([])
   const submissionsTouched = useRef(false)
 
@@ -100,18 +111,19 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
   }
 
   useEffect(() => {
-    if (editorRole !== 'librarian') { setReviews([]); return }
+    if (editorRole !== 'librarian' || editorial) { setReviews([]); return }
     let active = true
     documentApi.listWorkPaperReviews().then(list => { if (active) setReviews(list) }).catch(() => { if (active) setReviews([]) })
     return () => { active = false }
-  }, [documentApi, editorRole, reviewKey])
+  }, [documentApi, editorRole, editorial, reviewKey])
 
   useEffect(() => {
-    if (editorRole !== 'librarian') { setManaged([]); return }
+    if (editorRole !== 'librarian' || editorial) { setManaged([]); return }
     let active = true
+    documentApi.getLibraryFacets().then(all => { if (active) setAllTypes(all.documentTypes) }).catch(() => { if (active) setAllTypes([]) })
     documentApi.listManagedPublications().then(list => { if (active) setManaged(list) }).catch(() => { if (active) setManaged([]) })
     return () => { active = false }
-  }, [documentApi, editorRole, reloadKey])
+  }, [documentApi, editorRole, editorial, reloadKey])
 
   const reviewActions = {
     approve: async (review: WorkPaperReview) => {
@@ -135,11 +147,11 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
 
   useEffect(() => {
     let active = true
-    documentApi.getLibraryFacets()
+    documentApi.getLibraryFacets(section)
       .then(response => { if (active) setFacets(response) })
       .catch(reason => { if (active) setError(toMessage(reason)) })
     return () => { active = false }
-  }, [documentApi, reloadKey])
+  }, [documentApi, reloadKey, section])
 
   useEffect(() => {
     let active = true
@@ -147,6 +159,7 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
       setLoading(true)
       setError(null)
       documentApi.searchLibrary({
+        section,
         q: query || undefined,
         documentType: documentType || undefined,
         degree: degree ? Number(degree) : undefined,
@@ -166,16 +179,18 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
     }, query ? 250 : 0)
 
     return () => { active = false; window.clearTimeout(timer) }
-  }, [degree, deweyClass, documentApi, documentType, officialDocumentType, page, pageSize, query, reloadKey, topic])
+  }, [degree, deweyClass, documentApi, documentType, officialDocumentType, page, pageSize, query, reloadKey, section, topic])
 
   const demoCollectionId = facets.collections[0]?.value ?? items[0]?.collectionId ?? 'demo-library'
   const baseDemoCatalog = useMemo(() => documentApi.useMocks ? createDemoShowcaseCatalog(demoCollectionId) : [], [demoCollectionId, documentApi.useMocks])
   // Demostración: las publicaciones de una categoría que el perfil no puede ver (audiencia por cargo) no aparecen ni cuentan.
-  const demoCatalog = useMemo(() => [...addedItems, ...baseDemoCatalog].filter(item => {
+  const fullDemoCatalog = useMemo(() => [...addedItems, ...baseDemoCatalog].filter(item => {
     if (!documentApi.useMocks) return true
     const kind = canonicalCatalogType(item.documentType)
     return builtInCategoryCodes.includes(kind) || categories.some(c => c.value === kind)
   }), [addedItems, baseDemoCatalog, categories, documentApi.useMocks])
+  const sectionOf = (code: string) => { const top = canonicalCatalogType(topLevelOf(categories, code)); return top === 'magazine' ? 'revista' : top === 'bulletin' ? 'boletin' : 'biblioteca' }
+  const demoCatalog = fullDemoCatalog.filter(item => sectionOf(canonicalCatalogType(item.documentType)) === section)
   const submissionsSeed = useMemo(() => documentApi.useMocks ? createDemoSubmissions(demoCollectionId) : [], [demoCollectionId, documentApi.useMocks])
   const allSubmissions = submissions.length || submissionsTouched.current ? submissions : submissionsSeed
   const visibleItems = documentApi.useMocks
@@ -189,9 +204,10 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
   const pageCount = Math.max(1, Math.ceil(visibleTotal / pageSize))
   // En la demostración el catálogo viene completo: se corta en páginas igual que con el servidor real.
   const pageItems = documentApi.useMocks ? visibleItems.slice((page - 1) * pageSize, page * pageSize) : visibleItems
-  const activeCategories = categories.filter(category => category.active && (!category.parent || categories.some(parent => parent.value === category.parent && parent.active)))
+  const activeCategories = categories.filter(category => sectionOf(category.value) === section && category.active && (!category.parent || categories.some(parent => parent.value === category.parent && parent.active)))
   const railCategories = topLevel(activeCategories)
-  const selectedTop = documentType ? topLevelOf(activeCategories, documentType) : ''
+  const managementCounts = editorial ? categoryCounts : documentApi.useMocks ? buildCategoryCounts(fullDemoCatalog) : buildCategoryCountsFromFacets(allTypes)
+  const selectedTop = editorial ?? (documentType ? topLevelOf(activeCategories, documentType) : '')
   const subcategories = selectedTop ? childrenOf(activeCategories, selectedTop) : []
   const countOf = (code: string) => countWithChildren(activeCategories, categoryCounts, code)
   const showingFutureVideos = documentType === 'video' && (categoryCounts.video ?? 0) === 0
@@ -260,26 +276,28 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
   }
 
   return <div className="library-page">
-    <ModuleHeading api={api} refreshKey={demoProfileKey} module="biblioteca-virtual" eyebrow="Conocimiento institucional" title="Biblioteca Virtual"
-      fallbackText="Planchas de Trabajo, libros, la revista Horizonte Masónico, el Boletín mensual de la Orden y documentos oficiales catalogados para encontrar el material autorizado con mayor precisión."
-      badge={<span className="count-badge">{loading && !documentApi.useMocks ? 'cargando…' : publicationCountLabel(visibleTotal)}</span>} />
+    {editorialView ? <section className="page-heading"><div><p className="eyebrow">Comunicaciones</p><h1>{editorialView.title}</h1><p>{editorialView.text}</p></div>
+      <span className="count-badge">{loading && !documentApi.useMocks ? 'cargando…' : publicationCountLabel(visibleTotal)}</span></section>
+    : <ModuleHeading api={api} refreshKey={demoProfileKey} module="biblioteca-virtual" eyebrow="Conocimiento institucional" title="Biblioteca Virtual"
+      fallbackText="Planchas de Trabajo, libros y documentos oficiales catalogados para encontrar el material autorizado con mayor precisión."
+      badge={<span className="count-badge">{loading && !documentApi.useMocks ? 'cargando…' : publicationCountLabel(visibleTotal)}</span>} />}
 
-    {error && <div className="error-banner" role="alert"><strong>No fue posible completar la consulta de Biblioteca.</strong><span>{error}</span></div>}
+    {error && <div className="error-banner" role="alert"><strong>No fue posible completar la consulta.</strong><span>{error}</span></div>}
 
-    {editorRole === 'librarian' && <AreaCollaboratorsSection documentApi={documentApi} area="library" title="Colaboradores de Biblioteca" />}
-    {editorRole === 'communications' && <AreaCollaboratorsSection documentApi={documentApi} area="communications" title="Colaboradores de Comunicaciones" />}
-    {<LibraryMagazineEditorial documentApi={documentApi} editorRole={editorRole} onChanged={() => setReloadKey(value => value + 1)} />}
-    {editorRole && (documentApi.useMocks || editorRole === 'librarian') && <>
+    {editorRole === 'librarian' && !editorial && <AreaCollaboratorsSection documentApi={documentApi} area="library" title="Colaboradores de Biblioteca" />}
+    {editorRole === 'communications' && editorial && <AreaCollaboratorsSection documentApi={documentApi} area="communications" title="Colaboradores de Comunicaciones" />}
+    {editorial && <LibraryMagazineEditorial only={editorial} key={editorial} documentApi={documentApi} editorRole={editorRole} onChanged={() => setReloadKey(value => value + 1)} />}
+    {editorRole && (editorial ? documentApi.useMocks : editorRole === 'librarian') && <>
       {notice && <p className="library-admin-notice" role="status">{notice}</p>}
-      <LibraryManagement mode={editorRole} categories={categories} categoryActions={categoryActions} counts={categoryCounts} submissions={allSubmissions} collectionId={demoCollectionId} notify={setNotice}
-        reviews={reviews} reviewActions={reviewActions} uploadEnabled={documentApi.useMocks && editorRole === 'communications'}
-        extraActions={editorRole === 'librarian' ? <LibraryManagedUpload api={documentApi} categories={categories} drafts={managed} notify={setNotice} onChanged={() => setReloadKey(k => k + 1)} onPublished={item => { if (documentApi.useMocks) setAddedItems(current => [{ id: item.id, collectionId: demoCollectionId, title: item.title, documentType: item.categoryCode, collectionName: 'Biblioteca Virtual', versionNumber: 1, contentType: 'application/pdf', sizeBytes: 1_200_000, publishedAtUtc: new Date().toISOString(), minimumDegreeRequired: item.degree, authorName: item.author, topic: item.topic, edition: item.edition, abstractText: item.description, shortDescription: item.description }, ...current]) }} /> : undefined}
+      <LibraryManagement mode={editorial ? 'communications' : 'librarian'} only={editorial} categories={categories} categoryActions={categoryActions} counts={managementCounts} submissions={allSubmissions} collectionId={demoCollectionId} notify={setNotice}
+        reviews={reviews} reviewActions={reviewActions} uploadEnabled={documentApi.useMocks && Boolean(editorial)}
+        extraActions={!editorial ? <LibraryManagedUpload api={documentApi} categories={categories.filter(c => sectionOf(c.value) === 'biblioteca')} drafts={managed} notify={setNotice} onChanged={() => setReloadKey(k => k + 1)} onPublished={item => { if (documentApi.useMocks) setAddedItems(current => [{ id: item.id, collectionId: demoCollectionId, title: item.title, documentType: item.categoryCode, collectionName: 'Biblioteca Virtual', versionNumber: 1, contentType: 'application/pdf', sizeBytes: 1_200_000, publishedAtUtc: new Date().toISOString(), minimumDegreeRequired: item.degree, authorName: item.author, topic: item.topic, edition: item.edition, abstractText: item.description, shortDescription: item.description }, ...current]) }} /> : undefined}
         onSubmission={next => { submissionsTouched.current = true; setSubmissions(next) }}
         onPublish={item => setAddedItems(current => [item, ...current])} />
     </>}
 
     <section className="panel library-panel">
-      <label className="library-category-select document-field">
+      {!editorial && <><label className="library-category-select document-field">
         <span>Categoría</span>
         <select value={documentType} onChange={event => selectCategory(event.target.value)}>
           <option value="">Todos ({categoryTotal})</option>
@@ -291,26 +309,26 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
         {railCategories.map(category => <button key={category.value} type="button" className={`${selectedTop === category.value ? 'active' : ''} ${category.future ? 'future' : ''}`} aria-pressed={selectedTop === category.value} onClick={() => selectCategory(category.value)}>
           {category.label}{category.future ? ' · futuro' : ''} <span>{countOf(category.value)}</span>
         </button>)}
-      </nav>
+      </nav></>}
       {subcategories.length > 0 && <nav className="library-category-rail library-subcategory-rail" aria-label={`Subcategorías de ${activeCategories.find(c => c.value === selectedTop)?.label ?? ''}`}>
-        <button type="button" className={documentType === selectedTop ? 'active' : ''} aria-pressed={documentType === selectedTop} onClick={() => selectCategory(selectedTop)}>Todas <span>{countOf(selectedTop)}</span></button>
+        <button type="button" className={documentType === (editorial ? '' : selectedTop) ? 'active' : ''} aria-pressed={documentType === (editorial ? '' : selectedTop)} onClick={() => selectCategory(editorial ? '' : selectedTop)}>Todas <span>{countOf(selectedTop)}</span></button>
         {subcategories.map(category => <button key={category.value} type="button" className={documentType === category.value ? 'active' : ''} aria-pressed={documentType === category.value} onClick={() => selectCategory(category.value)}>{category.label} <span>{categoryCounts[category.value] ?? 0}</span></button>)}
       </nav>}
 
-      <div className="library-access-band">
+      {!editorial && <div className="library-access-band">
         <span className="library-access-band-icon" aria-hidden="true"><InstitutionalIcon name="shield" size={20} /></span>
-        <div><strong>Catálogo protegido por grado</strong><span>Primero se aplica tu grado institucional: 1° ve 1°; 2° ve 1° y 2°; 3° ve 1°, 2° y 3°. El contenido General autorizado también puede estar disponible.</span></div>
-      </div>
+        <div><strong>Catálogo protegido por grado</strong><span>Primero se aplica su grado institucional: 1° ve 1°; 2° ve 1° y 2°; 3° ve 1°, 2° y 3°. El contenido General autorizado también puede estar disponible.</span></div>
+      </div>}
 
       <div className="library-toolbar">
         <label className="search-field">
-          <span>Buscar en Biblioteca</span>
-          <input type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} placeholder="Título, autor, Taller, tema, descripción o tipo documental" />
+          <span>{editorialView ? `Buscar en ${editorialView.title}` : 'Buscar en Biblioteca'}</span>
+          <input type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} placeholder={editorialView?.search ?? 'Título, autor, Taller, tema, descripción o tipo documental'} />
         </label>
         <div className="library-filters library-catalog-filters">
-          <label className="document-field"><span>Grado</span><select value={degree} onChange={event => { setDegree(event.target.value); setPage(1) }}><option value="">Todos los habilitados</option><option value="1">1° grado</option><option value="2">2° grado</option><option value="3">3° grado</option></select></label>
-          <label className="document-field"><span>{documentType === 'magazine' ? 'Mes de la edición' : documentType === 'bulletin' ? 'Tema' : 'Tema del libro'}</span><select value={topic} onChange={event => { setTopic(event.target.value); setPage(1) }}><option value="">Todos</option>{topicFacets.map(item => <option key={item.value} value={item.value}>{item.label} ({item.count})</option>)}</select></label>
-          {(documentType === 'book' || documentType === '') && <label className="document-field"><span>Clase Dewey</span><select value={deweyClass} onChange={event => { setDeweyClass(event.target.value); setPage(1) }}><option value="">Todas las clases</option>{DEWEY_CLASSES.map(c => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}</select></label>}
+          {!editorial && <label className="document-field"><span>Grado</span><select value={degree} onChange={event => { setDegree(event.target.value); setPage(1) }}><option value="">Todos los habilitados</option><option value="1">1° grado</option><option value="2">2° grado</option><option value="3">3° grado</option></select></label>}
+          {editorial !== 'bulletin' && <label className="document-field"><span>{editorial === 'magazine' ? 'Tema de la edición' : 'Tema del libro'}</span><select value={topic} onChange={event => { setTopic(event.target.value); setPage(1) }}><option value="">Todos</option>{topicFacets.map(item => <option key={item.value} value={item.value}>{item.label} ({item.count})</option>)}</select></label>}
+          {!editorial && (documentType === 'book' || documentType === '') && <label className="document-field"><span>Clase Dewey</span><select value={deweyClass} onChange={event => { setDeweyClass(event.target.value); setPage(1) }}><option value="">Todas las clases</option>{DEWEY_CLASSES.map(c => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}</select></label>}
           {documentType === 'official_document' && <label className="document-field"><span>Tipo oficial</span><select value={officialDocumentType} onChange={event => { setOfficialDocumentType(event.target.value); setPage(1) }}><option value="">Todos</option>{officialTypeFacets.map(item => <option key={item.value} value={item.value}>{item.label} ({item.count})</option>)}</select></label>}
         </div>
       </div>
@@ -318,9 +336,9 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
       {showingFutureVideos ? <div className="library-future-state">
         <span className="library-future-icon" aria-hidden="true"><InstitutionalIcon name="library" size={26} /></span>
         <div><strong>Videos · preparado para una versión futura</strong><p>La categoría y el modelo de catálogo quedan previstos, pero este candidato no habilita todavía reproducción ni publicaciones audiovisuales.</p></div>
-      </div> : loading && !documentApi.useMocks ? <div className="loading-rows"><span /><span /><span /></div> : visibleItems.length === 0 ? <div className="empty-state"><strong>No hay publicaciones visibles.</strong><p>Prueba otros filtros. La Biblioteca sólo muestra material publicado y autorizado para tu cuenta y grado.</p></div> : <div className="document-library-grid">{pageItems.map(item => <LibraryCard key={item.id} item={item} api={documentApi} downloading={downloadingId === item.id} viewing={viewingId === item.id} hasCover={covers[item.id]?.has ?? (item.hasCover === true || (documentApi.useMocks && demoCoverIds.has(item.id)))} coverRevision={covers[item.id]?.revision ?? 0} canEditCover={canEditCoverFor(editorRole, item)} onDownload={() => download(item)} onView={() => view(item)} onCover={file => changeCover(item, file)} onRemoveCover={() => removeCover(item)} />)}</div>}
+      </div> : loading && !documentApi.useMocks ? <div className="loading-rows"><span /><span /><span /></div> : visibleItems.length === 0 ? <div className="empty-state"><strong>No hay publicaciones visibles.</strong><p>{editorial ? 'Cuando se publique un número nuevo aparecerá aquí.' : 'Pruebe otros filtros. La Biblioteca solo muestra material publicado y autorizado para su cuenta y grado.'}</p></div> : <div className="document-library-grid">{pageItems.map(item => <LibraryCard key={item.id} item={item} api={documentApi} downloading={downloadingId === item.id} viewing={viewingId === item.id} hasCover={covers[item.id]?.has ?? (item.hasCover === true || (documentApi.useMocks && demoCoverIds.has(item.id)))} coverRevision={covers[item.id]?.revision ?? 0} canEditCover={canEditCoverFor(editorRole, item)} onDownload={() => download(item)} onView={() => view(item)} onCover={file => changeCover(item, file)} onRemoveCover={() => removeCover(item)} />)}</div>}
 
-      {!loading && visibleTotal > pageSize && <nav className="library-pagination" aria-label="Paginación de Biblioteca">
+      {!loading && visibleTotal > pageSize && <nav className="library-pagination" aria-label={editorialView ? `Páginas de ${editorialView.title}` : 'Paginación de Biblioteca'}>
         <button className="document-secondary" type="button" disabled={page <= 1} onClick={() => setPage(value => Math.max(1, value - 1))}>Anterior</button>
         <span>Página {page} de {pageCount}</span>
         <button className="document-secondary" type="button" disabled={page >= pageCount} onClick={() => setPage(value => Math.min(pageCount, value + 1))}>Siguiente</button>
@@ -328,7 +346,7 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
     </section>
 
     {viewer && <PdfViewerDialog title={viewer.item.title} url={viewer.url} onClose={closeViewer} onDownload={() => download(viewer.item)} />}
-    <section className="document-info-strip"><strong>Acceso controlado</strong><span>La búsqueda consulta sólo publicaciones autorizadas. Las planchas usan descripción corta; los libros usan abstract; las descargas pasan por el backend institucional.</span></section>
+    {!editorial && <section className="document-info-strip"><strong>Acceso controlado</strong><span>La búsqueda consulta sólo publicaciones autorizadas. Las planchas usan descripción corta; los libros usan abstract; las descargas quedan registradas.</span></section>}
   </div>
 }
 

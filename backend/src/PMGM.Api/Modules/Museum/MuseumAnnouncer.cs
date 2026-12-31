@@ -1,6 +1,7 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using PMGM.Api.Data;
+using PMGM.Api.Modules.Authorization;
 using PMGM.Api.Modules.Notifications;
 
 namespace PMGM.Api.Modules.Museum;
@@ -23,14 +24,18 @@ public sealed class MuseumAnnouncer(PmgmDbContext db, IInstitutionalNotification
         if (entry.Status != MuseumCodes.Status.Published) return new MuseumAnnouncementResult(0, 0, 0);
         var subjects = await ListRecipientsAsync(entry.MinimumDegree, cancellationToken);
         var variables = new Dictionary<string, string?> { ["title"] = entry.Title, ["kind"] = KindLabel(entry.Kind) };
+        // Novedades de Comunicaciones usa su propia plantilla y abre su propia pantalla.
+        var orderNews = entry.Kind == MuseumCodes.Kind.OrderNews;
+        var template = orderNews ? MuseumCodes.OrderNewsNotificationTemplate : MuseumCodes.NotificationTemplate;
+        if (orderNews) variables.Remove("kind");
         var queued = 0;
         var already = 0;
         foreach (var subject in subjects)
         {
             var result = await notifications.QueueAsync(new QueueNotificationCommand(
-                MuseumCodes.NotificationTemplate, null, MuseumCodes.NotificationTemplate, subject, null,
+                template, null, template, subject, null,
                 [NotificationCodes.Channel.Internal], variables,
-                $"museum-entry:{entry.Id:N}:{subject}", entry.Id.ToString("N"), entry.Id.ToString(), "/museo", false, null, false, null,
+                $"museum-entry:{entry.Id:N}:{subject}", entry.Id.ToString("N"), entry.Id.ToString(), orderNews ? "/novedades" : "/museo", false, null, false, null,
                 "museum_entry", entry.Id.ToString()), cancellationToken);
             if (result.Created) queued++; else already++;
         }
@@ -57,29 +62,35 @@ public sealed class MuseumAnnouncer(PmgmDbContext db, IInstitutionalNotification
         {
             await using var command = connection.CreateCommand();
             command.CommandText = """
-                SELECT DISTINCT l."Subject"
+                SELECT DISTINCT l."Subject",
+                       ARRAY(SELECT d."Degree" FROM core.degree_events d
+                             WHERE d."MemberId" = l."MemberId" AND d."EffectiveDate" <= CURRENT_DATE
+                             ORDER BY d."EffectiveDate" DESC, d."RecordedAtUtc" DESC) || p."CurrentDegree" AS "Degrees"
                 FROM core.member_identity_links l
+                JOIN core.members p ON p."Id" = l."MemberId"
                 WHERE l."RevokedAtUtc" IS NULL
                   AND EXISTS (SELECT 1 FROM core.memberships m
                               WHERE m."MemberId" = l."MemberId" AND m."Status" = 'active'
                                 AND (m."StartDate" IS NULL OR m."StartDate" <= CURRENT_DATE)
                                 AND (m."EndDate" IS NULL OR m."EndDate" >= CURRENT_DATE))
-                  AND COALESCE((SELECT d."Degree" FROM core.degree_events d
-                                WHERE d."MemberId" = l."MemberId" AND d."EffectiveDate" <= CURRENT_DATE
-                                ORDER BY d."EffectiveDate" DESC, d."RecordedAtUtc" DESC LIMIT 1), 0) >= @degree
                   AND (SELECT COUNT(*) FROM core.member_identity_links x
                        WHERE x."Subject" = l."Subject" AND x."RevokedAtUtc" IS NULL) = 1
                 ORDER BY l."Subject"
                 LIMIT 5000;
                 """;
-            var degree = command.CreateParameter();
-            degree.ParameterName = "@degree";
-            degree.Value = minimumDegree;
-            degree.DbType = DbType.Int32;
-            command.Parameters.Add(degree);
             var list = new List<string>();
             await using var reader = await command.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct)) list.Add(reader.GetString(0));
+            while (await reader.ReadAsync(ct))
+            {
+                // El grado se guarda como texto («1», «Maestro», «3° grado»…): se interpreta con la misma regla que usa la sesión del Hermano,
+                // el evento más reciente que se pueda leer y, si no hay ninguno, el grado de su ficha.
+                foreach (var text in reader.GetFieldValue<string?[]>(1))
+                {
+                    if (!InstitutionalDegree.TryParse(text, out var degree)) continue;
+                    if (degree >= minimumDegree) list.Add(reader.GetString(0));
+                    break;
+                }
+            }
             return list;
         }
         finally

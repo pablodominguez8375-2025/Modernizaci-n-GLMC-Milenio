@@ -58,7 +58,10 @@ export interface LibraryFacetsResponse {
   topics: LibraryFacetItem[]
   officialDocumentTypes: LibraryFacetItem[]
 }
+export type LibrarySection = 'biblioteca' | 'revista' | 'boletin'
 export interface LibrarySearchParams {
+  /** Pantalla que consulta: la Biblioteca Virtual no trae revista ni boletín; Comunicaciones trae solo uno de ellos. */
+  section?: LibrarySection
   q?: string
   collectionId?: string
   documentType?: string
@@ -409,6 +412,7 @@ export class DocumentApiClient {
     }
 
     const query = new URLSearchParams()
+    if (params.section) query.set('seccion', params.section)
     if (params.q?.trim()) query.set('q', params.q.trim())
     if (params.collectionId) query.set('collectionId', params.collectionId)
     if (params.documentType?.trim()) query.set('documentType', params.documentType.trim())
@@ -423,7 +427,7 @@ export class DocumentApiClient {
     return this.request<LibraryCatalogResponse>(`/api/biblioteca/buscar${query.size ? `?${query}` : ''}`)
   }
 
-  async getLibraryFacets(): Promise<LibraryFacetsResponse> {
+  async getLibraryFacets(section?: LibrarySection): Promise<LibraryFacetsResponse> {
     if (this.useMocks) {
       const catalog = this.mockLibrary.map(item => this.toCatalogItem(item))
       const collectionCounts = new Map<string, LibraryFacetItem>()
@@ -460,7 +464,7 @@ export class DocumentApiClient {
         officialDocumentTypes: [...officialTypeCounts.values()],
       }
     }
-    return this.request<LibraryFacetsResponse>('/api/biblioteca/facetas')
+    return this.request<LibraryFacetsResponse>(`/api/biblioteca/facetas${section ? `?seccion=${section}` : ''}`)
   }
 
   /** Demostración: cargos del perfil que mira la Biblioteca (el servidor real los toma de la sesión). */

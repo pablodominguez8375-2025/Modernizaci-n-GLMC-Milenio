@@ -12,6 +12,9 @@ public static class MuseumCodes
         public const string Album = "album";
         /// <summary>Historia del Museo: una sola página de texto con fotos (solo puede existir un contenido de este tipo).</summary>
         public const string MuseumHistory = "museum_history";
+        /// <summary>Novedad de Comunicaciones: no pertenece al Museo (ver <see cref="PublicationArea"/>).</summary>
+        public const string OrderNews = "order_news";
+        /// <summary>Tipos del Museo.</summary>
         public static readonly string[] All = [News, Person, Milestone, Album, MuseumHistory];
     }
 
@@ -35,6 +38,7 @@ public static class MuseumCodes
     public static readonly string[] PersonCategories = ["founder", "grand_master", "pioneer", "benefactor", "other"];
 
     public const string NotificationTemplate = "museum.entry.published";
+    public const string OrderNewsNotificationTemplate = "communications.news.published";
 }
 
 /// <summary>
@@ -86,7 +90,7 @@ public static class MuseumRules
     /// <returns>null si la solicitud es válida; si no, el mensaje en español para quien administra el Museo.</returns>
     public static string? Validate(MuseumEntryRequest request)
     {
-        if (request.Kind is null || !MuseumCodes.Kind.All.Contains(request.Kind)) return "Elija el tipo de contenido: noticia, persona destacada, hito, galería o historia del Museo.";
+        if (request.Kind is null || (request.Kind != MuseumCodes.Kind.OrderNews && !MuseumCodes.Kind.All.Contains(request.Kind))) return "Elija el tipo de contenido: noticia, persona destacada, hito, galería o historia del Museo.";
         var title = request.Title?.Trim() ?? "";
         if (title.Length is < 3 or > 200 || title.Any(char.IsControl)) return "Escriba un título de 3 a 200 caracteres.";
         if ((request.Summary?.Trim().Length ?? 0) > 500) return "El resumen admite hasta 500 caracteres.";

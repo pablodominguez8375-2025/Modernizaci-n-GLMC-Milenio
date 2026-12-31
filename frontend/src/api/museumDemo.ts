@@ -10,7 +10,7 @@ export const HISTORY_EXISTS = 'La Historia del Museo ya existe: edítela en luga
 const PLACEMENTS = ['top', 'left', 'right']
 
 export function validateMuseumEntry(input: MuseumEntryInput): string | null {
-  if (!input.kind || !KINDS.includes(input.kind)) return 'Elija el tipo de contenido: noticia, persona destacada, hito histórico de la Gran Logia Mixta, galería o historia del Museo.'
+  if (!input.kind || (input.kind !== 'order_news' && !KINDS.includes(input.kind))) return 'Elija el tipo de contenido: noticia, persona destacada, hito histórico de la Gran Logia Mixta, galería o historia del Museo.'
   const title = input.title?.trim() ?? ''
   if (title.length < 3 || title.length > 200) return 'Escriba un título de 3 a 200 caracteres.'
   if ((input.summary?.trim().length ?? 0) > 500) return 'El resumen admite hasta 500 caracteres.'
@@ -29,23 +29,26 @@ export function validateMuseumEntry(input: MuseumEntryInput): string | null {
   return null
 }
 
-const seed = (e: Partial<MuseumEntry> & Pick<MuseumEntry, 'id' | 'kind' | 'title'>): MuseumEntry => ({
+export const seedMuseumEntry = (e: Partial<MuseumEntry> & Pick<MuseumEntry, 'id' | 'kind' | 'title'>): MuseumEntry => ({
   summary: null, body: null, sources: null, category: null, birthYear: null, deathYear: null, eventYear: null, eventYearEnd: null, eventNote: null,
   minimumDegree: 1, imagePlacement: 'top', status: 'published', publishedAtUtc: '2026-12-01T12:00:00Z', notifiedAtUtc: null, updatedAtUtc: '2026-12-01T12:00:00Z', ...e,
 })
 
+const museumSeed = (): MuseumEntry[] => [
+  seedMuseumEntry({ id: 'museo-demo-n1', kind: 'news', title: 'Nueva sala de exposición permanente', summary: 'Texto sintético de demostración sobre la apertura de una sala.', body: 'Contenido de ejemplo. En el sistema real, la persona que administra el Museo redacta aquí la noticia.' }),
+  seedMuseumEntry({ id: 'museo-demo-p1', kind: 'person', title: 'Persona destacada Demo Uno', category: 'founder', birthYear: 1850, deathYear: 1920, eventYear: 1890, eventYearEnd: 1892, eventNote: 'Presidió el primer consejo (ejemplo)', summary: 'Biografía sintética de demostración.', body: 'Vida y acciones del personaje (texto de ejemplo, sin datos reales).', sources: 'Fuente de ejemplo' }),
+  seedMuseumEntry({ id: 'museo-demo-p2', kind: 'person', title: 'Persona destacada Demo Dos', category: 'pioneer', birthYear: 1900, eventYear: 1935, eventNote: 'Presidió el Gran Consejo (ejemplo)', summary: 'Visible solo para Maestros.', minimumDegree: 3 }),
+  seedMuseumEntry({ id: 'museo-demo-h1', kind: 'milestone', title: 'Fundación de la Orden (hito de ejemplo)', eventYear: 1926, summary: 'Hito sintético de demostración.' }),
+  seedMuseumEntry({ id: 'museo-demo-h2', kind: 'milestone', title: 'Primer templo propio (hito de ejemplo)', eventYear: 1950, summary: 'Otro hito sintético.' }),
+  seedMuseumEntry({ id: 'museo-demo-hm', kind: 'museum_history', title: 'Historia del Museo (texto de ejemplo)', summary: 'Cómo nació y creció el Museo de la Orden (texto sintético).', body: 'Texto de demostración. En el sistema real, quien administra el Museo escribe aquí el relato de cómo nació y creció el Museo, con sus fotos.' }),
+  seedMuseumEntry({ id: 'museo-demo-g1', kind: 'album', title: 'Galería de ejemplo: los primeros años', summary: 'Fotografías sintéticas con su historia.', body: 'La persona que administra el Museo cuenta aquí la historia de la galería (texto de ejemplo).' }),
+  seedMuseumEntry({ id: 'museo-demo-d1', kind: 'news', title: 'Borrador de noticia', status: 'draft', publishedAtUtc: null }),
+]
+
 export class MuseumDemo {
-  private entries: MuseumEntry[] = [
-    seed({ id: 'museo-demo-n1', kind: 'news', title: 'Nueva sala de exposición permanente', summary: 'Texto sintético de demostración sobre la apertura de una sala.', body: 'Contenido de ejemplo. En el sistema real, la persona que administra el Museo redacta aquí la noticia.' }),
-    seed({ id: 'museo-demo-p1', kind: 'person', title: 'Persona destacada Demo Uno', category: 'founder', birthYear: 1850, deathYear: 1920, eventYear: 1890, eventYearEnd: 1892, eventNote: 'Presidió el primer consejo (ejemplo)', summary: 'Biografía sintética de demostración.', body: 'Vida y acciones del personaje (texto de ejemplo, sin datos reales).', sources: 'Fuente de ejemplo' }),
-    seed({ id: 'museo-demo-p2', kind: 'person', title: 'Persona destacada Demo Dos', category: 'pioneer', birthYear: 1900, eventYear: 1935, eventNote: 'Presidió el Gran Consejo (ejemplo)', summary: 'Visible solo para Maestros.', minimumDegree: 3 }),
-    seed({ id: 'museo-demo-h1', kind: 'milestone', title: 'Fundación de la Orden (hito de ejemplo)', eventYear: 1926, summary: 'Hito sintético de demostración.' }),
-    seed({ id: 'museo-demo-h2', kind: 'milestone', title: 'Primer templo propio (hito de ejemplo)', eventYear: 1950, summary: 'Otro hito sintético.' }),
-    seed({ id: 'museo-demo-hm', kind: 'museum_history', title: 'Historia del Museo (texto de ejemplo)', summary: 'Cómo nació y creció el Museo de la Orden (texto sintético).', body: 'Texto de demostración. En el sistema real, quien administra el Museo escribe aquí el relato de cómo nació y creció el Museo, con sus fotos.' }),
-    seed({ id: 'museo-demo-g1', kind: 'album', title: 'Galería de ejemplo: los primeros años', summary: 'Fotografías sintéticas con su historia.', body: 'La persona que administra el Museo cuenta aquí la historia de la galería (texto de ejemplo).' }),
-    seed({ id: 'museo-demo-d1', kind: 'news', title: 'Borrador de noticia', status: 'draft', publishedAtUtc: null }),
-  ]
   private next = 1
+  private entries: MuseumEntry[]
+  constructor(entries: MuseumEntry[] = museumSeed()) { this.entries = entries }
 
   list(kind?: string): MuseumEntry[] { return this.entries.filter(x => x.status === 'published' && (!kind || x.kind === kind)).map(x => ({ ...x, body: null, sources: null })) }
   all(): MuseumEntry[] { return this.entries.map(x => ({ ...x })) }
@@ -65,7 +68,7 @@ export class MuseumDemo {
   create(input: MuseumEntryInput): MuseumEntry {
     const error = validateMuseumEntry(input); if (error) throw new Error(error)
     if (input.kind === 'museum_history' && this.entries.some(x => x.kind === 'museum_history')) throw new Error(HISTORY_EXISTS)
-    const e = seed({ id: `museo-demo-nuevo-${this.next++}`, kind: input.kind!, title: input.title!.trim(), status: 'draft', publishedAtUtc: null })
+    const e = seedMuseumEntry({ id: `${input.kind === 'order_news' ? 'novedad' : 'museo'}-demo-nuevo-${this.next++}`, kind: input.kind!, title: input.title!.trim(), status: 'draft', publishedAtUtc: null })
     this.apply(e, input); this.entries.unshift(e); return { ...e }
   }
   update(id: string, input: MuseumEntryInput): MuseumEntry {

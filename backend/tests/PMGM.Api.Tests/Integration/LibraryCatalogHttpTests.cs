@@ -101,6 +101,34 @@ public sealed class LibraryCatalogHttpTests
         Assert.Contains(formationType, facetsText, StringComparison.Ordinal);
         Assert.DoesNotContain(hiddenType, facetsText, StringComparison.Ordinal);
 
+        // Secciones: la Biblioteca Virtual no incluye la revista ni el boletín; cada pantalla de Comunicaciones trae solo lo suyo.
+        var sectionNeedle = $"seccion-{suffix}";
+        foreach (var type in new[] { "book", "revista", "bulletin" })
+            await CreateDocumentAndAttemptPublicationAsync(client, collectionId, $"{type} {sectionNeedle}", type,
+                DocumentManagementCodes.AccessPolicy.LibraryAuthenticated, cancellationToken);
+        async Task<string[]> TypesAsync(string query)
+        {
+            var json = await client.GetFromJsonAsync<JsonElement>($"/api/biblioteca/buscar?q={sectionNeedle}{query}", cancellationToken);
+            return json.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("documentType").GetString()!).Order().ToArray();
+        }
+        Assert.Equal(["book"], await TypesAsync("&seccion=biblioteca"));
+        Assert.Equal(["revista"], await TypesAsync("&seccion=revista"));
+        Assert.Equal(["bulletin"], await TypesAsync("&seccion=boletin"));
+        Assert.Equal(["book", "bulletin", "revista"], await TypesAsync(""));
+        async Task<string[]> FacetTypesAsync(string section)
+        {
+            var json = await client.GetFromJsonAsync<JsonElement>($"/api/biblioteca/facetas?seccion={section}", cancellationToken);
+            return json.GetProperty("documentTypes").EnumerateArray().Select(x => x.GetProperty("value").GetString()!).ToArray();
+        }
+        var libraryTypes = await FacetTypesAsync("biblioteca");
+        Assert.Contains("book", libraryTypes);
+        Assert.DoesNotContain("magazine", libraryTypes);
+        Assert.DoesNotContain("bulletin", libraryTypes);
+        Assert.Equal(["magazine"], await FacetTypesAsync("revista"));
+        Assert.Equal(["bulletin"], await FacetTypesAsync("boletin"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/biblioteca/buscar?seccion=otra", cancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/biblioteca/facetas?seccion=otra", cancellationToken)).StatusCode);
+
         var invalidPageSize = await client.GetAsync("/api/biblioteca/buscar?pageSize=51", cancellationToken);
         Assert.Equal(HttpStatusCode.BadRequest, invalidPageSize.StatusCode);
     }
@@ -154,8 +182,8 @@ public sealed class LibraryCatalogHttpTests
             $"/api/documentos/{documentId}/versiones",
             new
             {
-                originalFileName = $"biblioteca-{Guid.NewGuid():N}.txt",
-                contentType = "text/plain",
+                originalFileName = $"biblioteca-{Guid.NewGuid():N}.{(documentType == "bulletin" ? "pdf" : "txt")}",
+                contentType = documentType == "bulletin" ? "application/pdf" : "text/plain",
                 sizeBytes = 64
             },
             cancellationToken);

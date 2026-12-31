@@ -16,13 +16,25 @@ public static class MuseumFileEndpoints
 {
     public static IEndpointRouteBuilder MapMuseumFileEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints.MapGroup("/api/museo").WithTags("Museo").RequireAuthorization();
+        MapArea(endpoints.MapGroup(PublicationArea.MuseumRoute).WithTags("Museo").RequireAuthorization());
+        MapArea(endpoints.MapGroup(PublicationArea.OrderNewsRoute).WithTags("Novedades de Comunicaciones").RequireAuthorization());
+        return endpoints;
+    }
+
+    private static void MapArea(RouteGroupBuilder group)
+    {
         group.MapGet("/{id:guid}/archivos", ListAsync);
         group.MapPost("/{id:guid}/archivos", UploadAsync);
         group.MapGet("/archivos/{fileId:guid}", DownloadAsync);
         group.MapPut("/archivos/{fileId:guid}", UpdateAsync);
         group.MapDelete("/archivos/{fileId:guid}", DeleteAsync);
-        return endpoints;
+    }
+
+    /// <summary>Archivos cuyo contenido pertenece al área de la ruta: quien administra el Museo no toca los de Novedades, ni al revés.</summary>
+    private static IQueryable<MuseumFile> AreaFiles(HttpContext http, PmgmDbContext db)
+    {
+        var entries = PublicationArea.Of(http).Entries(db);
+        return db.MuseumFiles.Where(x => entries.Any(e => e.Id == x.EntryId));
     }
 
     private static object Item(MuseumFile x) => new { x.Id, x.EntryId, x.Kind, x.Title, x.Story, x.Credit, x.ContentType, x.SizeBytes, x.SortOrder };
@@ -30,7 +42,7 @@ public static class MuseumFileEndpoints
     private static async Task<bool> CanSeeEntryAsync(
         MuseumEntry entry, HttpContext http, IInstitutionalAccessService access, IInstitutionalMemberContextResolver resolver, CancellationToken ct)
     {
-        if (access.CanManageMuseum(http.User)) return true;
+        if (PublicationArea.Of(http).CanManage(access, http.User)) return true;
         if (entry.Status != MuseumCodes.Status.Published) return false;
         var context = await resolver.ResolveAsync(http.User, ct);
         return context is not null && entry.MinimumDegree <= context.EffectiveDegree;
@@ -40,7 +52,7 @@ public static class MuseumFileEndpoints
         Guid id, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access,
         IInstitutionalMemberContextResolver resolver, CancellationToken ct)
     {
-        var entry = await db.MuseumEntries.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
+        var entry = await PublicationArea.Of(http).Entries(db).AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
         if (entry is null || !await CanSeeEntryAsync(entry, http, access, resolver, ct)) return Results.NotFound(new { message = "El contenido no existe." });
         http.Response.Headers.CacheControl = "private, no-store";
         var rows = await db.MuseumFiles.AsNoTracking().Where(x => x.EntryId == id).OrderBy(x => x.SortOrder).ThenBy(x => x.CreatedAtUtc).ToListAsync(ct);
@@ -52,7 +64,7 @@ public static class MuseumFileEndpoints
         IInstitutionalMemberContextResolver resolver, IDocumentObjectStore store, CancellationToken ct)
     {
         var file = await db.MuseumFiles.AsNoTracking().SingleOrDefaultAsync(x => x.Id == fileId, ct);
-        var entry = file is null ? null : await db.MuseumEntries.AsNoTracking().SingleOrDefaultAsync(x => x.Id == file.EntryId, ct);
+        var entry = file is null ? null : await PublicationArea.Of(http).Entries(db).AsNoTracking().SingleOrDefaultAsync(x => x.Id == file.EntryId, ct);
         if (file is null || entry is null || !await CanSeeEntryAsync(entry, http, access, resolver, ct)) return Results.NotFound();
         if (!await store.ExistsAsync(file.ObjectKey, ct)) return Results.NotFound();
         var content = await store.OpenReadAsync(file.ObjectKey, ct);
@@ -65,8 +77,8 @@ public static class MuseumFileEndpoints
         Guid id, string? titulo, string? historia, string? credito, HttpContext http, PmgmDbContext db,
         IInstitutionalAccessService access, IDocumentObjectStore store, IDocumentMalwareScanner scanner, CancellationToken ct)
     {
-        if (!access.CanManageMuseum(http.User)) return Results.Forbid();
-        var entry = await db.MuseumEntries.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (!PublicationArea.Of(http).CanManage(access, http.User)) return Results.Forbid();
+        var entry = await PublicationArea.Of(http).Entries(db).AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
         if (entry is null) return Results.NotFound(new { message = "El contenido no existe." });
         var meta = new MuseumFileRequest(titulo, historia, credito, null);
         var error = MuseumFileRules.Validate(meta);
@@ -93,7 +105,7 @@ public static class MuseumFileEndpoints
         buffer.Position = 0;
         if (!await DocumentContentTypePolicy.MatchesContentAsync(buffer, contentType, ct))
         {
-            db.AuditEvents.Add(AuditEventFactory.Create(http, "museo.archivo.firma_rechazada", nameof(MuseumEntry), id.ToString(), null, AuditResults.Rejected, new { ExpectedContentType = contentType }));
+            db.AuditEvents.Add(AuditEventFactory.Create(http, $"{PublicationArea.Of(http).AuditPrefix}.archivo.firma_rechazada", nameof(MuseumEntry), id.ToString(), null, AuditResults.Rejected, new { ExpectedContentType = contentType }));
             await db.SaveChangesAsync(ct);
             return Results.Json(new { message = "El contenido del archivo no coincide con su tipo." }, statusCode: StatusCodes.Status415UnsupportedMediaType);
         }
@@ -111,7 +123,7 @@ public static class MuseumFileEndpoints
 
         if (!scan.IsClean)
         {
-            db.AuditEvents.Add(AuditEventFactory.Create(http, "museo.archivo.antimalware_rechazado", nameof(MuseumEntry), id.ToString(), null, AuditResults.Rejected, new { }));
+            db.AuditEvents.Add(AuditEventFactory.Create(http, $"{PublicationArea.Of(http).AuditPrefix}.archivo.antimalware_rechazado", nameof(MuseumEntry), id.ToString(), null, AuditResults.Rejected, new { }));
             await db.SaveChangesAsync(ct);
             return Results.Json(new { message = "El archivo fue rechazado por el análisis de seguridad." }, statusCode: StatusCodes.Status422UnprocessableEntity);
         }
@@ -129,7 +141,7 @@ public static class MuseumFileEndpoints
             ContentType = contentType, SizeBytes = buffer.Length, Sha256 = integrity.Sha256, SortOrder = next, CreatedBySubject = http.User.FindFirstValue("sub")
         };
         db.MuseumFiles.Add(file);
-        db.AuditEvents.Add(AuditEventFactory.Create(http, "museo.archivo.subido", nameof(MuseumEntry), id.ToString(), null, AuditResults.Success,
+        db.AuditEvents.Add(AuditEventFactory.Create(http, $"{PublicationArea.Of(http).AuditPrefix}.archivo.subido", nameof(MuseumEntry), id.ToString(), null, AuditResults.Success,
             new { file.Kind, file.ContentType, file.SizeBytes }));
         await db.SaveChangesAsync(ct);
         return Results.Ok(Item(file));
@@ -138,8 +150,8 @@ public static class MuseumFileEndpoints
     private static async Task<IResult> UpdateAsync(
         Guid fileId, MuseumFileRequest request, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, CancellationToken ct)
     {
-        if (!access.CanManageMuseum(http.User)) return Results.Forbid();
-        var file = await db.MuseumFiles.SingleOrDefaultAsync(x => x.Id == fileId, ct);
+        if (!PublicationArea.Of(http).CanManage(access, http.User)) return Results.Forbid();
+        var file = await AreaFiles(http, db).SingleOrDefaultAsync(x => x.Id == fileId, ct);
         if (file is null) return Results.NotFound(new { message = "El archivo no existe." });
         var error = MuseumFileRules.Validate(request);
         if (error is not null) return Results.BadRequest(new { message = error });
@@ -147,7 +159,7 @@ public static class MuseumFileEndpoints
         file.Story = Clean(request.Story);
         file.Credit = Clean(request.Credit);
         if (request.SortOrder is int order) file.SortOrder = order;
-        db.AuditEvents.Add(AuditEventFactory.Create(http, "museo.archivo.editado", nameof(MuseumEntry), file.EntryId.ToString(), null, AuditResults.Success, new { file.Kind }));
+        db.AuditEvents.Add(AuditEventFactory.Create(http, $"{PublicationArea.Of(http).AuditPrefix}.archivo.editado", nameof(MuseumEntry), file.EntryId.ToString(), null, AuditResults.Success, new { file.Kind }));
         await db.SaveChangesAsync(ct);
         return Results.Ok(Item(file));
     }
@@ -155,11 +167,11 @@ public static class MuseumFileEndpoints
     private static async Task<IResult> DeleteAsync(
         Guid fileId, HttpContext http, PmgmDbContext db, IInstitutionalAccessService access, IDocumentObjectStore store, CancellationToken ct)
     {
-        if (!access.CanManageMuseum(http.User)) return Results.Forbid();
-        var file = await db.MuseumFiles.SingleOrDefaultAsync(x => x.Id == fileId, ct);
+        if (!PublicationArea.Of(http).CanManage(access, http.User)) return Results.Forbid();
+        var file = await AreaFiles(http, db).SingleOrDefaultAsync(x => x.Id == fileId, ct);
         if (file is null) return Results.NotFound(new { message = "El archivo no existe." });
         db.MuseumFiles.Remove(file);
-        db.AuditEvents.Add(AuditEventFactory.Create(http, "museo.archivo.eliminado", nameof(MuseumEntry), file.EntryId.ToString(), null, AuditResults.Success, new { file.Kind }));
+        db.AuditEvents.Add(AuditEventFactory.Create(http, $"{PublicationArea.Of(http).AuditPrefix}.archivo.eliminado", nameof(MuseumEntry), file.EntryId.ToString(), null, AuditResults.Success, new { file.Kind }));
         await db.SaveChangesAsync(ct);
         try { await store.DeleteAsync(file.ObjectKey, ct); }
         catch (Exception ex) when (ex is not OperationCanceledException) { /* el objeto huérfano no afecta al Museo */ }

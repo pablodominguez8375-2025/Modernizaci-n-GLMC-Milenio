@@ -65,7 +65,7 @@ export default function MuseumPage({ api, documentApi, canManage }: { api: PmgmA
 
 function Empty({ text }: { text: string }) { return <section className="panel museum-empty"><p>{text}</p></section> }
 
-function NewsList({ items, onOpen }: { items: MuseumEntry[]; onOpen: (e: MuseumEntry) => void }) {
+export function NewsList({ items, onOpen }: { items: MuseumEntry[]; onOpen: (e: MuseumEntry) => void }) {
   if (items.length === 0) return <Empty text="Aún no hay novedades publicadas para su grado." />
   return <ul className="museum-list">{items.map(e => <li key={e.id} className="panel">
     <p className="eyebrow">{formatDate(e.publishedAtUtc)}</p><h2>{e.title}</h2>{e.summary && <p>{e.summary}</p>}
@@ -128,7 +128,7 @@ function MuseumHistory({ api, files, items }: { api: PmgmApiClient; files: Museu
   return entry ? <MuseumReader entry={entry} files={files} /> : <p className="muted" role="status">Cargando la Historia del Museo…</p>
 }
 
-function MuseumReader({ entry, files, onBack }: { entry: MuseumEntry; files: MuseumFilesClient | null; onBack?: () => void }) {
+export function MuseumReader({ entry, files, onBack }: { entry: MuseumEntry; files: MuseumFilesClient | null; onBack?: () => void }) {
   const [items, setItems] = useState<MuseumFile[]>([])
   const [error, setError] = useState('')
   useEffect(() => { if (files) void files.list(entry.id).then(setItems).catch(e => setError(e instanceof Error ? e.message : 'No fue posible cargar los archivos.')) }, [files, entry.id])
