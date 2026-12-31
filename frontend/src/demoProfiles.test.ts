@@ -102,4 +102,10 @@ describe('showcase role profiles', () => {
     expect(profile.displayName).toBe('Administrador del Sistema · Demostración')
     expect(profile.capabilities.canConfigureSystem).toBe(true)
   })
+
+  it('el Administrador del Sistema (Máster en la demo) edita «Cargos de la Orden» y sus Delegaciones', () => {
+    const profile = getDemoProfile('systemAdmin')
+    expect(profile.capabilities.canEditOrderOffices).toBe(true)
+    expect(profile.capabilities.canReadOrderOffices).toBe(true)
+  })
 })

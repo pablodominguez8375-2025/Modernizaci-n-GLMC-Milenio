@@ -164,7 +164,7 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
   },
   systemAdmin: {
     displayName: 'Administrador del Sistema · Demostración', accessScope: 'order',
-    capabilities: { ...deniedCoreCapabilities, canConfigureSystem: true, canManageAccessProfiles: true, canBootstrapInstitutional: true, canManageAdvancementRules: true, canManageDocuments: true, canReadLibrary: true, canManageLibrary: true, canManageCommunications: true },
+    capabilities: { ...deniedCoreCapabilities, canConfigureSystem: true, canManageAccessProfiles: true, canBootstrapInstitutional: true, canManageAdvancementRules: true, canEditOrderOffices: true, canReadOrderOffices: true, canManageDocuments: true, canReadLibrary: true, canManageLibrary: true, canManageCommunications: true },
   },
   supportUser: {
     displayName: 'Superusuario de soporte · Demostración', accessScope: 'order',
