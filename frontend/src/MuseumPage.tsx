@@ -86,7 +86,7 @@ export const timelineYear = (e: MuseumEntry): number | null => e.eventYear ?? e.
 
 /** Línea de tiempo: hitos y personas destacadas mezclados y ordenados por año (las entradas sin año, al final). */
 export function Timeline({ items, onOpen }: { items: MuseumEntry[]; onOpen: (e: MuseumEntry) => void }) {
-  if (items.length === 0) return <Empty text="Aún no hay hitos ni personas destacadas publicados para su grado." />
+  if (items.length === 0) return <Empty text="Aún no hay hitos históricos de la Gran Logia Mixta ni personas destacadas publicados para su grado." />
   const sorted = [...items].sort((a, b) => (timelineYear(a) ?? Infinity) - (timelineYear(b) ?? Infinity) || (a.kind === b.kind ? 0 : a.kind === 'milestone' ? -1 : 1))
   return <ol className="museum-timeline">{sorted.map(e => {
     const person = e.kind === 'person'

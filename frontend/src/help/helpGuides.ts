@@ -1093,7 +1093,7 @@ export const helpGuides: HelpGuide[] = [
     summary: 'Lea las novedades, la línea de tiempo (con las personas destacadas) y la Historia del Museo; usted ve lo publicado para su grado.',
     steps: [
       'Abra «Museo» en el menú lateral, bajo «Biblioteca y documentos».',
-      'Elija la sección: «Novedades», «Línea de tiempo», «Historia del Museo» o «Galerías». En la «Línea de tiempo» los hitos y las personas destacadas aparecen juntos, ordenados por año (una persona se ubica en su año de nacimiento).',
+      'Elija la sección: «Novedades», «Línea de tiempo», «Historia del Museo» o «Galerías». En la «Línea de tiempo» los hitos históricos de la Gran Logia Mixta y las personas destacadas aparecen juntos, ordenados por año (una persona se ubica en su año de nacimiento).',
       'Pulse «Leer», «Ver biografía» o «Ver detalle» para abrir el contenido completo, con sus fuentes.',
     ],
     tip: 'El Museo es de solo lectura: no hay comentarios. Si aparece una noticia nueva para su grado, le llegará un aviso a la bandeja.',
@@ -1103,7 +1103,7 @@ export const helpGuides: HelpGuide[] = [
   {
     id: 'museo-administrar', novelty: '2026-12-29', topic: 'Gran Logia', needs: 'museumManage',
     title: 'Publicar contenido en el Museo',
-    summary: 'Cree noticias, biografías de personas destacadas, hitos, galerías y la Historia del Museo; defina qué grado puede verlos y avise a los Hermanos.',
+    summary: 'Cree noticias, biografías de personas destacadas, hitos históricos de la Gran Logia Mixta, galerías y la Historia del Museo; defina qué grado puede verlos y avise a los Hermanos.',
     steps: [
       'Abra «Museo» y entre a la pestaña «Administrar». Allí hay dos tarjetas: «Nuevo contenido» y «Editar contenido».',
       'En «Nuevo contenido» elija el tipo, escriba título, resumen, historia y fuentes, y marque desde qué grado puede verse. La «Historia del Museo» es una sola página: si ya existe, edítela desde «Editar contenido».',
