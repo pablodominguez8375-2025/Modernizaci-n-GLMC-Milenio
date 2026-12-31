@@ -178,6 +178,20 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'dewey clasificacion decimal clase numero libro biblioteca virtual filtrar buscar catalogo',
   },
   {
+    id: 'bitacora-eventos-auditables', novelty: '2026-12-31', topic: 'Sistema', needs: 'systemAdmin',
+    title: 'Consultar la Bitácora de eventos auditables',
+    summary: 'Querido hermano, la bitácora registra quién entró al sistema y qué hizo; usted puede buscar por usuario y fechas, sin poder modificarla.',
+    steps: [
+      'Abra «Parámetros del sistema» y entre a la pestaña «Auditoría de accesos». Bajo la revisión de accesos está la bitácora.',
+      'Escriba el nombre del usuario, elija las fechas «Desde» y «Hasta» o el resultado, y pulse «Buscar». «Limpiar» vuelve a mostrar todo.',
+      'Use «Filas por página», «Anterior» y «Siguiente» para recorrer los registros. El detalle técnico y el código de seguimiento ayudan a ubicar un hecho preciso.',
+      'Pulse «Exportar CSV» para guardar la página que está viendo.',
+    ],
+    tip: 'Los eventos no se pueden editar ni eliminar. Al exportar, no deje el archivo en computadores compartidos: contiene nombres y direcciones IP.',
+    target: { view: 'system', label: 'Abrir Parámetros del sistema' },
+    keywords: 'bitacora auditoria eventos accesos log registro usuario ip fechas exportar csv trazabilidad',
+  },
+  {
     id: 'delegaciones-delegados-regionales', novelty: '2026-12-30', topic: 'Gran Logia', needs: 'orderOffices',
     title: 'Crear Delegaciones y asignarlas a los Delegados Regionales',
     summary: 'Querido hermano, cada Delegación lleva un nombre y las ciudades que gestiona; el Delegado Regional ve, solo en lectura, los Talleres de esas ciudades.',

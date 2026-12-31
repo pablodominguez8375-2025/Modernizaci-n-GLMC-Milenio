@@ -95,6 +95,7 @@ export interface CreateSystemSettingVersionRequest { value: string; effectiveFro
 export interface SystemSettingVersion { id: string; value: string; effectiveFrom: string; effectiveTo: string | null; sourceReference: string; status: string; createdAtUtc: string }
 export interface SystemSettingVersionsResponse { total: number; items: SystemSettingVersion[] }
 export interface AuditLogEvent { id:string; occurredAtUtc:string; user:string; ipAddress:string; menu:string|null; submenu:string|null; summary:string; action:string; result:'success'|'rejected'|'observed'; correlationId:string }
+export interface AuditLogQuery { user?:string; menu?:string; result?:'success'|'rejected'|'observed'; from?:string; to?:string; page?:number; pageSize?:number }
 export interface AuditLogResponse { total:number; page:number; pageSize:number; immutable:boolean; items:AuditLogEvent[] }
 export interface SupportDiagnosticEntry { occurredAtUtc:string; severity:'error'|'warning'; statusCode:number; method:string; route:string; correlationId:string }
 export interface SupportDiagnosticsResponse { total:number; limit:number; capacity:number; volatileStorage:boolean; source:string; note:string; items:SupportDiagnosticEntry[] }
@@ -740,7 +741,19 @@ export class PmgmApiClient {
     return this.postJson<SystemSetting>(`/api/system/settings/${encodeURIComponent(code)}`, payload)
   }
   async getSystemSettingVersions(code: string): Promise<SystemSettingVersionsResponse> { if(this.useMocks){const items=this.mockSystemSettingVersions.get(code)??[];return{total:items.length,items:items.map(item=>({...item}))}} return this.request<SystemSettingVersionsResponse>(`/api/system/settings/${encodeURIComponent(code)}/versions`) }
-  async getAuditLog():Promise<AuditLogResponse>{if(this.useMocks){const items:AuditLogEvent[]=[{id:'audit-1',occurredAtUtc:'2026-09-14T12:42:18Z',user:'Administrador QA',ipAddress:'192.0.2.14',menu:'Sistema',submenu:'Usuarios',summary:'Asignó perfil temporal a usuario demostrativo',action:'system.access.assignment.created',result:'success',correlationId:'qa-audit-001'},{id:'audit-2',occurredAtUtc:'2026-09-14T12:35:04Z',user:'Administrador QA',ipAddress:'192.0.2.14',menu:'Sistema',submenu:'Correo',summary:'Probó configuración SMTP',action:'system.mail.connection.tested',result:'success',correlationId:'qa-audit-002'},{id:'audit-3',occurredAtUtc:'2026-09-14T12:20:51Z',user:'Usuario QA',ipAddress:'198.51.100.22',menu:'Acceso',submenu:'Inicio de sesión',summary:'Intento de autenticación rechazado',action:'identity.login.rejected',result:'rejected',correlationId:'qa-audit-003'}];return{total:items.length,page:1,pageSize:50,immutable:true,items}}return this.request<AuditLogResponse>('/api/system/audit-events')}
+  async getAuditLog(query:AuditLogQuery={}):Promise<AuditLogResponse>{
+    const page=Math.max(1,query.page??1),pageSize=Math.min(200,Math.max(1,query.pageSize??50))
+    if(this.useMocks){
+      const m=[['Sistema','Usuarios','Asignó perfil temporal','system.access.assignment.created'],['Sistema','Correo','Probó configuración SMTP','system.mail.connection.tested'],['Acceso','Inicio de sesión','Intento de autenticación rechazado','identity.login.rejected'],['Acceso','Inicio de sesión','Inicio de sesión','identity.login.succeeded']]
+      const all:AuditLogEvent[]=Array.from({length:120},(_,n)=>({id:`audit-${n+1}`,occurredAtUtc:new Date(Date.UTC(2026,11,31,15)-n*36e5).toISOString(),user:['Administrador QA','Usuario QA','Secretaría QA'][n%3],ipAddress:`192.0.2.${10+n%20}`,menu:m[n%4][0],submenu:m[n%4][1],summary:m[n%4][2],action:m[n%4][3],result:n%4===2?'rejected':'success',correlationId:`qa-audit-${n+1}`}))
+      const t=(v?:string)=>v?Date.parse(v):NaN,a=t(query.from),b=t(query.to),w=query.user?.trim().toLowerCase()??''
+      const f=all.filter(x=>x.user.toLowerCase().includes(w)&&(!query.result||x.result===query.result)&&!(Date.parse(x.occurredAtUtc)<a)&&!(Date.parse(x.occurredAtUtc)>b))
+      return{total:f.length,page,pageSize,immutable:true,items:f.slice((page-1)*pageSize,page*pageSize)}
+    }
+    const p=new URLSearchParams({page:String(page),pageSize:String(pageSize)})
+    for(const k of ['user','menu','result','from','to'] as const){const v=query[k]?.trim();if(v)p.set(k,v)}
+    return this.request<AuditLogResponse>(`/api/system/audit-events?${p}`)
+  }
 
   /** #688 — repite en solo lectura las tres consultas de «Talleres (supervisión)» para un Taller; sin filas ni datos personales. */
   async getSupportLodgeQueryProbe(organizationId:string):Promise<SupportLodgeProbeResponse>{
