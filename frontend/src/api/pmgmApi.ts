@@ -1764,6 +1764,9 @@ export class PmgmApiClient {
   updateOrderOffice(id: string, p: Record<string, unknown>): Promise<OrderOffice> { return this.orderOffice(`/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(p) }, d => d.update(id, p)) }
   closeOrderOffice(id: string, p: { endDate?: string | null; reason?: string | null } = {}): Promise<OrderOffice> { return this.orderOffice(`/${encodeURIComponent(id)}/cerrar`, { method: 'POST', body: JSON.stringify(p) }, d => d.close(id, p)) }
 
+  /** Delegaciones y Delegados Regionales: cliente bajo demanda; en la demo trabaja en memoria. */
+  delegations(): Promise<import('./delegations').DelegationsClient> { return import('./delegations').then(m => new m.DelegationsClient((p, i) => this.request(p, i), this.useMocks)) }
+
   // Museo de la Orden: la demo se carga solo al usarla; la API real filtra por el grado del Hermano.
   /** Biblioteca física (#1323): cliente bajo demanda; en la demo administra el perfil Bibliotecario. */
   physicalLibrary(): Promise<import('./physicalLibrary').PhysicalLibraryClient> { return import('./physicalLibrary').then(m => new m.PhysicalLibraryClient((p, i) => this.request(p, i), this.useMocks, () => this.demoAccessSubject === 'demo:librarian', () => this.demoAccessSubject, (p, i, a) => this.authorizedResponse(p, i, a))) }
