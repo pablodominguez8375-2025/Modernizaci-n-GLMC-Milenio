@@ -53,6 +53,7 @@ export const helpGuides: HelpGuide[] = [
     steps: [
       'Abra «Biblioteca física» en el menú lateral, bajo «Biblioteca y documentos».',
       'Escriba el título o el autor. También puede elegir la ubicación (por ejemplo, Valparaíso) y el grado.',
+      'Cada libro indica cuántos quedan, por ejemplo «2 de 3 disponibles». Si no queda ninguno, muestra cuándo vuelve el más próximo.',
       'Pulse el libro para ver en qué bibliotecas está, el estante y su número (LIB-…).',
       'Presione «Pedir este libro» y elija dónde retirarlo. El pedido queda en «Mis libros».',
     ],
@@ -82,13 +83,14 @@ export const helpGuides: HelpGuide[] = [
     steps: [
       'Abra «Mesa de préstamos» en el menú lateral.',
       'En «Pedidos por atender» presione «Apartar libro»: el hermano recibe un aviso para retirarlo. Al entregarlo, presione «Entregar».',
+      'Si varios hermanos esperan el mismo título, se muestra el orden de llegada: «1.º de 2 en espera». Para saltarse el orden, el sistema pide confirmar.',
       'Para un préstamo directo presione «Prestar», busque al hermano por su nombre y lea el código de barras del libro (o escriba su número).',
       'Para recibir un libro presione «Devolver», lea el código y elija en qué estado vuelve. «Renovar» funciona igual.',
       'En «Parámetros» se cambian los días de préstamo, la cantidad de libros, las renovaciones, los avisos y los días para retirar. Allí mismo se activa o se apaga el envío de los avisos al correo del Hermano.',
     ],
     tip: 'Los parámetros nuevos rigen para los préstamos siguientes; las fechas ya entregadas no cambian. Un libro prestado no se puede dar de baja. Los avisos salen por la bandeja y, si el Hermano tiene correo registrado y el correo del sistema está configurado, también por correo.',
     target: { view: 'physicalLibraryDesk', label: 'Abrir la Mesa de préstamos' },
-    keywords: 'mesa prestamos prestar devolver renovar pedidos apartar entregar parametros plazos dias cantidad libros bibliotecario',
+    keywords: 'mesa espera orden llegada turno prestamos prestar devolver renovar pedidos apartar entregar parametros plazos dias cantidad libros bibliotecario',
   },
   {
     id: 'biblioteca-fisica-administrar', novelty: '2026-12-30', topic: 'Gran Logia', needs: 'physicalLibraryManage',

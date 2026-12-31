@@ -74,6 +74,8 @@ export class PhysicalLibraryDemo {
     add('Manual antiguo', 3, 'Texto sintético de demostración.', [{ placeId: 'lugar-santiago', shelf: 'C-1', withdrawnOn: '2026-12-09', withdrawalKind: 'damage', withdrawalNote: 'Dañado por humedad (ejemplo)' }])
     const dewey: Record<string, string> = { 'Símbolos y valores': '366.1', 'Historia de la Orden': '366.109', 'Ética y fraternidad': '170', 'Geometría y construcción': '516' }
     for (const w of this.works) w.deweyNumber = dewey[w.title] ?? null
+    // Más ejemplares de un mismo título en la misma biblioteca: uno con libres (LIB-000001) y otro sin ninguno (LIB-000007).
+    for (const n of [1, 7]) this.copies.push({ ...this.copies.find(c => c.number === n)!, id: `ejemplar-demo-${this.next}`, number: this.next++ })
     this.loans.seed()
   }
 
