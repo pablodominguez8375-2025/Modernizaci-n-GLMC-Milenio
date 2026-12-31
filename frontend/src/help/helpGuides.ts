@@ -40,7 +40,7 @@ export const helpGuides: HelpGuide[] = [
       'Android (celular o tablet): abra la intranet con Chrome. Presione los tres puntos de arriba a la derecha. Elija «Instalar aplicación» o «Agregar a pantalla de inicio» y confirme.',
       'iPhone o iPad: abra la intranet con Safari. Presione «Compartir» (cuadrado con una flecha hacia arriba). Deslice la lista de opciones y elija «Agregar a pantalla de inicio». Si aparece «Abrir como app web», déjelo activado. Presione «Agregar».',
       'PC o Mac: abra la intranet con Chrome o Edge. Presione el ícono de instalación a la derecha de la barra de direcciones, o abra el menú de los tres puntos y busque «Instalar esta página como aplicación». Confirme.',
-      'Busque el ícono GLMCH en la pantalla de inicio o en el menú de aplicaciones. Ábralo e ingrese con su cuenta habitual. Para salir, utilice «Cerrar sesión» como siempre.',
+      'Busque el ícono «Intranet» en la pantalla de inicio o en el menú de aplicaciones. Ábralo e ingrese con su cuenta habitual. Para salir, utilice «Cerrar sesión» como siempre.',
       'Si aparece «Hay una versión nueva, recargue», termine o guarde su trabajo antes de presionar «Recargar». Si no hay Internet, espere a recuperar la conexión para ingresar.',
     ],
     tip: 'Si no aparece la opción de instalar, compruebe que abrió la dirección oficial con el navegador indicado (no dentro de WhatsApp o del correo). No se guardan datos personales, documentos ni credenciales para uso sin conexión.',

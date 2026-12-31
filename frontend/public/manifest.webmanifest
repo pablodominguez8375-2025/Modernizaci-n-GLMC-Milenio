@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Gran Logia Mixta de Chile · Intranet",
-  "short_name": "GLMCH",
+  "name": "Intranet GLMCH",
+  "short_name": "Intranet",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
