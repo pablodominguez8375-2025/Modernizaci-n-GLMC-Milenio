@@ -1,0 +1,8 @@
+.lodge-instruction-category { display: inline-block; margin-right: 8px; padding: 2px 9px; border: 1px solid #F3C609; border-radius: 999px; background: #fff8e8; color: #06148E; font-size: 0.875rem; font-weight: 800; }
+.lodge-instruction-form label > small { color: #586680; font-size: 0.875rem; }
+.lodge-instruction-attendance .lodge-instruction-member select { min-width: 12rem; }
+@media (max-width: 45rem) {
+  .lodge-instruction-history .lodge-instruction-history-row { grid-template-columns: minmax(0, 1fr); }
+  .lodge-instruction-history .lodge-instruction-history-row > div:last-child { justify-items: start; }
+  .lodge-instruction-attendance .lodge-instruction-member select { min-width: 0; }
+}

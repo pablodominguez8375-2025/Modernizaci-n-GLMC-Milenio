@@ -77,6 +77,8 @@ public sealed class LodgeInstructionSession
     public DateOnly InstructionDate { get; set; }
     public required string Grade { get; set; }
     public required string Topic { get; set; }
+    /// <summary>Nula solo en instrucciones anteriores al 30-12-2026.</summary>
+    public string? Category { get; set; }
     public required string ResponsibleOffice { get; set; }
     public Guid? InstructorMemberId { get; set; }
     public required string Status { get; set; }

@@ -70,7 +70,7 @@ it('uses the same instruction contract for list, creation and attendance', async
   const client = new LodgeApiClient({ getAccessToken: async () => 'token' })
 
   await client.getInstructions('o1')
-  await client.createInstruction('o1', { instructionDate: '2026-09-12', grade: 'apprentice', topic: 'Símbolos' })
+  await client.createInstruction('o1', { instructionDate: '2026-09-12', grade: 'apprentice', topic: 'Símbolos', category: 'Ritualística y Liturgia' })
   await client.recordInstructionAttendance('i1', [{ memberId: 'm1', status: 'excused' }])
 
   expect(JSON.parse(fetch.mock.calls[2][1].body).items[0].status).toBe('excused')
@@ -121,8 +121,9 @@ it('demo mode preserves corrections and minute versions without token or network
   expect(minutes.items.find(item => item.version === 1)?.status).toBe('superseded')
   expect(minutes.items.find(item => item.version === 2)?.status).toBe('approved')
 
-  const instruction = await client.createInstruction('23232323-2323-2323-2323-232323232323', { instructionDate: '2026-09-12', grade: 'master', topic: 'Docencia de Maestros' })
+  const instruction = await client.createInstruction('23232323-2323-2323-2323-232323232323', { instructionDate: '2026-09-12', grade: 'master', topic: 'Docencia de Maestros', category: 'filosofia y moral' })
   expect(instruction.status).toBe('scheduled')
+  expect(instruction.category).toBe('Filosofía y Moral')
   await client.completeInstruction(instruction.id)
   await client.recordInstructionAttendance(instruction.id, [{ memberId: members.items[0].id, status: 'present' }])
   const instructions = await client.getInstructions('23232323-2323-2323-2323-232323232323')
