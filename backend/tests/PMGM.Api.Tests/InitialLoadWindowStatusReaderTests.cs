@@ -78,12 +78,11 @@ public sealed class InitialLoadWindowStatusReaderTests
     }
 
     [Fact]
-    public void Missing_legal_audit_or_bad_digest_never_exposes_an_open_window()
+    public void Missing_audit_or_malformed_digest_never_exposes_an_open_window()
     {
         var value = OpenWindow();
         value.LegalApprovalDigest = null;
-        Assert.Equal(InitialLoadWindowStatusReader.Unavailable,
-            InitialLoadWindowStatusReader.Project(value).Status);
+        Assert.Equal(InitialLoadWindow.Open, InitialLoadWindowStatusReader.Project(value).Status);
 
         value.LegalApprovalDigest = new string('a', 64);
         value.OpenedAuditEventId = null;

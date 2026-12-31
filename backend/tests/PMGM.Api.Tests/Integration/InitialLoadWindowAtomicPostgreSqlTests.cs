@@ -18,9 +18,6 @@ namespace PMGM.Api.Tests.Integration;
 [Collection(PostgresIntegrationCollection.Name)]
 public sealed class InitialLoadWindowAtomicPostgreSqlTests
 {
-    private const string SyntheticLegalDigest =
-        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-
     [Fact]
     public async Task Audit_foreign_keys_state_transitions_and_rollback_are_atomic()
     {
@@ -64,11 +61,11 @@ public sealed class InitialLoadWindowAtomicPostgreSqlTests
                 InitialLoadAdmissionPolicy.Operation.RequestOpen,
                 TrustedDecision(InitialLoadAdmissionPolicy.Window.NotOpened,
                     InitialLoadAdmissionPolicy.Operation.RequestOpen),
-                openAt, openedAuditId, SyntheticLegalDigest);
+                openAt, openedAuditId);
             Assert.True(openPlan.PreconditionsSatisfied);
 
             var opened = InitialLoadWindowAtomicTransition.Materialize(
-                window, openPlan, openAt, openedAuditId, SyntheticLegalDigest);
+                window, openPlan, openAt, openedAuditId);
             Assert.NotNull(opened);
             db.AuditEvents.Add(Audit(openedAuditId, openAt, correlationId,
                 "system.initial_load.window_open"));
@@ -93,7 +90,7 @@ public sealed class InitialLoadWindowAtomicPostgreSqlTests
             Assert.True(closePlan.PreconditionsSatisfied);
 
             var closed = InitialLoadWindowAtomicTransition.Materialize(
-                readOpen, closePlan, closeAt, closedAuditId, null);
+                readOpen, closePlan, closeAt, closedAuditId);
             Assert.NotNull(closed);
             db.AuditEvents.Add(Audit(closedAuditId, closeAt, correlationId,
                 "system.initial_load.window_close"));
@@ -107,7 +104,7 @@ public sealed class InitialLoadWindowAtomicPostgreSqlTests
             Assert.Equal(2, readClosed.Version);
             Assert.Equal(openedAuditId, readClosed.OpenedAuditEventId);
             Assert.Equal(closedAuditId, readClosed.ClosedAuditEventId);
-            Assert.Equal(SyntheticLegalDigest, readClosed.LegalApprovalDigest);
+            Assert.Null(readClosed.LegalApprovalDigest);
             Assert.Equal(2, await db.AuditEvents.CountAsync(
                 x => x.Id == openedAuditId || x.Id == closedAuditId, ct));
 

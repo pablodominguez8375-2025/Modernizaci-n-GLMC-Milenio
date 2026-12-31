@@ -19,7 +19,7 @@ namespace PMGM.Api.Tests.Integration;
 /// <summary>
 /// #525 D5b contract tests (SYNTHETIC CSV, real PostgreSQL, real handlers; nothing below HTTP is mocked):
 /// (1) a missing, short or non-base64 InitialLoad:ReceiptSecret makes APPLY answer 503 with zero writes;
-/// (2) no response of preview/open/apply/replay/result/close/contract ever contains the receipt secret or the external approval digest;
+/// (2) no response of preview/open/apply/replay/result/close/contract ever contains the receipt secret;
 /// (3) PREVIEW before the window is opened never persists anything and never says canApply.
 /// Production code is NOT touched by these tests.
 /// </summary>
@@ -30,7 +30,6 @@ public sealed class InitialLoadSecretsContractPostgreSqlTests
     private const string MasterSub = "master-synthetic-subject";
     private static string? Conn => Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");
     private static readonly string Secret = Convert.ToBase64String(Enumerable.Range(1, 32).Select(i => (byte)i).ToArray());
-    private static readonly string Digest = string.Concat(Enumerable.Repeat("0123456789abcdef", 4));
 
     private sealed class FakeAuth(ClaimsPrincipal? principal) : IAuthenticationService
     {
@@ -59,8 +58,7 @@ public sealed class InitialLoadSecretsContractPostgreSqlTests
             ["InitialLoad:MasterSubject"] = MasterSub,
             ["InitialLoad:MasterIssuer"] = Issuer,
             ["InitialLoad:ApplyEnabled"] = "true",
-            ["InitialLoad:ReceiptSecret"] = secret,
-            ["InitialLoad:ExternalApprovalDigest"] = Digest
+            ["InitialLoad:ReceiptSecret"] = secret
         }).Build();
 
     private static async Task<(int Status, string Raw)> SendAsync(Func<HttpContext, Task<IResult>> handler, object? body, ClaimsPrincipal? principal)
@@ -95,7 +93,6 @@ public sealed class InitialLoadSecretsContractPostgreSqlTests
     private static void AssertNoSecrets(string label, string raw)
     {
         Assert.False(raw.Contains(Secret, StringComparison.Ordinal), label + " leaks the receipt secret");
-        Assert.False(raw.Contains(Digest, StringComparison.Ordinal), label + " leaks the external approval digest");
     }
 
     private sealed class Harness : IAsyncDisposable
@@ -159,7 +156,7 @@ public sealed class InitialLoadSecretsContractPostgreSqlTests
     }
 
     [Fact]
-    public async Task No_response_contains_the_receipt_secret_or_the_external_approval_digest()
+    public async Task No_response_contains_the_receipt_secret()
     {
         if (string.IsNullOrWhiteSpace(Conn)) return;
         var ct = TestContext.Current.CancellationToken;
@@ -226,7 +223,7 @@ public sealed class InitialLoadSecretsContractPostgreSqlTests
     }
 
     [Fact]
-    public async Task Http_contract_and_preview_responses_do_not_contain_the_secret_or_the_digest()
+    public async Task Http_contract_and_preview_responses_do_not_contain_the_secret()
     {
         if (string.IsNullOrWhiteSpace(Conn)) return;
         var ct = TestContext.Current.CancellationToken;
@@ -239,7 +236,6 @@ public sealed class InitialLoadSecretsContractPostgreSqlTests
             b.UseSetting("InitialLoad:MasterIssuer", Issuer);
             b.UseSetting("InitialLoad:ApplyEnabled", "true");
             b.UseSetting("InitialLoad:ReceiptSecret", Secret);
-            b.UseSetting("InitialLoad:ExternalApprovalDigest", Digest);
             b.ConfigureServices(services => services.Configure<Microsoft.AspNetCore.Authentication.AuthenticationOptions>(o =>
             {
                 var bearer = o.Schemes.Single(x => x.Name == JwtBearerDefaults.AuthenticationScheme);

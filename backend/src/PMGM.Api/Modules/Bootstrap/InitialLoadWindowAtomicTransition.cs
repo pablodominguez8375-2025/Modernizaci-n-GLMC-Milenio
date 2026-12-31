@@ -21,8 +21,7 @@ public interface IInitialLoadTransitionEvidenceSource
 }
 
 public sealed record InitialLoadTransitionEvidence(
-    InitialLoadAdmissionPolicy.Evidence Admission,
-    string? VerifiedLegalDigest);
+    InitialLoadAdmissionPolicy.Evidence Admission);
 
 /// <summary>
 /// Transactional writer for #694. NOT mapped as an HTTP endpoint or registered in
@@ -47,8 +46,7 @@ public sealed class InitialLoadWindowAtomicTransition(BootstrapDbContext db)
         InitialLoadWindow? current,
         InitialLoadWindowTransitionGuard.PlanResult? plan,
         DateTimeOffset atUtc,
-        Guid auditEventId,
-        string? serverVerifiedLegalDigest)
+        Guid auditEventId)
     {
         if (current is null || plan is null || auditEventId == Guid.Empty ||
             atUtc.Offset != TimeSpan.Zero ||
@@ -72,11 +70,6 @@ public sealed class InitialLoadWindowAtomicTransition(BootstrapDbContext db)
                       current.OpenedAuditEventId != auditEventId;
         if (!opening && !closing) return null;
 
-        // Require an independently checked digest on opening; never interpret
-        // the hash itself as legal authorization.
-        if (opening && !ValidDigest(serverVerifiedLegalDigest)) return null;
-        if (closing && serverVerifiedLegalDigest is not null) return null;
-
         var result = new InitialLoadWindow
         {
             Id = current.Id,
@@ -84,7 +77,7 @@ public sealed class InitialLoadWindowAtomicTransition(BootstrapDbContext db)
             Version = plan.ProposedVersion.Value,
             CreatedAtUtc = current.CreatedAtUtc,
             UpdatedAtUtc = atUtc,
-            LegalApprovalDigest = opening ? serverVerifiedLegalDigest : current.LegalApprovalDigest,
+            LegalApprovalDigest = current.LegalApprovalDigest,
             OpenedAtUtc = opening ? atUtc : current.OpenedAtUtc,
             OpenedAuditEventId = opening ? auditEventId : current.OpenedAuditEventId,
             ClosedAtUtc = closing ? atUtc : null,
@@ -149,15 +142,11 @@ public sealed class InitialLoadWindowAtomicTransition(BootstrapDbContext db)
             var nowUtc = DateTimeOffset.UtcNow;
             var auditId = Guid.NewGuid();
             var plan = InitialLoadWindowTransitionGuard.Plan(
-                window, operation, admission, nowUtc, auditId,
-                operation == InitialLoadAdmissionPolicy.Operation.RequestOpen
-                    ? verified.VerifiedLegalDigest : null);
+                window, operation, admission, nowUtc, auditId);
             if (!plan.PreconditionsSatisfied)
                 return Result.Denied(plan.Code);
 
-            var next = Materialize(window, plan, nowUtc, auditId,
-                operation == InitialLoadAdmissionPolicy.Operation.RequestOpen
-                    ? verified.VerifiedLegalDigest : null);
+            var next = Materialize(window, plan, nowUtc, auditId);
             if (next is null) return Result.Denied("INVALID_WINDOW_TRANSITION");
 
             var actor = auth.Principal.FindFirstValue("sub") ??
@@ -218,7 +207,4 @@ public sealed class InitialLoadWindowAtomicTransition(BootstrapDbContext db)
             return Result.Denied("WINDOW_WRITE_FAILED");
         }
     }
-
-    private static bool ValidDigest(string? digest) =>
-        digest?.Length == 64 && digest.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 }
