@@ -112,7 +112,8 @@ try {
   console.log('PWA_NAVEGADOR: ' + product)
   stage = 'instalabilidad en navegador'
   const targets = await send('Target.getTargets')
-  const tab = await attach(targets.targetInfos.find(t => t.type === 'page').targetId)
+  const originalTarget = targets.targetInfos.find(t => t.type === 'page').targetId
+  const tab = await attach(originalTarget)
   await send('Page.navigate', { url: origin + '/' }, tab)
   await until(() => evaluate(tab, 'window.isSecureContext && !!navigator.serviceWorker?.controller'))
   const assessment = await send('Page.getInstallabilityErrors', {}, tab)
@@ -122,12 +123,45 @@ try {
   const manifestId = origin + '/'
   await send('PWA.install', { manifestId, installUrlOrBundleUrl: origin + '/' })
   // La instalación mediante CDP tiene por defecto modo navegador (preferencia de usuario).
+  console.log('PWA_INSTALADA_OK')
   stage = 'seleccionar ventana standalone instalada'
   await send('PWA.changeAppUserSettings', { manifestId, displayMode: 'standalone' })
   stage = 'lanzar PWA instalada'
   const { targetId } = await send('PWA.launch', { manifestId })
-  const app = await attach(targetId)
-  await until(() => evaluate(app, "matchMedia('(display-mode: standalone)').matches && !!navigator.serviceWorker?.controller"))
+  console.log('PWA_LANZAMIENTO_OK')
+  // Chrome recientes pueden devolver el destino contenedor tab, no la página
+  // debajo de ese tab (Page.enable no existe en el contenedor). Enumerar los
+  // destinos page y comprobar el modo standalone REAL antes de elegir uno.
+  stage = 'localizar página de la aplicación instalada'
+  const sessions = new Map([[originalTarget, tab]])
+  const standalone = "location.origin === " + JSON.stringify(origin) + " && matchMedia('(display-mode: standalone)').matches && !!navigator.serviceWorker?.controller"
+  const findApp = async () => {
+    const { targetInfos } = await send('Target.getTargets', { filter: [{ type: 'page', exclude: false }] })
+    const candidates = targetInfos.filter(t => t.type === 'page' && (t.targetId === targetId || t.url.startsWith(origin + '/')))
+    // No adjuntar a tab/worker. Si el target tiene URL de inicio en blanco,
+    // se vuelve a intentar cuando termina la navegación.
+    for (const candidate of candidates) {
+      try {
+        let session = sessions.get(candidate.targetId)
+        if (!session) {
+          session = await attach(candidate.targetId)
+          sessions.set(candidate.targetId, session)
+        }
+        if (await evaluate(session, standalone)) return session
+      } catch { /* el destino puede estar cambiando durante el lanzamiento */ }
+    }
+    return null
+  }
+  let app
+  try { app = await until(findApp, 15_000) }
+  catch {
+    // Alternativa documentada del propio PWA CDP: mover la página actual a
+    // la app YA instalada. Se exige igualmente la ventana standalone.
+    stage = 'abrir página actual en la PWA instalada'
+    await send('PWA.openCurrentPageInApp', { manifestId }, tab)
+    app = await until(findApp, 60_000)
+  }
+  assert(await evaluate(app, standalone))
   await checkCache(app)
   console.log('PWA_STANDALONE_OK')
   stage = 'ingreso con Keycloak en aplicación instalada'
