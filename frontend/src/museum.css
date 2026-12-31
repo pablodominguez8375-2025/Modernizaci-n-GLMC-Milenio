@@ -56,6 +56,5 @@
 .museum-article.placement-right .museum-article-text,.museum-article.placement-left .museum-article-text{grid-column:1;grid-row:2}}
 .museum-article.placement-top .museum-lead-figure img{display:block;max-height:24rem;width:auto;max-width:100%;margin:0 auto}
 
-/* Personas destacadas, al final de la Línea de tiempo. */
-.museum-people-section { margin-top: 2rem; }
-.museum-people-section > h2 { color: #06148E; font-size: 1.5rem; }
+/* Personas destacadas dentro de la Línea de tiempo: se distinguen por un borde dorado. */
+.museum-timeline-person > .panel { border-left: 4px solid #FBAE17; }
