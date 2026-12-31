@@ -81,8 +81,11 @@ function AlbumList({ items, onOpen }: { items: MuseumEntry[]; onOpen: (e: Museum
   </li>)}</ul>
 }
 
-/** Año con que una entrada se ubica en la línea de tiempo: el del hito o, en una persona, el de su nacimiento. */
-export const timelineYear = (e: MuseumEntry): number | null => e.eventYear ?? e.birthYear ?? e.deathYear ?? null
+/** Año con que una entrada se ubica en la línea de tiempo: el del hito o, en una persona, el de su intervención. Nacimiento y fallecimiento no ubican a nadie: quedan en el texto. */
+export const timelineYear = (e: MuseumEntry): number | null => e.eventYear ?? null
+
+/** «1980 – 1982» cuando la intervención tuvo término; si no, solo el año de inicio. */
+export const timelineLabel = (e: MuseumEntry): string | null => e.eventYear == null ? null : e.eventYearEnd != null && e.eventYearEnd !== e.eventYear ? `${e.eventYear} – ${e.eventYearEnd}` : String(e.eventYear)
 
 /** Línea de tiempo: hitos y personas destacadas mezclados y ordenados por año (las entradas sin año, al final). */
 export function Timeline({ items, onOpen }: { items: MuseumEntry[]; onOpen: (e: MuseumEntry) => void }) {
@@ -90,12 +93,12 @@ export function Timeline({ items, onOpen }: { items: MuseumEntry[]; onOpen: (e: 
   const sorted = [...items].sort((a, b) => (timelineYear(a) ?? Infinity) - (timelineYear(b) ?? Infinity) || (a.kind === b.kind ? 0 : a.kind === 'milestone' ? -1 : 1))
   return <ol className="museum-timeline">{sorted.map(e => {
     const person = e.kind === 'person'
-    const year = timelineYear(e)
     return <li key={e.id} className={person ? 'museum-timeline-person' : undefined}>
-      <span className="museum-year">{year ?? 'Sin año'}</span>
+      <span className="museum-year">{timelineLabel(e) ?? 'Sin año'}</span>
       <div className="panel">
         {person && <p className="eyebrow">Persona destacada{e.category && MUSEUM_CATEGORIES[e.category] ? ` · ${MUSEUM_CATEGORIES[e.category]}` : ''}</p>}
         <h3>{e.title}</h3>
+        {person && e.eventNote && <p><strong>{e.eventNote}</strong></p>}
         {person && lifeSpan(e) && <p className="eyebrow">{lifeSpan(e)}</p>}
         {e.summary && <p>{e.summary}</p>}
         <button type="button" className="secondary-action" onClick={() => onOpen(e)}>{person ? 'Ver biografía' : 'Ver detalle'}</button>

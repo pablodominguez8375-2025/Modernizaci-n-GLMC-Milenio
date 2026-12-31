@@ -30,15 +30,15 @@ export function validateMuseumEntry(input: MuseumEntryInput): string | null {
 }
 
 const seed = (e: Partial<MuseumEntry> & Pick<MuseumEntry, 'id' | 'kind' | 'title'>): MuseumEntry => ({
-  summary: null, body: null, sources: null, category: null, birthYear: null, deathYear: null, eventYear: null,
+  summary: null, body: null, sources: null, category: null, birthYear: null, deathYear: null, eventYear: null, eventYearEnd: null, eventNote: null,
   minimumDegree: 1, imagePlacement: 'top', status: 'published', publishedAtUtc: '2026-12-01T12:00:00Z', notifiedAtUtc: null, updatedAtUtc: '2026-12-01T12:00:00Z', ...e,
 })
 
 export class MuseumDemo {
   private entries: MuseumEntry[] = [
     seed({ id: 'museo-demo-n1', kind: 'news', title: 'Nueva sala de exposición permanente', summary: 'Texto sintético de demostración sobre la apertura de una sala.', body: 'Contenido de ejemplo. En el sistema real, la persona que administra el Museo redacta aquí la noticia.' }),
-    seed({ id: 'museo-demo-p1', kind: 'person', title: 'Persona destacada Demo Uno', category: 'founder', birthYear: 1850, deathYear: 1920, summary: 'Biografía sintética de demostración.', body: 'Vida y acciones del personaje (texto de ejemplo, sin datos reales).', sources: 'Fuente de ejemplo' }),
-    seed({ id: 'museo-demo-p2', kind: 'person', title: 'Persona destacada Demo Dos', category: 'pioneer', birthYear: 1900, summary: 'Visible solo para Maestros.', minimumDegree: 3 }),
+    seed({ id: 'museo-demo-p1', kind: 'person', title: 'Persona destacada Demo Uno', category: 'founder', birthYear: 1850, deathYear: 1920, eventYear: 1890, eventYearEnd: 1892, eventNote: 'Presidió el primer consejo (ejemplo)', summary: 'Biografía sintética de demostración.', body: 'Vida y acciones del personaje (texto de ejemplo, sin datos reales).', sources: 'Fuente de ejemplo' }),
+    seed({ id: 'museo-demo-p2', kind: 'person', title: 'Persona destacada Demo Dos', category: 'pioneer', birthYear: 1900, eventYear: 1935, eventNote: 'Presidió el Gran Consejo (ejemplo)', summary: 'Visible solo para Maestros.', minimumDegree: 3 }),
     seed({ id: 'museo-demo-h1', kind: 'milestone', title: 'Fundación de la Orden (hito de ejemplo)', eventYear: 1926, summary: 'Hito sintético de demostración.' }),
     seed({ id: 'museo-demo-h2', kind: 'milestone', title: 'Primer templo propio (hito de ejemplo)', eventYear: 1950, summary: 'Otro hito sintético.' }),
     seed({ id: 'museo-demo-hm', kind: 'museum_history', title: 'Historia del Museo (texto de ejemplo)', summary: 'Cómo nació y creció el Museo de la Orden (texto sintético).', body: 'Texto de demostración. En el sistema real, quien administra el Museo escribe aquí el relato de cómo nació y creció el Museo, con sus fotos.' }),
@@ -91,7 +91,8 @@ export class MuseumDemo {
     e.title = i.title!.trim(); e.summary = i.summary?.trim() || null; e.body = i.body?.trim() || null; e.sources = i.sources?.trim() || null
     e.category = e.kind === 'person' ? i.category ?? null : null
     e.birthYear = e.kind === 'person' ? i.birthYear ?? null : null; e.deathYear = e.kind === 'person' ? i.deathYear ?? null : null
-    e.eventYear = e.kind === 'milestone' ? i.eventYear ?? null : null
+    e.eventYear = e.kind === 'milestone' || e.kind === 'person' ? i.eventYear ?? null : null
+    e.eventYearEnd = e.kind === 'person' ? i.eventYearEnd ?? null : null; e.eventNote = e.kind === 'person' ? i.eventNote?.trim() || null : null
     e.minimumDegree = i.minimumDegree ?? 1; e.imagePlacement = i.imagePlacement ?? 'top'; e.updatedAtUtc = new Date().toISOString()
   }
 }

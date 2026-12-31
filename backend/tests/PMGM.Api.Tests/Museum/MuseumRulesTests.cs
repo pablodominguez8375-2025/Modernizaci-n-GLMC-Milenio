@@ -35,7 +35,22 @@ public sealed class MuseumRulesTests
         Assert.Contains("categoría", MuseumRules.Validate(person with { Category = "otra" }));
         Assert.Contains("fallecimiento", MuseumRules.Validate(person with { BirthYear = 1930 }));
         Assert.Contains("años", MuseumRules.Validate(person with { BirthYear = 1500 }));
-        Assert.Contains("hito", MuseumRules.Validate(person with { EventYear = 1900 }));
+    }
+
+    [Fact]
+    public void A_person_sits_on_the_timeline_by_the_year_of_their_intervention()
+    {
+        var person = new MuseumEntryRequest(MuseumCodes.Kind.Person, "Personaje Demo", null, null, null, "grand_master", 1930, null, 1980, 3, null, 1982, "Serenísimo Gran Maestro");
+        Assert.Null(MuseumRules.Validate(person));
+        Assert.Null(MuseumRules.Validate(person with { EventYearEnd = null }));
+        Assert.Contains("término", MuseumRules.Validate(person with { EventYearEnd = 1979 }));
+        Assert.Contains("comenzó", MuseumRules.Validate(person with { EventYear = null }));
+        Assert.Contains("200", MuseumRules.Validate(person with { EventNote = new string('x', 201) }));
+        var entry = new MuseumEntry { Kind = MuseumCodes.Kind.Person, Title = "x" };
+        MuseumRules.Apply(entry, person);
+        Assert.Equal(1980, entry.EventYear);
+        Assert.Equal(1982, entry.EventYearEnd);
+        Assert.Equal("Serenísimo Gran Maestro", entry.EventNote);
     }
 
     [Fact]
