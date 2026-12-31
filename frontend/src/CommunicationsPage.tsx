@@ -7,19 +7,19 @@ import OrderNewsPage from './OrderNewsPage'
 
 type Category = 'magazine' | 'bulletin' | 'news'
 const categories: Array<{ value: Category; label: string }> = [
+  { value: 'news', label: 'Novedades' },
   { value: 'magazine', label: 'Revista Corporativa' },
   { value: 'bulletin', label: 'Boletines' },
-  { value: 'news', label: 'Novedades' },
 ]
 
 /** Comunicaciones: un solo menú, con categorías adentro como la Biblioteca y encabezado editable por el perfil Comunicaciones. */
 export default function CommunicationsPage({ api, documentApi, editorRole, canManageNews, demoProfileKey, openNewsId = null }: {
   api: PmgmApiClient; documentApi: DocumentApiClient; editorRole: LibraryEditorRole; canManageNews: boolean; demoProfileKey?: string; openNewsId?: string | null
 }) {
-  const [category, setCategory] = useState<Category>(openNewsId ? 'news' : 'magazine')
+  const [category, setCategory] = useState<Category>('news')
   return <div className="library-page communications-page">
     <ModuleHeading api={api} refreshKey={demoProfileKey} module="comunicaciones" eyebrow="Gran Logia Mixta de Chile" title="Comunicaciones"
-      fallbackText="La Revista Corporativa, los Boletines mensuales y las Novedades de nuestra Orden." />
+      fallbackText="Las Novedades de nuestra Orden, la Revista Corporativa y los Boletines mensuales." />
     <label className="library-category-select document-field"><span>Categoría</span>
       <select value={category} onChange={event => setCategory(event.target.value as Category)}>{categories.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
     <nav className="library-category-rail" aria-label="Categorías de Comunicaciones">

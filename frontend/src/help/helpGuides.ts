@@ -515,7 +515,7 @@ export const helpGuides: HelpGuide[] = [
     title: 'Leer la Revista, los Boletines y las Novedades',
     summary: 'El menú «Comunicaciones» reúne la Revista Corporativa, los Boletines y las Novedades de nuestra Orden, separados de la Biblioteca Virtual.',
     steps: [
-      'Abra «Comunicaciones» en el menú y elija la categoría «Revista Corporativa», «Boletines» o «Novedades».',
+      'Abra «Comunicaciones» en el menú y elija la categoría «Novedades», «Revista Corporativa» o «Boletines».',
       'En la revista y los boletines pulse «Ver» para leer el PDF aquí mismo o «Descargar» para guardarlo.',
       'Las novedades se leen en pantalla: pulse «Leer» para abrir el texto completo con sus fotos. Si anuncian un evento presencial, muestran fecha, hora y lugar, y el botón «Agregar a mi calendario» (Google, Outlook o archivo .ics).',
     ],

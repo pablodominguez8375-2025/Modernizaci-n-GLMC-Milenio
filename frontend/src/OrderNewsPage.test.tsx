@@ -54,7 +54,7 @@ describe('Novedades de Comunicaciones', () => {
     const html = renderToStaticMarkup(<CommunicationsPage api={new PmgmApiClient({ useMocks: true })} documentApi={new DocumentApiClient({ useMocks: true })} editorRole={null} canManageNews={false} />)
     expect(html).toContain('<h1>Comunicaciones</h1>')
     expect(html).toContain('aria-label="Categorías de Comunicaciones"')
-    for (const label of ['Revista Corporativa', 'Boletines', 'Novedades']) expect(html).toContain(label)
+    expect([...html.matchAll(/aria-pressed="(true|false)">([^<]+)</g)].map(m => `${m[2]}:${m[1]}`)).toEqual(['Novedades:true', 'Revista Corporativa:false', 'Boletines:false'])
   })
 
   it('la fecha del evento es opcional; con fecha pide las horas', () => {
