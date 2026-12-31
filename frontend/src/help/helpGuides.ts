@@ -178,6 +178,19 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'dewey clasificacion decimal clase numero libro biblioteca virtual filtrar buscar catalogo',
   },
   {
+    id: 'descargar-mis-datos', novelty: '2026-12-31', topic: 'Mi espacio', needs: 'member',
+    title: 'Descargar mis datos personales',
+    summary: 'Querido hermano, la Ley 21.719 le permite llevar sus datos consigo; la intranet se los entrega en un archivo que usted guarda.',
+    steps: [
+      'Abra «Privacidad y mis datos», en Mi espacio, y baje hasta «Descargar mis datos».',
+      'Pulse «Descargar mis datos». Se prepara un archivo JSON con su ficha, sus Talleres, su historial de grados y cargos, su asistencia, sus cuotas y pagos y sus aportes de hospitalaria.',
+      'Busque el archivo «mis-datos-GLMCH» en la carpeta de descargas de su dispositivo. Otra organización o programa puede leerlo.',
+    ],
+    tip: 'El archivo contiene su RUT y otros datos personales: guárdelo en un lugar seguro y no lo envíe por canales abiertos. Cada descarga queda registrada con su fecha y hora.',
+    target: { view: 'privacy', label: 'Abrir Privacidad y mis datos' },
+    keywords: 'portabilidad datos personales descargar mis datos ley 21719 privacidad archivo json copia',
+  },
+  {
     id: 'bitacora-eventos-auditables', novelty: '2026-12-31', topic: 'Sistema', needs: 'systemAdmin',
     title: 'Consultar la Bitácora de eventos auditables',
     summary: 'Querido hermano, la bitácora registra quién entró al sistema y qué hizo; usted puede buscar por usuario y fechas, sin poder modificarla.',
