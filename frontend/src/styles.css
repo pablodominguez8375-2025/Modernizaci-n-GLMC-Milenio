@@ -44,6 +44,23 @@ button { cursor: pointer; }
 
 .workspace { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: calc(100vh - 72px); }
 .sidebar { background: var(--surface); border-right: 1px solid var(--line); padding: 24px 14px; display: flex; flex-direction: column; gap: 5px; }
+/* Menú lateral con scroll propio en PC (31-12-2026): queda fijo bajo la barra superior (72 px) y la pantalla central no se mueve con él.
+   La barra de desplazamiento se mantiene visible (fina) y un degradado al pie avisa cuando hay más opciones abajo. */
+@media (min-width: 981px) {
+  .workspace > .sidebar {
+    position: sticky; top: 72px; align-self: start;
+    height: calc(100vh - 72px); height: calc(100dvh - 72px);
+    overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .45) transparent; scrollbar-gutter: stable;
+  }
+  .workspace > .sidebar::after {
+    content: ''; flex: 0 0 auto; position: sticky; bottom: -24px; height: 3rem; margin: -3rem -14px -24px;
+    pointer-events: none; opacity: 0; transition: opacity .15s ease;
+    background: linear-gradient(to bottom, rgba(6, 20, 142, 0), rgba(6, 20, 142, .96));
+  }
+  .workspace > .sidebar[data-more='true']::after { opacity: 1; }
+}
+
 .nav-item { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 13px; border-radius: 9px; color: #4b5670; border: 0; background: transparent; text-align: left; font-weight: 650; font-size: 0.875rem; width: 100%; }
 .nav-item.active { color: var(--navy); background: var(--gold-soft); box-shadow: inset 3px 0 0 var(--gold); }
 .nav-item.disabled { color: #a1a8b6; cursor: default; font-weight: 550; }
