@@ -311,6 +311,7 @@ public static class MemberSelfEndpoints
                 x.InstructionSession.InstructionDate,
                 x.InstructionSession.Grade,
                 x.InstructionSession.Topic,
+                x.InstructionSession.Category,
                 x.InstructionSession.ResponsibleOffice
             })
             .ToListAsync(cancellationToken);
@@ -436,6 +437,7 @@ public static class MemberSelfEndpoints
                         x.InstructionDate,
                         x.Grade,
                         x.Topic,
+                        x.Category,
                         attendanceStatus = x.Status,
                         x.ResponsibleOffice
                     })

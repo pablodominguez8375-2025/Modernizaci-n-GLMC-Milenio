@@ -4,13 +4,13 @@
 
 export type HelpAccessKey =
   | 'everyone' | 'member' | 'calendar' | 'notifications' | 'lodgeSecretariat' | 'grandSecretariat'
-  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage'
+  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage' | 'lodgeInstruction'
 
-export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage'>, boolean> & { physicalLibraryManage?: boolean; orderOffices?: boolean; orderOfficesRead?: boolean; museumManage?: boolean; lodgeTreasury?: boolean; lodgeHospitalaria?: boolean }
+export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage' | 'lodgeInstruction'>, boolean> & { lodgeInstruction?: boolean; physicalLibraryManage?: boolean; orderOffices?: boolean; orderOfficesRead?: boolean; museumManage?: boolean; lodgeTreasury?: boolean; lodgeHospitalaria?: boolean }
 
 export type HelpTarget =
   | 'dashboard' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'calendar' | 'notifications'
-  | 'privacy' | 'platformAccount' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'hospitalaria' | 'museum' | 'physicalLibrary' | 'physicalLibraryReports' | 'physicalLibraryDesk' | 'myBooks'
+  | 'privacy' | 'platformAccount' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'hospitalaria' | 'museum' | 'physicalLibrary' | 'physicalLibraryReports' | 'physicalLibraryDesk' | 'myBooks' | 'lodgeInstruction'
 
 export type HelpTopic = 'Primeros pasos' | 'Mi espacio' | 'Mi Taller' | 'Gran Logia' | 'Sistema'
 
@@ -31,6 +31,21 @@ export type HelpGuide = {
 export const helpTopics: HelpTopic[] = ['Primeros pasos', 'Mi espacio', 'Mi Taller', 'Gran Logia', 'Sistema']
 
 export const helpGuides: HelpGuide[] = [
+  {
+    id: 'instruccion-registrar', novelty: '2026-12-30', topic: 'Mi Taller', needs: 'lodgeInstruction',
+    title: 'Registrar una instrucción con su categoría',
+    summary: 'El Segundo Vigilante, el Primer Vigilante y el Inmediato Ex Venerable Maestro registran la instrucción de su grado, con categoría y tema.',
+    steps: [
+      'Abra «Docencia del Taller» en el menú lateral y presione «Registrar sesión».',
+      'Indique la fecha y elija la categoría: Simbolismo y Esoterismo, Ritualística y Liturgia, Filosofía y Moral, Historia Masónica, Legislación y Administración, u otra ya creada en nuestro Taller. Al elegirla se muestra qué abarca.',
+      'Si la categoría no está, elija «+ Crear nueva categoría…» y escriba su nombre. Quedará en la lista para las próximas instrucciones.',
+      'Escriba el tema tratado y presione «Registrar sesión».',
+      'Marque la asistencia de cada hermano y presione «Marcar realizada y guardar asistencia».',
+    ],
+    tip: 'Las categorías nuevas son de nuestro Taller y las comparten los tres cargos. Revise el nombre antes de guardar.',
+    target: { view: 'lodgeInstruction', label: 'Abrir «Docencia del Taller»' },
+    keywords: 'instruccion docencia categoria tema simbolismo esoterismo ritual liturgia filosofia moral historia legislacion jurisprudencia vigilante ex venerable registrar sesion asistencia',
+  },
   {
     id: 'biblioteca-fisica-buscar', novelty: '2026-12-30', topic: 'Mi espacio', needs: 'library',
     title: 'Buscar un libro en la Biblioteca física',

@@ -26,7 +26,7 @@ public static class SupportLodgeDataHealthEndpoints
              "Title", "CreatedAtUtc", "HeldAtUtc", "ClosedAtUtc", "Modality", "CeremonyType",
              "LocationReference", "VirtualAccessReference", "StartsAtUtc", "EndsAtUtc", "SpaceId", "SpaceReservationId"]),
         new("instrucciones", "core.lodge_instruction_sessions",
-            ["Id", "OrganizationId", "InstructionDate", "Grade", "Topic",
+            ["Id", "OrganizationId", "InstructionDate", "Grade", "Topic", "Category",
              "ResponsibleOffice", "InstructorMemberId", "Status", "CreatedAtUtc", "CreatedBySubject"]),
         new("miembros", "core.memberships",
             ["Id", "OrganizationId", "MemberId", "EndDate", "Status"]),

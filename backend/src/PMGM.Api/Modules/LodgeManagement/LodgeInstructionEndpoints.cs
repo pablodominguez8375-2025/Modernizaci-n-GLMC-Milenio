@@ -65,7 +65,7 @@ public static class LodgeInstructionEndpoints
 
         var sessions = await query.OrderByDescending(x => x.InstructionDate)
             .ThenBy(x => x.OrganizationId)
-            .Select(x => new { x.Id, x.OrganizationId, x.InstructionDate, x.Grade, x.Topic, x.ResponsibleOffice })
+            .Select(x => new { x.Id, x.OrganizationId, x.InstructionDate, x.Grade, x.Topic, x.Category, x.ResponsibleOffice })
             .Take(5000).ToListAsync(cancellationToken);
         var sessionIds = sessions.Select(x => x.Id).ToArray();
         var attendanceEvents = await db.LodgeInstructionAttendanceRecords.AsNoTracking()
@@ -89,7 +89,7 @@ public static class LodgeInstructionEndpoints
             var workshop = workshopLookup[x.OrganizationId];
             return new OrderInstructionReportItemDto(
                 x.Id, workshop.Id, workshop.Name, workshop.Number, x.InstructionDate, x.Grade,
-                x.Topic, x.ResponsibleOffice, attendance?.Present ?? 0, attendance?.Excused ?? 0, attendance?.Absent ?? 0);
+                x.Topic, x.Category, x.ResponsibleOffice, attendance?.Present ?? 0, attendance?.Excused ?? 0, attendance?.Absent ?? 0);
         }).ToArray();
         var groupedSummary = items.GroupBy(x => new { x.OrganizationId, x.Grade })
             .ToDictionary(g => (g.Key.OrganizationId, g.Key.Grade), g => new
@@ -148,6 +148,10 @@ public static class LodgeInstructionEndpoints
             .AnyAsync(x => x.Id == organizationId && x.Type == "workshop", cancellationToken);
         if (!organizationExists) return Results.NotFound(new { message = "El Taller indicado no existe." });
 
+        var category = LodgeInstructionCategories.Resolve(request.Category, await UsedCategoriesAsync(db, organizationId, cancellationToken));
+        if (category is null)
+            return Results.BadRequest(new { message = $"La categoría de la instrucción es obligatoria y no puede exceder {LodgeInstructionCategories.MaxLength} caracteres." });
+
         if (request.InstructorMemberId is not null)
         {
             var instructorBelongs = await institutionalDb.Memberships
@@ -167,6 +171,7 @@ public static class LodgeInstructionEndpoints
             InstructionDate = request.InstructionDate,
             Grade = grade,
             Topic = topic,
+            Category = category,
             ResponsibleOffice = responsibleOffice,
             InstructorMemberId = request.InstructorMemberId,
             Status = LodgeManagementCodes.InstructionStatus.Scheduled,
@@ -185,6 +190,7 @@ public static class LodgeInstructionEndpoints
             {
                 instruction.InstructionDate,
                 instruction.Grade,
+                instruction.Category,
                 instruction.ResponsibleOffice,
                 instruction.Status,
                 HasInstructor = instruction.InstructorMemberId is not null
@@ -276,13 +282,14 @@ public static class LodgeInstructionEndpoints
                 x.InstructionDate,
                 x.Grade,
                 x.Topic,
+                x.Category,
                 x.ResponsibleOffice,
                 x.InstructorMemberId,
                 x.Status))
             .ToListAsync(cancellationToken);
 
         httpContext.Response.Headers.CacheControl = "private, no-store";
-        return Results.Ok(new LodgeInstructionsResponse(items.Count, items));
+        return Results.Ok(new LodgeInstructionsResponse(items.Count, items, LodgeInstructionCategories.List(await UsedCategoriesAsync(db, organizationId, cancellationToken))));
     }
 
     private static async Task<IResult> RecordInstructionAttendanceAsync(
@@ -479,6 +486,7 @@ public static class LodgeInstructionEndpoints
                     session.InstructionDate,
                     session.Grade,
                     session.Topic,
+                    session.Category,
                     attendance.Status == LodgeManagementCodes.InstructionAttendanceStatus.Present,
                     attendance.Status);
             })
@@ -495,9 +503,15 @@ public static class LodgeInstructionEndpoints
             value.InstructionDate,
             value.Grade,
             value.Topic,
+            value.Category,
             value.ResponsibleOffice,
             value.InstructorMemberId,
             value.Status);
+
+    private static Task<List<string?>> UsedCategoriesAsync(LodgeManagementDbContext db, Guid organizationId, CancellationToken cancellationToken)
+        => db.LodgeInstructionSessions.AsNoTracking()
+            .Where(x => x.OrganizationId == organizationId && x.Category != null)
+            .Select(x => x.Category).Distinct().ToListAsync(cancellationToken);
 
     private static string? NormalizeRequired(string? value, int maxLength)
     {
@@ -516,6 +530,7 @@ public sealed record CreateLodgeInstructionRequest(
     DateOnly InstructionDate,
     string? Grade,
     string? Topic,
+    string? Category,
     Guid? InstructorMemberId);
 
 public sealed record LodgeInstructionAttendanceItemRequest(Guid MemberId, string Status);
@@ -529,15 +544,16 @@ public sealed record LodgeInstructionDto(
     DateOnly InstructionDate,
     string Grade,
     string Topic,
+    string? Category,
     string ResponsibleOffice,
     Guid? InstructorMemberId,
     string Status);
 
-public sealed record LodgeInstructionsResponse(int Total, IReadOnlyCollection<LodgeInstructionDto> Items);
+public sealed record LodgeInstructionsResponse(int Total, IReadOnlyCollection<LodgeInstructionDto> Items, IReadOnlyCollection<string> Categories);
 
 public sealed record OrderInstructionReportItemDto(
     Guid InstructionId, Guid OrganizationId, string OrganizationName, string? OrganizationNumber,
-    DateOnly InstructionDate, string Grade, string Topic, string ResponsibleOffice, int Present, int Excused, int Absent);
+    DateOnly InstructionDate, string Grade, string Topic, string? Category, string ResponsibleOffice, int Present, int Excused, int Absent);
 
 public sealed record OrderInstructionWorkshopSummaryDto(
     Guid OrganizationId, string OrganizationName, string? OrganizationNumber, string Grade,
@@ -555,6 +571,7 @@ public sealed record MemberInstructionHistoryItemDto(
     DateOnly InstructionDate,
     string Grade,
     string Topic,
+    string? Category,
     bool Attended,
     string Status);
 

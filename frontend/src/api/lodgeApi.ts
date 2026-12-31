@@ -76,17 +76,20 @@ export interface LodgeInstruction {
   instructionDate: string
   grade: Exclude<LodgeGrade, 'all'>
   topic: string
+  /** Nula solo en instrucciones anteriores al 30-12-2026. */
+  category: string | null
   responsibleOffice: 'segundo_vigilante' | 'primer_vigilante' | 'inmediato_ex_venerable_maestro' | 'second_warden' | 'first_warden' | 'immediate_past_master'
   instructorMemberId: string | null
   status: 'scheduled' | 'held' | 'cancelled'
 }
-export interface LodgeInstructionsResponse { total: number; items: LodgeInstruction[] }
-export interface OrderInstructionReportItem { instructionId: string; organizationId: string; organizationName: string; organizationNumber: string | null; instructionDate: string; grade: Exclude<LodgeGrade, 'all'>; topic: string; responsibleOffice: string; present: number; excused: number; absent: number }
+export interface LodgeInstructionsResponse { total: number; items: LodgeInstruction[]; categories: string[] }
+export interface OrderInstructionReportItem { instructionId: string; organizationId: string; organizationName: string; organizationNumber: string | null; instructionDate: string; grade: Exclude<LodgeGrade, 'all'>; topic: string; category: string | null; responsibleOffice: string; present: number; excused: number; absent: number }
 export interface OrderInstructionReport { total: number; workshops: Array<{ organizationId: string; organizationName: string; organizationNumber: string | null }>; summary: Array<{ organizationId: string; organizationName: string; organizationNumber: string | null; grade: Exclude<LodgeGrade, 'all'>; sessionCount: number; present: number; excused: number; absent: number }>; items: OrderInstructionReportItem[] }
 export interface CreateLodgeInstructionRequest {
   instructionDate: string
   grade: Exclude<LodgeGrade, 'all'>
   topic: string
+  category: string
   instructorMemberId?: string | null
 }
 export interface LodgeInstructionAttendanceItem { memberId: string; status: LodgeInstructionAttendanceStatus }
@@ -241,11 +244,11 @@ export const demoLodgeSeed = {
     },
   ] satisfies LodgeCeremonyAuthorizationOption[],
   instructions: [
-    { id: 'eeeeeeee-0001-0001-0001-000000000001', organizationId: DEMO_LODGE_23_ID, instructionDate: '2026-09-05', grade: 'apprentice' as const, topic: 'Simbología del grado', responsibleOffice: 'segundo_vigilante' as const, instructorMemberId: null, status: 'held' as const },
-    { id: 'eeeeeeee-0003-0003-0003-000000000003', organizationId: DEMO_LODGE_1_ID, instructionDate: '2026-09-12', grade: 'apprentice' as const, topic: 'Herramientas del Aprendiz', responsibleOffice: 'segundo_vigilante' as const, instructorMemberId: null, status: 'held' as const },
-    { id: 'eeeeeeee-0004-0004-0004-000000000004', organizationId: DEMO_LODGE_1_ID, instructionDate: '2026-09-14', grade: 'fellowcraft' as const, topic: 'Las artes liberales', responsibleOffice: 'primer_vigilante' as const, instructorMemberId: null, status: 'held' as const },
-    { id: 'eeeeeeee-0005-0005-0005-000000000005', organizationId: DEMO_LODGE_23_ID, instructionDate: '2026-09-19', grade: 'master' as const, topic: 'Deberes del Maestro', responsibleOffice: 'inmediato_ex_venerable_maestro' as const, instructorMemberId: null, status: 'held' as const },
-    { id: 'eeeeeeee-0002-0002-0002-000000000002', organizationId: DEMO_LODGE_23_ID, instructionDate: '2026-09-26', grade: 'fellowcraft' as const, topic: 'Las artes liberales', responsibleOffice: 'primer_vigilante' as const, instructorMemberId: null, status: 'scheduled' as const },
+    { id: 'eeeeeeee-0001-0001-0001-000000000001', organizationId: DEMO_LODGE_23_ID, instructionDate: '2026-09-05', grade: 'apprentice' as const, topic: 'Simbología del grado', category: 'Simbolismo y Esoterismo', responsibleOffice: 'segundo_vigilante' as const, instructorMemberId: null, status: 'held' as const },
+    { id: 'eeeeeeee-0003-0003-0003-000000000003', organizationId: DEMO_LODGE_1_ID, instructionDate: '2026-09-12', grade: 'apprentice' as const, topic: 'Herramientas del Aprendiz', category: 'Simbolismo y Esoterismo', responsibleOffice: 'segundo_vigilante' as const, instructorMemberId: null, status: 'held' as const },
+    { id: 'eeeeeeee-0004-0004-0004-000000000004', organizationId: DEMO_LODGE_1_ID, instructionDate: '2026-09-14', grade: 'fellowcraft' as const, topic: 'Las artes liberales', category: 'Filosofía y Moral', responsibleOffice: 'primer_vigilante' as const, instructorMemberId: null, status: 'held' as const },
+    { id: 'eeeeeeee-0005-0005-0005-000000000005', organizationId: DEMO_LODGE_23_ID, instructionDate: '2026-09-19', grade: 'master' as const, topic: 'Deberes del Maestro', category: 'Filosofía y Moral', responsibleOffice: 'inmediato_ex_venerable_maestro' as const, instructorMemberId: null, status: 'held' as const },
+    { id: 'eeeeeeee-0002-0002-0002-000000000002', organizationId: DEMO_LODGE_23_ID, instructionDate: '2026-09-26', grade: 'fellowcraft' as const, topic: 'Las artes liberales', category: 'Filosofía y Moral', responsibleOffice: 'primer_vigilante' as const, instructorMemberId: null, status: 'scheduled' as const },
   ] satisfies LodgeInstruction[],
 } as const
 
@@ -631,10 +634,12 @@ export class LodgeApiClient {
     return this.request<LodgeMinuteExtract>(`/api/gestion-logial/tenidas/${encodeURIComponent(meetingId)}/extracto-acta`)
   }
 
+  private async mockCategories(organizationId: string) { return (await import('./instructionCategories')).instructionCategories(this.mockInstructions.filter(item => item.organizationId === organizationId).map(item => item.category)) }
+
   async getInstructions(organizationId: string): Promise<LodgeInstructionsResponse> {
     if (this.useMocks) {
       const items = this.mockInstructions.filter(item => item.organizationId === organizationId).sort((a, b) => b.instructionDate.localeCompare(a.instructionDate)).map(item => ({ ...item }))
-      return { total: items.length, items }
+      return { total: items.length, items, categories: await this.mockCategories(organizationId) }
     }
     return this.request<LodgeInstructionsResponse>(`/api/gestion-logial/talleres/${encodeURIComponent(organizationId)}/instrucciones`)
   }
@@ -649,7 +654,7 @@ export class LodgeApiClient {
         (!filters.grade || filters.grade === 'all' || item.grade === filters.grade) &&
         (!filters.organizationId || item.organizationId === filters.organizationId) &&
         (!filters.from || item.instructionDate >= filters.from) && (!filters.to || item.instructionDate <= filters.to))
-        .map(item => { const workshop = workshops.find(row => row.organizationId === item.organizationId)!; const attendance = this.mockInstructionAttendance.get(item.id) ?? []; return { instructionId: item.id, ...workshop, instructionDate: item.instructionDate, grade: item.grade, topic: item.topic, responsibleOffice: item.responsibleOffice, present: attendance.filter(x => x.status === 'present').length, excused: attendance.filter(x => x.status === 'excused').length, absent: attendance.filter(x => x.status === 'absent').length } })
+        .map(item => { const workshop = workshops.find(row => row.organizationId === item.organizationId)!; const attendance = this.mockInstructionAttendance.get(item.id) ?? []; return { instructionId: item.id, ...workshop, instructionDate: item.instructionDate, grade: item.grade, topic: item.topic, category: item.category, responsibleOffice: item.responsibleOffice, present: attendance.filter(x => x.status === 'present').length, excused: attendance.filter(x => x.status === 'excused').length, absent: attendance.filter(x => x.status === 'absent').length } })
       const summary = workshops.filter(w => !filters.organizationId || w.organizationId === filters.organizationId).flatMap(workshop => (['apprentice', 'fellowcraft', 'master'] as const).filter(g => !filters.grade || filters.grade === 'all' || filters.grade === g).map(grade => { const rows = items.filter(x => x.organizationId === workshop.organizationId && x.grade === grade); return { ...workshop, grade, sessionCount: rows.length, present: rows.reduce((sum, x) => sum + x.present, 0), excused: rows.reduce((sum, x) => sum + x.excused, 0), absent: rows.reduce((sum, x) => sum + x.absent, 0) } }))
       return { total: items.length, workshops, summary, items }
     }
@@ -664,7 +669,9 @@ export class LodgeApiClient {
   async createInstruction(organizationId: string, payload: CreateLodgeInstructionRequest): Promise<LodgeInstruction> {
     if (this.useMocks) {
       const responsibleOffice = payload.grade === 'apprentice' ? 'segundo_vigilante' : payload.grade === 'fellowcraft' ? 'primer_vigilante' : 'inmediato_ex_venerable_maestro'
-      const instruction: LodgeInstruction = { id: crypto.randomUUID(), organizationId, instructionDate: payload.instructionDate, grade: payload.grade, topic: payload.topic.trim(), responsibleOffice, instructorMemberId: payload.instructorMemberId ?? null, status: 'scheduled' }
+      const category = (await import('./instructionCategories')).resolveInstructionCategory(payload.category, await this.mockCategories(organizationId))
+      if (!category) throw new Error('La categoría de la instrucción es obligatoria y no puede exceder 80 caracteres.')
+      const instruction: LodgeInstruction = { id: crypto.randomUUID(), organizationId, instructionDate: payload.instructionDate, grade: payload.grade, topic: payload.topic.trim(), category, responsibleOffice, instructorMemberId: payload.instructorMemberId ?? null, status: 'scheduled' }
       this.mockInstructions.unshift(instruction)
       return { ...instruction }
     }

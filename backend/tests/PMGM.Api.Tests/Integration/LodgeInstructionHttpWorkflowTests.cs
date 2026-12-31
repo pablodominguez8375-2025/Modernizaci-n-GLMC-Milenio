@@ -119,6 +119,7 @@ public sealed class LodgeInstructionHttpWorkflowTests
                 instructionDate = new DateOnly(2026, 9, 8),
                 grade = LodgeManagementCodes.Grade.Apprentice,
                 topic,
+                category = " arte  real ",
                 instructorMemberId = (Guid?)null
             },
             cancellationToken);
@@ -128,6 +129,21 @@ public sealed class LodgeInstructionHttpWorkflowTests
         Assert.Equal(LodgeManagementCodes.InstructionOffice.SecondWarden, createJson.GetProperty("responsibleOffice").GetString());
         Assert.Equal(LodgeManagementCodes.InstructionStatus.Scheduled, createJson.GetProperty("status").GetString());
         Assert.Equal(topic, createJson.GetProperty("topic").GetString());
+        Assert.Equal("Arte real", createJson.GetProperty("category").GetString());
+
+        // La categoría es obligatoria; la creada queda disponible para el Taller y no se duplica por tildes o mayúsculas.
+        var withoutCategory = await client.PostAsJsonAsync(
+            $"/api/gestion-logial/talleres/{organizationId}/instrucciones",
+            new { instructionDate = new DateOnly(2026, 9, 9), grade = LodgeManagementCodes.Grade.Apprentice, topic = "Sin categoría" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, withoutCategory.StatusCode);
+        var repeated = await client.PostAsJsonAsync(
+            $"/api/gestion-logial/talleres/{organizationId}/instrucciones",
+            new { instructionDate = new DateOnly(2026, 9, 9), grade = LodgeManagementCodes.Grade.Apprentice, topic = "Otra", category = "ARTE REAL" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, repeated.StatusCode);
+        var listed = await client.GetFromJsonAsync<JsonElement>($"/api/gestion-logial/talleres/{organizationId}/instrucciones", cancellationToken);
+        Assert.Equal([.. LodgeInstructionCategories.Base, "Arte real"], listed.GetProperty("categories").EnumerateArray().Select(x => x.GetString()!).ToArray());
 
         var prematureAttendance = await client.PostAsJsonAsync(
             $"/api/gestion-logial/instrucciones/{instructionId}/asistencia",
@@ -211,6 +227,7 @@ public sealed class LodgeInstructionHttpWorkflowTests
         var selfInstructions = selfProfile.GetProperty("activity").GetProperty("instruction");
         Assert.Contains(selfInstructions.GetProperty("history").EnumerateArray(), item =>
             item.GetProperty("topic").GetString() == topic &&
+            item.GetProperty("category").GetString() == "Arte real" &&
             item.GetProperty("attendanceStatus").GetString() == LodgeManagementCodes.InstructionAttendanceStatus.Excused);
 
         client.DefaultRequestHeaders.Remove("X-Test-Organization");
@@ -219,6 +236,7 @@ public sealed class LodgeInstructionHttpWorkflowTests
         Assert.Equal(HttpStatusCode.OK, orderReport.StatusCode);
         var reportJson = await orderReport.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cancellationToken);
         var reportItem = reportJson.GetProperty("items").EnumerateArray().Single(item => item.GetProperty("instructionId").GetGuid() == instructionId);
+        Assert.Equal("Arte real", reportItem.GetProperty("category").GetString());
         Assert.Equal(0, reportItem.GetProperty("present").GetInt32());
         Assert.Equal(0, reportItem.GetProperty("absent").GetInt32());
         Assert.Equal(1, reportItem.GetProperty("excused").GetInt32());
