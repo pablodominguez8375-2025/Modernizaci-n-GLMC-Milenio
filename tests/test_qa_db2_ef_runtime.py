@@ -197,7 +197,7 @@ class QaDb2RealMigrationsTests(unittest.TestCase):
                 "-e", "KC_HOSTNAME_STRICT=true",
                 "-e", "KC_BOOTSTRAP_ADMIN_USERNAME=qa-lab-admin",
                 "-e", "KC_BOOTSTRAP_ADMIN_PASSWORD=CiQaG4SyntheticAdmin2026!",
-                "quay.io/keycloak/keycloak:26.7.3", "start",
+                "quay.io/keycloak/keycloak:26.8.4", "start",
             ], timeout=200)
             kc_ip = json.loads(run(["docker", "inspect", keycloak]).stdout)[0][
                 "NetworkSettings"]["Networks"][network]["IPAddress"]

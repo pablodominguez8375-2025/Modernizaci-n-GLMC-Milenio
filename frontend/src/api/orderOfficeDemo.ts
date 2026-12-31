@@ -21,6 +21,7 @@ export const orderOfficeDemoMembers = [
   { id: 'demo-hermano-2', name: 'Hermano Demo Dos', institutionalNumber: 'D-002', degree: 'Maestro' },
   { id: 'demo-hermano-3', name: 'Hermana Demo Tres', institutionalNumber: 'D-003', degree: 'Maestro' },
 ]
+const todayIso = () => new Date().toISOString().slice(0, 10)
 export const demoSelfMemberId = 'demo-hermano-1'
 const supportTypes = ['decreto', 'resolucion', 'acta', 'autorizacion']
 export type OrderOfficePayload = Record<string, unknown>
@@ -31,6 +32,11 @@ export class OrderOfficeDemo {
   /** Cargos de la Orden de un Hermano para su historia (sin respaldo). */
   forMember(memberId: string) { return this.offices.filter(o => o.memberId === memberId).map(o => ({ id: o.id, officeType: o.officeType, period: o.period, startDate: o.startDate, endDate: o.endDate })) }
 
+  /** Titulares con cargo vigente (sin fecha de término pasada) de un cargo de la Orden. */
+  currentOfficeHolders(officeCode: string): OrderOffice[] {
+    const today = todayIso()
+    return this.offices.filter(o => o.officeType === officeCode && (!o.endDate || o.endDate >= today)).map(o => ({ ...o }))
+  }
   catalog(): OrderOfficeCatalog { return { offices: this.offices.map(o => ({ ...o })), officeOptions: options } }
 
   searchMembers(q: string) {
