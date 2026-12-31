@@ -25,6 +25,7 @@ export class PhysicalLoansDemo {
   private members: Member[] = [
     { id: 'demo:brother', name: 'Hermano Demostración', workshop: 'Taller Demostración 1', degree: 3 }, { id: 'hermano-1', name: 'Hermano Ejemplo Uno', workshop: 'Taller Demostración 1', degree: 3 },
     { id: 'hermano-2', name: 'Hermana Ejemplo Dos', workshop: 'Taller Demostración 2', degree: 2 }, { id: 'hermano-3', name: 'Hermano Ejemplo Tres (Aprendiz)', workshop: 'Taller Demostración 2', degree: 1 },
+    { id: 'hermano-4', name: 'Hermana Ejemplo Cuatro', workshop: 'Taller Demostración 1', degree: 3 },
   ]
   constructor(private library: PhysicalLibraryDemo) {}
 
@@ -34,7 +35,9 @@ export class PhysicalLoansDemo {
     add('hermano-1', 5, { loanedOn: addDays(now, -38), dueOn: addDays(now, -8) })
     add('hermano-2', 3, { loanedOn: addDays(now, -27), dueOn: addDays(now, 3) })
     add('demo:brother', 7, { loanedOn: addDays(now, -9), dueOn: addDays(now, 21) })
-    add('hermano-3', 4, { status: 'requested', copyId: null })
+    add('hermano-4', this.library.copies.at(-1)!.number, { loanedOn: addDays(now, -18), dueOn: addDays(now, 12) })
+    add('hermano-3', 4, { status: 'requested', copyId: null, requestedOn: addDays(now, -2) })
+    add('hermano-4', 4, { status: 'requested', copyId: null })
     add('hermano-3', 1, { status: 'returned', loanedOn: addDays(now, -50), dueOn: addDays(now, -20), returnedOn: addDays(now, -25) })
   }
 
@@ -86,8 +89,8 @@ export class PhysicalLoansDemo {
   desk(): { settings: LoanSettings; items: DeskItem[] } {
     const now = todayInChile()
     return { settings: { ...this.settings }, items: this.rows.filter(x => OPEN.includes(x.status)).sort((a, b) => (a.dueOn ?? '9').localeCompare(b.dueOn ?? '9')).map(l => {
-      const w = this.work(l); const c = this.copyOf(l)
-      return { id: l.id, status: l.status as LoanStatus, title: w.title, minimumDegree: w.minimumDegree, placeId: l.placeId, place: this.library.placeName(l.placeId), label: c ? label(c.number) : null, member: this.member(l.memberId).name, memberActive: true, requestedOn: l.requestedOn, pickupBy: l.pickupBy, loanedOn: l.loanedOn, dueOn: l.dueOn, renewals: l.renewals, overdueDays: this.overdue(l) ? daysBetween(l.dueOn!, now) : 0, canRenew: !this.renewalProblem(l, false), copyAvailable: this.free(l.bookId, l.placeId).length > 0 }
+      const w = this.work(l); const c = this.copyOf(l); const queue = l.status === 'requested' ? this.rows.filter(x => x.status === 'requested' && x.bookId === l.bookId && x.placeId === l.placeId) : null
+      return { queuePosition: queue ? queue.indexOf(l) + 1 : null, queueSize: queue?.length ?? null, id: l.id, status: l.status as LoanStatus, title: w.title, minimumDegree: w.minimumDegree, placeId: l.placeId, place: this.library.placeName(l.placeId), label: c ? label(c.number) : null, member: this.member(l.memberId).name, memberActive: true, requestedOn: l.requestedOn, pickupBy: l.pickupBy, loanedOn: l.loanedOn, dueOn: l.dueOn, renewals: l.renewals, overdueDays: this.overdue(l) ? daysBetween(l.dueOn!, now) : 0, canRenew: !this.renewalProblem(l, false), copyAvailable: this.free(l.bookId, l.placeId).length > 0 }
     }) }
   }
   searchMembers(q: string): LoanMember[] { const text = fold(q); return text.length < 2 ? [] : this.members.filter(m => fold(m.name).includes(text)).map(({ id, name, workshop }) => ({ id, name, workshop })) }

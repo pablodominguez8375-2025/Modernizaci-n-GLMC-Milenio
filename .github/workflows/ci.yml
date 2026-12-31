@@ -624,6 +624,9 @@ jobs:
       - name: Run pilot HTTPS/OIDC smoke
         run: bash scripts/smoke-pilot.sh
 
+      - name: Verify PWA headers on HTTPS QA/pilot
+        run: PWA_TEST_INSECURE_TLS=true bash frontend/pwa/check-https.sh "$PMGM_PILOT_PUBLIC_URL"
+
       - name: Run pilot backup and recovery drill
         run: bash scripts/recovery-drill-pilot.sh "$RUNNER_TEMP/pmgm-pilot-recovery-drill"
 

@@ -24,6 +24,7 @@ export default function PhysicalLibraryDesk({ api }: { api: PmgmApiClient }) {
   const places = useMemo(() => [...new Map((data?.items ?? []).map(x => [x.placeId, x.place])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'es')), [data])
   const items = (data?.items ?? []).filter(x => !placeId || x.placeId === placeId)
   const requests = items.filter(x => x.status === 'requested'), ready = items.filter(x => x.status === 'ready'), active = items.filter(x => x.status === 'active')
+  const hold = (x: DeskItem) => void run(async () => `«${x.title}» quedó apartado para ${x.member} hasta el ${longDate((await client!.hold(x.id)).pickupBy)}. Se le envió un aviso.`)
   const who = (x: DeskItem) => <>{x.member}{!x.memberActive && <small className="book-warn">Sin membresía vigente</small>}</>
 
   return <div className="physical-library">
@@ -38,8 +39,10 @@ export default function PhysicalLibraryDesk({ api }: { api: PmgmApiClient }) {
         <SettingsDrawer client={client} settings={data.settings} onDone={done} />
       </section>
       {places.length > 1 && <section className="panel book-filters"><label className="book-field"><span>Ubicación</span><select value={placeId} onChange={e => setPlaceId(e.target.value)}><option value="">Todas las bibliotecas</option>{places.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label></section>}
-      <DeskList title="Pedidos por atender" empty="No hay pedidos por atender." items={requests} row={x => [who(x), <>Pedido el {longDate(x.requestedOn.slice(0, 10))}{!x.copyAvailable && <small className="book-warn">Sin ejemplar disponible por ahora</small>}</>, <>
-        <button type="button" className="action-trigger primary" disabled={busy || !x.copyAvailable} onClick={() => void run(async () => `«${x.title}» quedó apartado para ${x.member} hasta el ${longDate((await client.hold(x.id)).pickupBy)}. Se le envió un aviso.`)}>Apartar libro</button>
+      <DeskList title="Pedidos por atender" empty="No hay pedidos por atender." items={requests} row={x => [who(x), <>Pedido el {longDate(x.requestedOn.slice(0, 10))}{(x.queueSize ?? 0) > 1 && <strong className="book-queue">{x.queuePosition}.º de {x.queueSize} en espera</strong>}{!x.copyAvailable && <small className="book-warn">Sin ejemplar disponible por ahora</small>}</>, <>
+        {(x.queuePosition ?? 1) > 1
+          ? <ConfirmAction label="Apartar libro" tone="secondary" confirmLabel="Apartar de todos modos" message={`Otro hermano pidió «${x.title}» antes. ¿Apartarlo para ${x.member}?`} disabled={busy || !x.copyAvailable} onConfirm={() => hold(x)} />
+          : <button type="button" className="action-trigger primary" disabled={busy || !x.copyAvailable} onClick={() => hold(x)}>Apartar libro</button>}
         <ConfirmAction label="Anular" tone="secondary" confirmLabel="Anular pedido" message={`¿Anular el pedido de ${x.member}?`} disabled={busy} onConfirm={() => void run(async () => { await client.cancelRequest(x.id); return 'Se anuló el pedido.' })} /></>]} />
       <DeskList title="Listos para retirar" empty="No hay libros apartados." items={ready} row={x => [who(x), <>Retira hasta el {longDate(x.pickupBy)}</>, <>
         <button type="button" className="action-trigger primary" disabled={busy} onClick={() => void run(async () => `Se entregó «${x.title}». Devolver hasta el ${longDate((await client.deliver(x.id)).dueOn)}.`)}>Entregar</button>
