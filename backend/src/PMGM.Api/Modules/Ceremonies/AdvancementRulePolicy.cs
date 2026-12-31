@@ -21,9 +21,12 @@ public static class AdvancementRulePolicy
         };
 
     public static bool IsValid(AdvancementThresholdConfiguration value)
-        => value.MinimumMeetingAttendance >= 0 &&
-           value.MinimumInstructionAttendance >= 0 &&
-           value.MinimumWorkPapers >= 0;
+        => value.MinimumMeetingAttendance is >= 0 and <= MaximumCount &&
+           value.MinimumInstructionAttendance is >= 0 and <= MaximumCount &&
+           value.MinimumWorkPapers is >= 0 and <= MaximumCount;
+
+    /// <summary>Tope de cordura para cada mínimo (Tenidas, Cámaras de instrucción, Trabajos); evita errores de digitación.</summary>
+    public const int MaximumCount = 1000;
 
     public static string Serialize(AdvancementThresholdConfiguration value)
         => JsonSerializer.Serialize(new

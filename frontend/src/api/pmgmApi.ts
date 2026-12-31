@@ -63,6 +63,7 @@ export interface SessionCapabilities {
   /** Perfil institucional Administración de Museo (administra el Museo de la Orden). */
   canManageMuseum?: boolean
   canViewDelegatedWorkshops?: boolean
+  canManageAdvancementRules?: boolean
   /** Cualquier Hermano autenticado consulta los documentos oficiales publicados según su grado. */
   canReadOfficialDocuments?: boolean
   canReadMuseum?: boolean
@@ -1768,6 +1769,7 @@ export class PmgmApiClient {
   /** Delegaciones y Delegados Regionales: cliente bajo demanda; en la demo trabaja en memoria. */
   delegations(): Promise<import('./delegations').DelegationsClient> { return import('./delegations').then(m => new m.DelegationsClient((p, i) => this.request(p, i), this.useMocks)) }
   /** Talleres a cargo del Delegado Regional (solo lectura): cliente bajo demanda; en la demo usa datos sintéticos. */
+  advancementRules(): Promise<import('./advancementRules').AdvancementRulesClient> { return import('./advancementRules').then(m => new m.AdvancementRulesClient((p, i) => this.request(p, i), this.useMocks)) }
   delegatedWorkshops(): Promise<import('./delegatedWorkshops').DelegatedWorkshopsClient> { return import('./delegatedWorkshops').then(m => new m.DelegatedWorkshopsClient((p, i) => this.request(p, i), this.useMocks)) }
 
   // Museo de la Orden: la demo se carga solo al usarla; la API real filtra por el grado del Hermano.

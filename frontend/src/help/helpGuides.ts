@@ -4,9 +4,9 @@
 
 export type HelpAccessKey =
   | 'everyone' | 'member' | 'calendar' | 'notifications' | 'lodgeSecretariat' | 'grandSecretariat'
-  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage' | 'lodgeInstruction' | 'workshopProfile' | 'regionalDelegate'
+  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage' | 'lodgeInstruction' | 'workshopProfile' | 'regionalDelegate' | 'advancementRules'
 
-export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage' | 'lodgeInstruction' | 'workshopProfile' | 'regionalDelegate'>, boolean> & { regionalDelegate?: boolean; workshopProfile?: boolean; lodgeInstruction?: boolean; physicalLibraryManage?: boolean; orderOffices?: boolean; orderOfficesRead?: boolean; museumManage?: boolean; lodgeTreasury?: boolean; lodgeHospitalaria?: boolean }
+export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage' | 'lodgeInstruction' | 'workshopProfile' | 'regionalDelegate' | 'advancementRules'>, boolean> & { advancementRules?: boolean; regionalDelegate?: boolean; workshopProfile?: boolean; lodgeInstruction?: boolean; physicalLibraryManage?: boolean; orderOffices?: boolean; orderOfficesRead?: boolean; museumManage?: boolean; lodgeTreasury?: boolean; lodgeHospitalaria?: boolean }
 
 export type HelpTarget =
   | 'dashboard' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'calendar' | 'notifications'
@@ -31,6 +31,20 @@ export type HelpGuide = {
 export const helpTopics: HelpTopic[] = ['Primeros pasos', 'Mi espacio', 'Mi Taller', 'Gran Logia', 'Sistema']
 
 export const helpGuides: HelpGuide[] = [
+  {
+    id: 'reglas-de-ascenso', novelty: '2026-12-31', topic: 'Sistema', needs: 'advancementRules',
+    title: 'Ver y cargar las reglas de ascenso',
+    summary: 'Querido hermano, desde «Parámetros del sistema» usted ve y carga lo que nuestra Orden exige para el Aumento de Salario y la Exaltación, sin pasos en el servidor.',
+    steps: [
+      'Abra «Parámetros del sistema» y entre a la pestaña «Reglas de ascenso».',
+      'Allí verá, para el Aumento de Salario y para la Exaltación, las Tenidas, las Cámaras de Instrucción y los trabajos exigidos, y los meses de antigüedad en el grado. La dispensa muestra la regla del Art. 3.4. Si una regla aún no está cargada, aparece como «Sin cargar».',
+      'Pulse «Cargar» (o «Modificar») en la regla que corresponda, complete los valores, indique desde qué fecha rige y la fuente: la resolución, el decreto o el artículo de la Constitución y del Reglamento General 2018.',
+      'Pulse «Guardar». Se crea una nueva versión con auditoría: la anterior queda cerrada y se conserva en «Historial de versiones». Las reglas nuevas rigen hacia adelante; no se reescribe el pasado.',
+    ],
+    tip: 'Las solicitudes de Aumento de Salario y de Exaltación usan siempre la regla vigente en la fecha de la solicitud. La dispensa mantiene su contenido: decisión unánime de la Cámara de Maestros y una reducción máxima del 50 %; solo se registra una nueva vigencia y su fuente. Solo el Máster y la administración de la Gran Logia pueden cargar o modificar estas reglas.',
+    target: { view: 'system', label: 'Abrir Parámetros del sistema' },
+    keywords: 'reglas de ascenso aumento de salario exaltacion tenidas camaras de instruccion trabajos antiguedad meses dispensa articulo 3.2 3.4 minimos parametros',
+  },
   {
     id: 'instruccion-registrar', novelty: '2026-12-30', topic: 'Mi Taller', needs: 'lodgeInstruction',
     title: 'Registrar una instrucción con su categoría',

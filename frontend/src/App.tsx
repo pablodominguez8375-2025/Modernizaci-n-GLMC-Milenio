@@ -344,7 +344,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
   const canPlatformAccount = api.useMocks ? demoProfileKey === 'systemAdmin' || demoProfileKey === 'supportUser' : profile?.canChangeOwnEmail === true
   const helpAccess: HelpAccess = {
     lodgeInstruction: canManageAnyInstruction, regionalDelegate: canDelegatedWorkshops, workshopProfile: canManageWorkshopProfile && canLodge,
-    everyone: true, member: canMemberPortal, calendar: canCalendar, notifications: canNotifications,
+    advancementRules: canConfigureSystem && (capabilities?.canManageAdvancementRules ?? false), everyone: true, member: canMemberPortal, calendar: canCalendar, notifications: canNotifications,
     lodgeSecretariat: isLodgeSecretaryWorkspace && canLodge, grandSecretariat: canSecretariat, systemAdmin: canConfigureSystem,
     supportView: supportViewEnabled, library: canLibrary, regimen: canRegimen,
     inventory: canInventory, orderOffices: canOrderOffices, orderOfficesRead: canOrderOfficesView && !canOrderOffices, museumManage: canMuseum && canManageMuseum, physicalLibraryManage: canPhysicalReports,
@@ -548,7 +548,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
         {view === 'dashboard' && <DashboardPage membershipApi={membershipApi} pendingTasks={pendingTasks} operational={operational} administrator={isSystemAdministrator(pendingFlags)} onOpenPending={openPendingTarget} portal={portal} systemInfo={systemInfo} profile={effectiveProfile} loading={loading} calendarApi={calendarApi} notificationApi={notificationApi} onOpenCandidates={() => setView('candidates')} onOpenCalendar={() => setView('calendar')} onOpenNotifications={() => setView('notifications')} onOpenSecretariat={canSecretariat ? () => setView('secretariat') : undefined} onOpenLodge={canLodge ? () => setView('lodge') : undefined} />}
         {activeViewAllowed && <>
         {/* PMGM-UX menús sin repetir: módulos relacionados como pestañas de una sola opción del menú. */}
-        {(view === 'system' || view === 'bootstrap') && canConfigureSystem && <SystemConfigurationPage api={api} bootstrapApi={bootstrapApi} documentApi={documentApi} canManageProfiles={capabilities?.canManageAccessProfiles === true} bootstrapSlot={canBootstrap ? <BootstrapPage bootstrapApi={bootstrapApi} /> : undefined} />}
+        {(view === 'system' || view === 'bootstrap') && canConfigureSystem && <SystemConfigurationPage api={api} bootstrapApi={bootstrapApi} documentApi={documentApi} canManageProfiles={capabilities?.canManageAccessProfiles === true} canManageAdvancementRules={capabilities?.canManageAdvancementRules === true} bootstrapSlot={canBootstrap ? <BootstrapPage bootstrapApi={bootstrapApi} /> : undefined} />}
         {view === 'bootstrap' && canBootstrap && !canConfigureSystem && <BootstrapPage bootstrapApi={bootstrapApi} />}
         {isInitiationView && (canCandidateProfile || canCeremonies) && <WorkspaceTabs label="Secciones de Insinuaciones e Iniciación" active={view} onChange={setView} hub={{ title: 'Insinuaciones e Iniciación', hints: {
           candidates: 'Consulta de insinuados publicados',

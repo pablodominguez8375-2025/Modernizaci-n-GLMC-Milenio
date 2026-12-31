@@ -20,7 +20,10 @@ public static class AdvancementSeniorityRulePolicy
         _ => null
     };
 
-    public static bool IsValidMinimum(int minimumCompleteMonths) => minimumCompleteMonths > 0;
+    public static bool IsValidMinimum(int minimumCompleteMonths) => minimumCompleteMonths is > 0 and <= MaximumMonths;
+
+    /// <summary>Tope de cordura para la antigüedad exigida (50 años); evita errores de digitación.</summary>
+    public const int MaximumMonths = 600;
 
     public static string Serialize(int minimumCompleteMonths)
     {
