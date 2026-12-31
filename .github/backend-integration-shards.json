@@ -111,6 +111,7 @@
       "OrderOfficePolicyTests",
       "MemberOwnCeremonyReceiptPostgreSqlTests",
       "PrivacyRequestReadAuditPostgreSqlTests",
+      "PrivacyRetentionClosurePostgreSqlTests",
       "PrivacyContactEmailHttpTests",
       "SystemMailGoogleHttpTests",
       "SystemSettingSameDateCorrectionHttpTests",
