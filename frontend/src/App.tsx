@@ -221,7 +221,8 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
   const canOpenLodgeHospitalaria = canReadLodgeHospitalaria && financialNavigation.lodgeHospitalaria
   const canHospitalariaWorkspace = canOpenGrandHospitalaria || canOpenLodgeHospitalaria
   const canSecretariat = (capabilities?.canManageGrandSecretariat ?? false) && canView('secretariat')
-  const canOrderOffices = (capabilities?.canEditOrderOffices ?? false) && (canView('secretariat') || !(capabilities?.canManageGrandSecretariat ?? false))
+  // El Máster (superusuario de plataforma, `canBootstrapInstitutional`) registra, edita y asigna cargos de la Orden aunque su matriz de vistas no incluya Gran Secretaría (Sponsor, 31-12-2026).
+  const canOrderOffices = (capabilities?.canEditOrderOffices ?? false) && (canView('secretariat') || !(capabilities?.canManageGrandSecretariat ?? false) || (capabilities?.canBootstrapInstitutional ?? false))
   const canOrderOfficesView = canOrderOffices || (capabilities?.canReadOrderOffices ?? false)
   const canLodge = canLodgeOperations
   const instructionGrades = useMemo(() => [
