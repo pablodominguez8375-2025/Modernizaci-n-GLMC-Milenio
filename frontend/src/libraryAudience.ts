@@ -60,5 +60,5 @@ export const DEMO_PROFILE_ROLES: Record<string, string[]> = {
   immediatePastGrandMaster: ['immediate_past_grand_master'], instructionDepartmentHead: ['instruction_department_head'],
   regimen: ['internal_affairs'], treasury: ['grand_treasury'], hospitalaria: ['grand_hospitalaria'], secretariat: ['grand_secretariat'],
   grandMaster: ['grand_master'], systemAdmin: [], supportUser: [], grandArchivist: ['grand_archivist'], librarian: ['librarian'],
-  communications: ['communications'], museum: ['museum_admin'], grandLodge: [],
+  communications: ['communications'], museum: ['museum_admin'], regionalDelegate: [], grandLodge: [],
 }
