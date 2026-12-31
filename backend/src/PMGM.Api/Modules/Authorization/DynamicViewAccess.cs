@@ -59,6 +59,8 @@ public static class DynamicViewAccess
             route.Contains("/balotaje") || route.Contains("/solicitud-iniciacion") ? "initiationcircuit" : "candidateprofile";
         if (route.StartsWith("/api/candidate-publications") || route == "/api/ceremonias/portal-insinuados") return "candidates";
         if (route.StartsWith("/api/institutional/ceremonias")) return "ceremonies";
+        // Pantalla «Reglas de ascenso» de Parámetros del sistema: la autoriza la vista Sistema; el endpoint exige además Máster o Gran Logia.
+        if (route.StartsWith("/api/ceremonias/reglas/avance/parametros")) return "system";
         if (route.StartsWith("/api/ceremonias")) return route.Contains("/publicacion-insinuado") || route.Contains("/revision-publicacion-insinuado") ||
             route.Contains("/aprobar-publicacion-insinuado") ? "candidateprofile" : "ceremonies";
         if (route.StartsWith("/api/gran-secretaria") || route.StartsWith("/api/institutional/gran-secretaria")) return "secretariat";

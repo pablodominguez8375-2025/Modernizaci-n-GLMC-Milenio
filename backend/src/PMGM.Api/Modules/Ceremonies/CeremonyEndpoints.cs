@@ -44,6 +44,7 @@ public static class CeremonyEndpoints
         group.MapGet("/reglas/publicacion-iniciacion", GetInitiationPublicationRuleAsync);
         AdvancementRuleEndpoints.Map(group);
         AdvancementSeniorityRuleEndpoints.Map(group);
+        AdvancementRuleSettingsEndpoints.Map(group);
         AdvancementAttendanceEndpoints.Map(group);
         AdvancementWorkPaperEndpoints.Map(group);
         AdvancementCertificationEndpoints.Map(group);

@@ -18,7 +18,7 @@ public static class AdvancementSeniorityRuleEndpoints
         group.MapGet("/reglas/avance/antiguedad", GetAsync);
     }
 
-    private static async Task<IResult> SetAsync(
+    internal static async Task<IResult> SetAsync(
         AdvancementSeniorityRuleRequest request,
         HttpContext httpContext,
         PmgmDbContext db,
@@ -26,8 +26,7 @@ public static class AdvancementSeniorityRuleEndpoints
         IAuditService audit,
         CancellationToken cancellationToken)
     {
-        if (!access.HasOrderScope(httpContext.User) ||
-            !access.HasRole(httpContext.User, InstitutionalRoles.GranLogiaAdmin))
+        if (!AdvancementRuleAccess.CanManage(access, httpContext.User))
             return Results.Forbid();
 
         var code = AdvancementSeniorityRulePolicy.CodeFor(request.CeremonyType);
@@ -94,7 +93,8 @@ public static class AdvancementSeniorityRuleEndpoints
         CancellationToken cancellationToken)
     {
         if (!access.CanEvaluateCeremonies(httpContext.User) &&
-            !access.HasOrderScope(httpContext.User))
+            !access.HasOrderScope(httpContext.User) &&
+            !access.IsPlatformSuperAdmin(httpContext.User))
             return Results.Forbid();
 
         var code = AdvancementSeniorityRulePolicy.CodeFor(ceremonyType);

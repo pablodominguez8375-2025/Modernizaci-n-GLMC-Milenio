@@ -195,7 +195,8 @@ public sealed record SessionCapabilitiesDto(
     bool CanManageLodgeInventory = false,
     bool CanEditLodgeOffices = false,
     bool CanEditOrderOffices = false,
-    bool CanReadOrderOffices = false);
+    bool CanReadOrderOffices = false,
+    bool CanManageAdvancementRules = false);
 
 public static class SessionProfileBuilder
 {
@@ -281,7 +282,8 @@ public static class SessionProfileBuilder
                 CanManageLodgeInventory: organizationId is not null && access.CanManageLodgeInventory(user, organizationId.Value),
                 CanEditLodgeOffices: organizationId is not null && access.CanEditLodgeOffices(user, organizationId.Value),
                 CanEditOrderOffices: access.CanEditOrderOffices(user),
-                CanReadOrderOffices: access.CanReadOrderOffices(user)),
+                CanReadOrderOffices: access.CanReadOrderOffices(user),
+                CanManageAdvancementRules: PMGM.Api.Modules.Ceremonies.AdvancementRuleAccess.CanManage(access, user)),
             CanChangeOwnEmail: access.IsPlatformOperator(user));
     }
 }

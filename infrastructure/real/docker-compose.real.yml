@@ -178,7 +178,6 @@ services:
       InitialLoad__MasterIssuer: ${PMGM_REAL_PUBLIC_URL}/identity/realms/pmgm
       InitialLoad__ApplyEnabled: ${PMGM_REAL_INITIAL_LOAD_APPLY_ENABLED:-true}
       InitialLoad__ReceiptSecret: ${PMGM_REAL_INITIAL_LOAD_RECEIPT_SECRET:?falta PMGM_REAL_INITIAL_LOAD_RECEIPT_SECRET}
-      InitialLoad__ExternalApprovalDigest: ${PMGM_REAL_INITIAL_LOAD_EXTERNAL_APPROVAL_DIGEST:-}
       WorkshopRegistry__RetireEnabled: ${PMGM_REAL_WORKSHOP_RETIRE_ENABLED:-true}
       WorkshopRegistry__RetiredSessionEnabled: ${PMGM_REAL_WORKSHOP_RETIRED_SESSION_ENABLED:-true}
       Workshops__StatusBaselineUtc: ${PMGM_REAL_WORKSHOP_STATUS_BASELINE_UTC:-}

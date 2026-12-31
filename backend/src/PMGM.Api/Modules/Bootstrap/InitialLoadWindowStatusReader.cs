@@ -58,14 +58,14 @@ public static class InitialLoadWindowStatusReader
                 return new Snapshot(InitialLoadWindow.NotOpened, 0, false, 0, "OK");
             case InitialLoadWindow.Open
                 when window.Version == 1
-                     && DigestIsValid(window.LegalApprovalDigest)
+                     && (window.LegalApprovalDigest is null || DigestIsValid(window.LegalApprovalDigest))
                      && window.OpenedAtUtc.HasValue
                      && window.OpenedAuditEventId.HasValue
                      && window.ClosedAtUtc is null && window.ClosedAuditEventId is null:
                 return new Snapshot(InitialLoadWindow.Open, 1, false, 0, "OK");
             case InitialLoadWindow.Closed
                 when window.Version == 2
-                     && DigestIsValid(window.LegalApprovalDigest)
+                     && (window.LegalApprovalDigest is null || DigestIsValid(window.LegalApprovalDigest))
                      && window.OpenedAtUtc.HasValue
                      && window.OpenedAuditEventId.HasValue
                      && window.ClosedAtUtc.HasValue && window.ClosedAuditEventId.HasValue

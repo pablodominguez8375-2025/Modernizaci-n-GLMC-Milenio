@@ -49,15 +49,14 @@ public sealed class InitialLoadMasterFlowPostgreSqlTests
         new Claim(InstitutionalClaims.Scope, "order")
     ], "test-validated-bearer"));
 
-    private static IConfiguration Config(bool enabled = true, string? digest = null) => new ConfigurationBuilder().AddInMemoryCollection(
+    private static IConfiguration Config(bool enabled = true) => new ConfigurationBuilder().AddInMemoryCollection(
         new Dictionary<string, string?>
         {
             ["Authentication:Authority"] = Issuer,
             ["InitialLoad:MasterSubject"] = MasterSub,
             ["InitialLoad:MasterIssuer"] = Issuer,
             ["InitialLoad:ApplyEnabled"] = enabled ? "true" : "false",
-            ["InitialLoad:ReceiptSecret"] = Secret,
-            ["InitialLoad:ExternalApprovalDigest"] = digest ?? new string('c', 64)
+            ["InitialLoad:ReceiptSecret"] = Secret
         }).Build();
 
     private static async Task<(int Status, JsonElement Body)> SendAsync(
@@ -141,17 +140,17 @@ public sealed class InitialLoadMasterFlowPostgreSqlTests
         var noReason = await Open(null, Master());
         Assert.Equal(422, noReason.Item1);
         Assert.Equal("AUTHORIZATION_REQUIRED", noReason.Item2.GetProperty("code").GetString());
-        // Invalid/absent external-approval reference: fail closed, nothing claimed or written.
-        foreach (var bad in new[] { "", "xyz", new string('C', 64), new string('c', 63) })
-        {
-            var denied = await Open("Apertura de la carga inicial sintética", Master(), Config(digest: bad));
-            Assert.Equal(503, denied.Item1);
-        }
         Assert.Equal(413, (await Open(new string('x', 5000), Master())).Item1);
         Assert.Equal("not_opened", (await Result(Master())).Item2.GetProperty("windowStatus").GetString());
         var opened = await Open("Apertura de la carga inicial sintética", Master());
         Assert.Equal(200, opened.Item1);
         Assert.Equal("open", opened.Item2.GetProperty("status").GetString());
+        // No approval is claimed or recorded: no reference exists, and neither response nor audit mention one.
+        Assert.DoesNotContain("aprob", opened.Item2.GetRawText(), StringComparison.OrdinalIgnoreCase);
+        Assert.Null((await db.InitialLoadWindows.AsNoTracking().SingleAsync(ct)).LegalApprovalDigest);
+        var openAudit = await db.AuditEvents.AsNoTracking().SingleAsync(x => x.Action == "system.initial_load.window_open", ct);
+        Assert.DoesNotContain("egal", openAudit.MetadataJson ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("aprob", openAudit.Summary ?? "", StringComparison.OrdinalIgnoreCase);
 
         // 4. Apply for real, then replay.
         var applied = await Apply(applyBody, Master());
@@ -228,7 +227,6 @@ public sealed class InitialLoadMasterFlowPostgreSqlTests
             b.UseSetting("InitialLoad:MasterIssuer", Issuer);
             b.UseSetting("InitialLoad:ApplyEnabled", enabled ? "true" : "false");
             b.UseSetting("InitialLoad:ReceiptSecret", Secret);
-            b.UseSetting("InitialLoad:ExternalApprovalDigest", new string('c', 64));
             // The endpoints authenticate the "Bearer" scheme explicitly; in CI that scheme's handler is the test authenticator
             // (the same practice as every other HTTP workflow test), so the Master principal reaches the real handlers.
             b.ConfigureServices(services => services.Configure<Microsoft.AspNetCore.Authentication.AuthenticationOptions>(o =>

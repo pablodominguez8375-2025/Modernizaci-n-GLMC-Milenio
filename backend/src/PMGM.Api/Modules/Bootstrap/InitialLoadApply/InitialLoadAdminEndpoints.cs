@@ -11,33 +11,25 @@ namespace PMGM.Api.Modules.Bootstrap.InitialLoadApply;
 /// <summary>
 /// #694 — Master-only window open/close and post-import read-back. All three are DISABLED (404) unless
 /// <c>InitialLoad:ApplyEnabled</c> is exactly "true". The window transition reuses the existing
-/// transactional writer (row lock, audit-first, terminal close). The institution's external approval
-/// is referenced by a server-configured 64-hex digest (<c>InitialLoad:ExternalApprovalDigest</c>);
-/// the software adds NO per-import legal gate. Responses carry codes and counts only.
+/// transactional writer (row lock, audit-first, terminal close). The institution's legal review is outside the
+/// software: no approval reference is required, configured or recorded, and the software adds NO per-import
+/// legal gate. Responses carry codes and counts only.
 /// </summary>
 public static class InitialLoadAdminEndpoints
 {
     public sealed record ReasonRequest(string? Reason);
 
     /// <summary>Server-owned evidence. The Master identity is re-verified by the writer before this is read.</summary>
-    public sealed class ConfiguredEvidenceSource(IConfiguration configuration, string? reason)
-        : IInitialLoadTransitionEvidenceSource
+    public sealed class ConfiguredEvidenceSource(string? reason) : IInitialLoadTransitionEvidenceSource
     {
         public Task<InitialLoadTransitionEvidence?> ReadVerifiedAsync(
             InitialLoadAdmissionPolicy.Operation operation, CancellationToken cancellationToken)
         {
-            // The institutional authorization is external to the software. What the SERVER can attest is only that the
-            // operator configured a well-formed reference (64 lowercase hex) to it; it does not verify its content.
-            // Without that reference the transition fails closed (SERVER_EVIDENCE_UNAVAILABLE); nothing else is claimed.
-            var digest = configuration["InitialLoad:ExternalApprovalDigest"];
-            var referenceConfigured = digest?.Length == 64 && digest.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
-            if (!referenceConfigured) return Task.FromResult<InitialLoadTransitionEvidence?>(null);
-            var opening = operation == InitialLoadAdmissionPolicy.Operation.RequestOpen;
+            // The software attests only what it verifies itself: the Master identity and the audit sink. It records
+            // no legal approval and no external reference: the institution's review is outside the software.
             var evidence = new InitialLoadAdmissionPolicy.Evidence(
-                MasterAccountVerifiedByServer: true, LegalApprovalVerifiedByServer: referenceConfigured,
-                AuditSinkVerifiedByServer: true, AuditReason: reason);
-            return Task.FromResult<InitialLoadTransitionEvidence?>(
-                new InitialLoadTransitionEvidence(evidence, opening ? digest : null));
+                MasterAccountVerifiedByServer: true, AuditSinkVerifiedByServer: true, AuditReason: reason);
+            return Task.FromResult<InitialLoadTransitionEvidence?>(new InitialLoadTransitionEvidence(evidence));
         }
     }
 
@@ -78,7 +70,7 @@ public static class InitialLoadAdminEndpoints
         catch (JsonException) { return Results.BadRequest(new { code = "INVALID_PAYLOAD" }); }
 
         var result = await new InitialLoadWindowAtomicTransition(db).ExecuteAsync(
-            context, access, configuration, new ConfiguredEvidenceSource(configuration, reason), operation, ct);
+            context, access, configuration, new ConfiguredEvidenceSource(reason), operation, ct);
         if (result.Applied)
             return Results.Ok(new { status = result.Status, version = result.Version, code = result.Code });
         var payload = new { code = result.Code };

@@ -10,7 +10,7 @@ Nada se ejecuta en glmdch. QA_DEPLOY=NO_GO.
 | Flag `ApplyEnabled` off -> apply/window/result = 404, incluso para el Master | MF `Master_flow...` l.132; MF `Http_pipeline...` l.245-247; AE `Http_shell_is_404_when_disabled...` | CUBIERTO |
 | Sin Master / otro sujeto -> 403 (apply, open, result) | MF l.133-134, 140, 174, 263-265; AE `...forbidden_for_non_master...` | CUBIERTO |
 | Apply antes de abrir ventana -> 409 `WINDOW_NOT_OPEN` | MF l.136-137, 276 | CUBIERTO |
-| Referencia externa (`ExternalApprovalDigest`) ausente/invalida -> 503 fail-closed al abrir | MF l.144-148 (4 variantes) | CUBIERTO |
+| Abrir y cerrar la ventana no requieren ninguna referencia de aprobacion externa (decision del Sponsor 31-12-2026); no se registra aprobacion alguna | MF (apertura sin referencia) | CUBIERTO |
 | Motivo ausente -> 422 `AUTHORIZATION_REQUIRED`; motivo > limite -> 413 | MF l.141-143, 149 | CUBIERTO |
 | Recibo ligado a los mismos bytes: CSV alterado, recibo falsificado, ausente, "fingerprint" del cliente, JSON invalido -> rechazo con 0 escrituras | AE `Tampered_csv_forged...` | CUBIERTO |
 | Recibo expirado -> 422 `RECEIPT_EXPIRED`, 0 escrituras | AE `Tampered_csv_forged...` | CUBIERTO |
@@ -20,12 +20,12 @@ Nada se ejecuta en glmdch. QA_DEPLOY=NO_GO.
 | Lectura de resultado solo conteos, sin PII | MF l.165-172 (`DoesNotContain` RUT) | CUBIERTO (RUT); ver hueco 2 |
 | Flag off: contrato/preview dicen la verdad (sin apply, sin recibo, `canApply=false`) | MF l.248 | CUBIERTO |
 | `ReceiptSecret` ausente o < 32 bytes -> 503 en apply | (no hay asercion explicita; el codigo lo hace en `ApplyAsync`) | **HUECO 1** |
-| Respuestas sin secretos: `ReceiptSecret`/`ExternalApprovalDigest` nunca aparecen en cuerpos de respuesta | (no hay asercion) | **HUECO 2** |
+| Respuestas sin secretos: `ReceiptSecret` nunca aparece en cuerpos de respuesta | (no hay asercion) | **HUECO 2** |
 | PREVIEW antes de abrir (ensayo) no persiste nada y `canApply=false` | MF l.93 (flujo) parcial | VERIFICAR (hueco 3) |
 
 ## Huecos propuestos (codigo de prueba C#, SIN poder ejecutarlo aqui: no hay dotnet local; lo validara el CI)
 1. `ReceiptSecret` ausente / corto / base64 invalido -> apply 503 y 0 escrituras.
-2. Ninguna respuesta (preview, apply, open, close, result, contract) contiene el valor de `ReceiptSecret` ni de `ExternalApprovalDigest`.
+2. Ninguna respuesta (preview, apply, open, close, result, contract) contiene el valor de `ReceiptSecret`.
 3. Preview con ventana `not_opened`: respuesta con `canApply=false` y conteos de tablas inalterados.
 
 Propuesta: agregarlos como pruebas nuevas en un commit aparte (D5b, codigo C#), aceptando que el CI es el primer lugar donde se ejecutan; si fallan por

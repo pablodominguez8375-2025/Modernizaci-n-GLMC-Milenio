@@ -31,7 +31,7 @@ class State(unittest.TestCase):
         self.dests = [self.d + "/p1", self.d + "/p2"]
         pathlib.Path(self.dests[0]).write_text("x")
         self.env = ["PATH=/bin", "InitialLoad__ApplyEnabled=false", "InitialLoad__ReceiptSecret=" + SECRET,
-                    "InitialLoad__ExternalApprovalDigest=" + DIGEST, "InitialLoad__MasterSubject=master-sub",
+                    "InitialLoad__MasterSubject=master-sub",
                     "InitialLoad__MasterIssuer=https://kc.example.invalid/realms/x", "Authentication__Authority=https://kc.example.invalid/realms/x",
                     "SOME_OTHER_SECRET=topsecret-value"]
 
@@ -57,7 +57,7 @@ class State(unittest.TestCase):
         rec = json.loads(text)
         self.assertEqual(rec["api"]["apply_enabled"], "false")
         self.assertEqual(rec["api"]["receipt_secret"], {"present": True, "valid_form": True})
-        self.assertTrue(rec["api"]["external_approval_digest"]["valid_hex64"])
+        self.assertNotIn("external_approval_digest", rec["api"])
         self.assertEqual(rec["api"]["master_subject_sha256"], hashlib.sha256(b"master-sub").hexdigest())
         self.assertTrue(rec["api"]["authority_matches_master_issuer"])
         self.assertEqual([p["exists"] for p in rec["paths"]], [True, False])
@@ -65,12 +65,11 @@ class State(unittest.TestCase):
         self.assertEqual(oct(os.stat(self.d + "/state.json").st_mode & 0o777), "0o600")
 
     def test_absent_and_invalid_settings_are_reported_not_hidden(self):
-        self.env = ["InitialLoad__ReceiptSecret=%%%bad", "InitialLoad__ExternalApprovalDigest=XYZ"]
+        self.env = ["InitialLoad__ReceiptSecret=%%%bad"]
         self.go()
         api = json.loads(pathlib.Path(self.d + "/state.json").read_text())["api"]
         self.assertEqual(api["apply_enabled"], "absent")
         self.assertEqual(api["receipt_secret"], {"present": True, "valid_form": False})
-        self.assertFalse(api["external_approval_digest"]["valid_hex64"])
         self.assertIsNone(api["master_subject_sha256"])
 
     def test_stops_are_fixed_codes(self):
