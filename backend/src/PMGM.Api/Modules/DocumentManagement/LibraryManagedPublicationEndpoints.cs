@@ -19,7 +19,7 @@ public static class LibraryManagedPublicationEndpoints
 
     public sealed record CreateManagedPublicationRequest(
         string? CategoryCode, string? Title, string? AuthorName, string? Topic, string? Edition,
-        string? Description, int? MinimumDegreeRequired);
+        string? Description, int? MinimumDegreeRequired, string? DeweyNumber = null);
 
     public static IEndpointRouteBuilder MapLibraryManagedPublicationEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -77,6 +77,8 @@ public static class LibraryManagedPublicationEndpoints
         var topic = Clean(request.Topic, 240);
         var edition = Clean(request.Edition, 120);
         var description = Clean(request.Description, 4000);
+        if (PMGM.Api.Modules.PhysicalLibrary.DeweyClassification.Validate(request.DeweyNumber) is { } deweyError)
+            return Results.BadRequest(new { message = deweyError });
         if (string.IsNullOrEmpty(title) || author == string.Empty || topic == string.Empty || edition == string.Empty || description == string.Empty)
             return Results.BadRequest(new { message = "Título obligatorio (máximo 240 caracteres) y datos sin caracteres de control ni exceso de largo." });
         if (request.MinimumDegreeRequired is < 1 or > 3)
@@ -108,6 +110,7 @@ public static class LibraryManagedPublicationEndpoints
             AccessPolicy = DocumentManagementCodes.AccessPolicy.LibraryAuthenticated,
             MinimumDegreeRequired = request.MinimumDegreeRequired,
             AuthorName = author, Topic = topic, Edition = edition,
+            DeweyNumber = code == "book" ? PMGM.Api.Modules.PhysicalLibrary.DeweyClassification.Clean(request.DeweyNumber) : null,
             AbstractText = code == "book" ? description : null,
             ShortDescription = code == "book" ? null : description,
             Status = DocumentManagementCodes.DocumentStatus.Draft,
