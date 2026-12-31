@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run && node --test pwa/check-pwa.mjs",
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node pwa/build-pwa.mjs",
     "lint": "oxlint src",
     "preview": "vite preview"
   },

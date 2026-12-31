@@ -7,6 +7,12 @@ on:
   pull_request:
     branches: [dev]
     paths:
+      - 'frontend/pwa/**'
+      - 'frontend/public/manifest.webmanifest'
+      - 'frontend/public/pwa-*'
+      - 'frontend/public/brand/pwa-*.png'
+      - 'frontend/index.html'
+      - 'frontend/nginx.conf'
       - 'infrastructure/real/**'
       - 'scripts/real/**'
       - 'infrastructure/keycloak/**'
@@ -108,6 +114,8 @@ jobs:
           # El runner trae un «outbound-proxy» en 127.0.0.2:443: el gateway se publica solo en 127.0.0.1.
           sudo sed -i 's/^PMGM_REAL_BIND_ADDRESS=.*/PMGM_REAL_BIND_ADDRESS=127.0.0.1/' /etc/pmgm/real.env
           sudo bash scripts/real/instalar.sh
+      - name: Verificar cabeceras PWA en producción de ensayo
+        run: PWA_TEST_INSECURE_TLS=true bash frontend/pwa/check-https.sh https://127.0.0.1
       - name: Verificar modo producción
         run: |
           sudo bash scripts/real/verificar-produccion.sh | tee /tmp/produccion.log
@@ -195,6 +203,31 @@ jobs:
 
       - name: Prueba funcional
         run: sudo bash scripts/real/probar-instalacion.sh
+
+      - name: Verificar PWA real sobre HTTPS
+        run: PWA_TEST_INSECURE_TLS=true bash frontend/pwa/check-https.sh https://127.0.0.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Instalar PWA y verificar ingreso/salida OIDC en Chrome (solo sintético)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq libnss3-tools xvfb >/dev/null
+          BROWSER="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          export BROWSER
+          PWA_TEST_CA_CERT="$(mktemp)"
+          # Segunda red de seguridad para el gateway efímero de CI, incluso si Node termina abruptamente.
+          trap 'sudo docker compose -p centenario-real --env-file /etc/pmgm/real.env -f infrastructure/real/docker-compose.real.yml start gateway >/dev/null 2>&1 || true; rm -f "$PWA_TEST_CA_CERT"' EXIT
+          sudo docker compose -p centenario-real --env-file /etc/pmgm/real.env -f infrastructure/real/docker-compose.real.yml exec -T gateway cat /data/caddy/pki/authorities/local/root.crt > "$PWA_TEST_CA_CERT"
+          export PWA_TEST_CA_CERT
+          PWA_TEST_PASSWORD="$(sudo bash -c 'set -e; . /etc/pmgm/real.env; test "$PMGM_REAL_SYNTHETIC_USERS" = true; printf "%s" "$PMGM_REAL_SYNTHETIC_USER_PASSWORD"')"
+          export PWA_TEST_PASSWORD
+          export PWA_TEST_CI_GATEWAY=true
+          xvfb-run -a node frontend/pwa/browser-smoke.mjs https://127.0.0.1
+          unset PWA_TEST_PASSWORD
 
       - name: Reinstalar sobre lo instalado (idempotencia y real.env antiguo sin cuentas)
         run: |

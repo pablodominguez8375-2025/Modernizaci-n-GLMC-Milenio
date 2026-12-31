@@ -7,6 +7,11 @@ const nobody: HelpAccess = {
 }
 
 describe('Centro de ayuda · guías', () => {
+  it('la instalación de la intranet está disponible para todo perfil, incluida la demo', () => {
+    const guide = visibleGuides(nobody).find(item => item.id === 'instalar-intranet')
+    expect(guide?.title).toBe('Instalar la intranet en su celular')
+    expect(searchGuides(visibleGuides(nobody), 'android iphone pc').map(item => item.id)).toContain('instalar-intranet')
+  })
   it('la ficha para editar el Taller y su logo la ven quienes pueden editarla', () => {
     expect(visibleGuides({ ...nobody, workshopProfile: true }).some(guide => guide.id === 'ficha-taller-editar-logo')).toBe(true)
     expect(visibleGuides(nobody).some(guide => guide.id === 'ficha-taller-editar-logo')).toBe(false)
