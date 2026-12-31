@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import MuseumPage, { Timeline, audienceName, lifeSpan, timelineYear } from './MuseumPage'
+import MuseumPage, { Timeline, audienceName, lifeSpan, timelineLabel, timelineYear } from './MuseumPage'
 import { MuseumDemo, validateMuseumEntry } from './api/museumDemo'
 import { MuseumArticle } from './museumShared'
 import type { PmgmApiClient } from './api/pmgmApi'
@@ -25,13 +25,16 @@ describe('Museo', () => {
     const demo = new MuseumDemo()
     const items = demo.list().filter(e => e.kind === 'milestone' || e.kind === 'person')
     const html = renderToStaticMarkup(<Timeline items={items} onOpen={() => undefined} />)
-    const order = ['Persona destacada Demo Uno', 'Persona destacada Demo Dos', 'Fundación de la Orden', 'Primer templo propio'].map(t => html.indexOf(t))
+    const order = ['Persona destacada Demo Uno', 'Fundación de la Orden', 'Persona destacada Demo Dos', 'Primer templo propio'].map(t => html.indexOf(t))
     expect(order.every(i => i >= 0)).toBe(true)
     expect([...order]).toEqual([...order].sort((a, b) => a - b))
     expect(html).toContain('Ver biografía')
     expect(html).toContain('Ver detalle')
     expect(html).not.toContain('Personas destacadas')
-    expect(timelineYear({ eventYear: null, birthYear: 1850, deathYear: 1920 } as never)).toBe(1850)
+    expect(timelineYear({ eventYear: null, birthYear: 1850, deathYear: 1920 } as never)).toBeNull()
+    expect(timelineYear({ kind: 'person', eventYear: 1980, eventYearEnd: 1982, birthYear: 1930, deathYear: null } as never)).toBe(1980)
+    expect(timelineLabel({ eventYear: 1980, eventYearEnd: 1982 } as never)).toBe('1980 – 1982')
+    expect(timelineLabel({ eventYear: 1975, eventYearEnd: null } as never)).toBe('1975')
     expect(timelineYear({ eventYear: 1926, birthYear: null, deathYear: null } as never)).toBe(1926)
     expect(timelineYear({ eventYear: null, birthYear: null, deathYear: null } as never)).toBeNull()
   })

@@ -54,8 +54,12 @@ public sealed class MuseumEntry
     public string? Category { get; set; }
     public int? BirthYear { get; set; }
     public int? DeathYear { get; set; }
-    /// <summary>Solo hitos de la línea de tiempo.</summary>
+    /// <summary>Hitos: año del hecho. Personas destacadas: año en que comenzó su intervención (ubica a la persona en la línea de tiempo).</summary>
     public int? EventYear { get; set; }
+    /// <summary>Solo personas destacadas: año de término de la intervención (vacío si fue en un solo año o sigue vigente).</summary>
+    public int? EventYearEnd { get; set; }
+    /// <summary>Solo personas destacadas: en qué consistió la intervención, por ejemplo «Serenísimo Gran Maestro».</summary>
+    public string? EventNote { get; set; }
     public int MinimumDegree { get; set; } = 1;
     /// <summary>top | left | right: ubicación de la fotografía principal al leer el contenido.</summary>
     public string ImagePlacement { get; set; } = MuseumCodes.ImagePlacement.Top;
@@ -70,7 +74,8 @@ public sealed class MuseumEntry
 
 public sealed record MuseumEntryRequest(
     string? Kind, string? Title, string? Summary, string? Body, string? Sources,
-    string? Category, int? BirthYear, int? DeathYear, int? EventYear, int? MinimumDegree, string? ImagePlacement = null);
+    string? Category, int? BirthYear, int? DeathYear, int? EventYear, int? MinimumDegree, string? ImagePlacement = null,
+    int? EventYearEnd = null, string? EventNote = null);
 
 public static class MuseumRules
 {
@@ -96,16 +101,21 @@ public static class MuseumRules
             if (request.Category is null || !MuseumCodes.PersonCategories.Contains(request.Category)) return "Elija la categoría de la persona destacada.";
             if (!YearOk(request.BirthYear) || !YearOk(request.DeathYear)) return $"Los años deben estar entre {MinYear} y {MaxYear}.";
             if (request.BirthYear is int birth && request.DeathYear is int death && death < birth) return "El año de fallecimiento no puede ser anterior al de nacimiento.";
-            if (request.EventYear is not null) return "Una persona destacada no lleva año de hito.";
+            if (!YearOk(request.EventYear) || !YearOk(request.EventYearEnd)) return $"Los años de la intervención deben estar entre {MinYear} y {MaxYear}.";
+            if (request.EventYearEnd is not null && request.EventYear is null) return "Indique el año en que comenzó la intervención.";
+            if (request.EventYear is int start && request.EventYearEnd is int end && end < start) return "El año de término de la intervención no puede ser anterior al de inicio.";
+            var note = request.EventNote?.Trim() ?? "";
+            if (note.Length > 200 || note.Any(char.IsControl)) return "La intervención admite hasta 200 caracteres.";
+            if (note.Length > 0 && request.EventYear is null) return "Indique el año en que comenzó la intervención.";
         }
         else if (request.Kind == MuseumCodes.Kind.Milestone)
         {
             if (request.EventYear is null || !YearOk(request.EventYear)) return $"Indique el año del hito ({MinYear} a {MaxYear}).";
-            if (request.Category is not null || request.BirthYear is not null || request.DeathYear is not null) return "Un hito solo lleva su año.";
+            if (request.Category is not null || request.BirthYear is not null || request.DeathYear is not null || request.EventYearEnd is not null || !string.IsNullOrWhiteSpace(request.EventNote)) return "Un hito solo lleva su año.";
         }
         else
         {
-            if (request.Category is not null || request.BirthYear is not null || request.DeathYear is not null || request.EventYear is not null)
+            if (request.Category is not null || request.BirthYear is not null || request.DeathYear is not null || request.EventYear is not null || request.EventYearEnd is not null || !string.IsNullOrWhiteSpace(request.EventNote))
                 return "Una noticia o una galería no lleva categoría ni años.";
         }
 
@@ -123,7 +133,10 @@ public static class MuseumRules
         entry.Category = request.Kind == MuseumCodes.Kind.Person ? request.Category : null;
         entry.BirthYear = request.Kind == MuseumCodes.Kind.Person ? request.BirthYear : null;
         entry.DeathYear = request.Kind == MuseumCodes.Kind.Person ? request.DeathYear : null;
-        entry.EventYear = request.Kind == MuseumCodes.Kind.Milestone ? request.EventYear : null;
+        var timelineKind = request.Kind is MuseumCodes.Kind.Milestone or MuseumCodes.Kind.Person;
+        entry.EventYear = timelineKind ? request.EventYear : null;
+        entry.EventYearEnd = request.Kind == MuseumCodes.Kind.Person ? request.EventYearEnd : null;
+        entry.EventNote = request.Kind == MuseumCodes.Kind.Person ? Clean(request.EventNote) : null;
         entry.MinimumDegree = request.MinimumDegree ?? 1;
         entry.ImagePlacement = request.ImagePlacement ?? MuseumCodes.ImagePlacement.Top;
         entry.UpdatedAtUtc = DateTimeOffset.UtcNow;

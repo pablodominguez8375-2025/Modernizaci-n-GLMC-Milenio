@@ -3,7 +3,7 @@ import type { MuseumEntry, MuseumEntryInput, MuseumManagementPage, PmgmApiClient
 import { validateMuseumUpload, type MuseumFile, type MuseumFilesClient } from './api/museumFiles'
 import { IMAGE_PLACEMENTS, KIND_LABEL, MUSEUM_AUDIENCES, MUSEUM_CATEGORIES, MuseumArticle, audienceName, placementOf, type ImagePlacement } from './museumShared'
 
-const emptyDraft: MuseumEntryInput = { kind: 'news', title: '', summary: '', body: '', sources: '', category: null, birthYear: null, deathYear: null, eventYear: null, minimumDegree: 1, imagePlacement: 'top' }
+const emptyDraft: MuseumEntryInput = { kind: 'news', title: '', summary: '', body: '', sources: '', category: null, birthYear: null, deathYear: null, eventYear: null, eventYearEnd: null, eventNote: null, minimumDegree: 1, imagePlacement: 'top' }
 const numberOrNull = (v: string): number | null => v.trim() === '' ? null : Number(v)
 const STATUS_LABEL: Record<string, string> = { published: 'Publicado', unpublished: 'Despublicado', draft: 'Borrador' }
 const PAGE_SIZE = 10
@@ -100,7 +100,7 @@ function EntryBrowser({ api, onEdit, onChanged }: { api: PmgmApiClient; onEdit: 
 /** Formulario de un contenido (nuevo o existente) con fotos y documentos, ubicación de la foto y vista previa. Nada se envía hasta guardar. */
 function EntryEditor({ api, files, entry, onDone, onCancel }: { api: PmgmApiClient; files: MuseumFilesClient | null; entry: MuseumEntry | null; onDone: (message: string) => Promise<void>; onCancel?: () => void }) {
   const [draft, setDraft] = useState<MuseumEntryInput>(() => entry
-    ? { kind: entry.kind, title: entry.title, summary: entry.summary ?? '', body: entry.body ?? '', sources: entry.sources ?? '', category: entry.category, birthYear: entry.birthYear, deathYear: entry.deathYear, eventYear: entry.eventYear, minimumDegree: entry.minimumDegree, imagePlacement: placementOf(entry.imagePlacement) }
+    ? { kind: entry.kind, title: entry.title, summary: entry.summary ?? '', body: entry.body ?? '', sources: entry.sources ?? '', category: entry.category, birthYear: entry.birthYear, deathYear: entry.deathYear, eventYear: entry.eventYear, eventYearEnd: entry.eventYearEnd ?? null, eventNote: entry.eventNote ?? null, minimumDegree: entry.minimumDegree, imagePlacement: placementOf(entry.imagePlacement) }
     : emptyDraft)
   const [entryId, setEntryId] = useState<string | null>(entry?.id ?? null)
   const [items, setItems] = useState<Attachment[]>([])
@@ -171,19 +171,23 @@ function EntryEditor({ api, files, entry, onDone, onCancel }: { api: PmgmApiClie
   }
 
   const placement = placementOf(draft.imagePlacement)
-  const previewEntry = useMemo(() => ({ kind: draft.kind ?? 'news', title: draft.title ?? '', summary: draft.summary ?? null, body: draft.body ?? null, sources: draft.sources ?? null, eventYear: draft.eventYear ?? null, birthYear: draft.birthYear ?? null, deathYear: draft.deathYear ?? null, imagePlacement: placement }), [draft, placement])
+  const previewEntry = useMemo(() => ({ kind: draft.kind ?? 'news', title: draft.title ?? '', summary: draft.summary ?? null, body: draft.body ?? null, sources: draft.sources ?? null, eventYear: draft.eventYear ?? null, eventYearEnd: draft.eventYearEnd ?? null, eventNote: draft.eventNote ?? null, birthYear: draft.birthYear ?? null, deathYear: draft.deathYear ?? null, imagePlacement: placement }), [draft, placement])
 
   return <section className="panel museum-editor" aria-label={entry ? 'Editar contenido' : 'Nuevo contenido'}>
     <h2>{entry ? 'Editar contenido' : 'Nuevo contenido'}</h2>
     <div className="museum-editor-grid">
       <div className="museum-form">
-        <label><span>Tipo</span><select value={draft.kind} disabled={!!entryId} onChange={e => set({ kind: e.target.value, category: e.target.value === 'person' ? 'other' : null, birthYear: null, deathYear: null, eventYear: null })}>
+        <label><span>Tipo</span><select value={draft.kind} disabled={!!entryId} onChange={e => set({ kind: e.target.value, category: e.target.value === 'person' ? 'other' : null, birthYear: null, deathYear: null, eventYear: null, eventYearEnd: null, eventNote: null })}>
           <option value="news">Noticia</option><option value="person">Persona destacada</option><option value="milestone">Hitos Históricos Gran Logia Mixta</option><option value="album">Galería de fotografías y documentos</option><option value="museum_history">Historia del Museo (una sola página)</option></select>{draft.kind === 'museum_history' && !entryId && <small>La Historia del Museo es una sola página. Si ya existe, edítela desde «Editar contenido».</small>}</label>
         <label><span>Título</span><input value={draft.title ?? ''} maxLength={200} onChange={e => set({ title: e.target.value })} /></label>
         <label><span>Resumen (hasta 500 caracteres)</span><textarea rows={2} maxLength={500} value={draft.summary ?? ''} onChange={e => set({ summary: e.target.value })} /></label>
         <label><span>Historia o texto completo</span><textarea rows={8} maxLength={20000} value={draft.body ?? ''} onChange={e => set({ body: e.target.value })} /></label>
         {draft.kind === 'person' && <>
           <label><span>Categoría</span><select value={draft.category ?? 'other'} onChange={e => set({ category: e.target.value })}>{Object.entries(MUSEUM_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label><span>Año en que comenzó su intervención (ubica a la persona en la Línea de tiempo)</span><input type="number" inputMode="numeric" value={draft.eventYear ?? ''} onChange={e => set({ eventYear: numberOrNull(e.target.value) })} /></label>
+          <label><span>Año en que terminó (vacío si fue un solo año o sigue vigente)</span><input type="number" inputMode="numeric" value={draft.eventYearEnd ?? ''} onChange={e => set({ eventYearEnd: numberOrNull(e.target.value) })} /></label>
+          <label><span>Intervención (por ejemplo, «Serenísimo Gran Maestro»)</span><input type="text" maxLength={200} value={draft.eventNote ?? ''} onChange={e => set({ eventNote: e.target.value })} /></label>
+          <p className="muted">Los años de nacimiento y de fallecimiento se muestran solo como texto de la ficha; no ubican a la persona en la Línea de tiempo.</p>
           <label><span>Año de nacimiento</span><input type="number" inputMode="numeric" value={draft.birthYear ?? ''} onChange={e => set({ birthYear: numberOrNull(e.target.value) })} /></label>
           <label><span>Año de fallecimiento (vacío si no aplica)</span><input type="number" inputMode="numeric" value={draft.deathYear ?? ''} onChange={e => set({ deathYear: numberOrNull(e.target.value) })} /></label>
         </>}
