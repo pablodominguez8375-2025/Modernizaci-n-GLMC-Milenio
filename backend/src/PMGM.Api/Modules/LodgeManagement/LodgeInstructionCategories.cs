@@ -20,6 +20,8 @@ public static class LodgeInstructionCategories
             .DistinctBy(Key)
             .ToArray();
 
+    public static bool IsBase(string value) => Base.Any(x => Key(x) == Key(value));
+
     /// <summary>Nombre limpio, o el ya existente si solo difiere en mayúsculas, tildes o espacios. Nulo si no es válido.</summary>
     public static string? Resolve(string? value, IEnumerable<string?> used)
     {

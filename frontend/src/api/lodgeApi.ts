@@ -678,6 +678,15 @@ export class LodgeApiClient {
     return this.postJson<LodgeInstruction>(`/api/gestion-logial/talleres/${encodeURIComponent(organizationId)}/instrucciones`, payload)
   }
 
+  /** Corrige el nombre de una categoría creada por el Taller en todas sus instrucciones. */
+  async renameInstructionCategory(organizationId: string, name: string, newName: string): Promise<{ category: string; updated: number }> {
+    if (this.useMocks) {
+      const rows = this.mockInstructions.filter(item => item.organizationId === organizationId)
+      return (await import('./instructionCategories')).renameInstructionCategory(rows, name, newName)
+    }
+    return this.putJson<{ category: string; updated: number }>(`/api/gestion-logial/talleres/${encodeURIComponent(organizationId)}/instrucciones/categorias`, { name, newName })
+  }
+
   async completeInstruction(instructionId: string): Promise<LodgeInstruction> {
     if (this.useMocks) {
       const instruction = this.mockInstructions.find(item => item.id === instructionId)

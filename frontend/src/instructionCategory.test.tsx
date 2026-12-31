@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { BASE_INSTRUCTION_CATEGORIES, instructionCategories, resolveInstructionCategory } from './api/instructionCategories'
+import { BASE_INSTRUCTION_CATEGORIES, instructionCategories, renameInstructionCategory, resolveInstructionCategory } from './api/instructionCategories'
 import { LodgeApiClient } from './api/lodgeApi'
 import { PmgmApiClient } from './api/pmgmApi'
 import LodgeInstructionPage from './LodgeInstructionPage'
@@ -21,6 +21,15 @@ it('usa el mismo criterio que el servidor', () => {
   expect(resolveInstructionCategory('Ano', ['Año'])).toBe('Ano')
 })
 
+it('corrige el nombre, une repetidas y protege las base', () => {
+  const rows = [{ category: 'Oratroia' }, { category: 'Oratroia' }, { category: 'Astronomía' }, { category: 'Historia Masónica' }]
+  expect(renameInstructionCategory(rows, 'Oratroia', ' oratoria ')).toEqual({ category: 'Oratoria', updated: 2 })
+  expect(renameInstructionCategory(rows, 'Oratoria', 'astronomia').category).toBe('Astronomía')
+  expect(() => renameInstructionCategory(rows, 'Historia Masónica', 'Historia')).toThrow('base')
+  expect(() => renameInstructionCategory(rows, 'No existe', 'Otra')).toThrow('no existe')
+  expect(() => renameInstructionCategory(rows, 'Astronomía', 'Astronomía')).toThrow('igual')
+})
+
 it.each(['apprentice', 'fellowcraft', 'master'] as const)('permite elegir o crear la categoría (%s)', async grade => {
   const lodgeApi = new LodgeApiClient({ useMocks: true, getAccessToken: async () => null })
   await act(async () => root.render(<LodgeInstructionPage api={new PmgmApiClient({ useMocks: true })} lodgeApi={lodgeApi} allowedGrades={[grade]} />))
@@ -35,4 +44,14 @@ it.each(['apprentice', 'fellowcraft', 'master'] as const)('permite elegir o crea
   await act(async () => { document.querySelector('form.lodge-instruction-form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
   const confirm = [...document.querySelectorAll('button')].find(b => /^(Confirmar|Sí)/.test(b.textContent ?? '')); if (confirm) await act(async () => confirm.click())
   await vi.waitFor(async () => { await act(async () => { await Promise.resolve() }); expect(host.querySelector('.lodge-instruction-history')!.textContent).toContain('Oratoria') })
+
+  await vi.waitFor(() => expect(button('Corregir una categoría')).toHaveLength(1))
+  await act(async () => button('Corregir una categoría')[0].click())
+  const wrong = [...document.querySelectorAll('select')].find(s => s.closest('label')?.textContent?.includes('Categoría que se corrige'))!
+  expect(wrong.textContent).not.toContain('Historia Masónica')
+  set(wrong, 'Oratoria')
+  set([...document.querySelectorAll('input')].find(i => i.closest('label')?.textContent?.includes('Nombre correcto'))!, 'Oratoria y debate')
+  await act(async () => { wrong.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+  const again = [...document.querySelectorAll('button')].find(b => /^(Confirmar|Sí)/.test(b.textContent ?? '')); if (again) await act(async () => again.click())
+  await vi.waitFor(async () => { await act(async () => { await Promise.resolve() }); expect(host.querySelector('.lodge-instruction-history')!.textContent).toContain('Oratoria y debate') })
 })

@@ -115,6 +115,7 @@ export const dynamicMethodPolicies: Record<string, Record<string, DynamicMethodP
     getInstructions: { view: 'lodge', action: 'view', organizationArg: 0 },
     getOrderInstructionReport: { view: 'lodge', action: 'view' },
     createInstruction: { view: 'lodge', action: 'create', organizationArg: 0 },
+    renameInstructionCategory: { view: 'lodge', action: 'write', organizationArg: 0 },
     completeInstruction: { view: 'lodge', action: 'write' },
     recordInstructionAttendance: { view: 'lodge', action: 'write' },
   },

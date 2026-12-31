@@ -145,6 +145,21 @@ public sealed class LodgeInstructionHttpWorkflowTests
         var listed = await client.GetFromJsonAsync<JsonElement>($"/api/gestion-logial/talleres/{organizationId}/instrucciones", cancellationToken);
         Assert.Equal([.. LodgeInstructionCategories.Base, "Arte real"], listed.GetProperty("categories").EnumerateArray().Select(x => x.GetString()!).ToArray());
 
+        // Corregir el nombre: rige para todas las instrucciones del Taller; las base no se tocan y un nombre existente une ambas.
+        var categoriesUrl = $"/api/gestion-logial/talleres/{organizationId}/instrucciones/categorias";
+        async Task<HttpStatusCode> Rename(string name, string newName) => (await client.PutAsJsonAsync(categoriesUrl, new { name, newName }, cancellationToken)).StatusCode;
+        async Task<string[]> Categories() => (await client.GetFromJsonAsync<JsonElement>($"/api/gestion-logial/talleres/{organizationId}/instrucciones", cancellationToken))
+            .GetProperty("items").EnumerateArray().Select(x => x.GetProperty("category").GetString()!).ToArray();
+        Assert.Equal(HttpStatusCode.Conflict, await Rename("Historia Masónica", "Historia"));
+        Assert.Equal(HttpStatusCode.NotFound, await Rename("No existe", "Otra"));
+        Assert.Equal(HttpStatusCode.BadRequest, await Rename("Arte real", " "));
+        Assert.Equal(HttpStatusCode.BadRequest, await Rename("Arte real", "Arte real"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync($"/api/gestion-logial/talleres/{Guid.NewGuid()}/instrucciones/categorias", new { name = "Arte real", newName = "Otra" }, cancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, await Rename("Arte real", "arte réal"));
+        Assert.Equal(["Arte réal", "Arte réal"], await Categories());
+        Assert.Equal(HttpStatusCode.OK, await Rename("Arte réal", "Arte real"));
+        Assert.Equal(["Arte real", "Arte real"], await Categories());
+
         var prematureAttendance = await client.PostAsJsonAsync(
             $"/api/gestion-logial/instrucciones/{instructionId}/asistencia",
             new { items = new[] { new { memberId, status = LodgeManagementCodes.InstructionAttendanceStatus.Present } } },
@@ -274,6 +289,7 @@ public sealed class LodgeInstructionHttpWorkflowTests
             .ToListAsync(cancellationToken);
         Assert.Contains("lodge.instruction.created", auditActions);
         Assert.Contains("lodge.instruction.completed", auditActions);
+        Assert.Equal(2, auditActions.Count(x => x == "lodge.instruction.category_renamed"));
         Assert.Equal(3, auditActions.Count(x => x == "lodge.instruction.attendance_recorded"));
     }
 }

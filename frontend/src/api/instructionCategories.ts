@@ -8,6 +8,7 @@ export const BASE_INSTRUCTION_CATEGORIES: Record<string, string> = {
 }
 
 const key = (value: string) => value.toLowerCase().normalize('NFC').replace(/[^ñ]/g, c => c.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))
+export const isBaseInstructionCategory = (value: string) => Object.keys(BASE_INSTRUCTION_CATEGORIES).some(x => key(x) === key(value))
 /** Las cinco base y después, en orden alfabético, las creadas por el Taller; sin repetir por tildes o mayúsculas. */
 export function instructionCategories(used: Array<string | null>): string[] {
   const byKey = new Map<string, string>()
@@ -20,4 +21,15 @@ export function resolveInstructionCategory(value: string, existing: string[]): s
   const name = value.trim().replace(/\s+/g, ' ')
   if (name.length > 80 || !/\p{L}/u.test(name)) return null
   return existing.find(x => key(x) === key(name)) ?? name[0].toUpperCase() + name.slice(1)
+}
+/** Demo de «Corregir una categoría»: mismas reglas y mensajes que el servidor. */
+export function renameInstructionCategory(rows: Array<{ category: string | null }>, name: string, newName: string): { category: string; updated: number } {
+  if (isBaseInstructionCategory(name)) throw new Error('Las categorías base de nuestra Orden no se modifican.')
+  const affected = rows.filter(x => x.category === name)
+  if (affected.length === 0) throw new Error('La categoría indicada no existe en el Taller.')
+  const category = resolveInstructionCategory(newName, instructionCategories(rows.map(x => x.category).filter(x => x !== name)))
+  if (!category) throw new Error('El nombre nuevo es obligatorio y no puede exceder 80 caracteres.')
+  if (category === name) throw new Error('El nombre nuevo es igual al actual.')
+  for (const row of affected) row.category = category
+  return { category, updated: affected.length }
 }

@@ -3,6 +3,7 @@ import type { PmgmApiClient } from './api/pmgmApi'
 import type { LodgeApiClient, LodgeGrade, LodgeInstruction, LodgeInstructionAttendanceStatus, LodgeMemberOption } from './api/lodgeApi'
 import './lodgeManagement.css'
 import InstructionCategoryField from './InstructionCategoryField'
+import { isBaseInstructionCategory } from './api/instructionCategories'
 import { ActionDrawer } from './actionKit'
 
 type TeachingGrade = Exclude<LodgeGrade, 'all'>
@@ -41,6 +42,10 @@ export default function LodgeInstructionPage({ api, lodgeApi, allowedGrades }: {
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+
+  const [wrongCategory, setWrongCategory] = useState('')
+  const [rightCategory, setRightCategory] = useState('')
+  const ownCategories = categories.filter(item => !isBaseInstructionCategory(item))
 
   const allowed = useMemo(() => new Set(allowedGrades), [allowedGrades])
   const selectedInstruction = instructions.find(item => item.id === selectedId)
@@ -104,6 +109,18 @@ export default function LodgeInstructionPage({ api, lodgeApi, allowedGrades }: {
     } catch (reason) { setError(messageOf(reason)) } finally { setWorking(false) }
   }
 
+  const renameCategory = async (event: FormEvent) => {
+    event.preventDefault()
+    setWorking(true); setError(null); setNotice(null)
+    try {
+      const result = await lodgeApi.renameInstructionCategory(organizationId, wrongCategory, rightCategory.trim())
+      await refreshInstructions(organizationId)
+      setWrongCategory('')
+      setRightCategory('')
+      setNotice(`«${wrongCategory}» se llama ahora «${result.category}» en ${result.updated} ${result.updated === 1 ? 'instrucción' : 'instrucciones'} de nuestro Taller.`)
+    } catch (reason) { setError(messageOf(reason)) } finally { setWorking(false) }
+  }
+
   const markHeld = async () => {
     if (!selectedInstruction || !allowed.has(selectedInstruction.grade)) return
     setWorking(true); setError(null); setNotice(null)
@@ -139,7 +156,12 @@ export default function LodgeInstructionPage({ api, lodgeApi, allowedGrades }: {
           <label className="lodge-instruction-topic"><span>Tema tratado</span><input maxLength={500} value={topic} onChange={event => setTopic(event.target.value)} placeholder="Tema de la instrucción" required /></label>
           <div className="lodge-instruction-responsible"><small>Cargo responsable</small><strong>{officeLabel}</strong><span>{members.length} {members.length === 1 ? 'hermano' : 'hermanos'} del grado para registrar asistencia</span></div>
           <button className="lodge-blue-button" type="submit" disabled={working || !organizationId || !topic.trim() || !category.trim()}>{working ? 'Guardando…' : 'Registrar sesión'}</button>
-        </form></ActionDrawer></div>
+        </form></ActionDrawer>
+          {ownCategories.length > 0 && <ActionDrawer label="Corregir una categoría" tone="secondary" description="Cambia el nombre en todas las instrucciones de nuestro Taller, de los tres grados. Si el nombre nuevo ya existe, ambas quedan unidas." confirmMessage="Se cambiará el nombre de la categoría en todas las instrucciones que la usan."><form className="lodge-instruction-form" onSubmit={renameCategory}>
+            <label className="lodge-instruction-topic"><span>Categoría que se corrige</span><select required value={wrongCategory} onChange={event => { setWrongCategory(event.target.value); setRightCategory(event.target.value) }}><option value="" disabled>Seleccione una categoría</option>{ownCategories.map(item => <option key={item} value={item}>{item}</option>)}</select><small>Solo aparecen las creadas por nuestro Taller; las cinco categorías base no se modifican.</small></label>
+            <label className="lodge-instruction-topic"><span>Nombre correcto</span><input required maxLength={80} value={rightCategory} onChange={event => setRightCategory(event.target.value)} /></label>
+            <button className="lodge-blue-button" type="submit" disabled={working || !wrongCategory || !rightCategory.trim() || rightCategory.trim() === wrongCategory}>{working ? 'Guardando…' : 'Guardar nombre correcto'}</button>
+          </form></ActionDrawer>}</div>
         <article className="lodge-instruction-history"><div className="lodge-card-heading"><div><p className="lodge-kicker">Historial del Taller</p><h2>Sesiones de {gradeLabels[grade]}</h2></div></div>
           {instructions.filter(item => allowed.has(item.grade)).map(item => <div className="lodge-instruction-history-row" key={item.id}><div><strong>{item.topic}</strong><span>{item.category && <b className="lodge-instruction-category">{item.category}</b>}{formatDate(item.instructionDate)} · {gradeLabels[item.grade]}</span></div><div><small>{officeLabels[item.responsibleOffice]}</small><em>{item.status === 'scheduled' ? 'Pendiente de asistencia' : item.status === 'held' ? 'Realizada' : 'Cancelada'}</em>{item.status === 'scheduled' && <button className="lodge-secondary-button" type="button" onClick={() => { setSelectedId(item.id); setAttendance({}) }}>Registrar asistencia</button>}</div></div>)}
           {instructions.filter(item => allowed.has(item.grade)).length === 0 && <p className="lodge-empty-copy">No hay instrucciones registradas para este grado.</p>}
