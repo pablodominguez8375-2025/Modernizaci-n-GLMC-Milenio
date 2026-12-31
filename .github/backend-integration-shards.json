@@ -60,6 +60,7 @@
       "CandidateOriginChannelsHttpTests",
       "CandidateWorkshopSponsorHttpTests",
       "CandidateOriginCorrectionHttpTests",
+      "CandidatePublicationStartCorrectionHttpTests",
       "MagazineEditorialVersionStatusHttpTests",
       "LibraryPublicationReplacementHttpTests",
       "CandidateFormalSponsorGatesHttpTests",
