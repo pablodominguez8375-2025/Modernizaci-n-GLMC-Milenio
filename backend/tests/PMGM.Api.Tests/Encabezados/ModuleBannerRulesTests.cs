@@ -10,10 +10,11 @@ public sealed class ModuleBannerRulesTests
     [InlineData("biblioteca-fisica")]
     [InlineData("museo")]
     [InlineData("documentos-oficiales")]
-    public void Los_cuatro_modulos_tienen_encabezado_editable(string key) => Assert.Contains(key, ModuleBannerKeys.All);
+    [InlineData("comunicaciones")]
+    public void Los_cinco_modulos_tienen_encabezado_editable(string key) => Assert.Contains(key, ModuleBannerKeys.All);
 
     [Fact]
-    public void Solo_esos_cuatro_modulos_existen() => Assert.Equal(4, ModuleBannerKeys.All.Length);
+    public void Solo_esos_cinco_modulos_existen() => Assert.Equal(5, ModuleBannerKeys.All.Length);
 
     [Fact]
     public void El_parrafo_vacio_es_valido_y_vuelve_al_texto_original() => Assert.Null(ModuleBannerEndpoints.ValidateParagraph("  "));

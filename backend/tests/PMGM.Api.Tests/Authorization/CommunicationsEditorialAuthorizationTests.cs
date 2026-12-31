@@ -116,15 +116,19 @@ public sealed class CommunicationsEditorialAuthorizationTests
     }
 
     [Fact]
-    public void Librarian_also_manages_bulletins_but_archivist_does_not()
+    public void Bulletins_belong_to_communications_not_to_librarian_or_archivist()
     {
         var catalog = DynamicAccessEndpoints.CreateCatalog();
         var bulletin = Document("bulletin");
 
         Assert.True(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(
+            Identity(InstitutionalRoles.Communications), access, catalog, bulletin));
+        Assert.False(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(
             Identity(InstitutionalRoles.Librarian), access, catalog, bulletin));
-        Assert.True(LibraryMagazineMetadataAuthorization.CanCreateEditorial(
+        Assert.False(LibraryMagazineMetadataAuthorization.CanCreateEditorial(
             Identity(InstitutionalRoles.Librarian), access, catalog, "bulletin"));
+        Assert.False(LibraryMagazineMetadataAuthorization.CanEditCover(
+            Identity(InstitutionalRoles.Librarian), access, catalog, bulletin));
         Assert.False(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(
             Identity(InstitutionalRoles.GrandArchivist), access, catalog, bulletin));
         Assert.False(LibraryMagazineMetadataAuthorization.CanCreateEditorial(

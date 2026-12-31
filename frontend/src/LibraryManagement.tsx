@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ActionBar, ActionDrawer, ConfirmAction, HelpNote } from './actionKit'
 import type { LibraryCatalogItem, WorkPaperReview } from './api/documentApi'
-import { categoryPath, flattenTree, moveWithinSiblings, topLevel } from './libraryCategoryTree'
+import { categoryPath, flattenTree, moveWithinSiblings, topLevel, topLevelOf } from './libraryCategoryTree'
 import { AUDIENCE_ROLES, audienceSummary } from './libraryAudience'
 
 export type LibraryCategory = { value: string; label: string; parent?: string | null; audience?: string[] | null; base: boolean; future?: boolean; active: boolean }
@@ -10,6 +10,8 @@ export type LibrarySubmission = { id: string; kind: 'taller' | 'borrador'; title
 type Props = {
   /** Bibliotecario: toda la Biblioteca. Comunicaciones: sólo revista y Boletín mensual. */
   mode?: 'librarian' | 'communications'
+  /** Demostración: pantalla de Comunicaciones que la contiene (Revista Corporativa o Boletines). */
+  only?: 'magazine' | 'bulletin'
   categories: LibraryCategory[]
   categoryActions: { create: (label: string, parent?: string, audience?: string[]) => Promise<void>; patch: (code: string, patch: { label?: string; active?: boolean; audience?: string[] }) => Promise<void>; reorder: (codes: string[]) => Promise<void> }
   counts: Record<string, number>
@@ -32,9 +34,10 @@ const currentMonth = () => today().slice(0, 7)
 const degreeOptions = [{ v: '', t: 'General (todos los grados)' }, { v: '1', t: '1° grado' }, { v: '2', t: '2° grado' }, { v: '3', t: '3° grado' }]
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date())
 
-export default function LibraryManagement({ mode = 'librarian', categories, categoryActions, counts, submissions, onSubmission, onPublish, reviews = [], reviewActions, uploadEnabled = true, extraActions, collectionId, notify }: Props) {
+export default function LibraryManagement({ mode = 'librarian', only, categories, categoryActions, counts, submissions, onSubmission, onPublish, reviews = [], reviewActions, uploadEnabled = true, extraActions, collectionId, notify }: Props) {
   const isCommunications = mode === 'communications'
-  const active = categories.filter(c => c.active && !c.future && (!isCommunications || editorialCategories.includes(c.value)))
+  const active = categories.filter(c => c.active && !c.future && (!isCommunications || (only ? topLevelOf(categories, c.value) === only : editorialCategories.includes(c.value))))
+  const publication = only === 'magazine' ? 'revista' : only === 'bulletin' ? 'boletín' : 'revista o boletín'
   const [type, setType] = useState(active[0]?.value ?? 'work_paper')
   const [fileName, setFileName] = useState('')
   const [reject, setReject] = useState<{ id: string; reason: string } | null>(null)
@@ -73,7 +76,7 @@ export default function LibraryManagement({ mode = 'librarian', categories, cate
   }
 
   const pending = reviews
-  const drafts = submissions.filter(s => s.kind === 'borrador')
+  const drafts = submissions.filter(s => s.kind === 'borrador' && (!only || topLevelOf(categories, s.documentType) === only))
   const drop = (id: string) => onSubmission(submissions.filter(s => s.id !== id))
 
   const managed = flattenTree(categories.filter(c => !c.future && c.value !== 'official_document'))
@@ -98,7 +101,7 @@ export default function LibraryManagement({ mode = 'librarian', categories, cate
   return <>
     <ActionBar>
       {extraActions}
-      {uploadEnabled && <ActionDrawer label={isCommunications ? 'Subir revista o boletín' : 'Subir a la biblioteca'} wide title={isCommunications ? 'Subir revista o boletín' : 'Subir a la biblioteca'} description={isCommunications ? 'Comunicaciones publica la revista Horizonte Masónico y el Boletín mensual de actividades de la Orden (PDF). Puede guardarlo como borrador o publicarlo.' : 'Planchas, libros, revistas, boletines, documentos oficiales o la categoría que usted cree. Puede guardarlo como borrador o publicarlo.'}>
+      {uploadEnabled && <ActionDrawer label={isCommunications ? `Subir ${publication}` : 'Subir a la biblioteca'} wide title={isCommunications ? `Subir ${publication}` : 'Subir a la biblioteca'} description={isCommunications ? 'Comunicaciones publica la revista Horizonte Masónico y el Boletín mensual de actividades de la Orden (PDF). Puede guardarlo como borrador o publicarlo.' : 'Planchas, libros, revistas, boletines, documentos oficiales o la categoría que usted cree. Puede guardarlo como borrador o publicarlo.'}>
         <form className="library-admin-form" onSubmit={submit}>
           <label><span>Categoría</span><select value={type} onChange={e => setType(e.target.value)}>{flattenTree(active).map(c => <option key={c.value} value={c.value}>{categoryPath(categories, c.value)}</option>)}</select></label>
           {type === 'bulletin'

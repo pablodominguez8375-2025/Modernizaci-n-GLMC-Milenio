@@ -232,10 +232,12 @@ public static class LibraryCatalogMetadataEndpoints
         var title = request.Title?.Trim();
         if (request.CollectionId == Guid.Empty || string.IsNullOrWhiteSpace(title) ||
             title.Length > 240 || title.Any(char.IsControl))
-            return Results.BadRequest(new { message = "Colección y título válido (máximo 240 caracteres) son obligatorios." });
+            return Results.BadRequest(new { message = "Escriba un título válido (máximo 240 caracteres)." });
 
-        var collection = await db.DocumentCollections
-            .SingleOrDefaultAsync(x => x.Id == request.CollectionId, cancellationToken);
+        // Sin colección indicada se usa la de la Orden: Comunicaciones no tiene (ni necesita) Gestión Documental para elegirla.
+        var collection = request.CollectionId is { } requested
+            ? await db.DocumentCollections.SingleOrDefaultAsync(x => x.Id == requested, cancellationToken)
+            : await LibraryManagedPublicationEndpoints.OrderCollectionAsync(httpContext, db, cancellationToken);
         if (collection is null) return Results.NotFound();
         if (collection.Scope != DocumentManagementCodes.Scope.Order ||
             collection.OrganizationId is not null ||
@@ -339,19 +341,8 @@ public static class LibraryCatalogMetadataEndpoints
                 document.PublisherProfile,
                 false))
             .ToListAsync(cancellationToken);
-        // Titularidad por perfil: la interfaz sólo ofrece corregir lo propio.
-        var librarian = access.CanManageLibrary(httpContext.User, null);
-        var communications = access.CanManageCommunications(httpContext.User);
-        items = items.Select(item => item with
-        {
-            CanCorrect = item.PublisherProfile switch
-            {
-                null => true,
-                LibraryPublisherProfiles.Librarian => librarian,
-                LibraryPublisherProfiles.Communications => communications,
-                _ => false
-            }
-        }).ToList();
+        // Quien llega hasta aquí es Comunicaciones o un colaborador con «editar» en esa categoría: puede corregir todo lo listado.
+        items = items.Select(item => item with { CanCorrect = true }).ToList();
 
         httpContext.Response.Headers.CacheControl = "private, no-store";
         return Results.Ok(new EditorialMagazineListDto(total, page, pageSize, items));
@@ -652,7 +643,7 @@ public sealed record EditorialMagazineListDto(
     int PageSize,
     IReadOnlyList<EditorialMagazineDto> Items);
 
-public sealed record CreateEditorialMagazineRequest(Guid CollectionId, string? Title, string? DocumentType = null);
+public sealed record CreateEditorialMagazineRequest(Guid? CollectionId, string? Title, string? DocumentType = null);
 public sealed record EditorialMagazineCreatedDto(Guid DocumentId, string Status);
 
 public sealed record EditorialMagazineVersionDto(

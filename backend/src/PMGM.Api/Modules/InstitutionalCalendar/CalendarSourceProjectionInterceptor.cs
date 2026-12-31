@@ -7,6 +7,7 @@ using PMGM.Api.Modules.Ceremonies.Entities;
 using PMGM.Api.Modules.InstitutionalCalendar.Entities;
 using PMGM.Api.Modules.LodgeManagement;
 using PMGM.Api.Modules.LodgeManagement.Entities;
+using PMGM.Api.Modules.Museum;
 
 namespace PMGM.Api.Modules.InstitutionalCalendar;
 
@@ -108,6 +109,31 @@ public sealed class CalendarSourceProjectionInterceptor(
                     false,
                     false));
             }
+
+            foreach (var entry in context.ChangeTracker.Entries<MuseumEntry>()
+                         .Where(x => x.Entity.Kind == MuseumCodes.Kind.OrderNews &&
+                                     x.State is (EntityState.Added or EntityState.Modified or EntityState.Deleted)))
+            {
+                var news = entry.Entity;
+                snapshots.Add(entry.State != EntityState.Deleted && OrderNewsCalendar.HasEvent(news)
+                    ? new SourceSnapshot(
+                        OrderNewsCalendar.SourceModule,
+                        OrderNewsCalendar.SourceEntityType,
+                        news.Id.ToString("N"),
+                        news.Title,
+                        OrderNewsCalendar.EventType,
+                        news.MeetingStartsAtUtc,
+                        news.MeetingEndsAtUtc,
+                        null,
+                        CalendarCodes.Visibility.Institutional,
+                        CalendarCodes.Status.Confirmed,
+                        OrderNewsCalendar.Grade(news),
+                        false,
+                        false,
+                        CalendarCodes.ScopeType.Order,
+                        news.MeetingPlace)
+                    : SourceSnapshot.Cancel(OrderNewsCalendar.SourceModule, OrderNewsCalendar.SourceEntityType, news.Id.ToString("N"), null));
+            }
         }
         else if (context is LodgeManagementDbContext)
         {
@@ -206,7 +232,8 @@ public sealed class CalendarSourceProjectionInterceptor(
                         StartsAtUtc = snapshot.StartsAtUtc!.Value,
                         EndsAtUtc = snapshot.EndsAtUtc!.Value,
                         OrganizationId = snapshot.OrganizationId,
-                        ScopeType = CalendarCodes.ScopeType.Lodge,
+                        ScopeType = snapshot.ScopeType,
+                        LocationDisplay = snapshot.LocationDisplay,
                         Visibility = snapshot.Visibility,
                         Status = snapshot.Status,
                         SourceModule = snapshot.SourceModule,
@@ -224,7 +251,8 @@ public sealed class CalendarSourceProjectionInterceptor(
                     existing.StartsAtUtc = snapshot.StartsAtUtc!.Value;
                     existing.EndsAtUtc = snapshot.EndsAtUtc!.Value;
                     existing.OrganizationId = snapshot.OrganizationId;
-                    existing.ScopeType = CalendarCodes.ScopeType.Lodge;
+                    existing.ScopeType = snapshot.ScopeType;
+                    existing.LocationDisplay = snapshot.LocationDisplay;
                     existing.Visibility = snapshot.Visibility;
                     existing.Status = snapshot.Status;
                     existing.SourceControlled = true;
@@ -273,18 +301,20 @@ public sealed class CalendarSourceProjectionInterceptor(
         string EventType,
         DateTimeOffset? StartsAtUtc,
         DateTimeOffset? EndsAtUtc,
-        Guid OrganizationId,
+        Guid? OrganizationId,
         string Visibility,
         string Status,
         string? Grade,
         bool OccupancyOnlyWhenRestricted,
-        bool CancelOnly)
+        bool CancelOnly,
+        string ScopeType = CalendarCodes.ScopeType.Lodge,
+        string? LocationDisplay = null)
     {
         public static SourceSnapshot Cancel(
             string sourceModule,
             string sourceEntityType,
             string sourceEntityId,
-            Guid organizationId)
+            Guid? organizationId)
             => new(
                 sourceModule,
                 sourceEntityType,

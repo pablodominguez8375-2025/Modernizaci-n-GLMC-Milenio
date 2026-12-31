@@ -12,6 +12,9 @@ public static class MuseumCodes
         public const string Album = "album";
         /// <summary>Historia del Museo: una sola página de texto con fotos (solo puede existir un contenido de este tipo).</summary>
         public const string MuseumHistory = "museum_history";
+        /// <summary>Novedad de Comunicaciones: no pertenece al Museo (ver <see cref="PublicationArea"/>).</summary>
+        public const string OrderNews = "order_news";
+        /// <summary>Tipos del Museo.</summary>
         public static readonly string[] All = [News, Person, Milestone, Album, MuseumHistory];
     }
 
@@ -35,6 +38,7 @@ public static class MuseumCodes
     public static readonly string[] PersonCategories = ["founder", "grand_master", "pioneer", "benefactor", "other"];
 
     public const string NotificationTemplate = "museum.entry.published";
+    public const string OrderNewsNotificationTemplate = "communications.news.published";
 }
 
 /// <summary>
@@ -60,6 +64,10 @@ public sealed class MuseumEntry
     public int? EventYearEnd { get; set; }
     /// <summary>Solo personas destacadas: en qué consistió la intervención, por ejemplo «Serenísimo Gran Maestro».</summary>
     public string? EventNote { get; set; }
+    /// <summary>Solo Novedades de Comunicaciones: evento presencial. La fecha es opcional; con fecha se necesitan inicio y término, y el evento pasa a la Agenda.</summary>
+    public DateTimeOffset? MeetingStartsAtUtc { get; set; }
+    public DateTimeOffset? MeetingEndsAtUtc { get; set; }
+    public string? MeetingPlace { get; set; }
     public int MinimumDegree { get; set; } = 1;
     /// <summary>top | left | right: ubicación de la fotografía principal al leer el contenido.</summary>
     public string ImagePlacement { get; set; } = MuseumCodes.ImagePlacement.Top;
@@ -75,7 +83,8 @@ public sealed class MuseumEntry
 public sealed record MuseumEntryRequest(
     string? Kind, string? Title, string? Summary, string? Body, string? Sources,
     string? Category, int? BirthYear, int? DeathYear, int? EventYear, int? MinimumDegree, string? ImagePlacement = null,
-    int? EventYearEnd = null, string? EventNote = null);
+    int? EventYearEnd = null, string? EventNote = null,
+    DateTimeOffset? MeetingStartsAtUtc = null, DateTimeOffset? MeetingEndsAtUtc = null, string? MeetingPlace = null);
 
 public static class MuseumRules
 {
@@ -86,7 +95,7 @@ public static class MuseumRules
     /// <returns>null si la solicitud es válida; si no, el mensaje en español para quien administra el Museo.</returns>
     public static string? Validate(MuseumEntryRequest request)
     {
-        if (request.Kind is null || !MuseumCodes.Kind.All.Contains(request.Kind)) return "Elija el tipo de contenido: noticia, persona destacada, hito, galería o historia del Museo.";
+        if (request.Kind is null || (request.Kind != MuseumCodes.Kind.OrderNews && !MuseumCodes.Kind.All.Contains(request.Kind))) return "Elija el tipo de contenido: noticia, persona destacada, hito, galería o historia del Museo.";
         var title = request.Title?.Trim() ?? "";
         if (title.Length is < 3 or > 200 || title.Any(char.IsControl)) return "Escriba un título de 3 a 200 caracteres.";
         if ((request.Summary?.Trim().Length ?? 0) > 500) return "El resumen admite hasta 500 caracteres.";
@@ -95,6 +104,8 @@ public static class MuseumRules
         var degree = request.MinimumDegree ?? 1;
         if (degree is < 1 or > 3) return "El grado mínimo debe ser Aprendiz, Compañero o Maestro.";
         if (request.ImagePlacement is not null && !MuseumCodes.ImagePlacement.All.Contains(request.ImagePlacement)) return "La fotografía puede ir arriba, a la izquierda o a la derecha del texto.";
+
+        if (ValidateMeeting(request) is { } meetingError) return meetingError;
 
         if (request.Kind == MuseumCodes.Kind.Person)
         {
@@ -122,6 +133,19 @@ public static class MuseumRules
         return null;
     }
 
+    private static string? ValidateMeeting(MuseumEntryRequest request)
+    {
+        var place = request.MeetingPlace?.Trim() ?? "";
+        if (request.MeetingStartsAtUtc is null && request.MeetingEndsAtUtc is null && place.Length == 0) return null;
+        if (request.Kind != MuseumCodes.Kind.OrderNews) return "Solo una novedad de Comunicaciones lleva evento presencial.";
+        if (place.Length > 0 && (place.Length is < 3 or > 200 || place.Any(char.IsControl))) return "Indique el lugar del evento en 3 a 200 caracteres.";
+        if (request.MeetingStartsAtUtc is null && request.MeetingEndsAtUtc is null) return null;
+        if (request.MeetingStartsAtUtc is not { } start || request.MeetingEndsAtUtc is not { } end) return "Indique la fecha, la hora de inicio y la hora de término del evento.";
+        if (end <= start) return "La hora de término del evento debe ser posterior a la de inicio.";
+        if (end - start > TimeSpan.FromDays(31)) return "El evento no puede durar más de 31 días.";
+        return null;
+    }
+
     private static bool YearOk(int? year) => year is null || (year >= MinYear && year <= MaxYear);
 
     public static void Apply(MuseumEntry entry, MuseumEntryRequest request)
@@ -137,6 +161,10 @@ public static class MuseumRules
         entry.EventYear = timelineKind ? request.EventYear : null;
         entry.EventYearEnd = request.Kind == MuseumCodes.Kind.Person ? request.EventYearEnd : null;
         entry.EventNote = request.Kind == MuseumCodes.Kind.Person ? Clean(request.EventNote) : null;
+        var orderNews = request.Kind == MuseumCodes.Kind.OrderNews;
+        entry.MeetingStartsAtUtc = orderNews ? request.MeetingStartsAtUtc?.ToUniversalTime() : null;
+        entry.MeetingEndsAtUtc = orderNews ? request.MeetingEndsAtUtc?.ToUniversalTime() : null;
+        entry.MeetingPlace = orderNews ? Clean(request.MeetingPlace) : null;
         entry.MinimumDegree = request.MinimumDegree ?? 1;
         entry.ImagePlacement = request.ImagePlacement ?? MuseumCodes.ImagePlacement.Top;
         entry.UpdatedAtUtc = DateTimeOffset.UtcNow;

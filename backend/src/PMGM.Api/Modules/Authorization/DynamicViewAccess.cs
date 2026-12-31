@@ -64,7 +64,7 @@ public static class DynamicViewAccess
         if (route.StartsWith("/api/ceremonias")) return route.Contains("/publicacion-insinuado") || route.Contains("/revision-publicacion-insinuado") ||
             route.Contains("/aprobar-publicacion-insinuado") ? "candidateprofile" : "ceremonies";
         if (route.StartsWith("/api/gran-secretaria") || route.StartsWith("/api/institutional/gran-secretaria")) return "secretariat";
-        if (route.StartsWith("/api/biblioteca")) return "library";
+        if (route.StartsWith("/api/biblioteca") || route.StartsWith("/api/comunicaciones/novedades")) return "library";
         if (route.StartsWith("/api/documentos")) return "documentmanager";
         if (route.StartsWith("/api/grand-archive")) return "grandarchive";
         if (route.StartsWith("/api/publicaciones-oficiales")) return "officialdocuments";
@@ -318,6 +318,11 @@ public sealed class DynamicViewAccessFilter(string handler) : IEndpointFilter
             allowed = LibraryMagazineMetadataAuthorization.CanCreateEditorialMagazine(
                 http.User, access, catalog);
         }
+
+        // Novedades: un colaborador de Comunicaciones entra por su categoría; cada endpoint vuelve a comprobar la acción exacta.
+        if (!allowed && route.StartsWith(PMGM.Api.Modules.Museum.PublicationArea.OrderNewsRoute, StringComparison.OrdinalIgnoreCase))
+            allowed = DynamicAccessEndpoints.IsCategoryGranted(catalog, DynamicTreasuryAccess.Subject(http.User), "library", "view",
+                PMGM.Api.Modules.Museum.PublicationArea.OrderNewsCategory, null, DynamicAccessEndpoints.Today());
 
         if (!allowed) return Results.Forbid();
         http.Response.Headers.CacheControl = "private, no-store";

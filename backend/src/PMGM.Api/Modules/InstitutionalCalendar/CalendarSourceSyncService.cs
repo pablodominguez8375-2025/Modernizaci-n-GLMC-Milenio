@@ -4,6 +4,7 @@ using PMGM.Api.Modules.Ceremonies;
 using PMGM.Api.Modules.GrandSecretariat;
 using PMGM.Api.Modules.InstitutionalCalendar.Entities;
 using PMGM.Api.Modules.LodgeManagement;
+using PMGM.Api.Modules.Museum;
 
 namespace PMGM.Api.Modules.InstitutionalCalendar;
 
@@ -138,6 +139,38 @@ public sealed class InstitutionalCalendarSourceSyncService(
             Count(result, ref created, ref updated);
         }
 
+        var news = await institutionalDb.MuseumEntries.AsNoTracking()
+            .Where(x => x.Kind == MuseumCodes.Kind.OrderNews).ToListAsync(cancellationToken);
+        foreach (var item in news)
+        {
+            var sourceEntityId = item.Id.ToString("N");
+            if (!OrderNewsCalendar.HasEvent(item))
+            {
+                if (await CancelExistingProjectionAsync(OrderNewsCalendar.SourceModule, OrderNewsCalendar.SourceEntityType, sourceEntityId, cancellationToken)) updated++;
+                else skipped++;
+                continue;
+            }
+
+            var result = await UpsertAsync(
+                sourceModule: OrderNewsCalendar.SourceModule,
+                sourceEntityType: OrderNewsCalendar.SourceEntityType,
+                sourceEntityId: sourceEntityId,
+                title: item.Title,
+                eventType: OrderNewsCalendar.EventType,
+                startsAtUtc: item.MeetingStartsAtUtc!.Value,
+                endsAtUtc: item.MeetingEndsAtUtc!.Value,
+                organizationId: null,
+                spaceId: null,
+                locationDisplay: item.MeetingPlace,
+                visibility: CalendarCodes.Visibility.Institutional,
+                status: CalendarCodes.Status.Confirmed,
+                grade: OrderNewsCalendar.Grade(item),
+                occupancyOnlyWhenRestricted: false,
+                cancellationToken: cancellationToken,
+                scopeType: CalendarCodes.ScopeType.Order);
+            Count(result, ref created, ref updated);
+        }
+
         await calendarDb.SaveChangesAsync(cancellationToken);
         return new CalendarSourceSyncResult(created, updated, skipped,
             reservations.Count, ceremonies.Count, meetings.Count, instructions.Count);
@@ -151,14 +184,15 @@ public sealed class InstitutionalCalendarSourceSyncService(
         string eventType,
         DateTimeOffset startsAtUtc,
         DateTimeOffset endsAtUtc,
-        Guid organizationId,
+        Guid? organizationId,
         Guid? spaceId,
         string? locationDisplay,
         string visibility,
         string status,
         string? grade,
         bool occupancyOnlyWhenRestricted,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string scopeType = CalendarCodes.ScopeType.Lodge)
     {
         var existing = await calendarDb.CalendarEvents.SingleOrDefaultAsync(
             x => x.SourceModule == sourceModule &&
@@ -178,7 +212,7 @@ public sealed class InstitutionalCalendarSourceSyncService(
                 OrganizationId = organizationId,
                 SpaceId = spaceId,
                 LocationDisplay = locationDisplay,
-                ScopeType = CalendarCodes.ScopeType.Lodge,
+                ScopeType = scopeType,
                 Visibility = visibility,
                 Status = status,
                 SourceModule = sourceModule,
@@ -198,7 +232,7 @@ public sealed class InstitutionalCalendarSourceSyncService(
         existing.OrganizationId = organizationId;
         existing.SpaceId = spaceId;
         existing.LocationDisplay = locationDisplay;
-        existing.ScopeType = CalendarCodes.ScopeType.Lodge;
+        existing.ScopeType = scopeType;
         existing.Visibility = visibility;
         existing.Status = status;
         existing.SourceControlled = true;

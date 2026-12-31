@@ -31,12 +31,14 @@ public static class LibraryCatalogEndpoints
         int? toYear,
         int? page,
         int? pageSize,
+        string? seccion,
         HttpContext httpContext,
         DocumentManagementDbContext db,
         IInstitutionalAccessService access,
         IInstitutionalMemberContextResolver memberContextResolver,
         CancellationToken cancellationToken)
     {
+        if (!LibrarySection.IsValid(seccion)) return Results.BadRequest(new { message = LibrarySection.Invalid });
         var currentPage = page ?? 1;
         var currentPageSize = pageSize ?? 24;
         if (currentPage < 1)
@@ -73,6 +75,7 @@ public static class LibraryCatalogEndpoints
         var effectiveDegree = memberContext?.EffectiveDegree;
         var hiddenTypes = await LibraryAudience.HiddenCodesAsync(db, httpContext.User, access, cancellationToken);
         var query = BuildVisibleCatalogQuery(httpContext.User, db, access, effectiveDegree, hiddenTypes);
+        query = await ApplySectionAsync(query, db, seccion, cancellationToken);
 
         if (collectionId is not null)
             query = query.Where(x => x.CollectionId == collectionId.Value);
@@ -171,16 +174,19 @@ public static class LibraryCatalogEndpoints
     }
 
     private static async Task<IResult> GetFacetsAsync(
+        string? seccion,
         HttpContext httpContext,
         DocumentManagementDbContext db,
         IInstitutionalAccessService access,
         IInstitutionalMemberContextResolver memberContextResolver,
         CancellationToken cancellationToken)
     {
+        if (!LibrarySection.IsValid(seccion)) return Results.BadRequest(new { message = LibrarySection.Invalid });
         var memberContext = await memberContextResolver.ResolveAsync(httpContext.User, cancellationToken);
         var effectiveDegree = memberContext?.EffectiveDegree;
         var hiddenTypes = await LibraryAudience.HiddenCodesAsync(db, httpContext.User, access, cancellationToken);
         var query = BuildVisibleCatalogQuery(httpContext.User, db, access, effectiveDegree, hiddenTypes);
+        query = await ApplySectionAsync(query, db, seccion, cancellationToken);
 
         var collectionRows = await query
             .GroupBy(x => new { x.CollectionId, x.CollectionName })
@@ -259,6 +265,28 @@ public static class LibraryCatalogEndpoints
 
         httpContext.Response.Headers.CacheControl = "private, no-store";
         return Results.Ok(new LibraryFacetsResponse(collections, documentTypes, degrees, topics, officialDocumentTypes));
+    }
+
+    /// <summary>
+    /// Separa la Biblioteca Virtual de lo que publica Comunicaciones (Revista y Boletín, con sus subcategorías) para que totales,
+    /// páginas y filtros correspondan a la pantalla que se está mirando. Es orden de pantalla, no un permiso: quién ve cada publicación ya se resolvió.
+    /// </summary>
+    private static async Task<IQueryable<LibraryCatalogQueryRow>> ApplySectionAsync(
+        IQueryable<LibraryCatalogQueryRow> query, DocumentManagementDbContext db, string? section, CancellationToken cancellationToken)
+    {
+        if (section is null) return query;
+        string[] parents = section switch
+        {
+            LibrarySection.Magazine => ["magazine"],
+            LibrarySection.Bulletin => ["bulletin"],
+            _ => ["magazine", "bulletin"]
+        };
+        var children = await db.LibraryCategories.AsNoTracking()
+            .Where(x => x.ParentCode != null && parents.Contains(x.ParentCode)).Select(x => x.Code).ToListAsync(cancellationToken);
+        var codes = parents.SelectMany(x => LibrarySection.Aliases[x]).Concat(children).ToArray();
+        return section == LibrarySection.Library
+            ? query.Where(x => !codes.Contains(x.DocumentType.ToLower()))
+            : query.Where(x => codes.Contains(x.DocumentType.ToLower()));
     }
 
     private static IQueryable<LibraryCatalogQueryRow> ApplyCatalogTypeFilter(

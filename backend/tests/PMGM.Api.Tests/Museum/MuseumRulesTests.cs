@@ -8,6 +8,22 @@ public sealed class MuseumRulesTests
     private static MuseumEntryRequest News(string title = "Noticia del Museo") => new(MuseumCodes.Kind.News, title, null, null, null, null, null, null, null, 1);
 
     [Fact]
+    public void Meeting_needs_start_end_and_place_and_only_in_order_news()
+    {
+        var start = new DateTimeOffset(2027, 1, 16, 22, 30, 0, TimeSpan.Zero);
+        var meeting = News() with { Kind = MuseumCodes.Kind.OrderNews, MeetingStartsAtUtc = start, MeetingEndsAtUtc = start.AddHours(2), MeetingPlace = "Templo Principal" };
+        Assert.Null(MuseumRules.Validate(meeting));
+        Assert.Null(MuseumRules.Validate(News() with { Kind = MuseumCodes.Kind.OrderNews }));
+        Assert.Contains("hora de término", MuseumRules.Validate(meeting with { MeetingEndsAtUtc = null }));
+        Assert.Contains("posterior", MuseumRules.Validate(meeting with { MeetingEndsAtUtc = start }));
+        Assert.Null(MuseumRules.Validate(meeting with { MeetingPlace = " " }));
+        Assert.Contains("lugar", MuseumRules.Validate(meeting with { MeetingPlace = "ab" }));
+        Assert.Null(MuseumRules.Validate(meeting with { MeetingStartsAtUtc = null, MeetingEndsAtUtc = null }));
+        Assert.Contains("Comunicaciones", MuseumRules.Validate(meeting with { Kind = MuseumCodes.Kind.News }));
+        Assert.Equal(string.Empty, MuseumAnnouncer.MeetingText(new MuseumEntry { Kind = MuseumCodes.Kind.OrderNews, Title = "Sin evento" }));
+    }
+
+    [Fact]
     public void A_plain_news_entry_is_valid_and_defaults_to_all_brothers()
     {
         Assert.Null(MuseumRules.Validate(News()));

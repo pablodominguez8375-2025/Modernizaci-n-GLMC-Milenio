@@ -17,7 +17,8 @@ public static class DocumentAreaCollaboratorEndpoints
     private const long CatalogLock = 26620261004;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly string[] DelegableActions = ["view", "create", "write", "edit", "delete"];
-    private static readonly string[] CommunicationsCategories = ["magazine", "bulletin"];
+    /// <summary>Categorías de Comunicaciones: solo las delega Comunicaciones, nunca la Biblioteca.</summary>
+    public static readonly string[] CommunicationsCategories = ["magazine", "bulletin", "order_news"];
     // El área propietaria determina el prefijo del colaborador; ambos perfiles
     // publican en la vista library, sin poder administrar los colaboradores del otro.
     private static string GrantView(string area) => area == "communications" ? "library" : area;
@@ -141,7 +142,7 @@ public static class DocumentAreaCollaboratorEndpoints
                _ => false
            }));
 
-    private static string CodePrefix(string view) => "collab-" + view + "-";
+    private static string CodePrefix(string view) => DynamicAccessEndpoints.CollaboratorPrefix + view + "-";
 
     private static DocumentAreaCollaboratorDto[] Project(
         DynamicAccessCatalog catalog, string view)
@@ -181,7 +182,7 @@ public static class DocumentAreaCollaboratorEndpoints
         DateOnly effectiveFrom, DateOnly? effectiveTo, string? rawSubject)
         => subject is { Length: >= 1 and <= 320 } && rawSubject == subject &&
            !string.IsNullOrWhiteSpace(category) && DynamicAccessEndpoints.CatalogCategories.Contains(category) &&
-           (view != "communications" || CommunicationsCategories.Contains(category)) &&
+           (view == "communications") == CommunicationsCategories.Contains(category) &&
            actions.Length > 0 && actions.All(DelegableActions.Contains) && actions.Contains("view") &&
            (!actions.Contains("write") ||
               (GrantView(view) == "library" && CommunicationsCategories.Contains(category))) &&

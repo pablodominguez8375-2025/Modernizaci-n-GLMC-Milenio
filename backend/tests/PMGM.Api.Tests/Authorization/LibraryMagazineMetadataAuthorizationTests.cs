@@ -110,21 +110,21 @@ public sealed class LibraryMagazineMetadataAuthorizationTests
     }
 
     [Fact]
-    public void Librarian_may_edit_magazine_without_delegation_but_archivist_may_not()
+    public void Communications_may_edit_magazine_without_delegation_but_archivist_may_not()
     {
         var access = new InstitutionalAccessService();
         var grants = DynamicAccessEndpoints.CreateCatalog();
         var doc = Document();
         Assert.True(LibraryMagazineMetadataAuthorization.CanEditMetadata(
-            Identity(InstitutionalRoles.Librarian), access, grants, doc));
+            Identity(InstitutionalRoles.Communications), access, grants, doc));
         Assert.False(LibraryMagazineMetadataAuthorization.CanEditMetadata(
             Identity(InstitutionalRoles.GrandArchivist), access, grants, doc));
         Assert.False(LibraryMagazineMetadataAuthorization.CanEditMetadata(
             Identity(InstitutionalRoles.DocumentManager), access, grants, doc));
         Assert.False(LibraryMagazineMetadataAuthorization.CanEditMetadata(
-            Identity(InstitutionalRoles.Librarian), access, grants, Document("book")));
+            Identity(InstitutionalRoles.Communications), access, grants, Document("book")));
 
-        // Un bibliotecario sometido a un perfil limitado sólo a lectura
+        // Comunicaciones sometido a un perfil limitado sólo a lectura
         // no obtiene permiso de editar a través de la excepción de metadatos.
         grants.Profiles.Add(new DynamicProfile(
             Guid.NewGuid(), "bibliotecario-lectura", "Biblioteca lectura",
@@ -134,7 +134,7 @@ public sealed class LibraryMagazineMetadataAuthorizationTests
             Guid.NewGuid(), "colaborador", "bibliotecario-lectura", null,
             DynamicAccessEndpoints.Today().AddDays(-1), null, true));
         Assert.False(LibraryMagazineMetadataAuthorization.CanEditMetadata(
-            Identity(InstitutionalRoles.Librarian), access, grants, doc));
+            Identity(InstitutionalRoles.Communications), access, grants, doc));
     }
     [Fact]
     public void Write_grant_stages_draft_magazine_but_cannot_stage_other_documents()
@@ -193,30 +193,30 @@ public sealed class LibraryMagazineMetadataAuthorizationTests
             Identity(InstitutionalRoles.DocumentManager), access,
             DynamicAccessEndpoints.CreateCatalog(), document));
         Assert.True(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(
-            Identity(InstitutionalRoles.Librarian), access,
+            Identity(InstitutionalRoles.Communications), access,
             DynamicAccessEndpoints.CreateCatalog(), document));
         Assert.False(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(
-            Identity(InstitutionalRoles.Librarian, order: false), access,
+            Identity(InstitutionalRoles.Communications, order: false), access,
             DynamicAccessEndpoints.CreateCatalog(), document));
         Assert.False(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(
-            Identity(InstitutionalRoles.Librarian), access,
+            Identity(InstitutionalRoles.Communications), access,
             DynamicAccessEndpoints.CreateCatalog(), Document("book")));
         Assert.False(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(
-            Identity(InstitutionalRoles.Librarian), access,
+            Identity(InstitutionalRoles.Communications), access,
             DynamicAccessEndpoints.CreateCatalog(), Document(activeCollection: false)));
         Assert.False(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(
-            Identity(InstitutionalRoles.Librarian), access,
+            Identity(InstitutionalRoles.Communications), access,
             DynamicAccessEndpoints.CreateCatalog(), Document(workshop: true)));
         Assert.False(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(
-            Identity(InstitutionalRoles.Librarian), access,
+            Identity(InstitutionalRoles.Communications), access,
             DynamicAccessEndpoints.CreateCatalog(),
             Document(classification: DocumentManagementCodes.Classification.Confidential)));
         document.Status = DocumentManagementCodes.DocumentStatus.Retired;
         Assert.False(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(
-            Identity(InstitutionalRoles.Librarian), access,
+            Identity(InstitutionalRoles.Communications), access,
             DynamicAccessEndpoints.CreateCatalog(), document));
 
-        // El Bibliotecario con limitación técnica explícita de lectura
+        // Comunicaciones con limitación técnica explícita de lectura
         // no obtiene permiso institucional de publicar por excepción.
         var viewOnly = MagazineGrant();
         viewOnly.Profiles[^1] = viewOnly.Profiles[^1] with
@@ -224,7 +224,7 @@ public sealed class LibraryMagazineMetadataAuthorizationTests
             Grants = [new DynamicGrant("library", ["view"], ["magazine"])]
         };
         Assert.False(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(
-            Identity(InstitutionalRoles.Librarian), access, viewOnly, Document()));
+            Identity(InstitutionalRoles.Communications), access, viewOnly, Document()));
     }
 
     [Fact]
@@ -252,7 +252,7 @@ public sealed class LibraryMagazineMetadataAuthorizationTests
         Assert.False(LibraryMagazineMetadataAuthorization.CanCreateEditorialMagazine(
             person, access, createGrant));
         Assert.True(LibraryMagazineMetadataAuthorization.CanCreateEditorialMagazine(
-            Identity(InstitutionalRoles.Librarian), access,
+            Identity(InstitutionalRoles.Communications), access,
             DynamicAccessEndpoints.CreateCatalog()));
         Assert.False(LibraryMagazineMetadataAuthorization.CanCreateEditorialMagazine(
             Identity(InstitutionalRoles.GrandArchivist), access,
@@ -288,7 +288,7 @@ public sealed class LibraryMagazineMetadataAuthorizationTests
             principal, access, viewOnly));
 
         Assert.True(LibraryMagazineMetadataAuthorization.CanListEditableMagazines(
-            Identity(InstitutionalRoles.Librarian), access,
+            Identity(InstitutionalRoles.Communications), access,
             DynamicAccessEndpoints.CreateCatalog()));
         Assert.False(LibraryMagazineMetadataAuthorization.CanListEditableMagazines(
             Identity(InstitutionalRoles.GrandArchivist), access,
@@ -297,10 +297,67 @@ public sealed class LibraryMagazineMetadataAuthorizationTests
             Identity(InstitutionalRoles.DocumentManager), access,
             DynamicAccessEndpoints.CreateCatalog()));
 
-        // Incluso con cargo de Bibliotecario, un perfil técnico de solo lectura
+        // Incluso con cargo de Comunicaciones, un perfil técnico de solo lectura
         // o de una categoría ajena no puede abrir el listado editable.
         Assert.False(LibraryMagazineMetadataAuthorization.CanListEditableMagazines(
-            Identity(InstitutionalRoles.Librarian), access, MagazineGrant(category: "book")));
+            Identity(InstitutionalRoles.Communications), access, MagazineGrant(category: "book")));
     }
 
+    /// <summary>Un Hermano sin cargo de la Orden, con Taller vigente, puede ser colaborador; sin Taller ni alcance de la Orden, no.</summary>
+    [Fact]
+    public void Collaborator_needs_a_current_workshop_or_order_scope()
+    {
+        var access = new InstitutionalAccessService();
+        var brother = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim("sub", "colaborador"), new Claim(InstitutionalClaims.Organization, Guid.NewGuid().ToString())], "test"));
+        Assert.True(LibraryMagazineMetadataAuthorization.CanEditMetadata(brother, access, MagazineGrant(), Document()));
+        Assert.False(LibraryMagazineMetadataAuthorization.CanEditMetadata(
+            Identity("collaborator", order: false), access, MagazineGrant(), Document()));
+        Assert.False(LibraryMagazineMetadataAuthorization.CanPublishEditorialMagazine(brother, access, MagazineGrant(), Document()));
+    }
+
+    /// <summary>El Bibliotecario administra sus bibliotecas; revista y boletín son de Comunicaciones (Sponsor, 31-12-2026).</summary>
+    [Theory]
+    [InlineData("magazine")]
+    [InlineData("bulletin")]
+    public void Librarian_does_not_manage_communications_publications(string type)
+    {
+        var access = new InstitutionalAccessService();
+        var catalog = DynamicAccessEndpoints.CreateCatalog();
+        var librarian = Identity(InstitutionalRoles.Librarian);
+        Assert.False(LibraryMagazineMetadataAuthorization.CanEditMetadata(librarian, access, catalog, Document(type)));
+        Assert.False(LibraryMagazineMetadataAuthorization.CanCreateEditorial(librarian, access, catalog, type));
+        Assert.False(LibraryMagazineMetadataAuthorization.CanListEditable(librarian, access, catalog, type));
+        Assert.False(LibraryMagazineMetadataAuthorization.CanStageMagazineContent(librarian, access, catalog, Document(type)));
+        Assert.False(LibraryMagazineMetadataAuthorization.CanEditCover(librarian, access, catalog, Document(type)));
+        Assert.True(LibraryMagazineMetadataAuthorization.CanEditCover(librarian, access, catalog, Document("book")));
+    }
+
+    /// <summary>Ser colaborador suma un permiso: no inscribe a la persona ni le cierra los demás menús.</summary>
+    [Fact]
+    public void Collaboration_adds_a_permission_without_restricting_the_rest()
+    {
+        var today = DynamicAccessEndpoints.Today();
+        var catalog = DynamicAccessEndpoints.CreateCatalog();
+        void Name(string code, string category)
+        {
+            catalog.Profiles.Add(new DynamicProfile(Guid.NewGuid(), code, "Colaborador", "order", false, true, ["documents"],
+                [new DynamicGrant("library", ["view", "edit"], [category])]));
+            catalog.Assignments.Add(new DynamicAssignment(Guid.NewGuid(), "hermano", code, null, today, null, true));
+        }
+        Name("collab-communications-1", "order_news");
+        Name("collab-library-1", "magazine"); // delegación antigua de la Biblioteca: ya no vale
+        Name("collab-library-2", "book");
+        var effective = DynamicAccessEndpoints.WithSeparateCollaborations(catalog);
+        Assert.True(DynamicViewAccess.Allows(effective, "hermano", "member", "view", null, today));
+        Assert.True(DynamicViewAccess.Allows(effective, "hermano", "library", "search", null, today));
+        bool Granted(string category) => DynamicAccessEndpoints.IsCategoryGranted(effective, "hermano", "library", "edit", category, null, today);
+        Assert.True(Granted("order_news"));
+        Assert.True(Granted("book"));
+        Assert.False(Granted("magazine"));
+        // Un perfil restrictivo de verdad sigue restringiendo.
+        catalog.Profiles.Add(new DynamicProfile(Guid.NewGuid(), "solo-museo", "Solo Museo", "order", false, true, ["documents"], [new DynamicGrant("museum", ["view"])]));
+        catalog.Assignments.Add(new DynamicAssignment(Guid.NewGuid(), "hermano", "solo-museo", null, today, null, true));
+        Assert.False(DynamicViewAccess.Allows(DynamicAccessEndpoints.WithSeparateCollaborations(catalog), "hermano", "member", "view", null, today));
+    }
 }

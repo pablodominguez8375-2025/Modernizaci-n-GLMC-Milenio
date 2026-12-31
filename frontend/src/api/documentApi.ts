@@ -58,7 +58,10 @@ export interface LibraryFacetsResponse {
   topics: LibraryFacetItem[]
   officialDocumentTypes: LibraryFacetItem[]
 }
+export type LibrarySection = 'biblioteca' | 'revista' | 'boletin'
 export interface LibrarySearchParams {
+  /** Pantalla que consulta: la Biblioteca Virtual no trae revista ni boletín; Comunicaciones trae solo uno de ellos. */
+  section?: LibrarySection
   q?: string
   collectionId?: string
   documentType?: string
@@ -211,7 +214,7 @@ export class DocumentApiClient {
   private mockEditorial: EditorialMagazine[] = [
     { documentId: 'demo-ed-boletin-oct', title: 'Boletín de la Orden · Octubre 2026', documentType: 'bulletin', collectionName: 'Publicaciones de la Orden', status: 'published', minimumDegreeRequired: null, authorName: 'Comunicaciones', documentDate: '2026-10-01', topic: null, edition: null, shortDescription: 'Actividades de la Orden durante octubre.', createdAtUtc: '2026-10-02T12:00:00Z', publishedAtUtc: '2026-10-03T12:00:00Z', publisherProfile: 'communications', canCorrect: true },
     { documentId: 'demo-ed-horizonte-4', title: 'Horizonte Masónico · N° 4', documentType: 'magazine', collectionName: 'Publicaciones de la Orden', status: 'published', minimumDegreeRequired: null, authorName: 'Comunicaciones', documentDate: '2026-09-15', topic: 'El trabajo en logia', edition: 'N° 4', shortDescription: 'Cuarto número de la revista institucional.', createdAtUtc: '2026-09-10T12:00:00Z', publishedAtUtc: '2026-09-15T12:00:00Z', publisherProfile: 'communications', canCorrect: true },
-    { documentId: 'demo-ed-especial', title: 'Horizonte Masónico · Edición especial', documentType: 'magazine', collectionName: 'Publicaciones de la Orden', status: 'published', minimumDegreeRequired: null, authorName: 'Bibliotecario', documentDate: '2026-08-20', topic: null, edition: 'Especial', shortDescription: 'Edición especial publicada por el Bibliotecario.', createdAtUtc: '2026-08-18T12:00:00Z', publishedAtUtc: '2026-08-20T12:00:00Z', publisherProfile: 'librarian', canCorrect: false },
+    { documentId: 'demo-ed-especial', title: 'Horizonte Masónico · Edición especial', documentType: 'magazine', collectionName: 'Publicaciones de la Orden', status: 'published', minimumDegreeRequired: null, authorName: 'Bibliotecario', documentDate: '2026-08-20', topic: null, edition: 'Especial', shortDescription: 'Edición especial publicada por el Bibliotecario.', createdAtUtc: '2026-08-18T12:00:00Z', publishedAtUtc: '2026-08-20T12:00:00Z', publisherProfile: 'librarian', canCorrect: true },
     { documentId: 'demo-ed-boletin-nov', title: 'Boletín de la Orden · Noviembre 2026', documentType: 'bulletin', collectionName: 'Publicaciones de la Orden', status: 'draft', minimumDegreeRequired: null, authorName: 'Comunicaciones', documentDate: '2026-11-01', topic: null, edition: null, shortDescription: 'Borrador en preparación.', createdAtUtc: '2026-10-20T12:00:00Z', publishedAtUtc: null, publisherProfile: 'communications', canCorrect: true }
   ]
   private mockCovers = new Map<string, Blob>()
@@ -409,6 +412,7 @@ export class DocumentApiClient {
     }
 
     const query = new URLSearchParams()
+    if (params.section) query.set('seccion', params.section)
     if (params.q?.trim()) query.set('q', params.q.trim())
     if (params.collectionId) query.set('collectionId', params.collectionId)
     if (params.documentType?.trim()) query.set('documentType', params.documentType.trim())
@@ -423,7 +427,7 @@ export class DocumentApiClient {
     return this.request<LibraryCatalogResponse>(`/api/biblioteca/buscar${query.size ? `?${query}` : ''}`)
   }
 
-  async getLibraryFacets(): Promise<LibraryFacetsResponse> {
+  async getLibraryFacets(section?: LibrarySection): Promise<LibraryFacetsResponse> {
     if (this.useMocks) {
       const catalog = this.mockLibrary.map(item => this.toCatalogItem(item))
       const collectionCounts = new Map<string, LibraryFacetItem>()
@@ -460,7 +464,7 @@ export class DocumentApiClient {
         officialDocumentTypes: [...officialTypeCounts.values()],
       }
     }
-    return this.request<LibraryFacetsResponse>('/api/biblioteca/facetas')
+    return this.request<LibraryFacetsResponse>(`/api/biblioteca/facetas${section ? `?seccion=${section}` : ''}`)
   }
 
   /** Demostración: cargos del perfil que mira la Biblioteca (el servidor real los toma de la sesión). */
@@ -712,9 +716,9 @@ export class DocumentApiClient {
   }
 
   /** Alta de borrador editorial: Revista (por omisión) o Boletín mensual. */
-  async createEditorialMagazine(collectionId: string, title: string, documentType: EditorialType = 'magazine'): Promise<{ documentId: string; status: string }> {
+  async createEditorialMagazine(title: string, documentType: EditorialType = 'magazine'): Promise<{ documentId: string; status: string }> {
     if (this.useMocks) throw new Error('La demostración no crea publicaciones reales.')
-    return this.postJson<{ documentId: string; status: string }>('/api/biblioteca/editorial/revistas', { collectionId, title, documentType })
+    return this.postJson<{ documentId: string; status: string }>('/api/biblioteca/editorial/revistas', { title, documentType })
   }
 
   async listMagazineVersions(documentId: string): Promise<EditorialMagazineVersion[]> {

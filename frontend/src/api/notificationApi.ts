@@ -1,3 +1,5 @@
+import { demoGeneratedNotices } from './notificationDemoStore'
+
 export interface NotificationInboxItem {
   id: string
   typeCode: string
@@ -29,6 +31,7 @@ export const demoNoticeAudience: Record<string, 'todos' | 'gestion' | 'administr
   'lodge.minutes.approved': 'gestion',
   'privacy.retention.review': 'administrador',
   'grandarchive.official.published': 'todos',
+  'communications.news.published': 'todos',
 }
 export function demoNoticeVisible(typeCode: string, profileKey: string): boolean {
   const audience = demoNoticeAudience[typeCode] ?? 'gestion'
@@ -214,7 +217,7 @@ export class NotificationApiClient {
     if (this.useMocks) {
       const unreadOnly = filters.unreadOnly ?? false
       const limit = Math.max(1, Math.min(filters.limit ?? 50, 100))
-      return this.mockInbox
+      return [...demoGeneratedNotices, ...this.mockInbox]
         .filter(item => this.mockProfileKey === null || demoNoticeVisible(item.typeCode, this.mockProfileKey))
         .filter(item => !unreadOnly || item.readAtUtc === null)
         .slice(0, limit)
@@ -229,7 +232,7 @@ export class NotificationApiClient {
 
   async markRead(messageId: string): Promise<void> {
     if (this.useMocks) {
-      const item = this.mockInbox.find(value => value.id === messageId)
+      const item = [...demoGeneratedNotices, ...this.mockInbox].find(value => value.id === messageId)
       if (item && item.readAtUtc === null) item.readAtUtc = new Date().toISOString()
       return
     }

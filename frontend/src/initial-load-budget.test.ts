@@ -69,5 +69,6 @@ it('keeps internal views outside the initial static import graph and within the 
   // 30-12-2026: +0,5 KB por la audiencia por cargo de las categorías de la Biblioteca (contrato del cliente y reglas de la demostración); el catálogo de cargos y la regla de visibilidad se cargan bajo demanda.
   // 30-12-2026 (noche): +0,4 KB por la categoría de las instrucciones (contrato, datos de la demo y acceso a su ayuda); medido 189_603. El campo, las descripciones y las reglas se cargan bajo demanda.
   // 30-12-2026 (noche): +0,3 KB por la clasificación Dewey en el cliente documental (contrato, filtro por clase y datos de la demostración) y su ficha de ayuda; las pantallas se cargan bajo demanda.
-  expect(compressedBytes).toBeLessThan(190_500)
+  // 31-12-2026: +0,4 KB por el menú Comunicaciones (entrada, avisos que abren la novedad, sección del catálogo y acceso a su ayuda) junto con lo sumado ese día en dev; medido 190_643. La pantalla, el editor y el evento se cargan bajo demanda.
+  expect(compressedBytes).toBeLessThan(190_900)
 }, 30_000)

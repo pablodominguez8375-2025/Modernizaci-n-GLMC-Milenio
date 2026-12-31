@@ -4,13 +4,13 @@
 
 export type HelpAccessKey =
   | 'everyone' | 'member' | 'calendar' | 'notifications' | 'lodgeSecretariat' | 'grandSecretariat'
-  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage' | 'lodgeInstruction' | 'workshopProfile' | 'regionalDelegate' | 'advancementRules'
+  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'communicationsManage' | 'physicalLibraryManage' | 'lodgeInstruction' | 'workshopProfile' | 'regionalDelegate' | 'advancementRules'
 
-export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage' | 'lodgeInstruction' | 'workshopProfile' | 'regionalDelegate' | 'advancementRules'>, boolean> & { advancementRules?: boolean; regionalDelegate?: boolean; workshopProfile?: boolean; lodgeInstruction?: boolean; physicalLibraryManage?: boolean; orderOffices?: boolean; orderOfficesRead?: boolean; museumManage?: boolean; lodgeTreasury?: boolean; lodgeHospitalaria?: boolean }
+export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'communicationsManage' | 'physicalLibraryManage' | 'lodgeInstruction' | 'workshopProfile' | 'regionalDelegate' | 'advancementRules'>, boolean> & { advancementRules?: boolean; regionalDelegate?: boolean; workshopProfile?: boolean; lodgeInstruction?: boolean; physicalLibraryManage?: boolean; orderOffices?: boolean; orderOfficesRead?: boolean; museumManage?: boolean; communicationsManage?: boolean; lodgeTreasury?: boolean; lodgeHospitalaria?: boolean }
 
 export type HelpTarget =
   | 'dashboard' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'calendar' | 'notifications'
-  | 'privacy' | 'platformAccount' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'hospitalaria' | 'museum' | 'physicalLibrary' | 'physicalLibraryReports' | 'physicalLibraryDesk' | 'myBooks' | 'lodgeInstruction' | 'delegatedWorkshops'
+  | 'privacy' | 'platformAccount' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'hospitalaria' | 'museum' | 'communications' | 'physicalLibrary' | 'physicalLibraryReports' | 'physicalLibraryDesk' | 'myBooks' | 'lodgeInstruction' | 'delegatedWorkshops'
 
 export type HelpTopic = 'Primeros pasos' | 'Mi espacio' | 'Mi Taller' | 'Gran Logia' | 'Sistema'
 
@@ -312,9 +312,9 @@ export const helpGuides: HelpGuide[] = [
   {
     id: 'novedades', novelty: '2026-12-11', topic: 'Primeros pasos', needs: 'everyone',
     title: 'Ver las novedades de la plataforma',
-    summary: 'En el Inicio aparece «Novedades» con las funciones nuevas que puede usar con su cargo.',
+    summary: 'En el Inicio aparece «Funciones nuevas» con las funciones nuevas que puede usar con su cargo.',
     steps: [
-      'Entre al Inicio: si hay funciones nuevas para usted, verá la tarjeta «Novedades».',
+      'Entre al Inicio: si hay funciones nuevas para usted, verá la tarjeta «Funciones nuevas».',
       'Pulse el botón de la función para abrirla, o «Ver cómo se usa» para leer su guía paso a paso.',
       'Cuando ya la conozca, pulse «Marcar como ya visto» (o «Marcar todo como ya visto»).',
     ],
@@ -511,18 +511,62 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'privacidad datos personales derechos ley 21719 copia eliminar acceso de soporte',
   },
   {
+    id: 'comunicaciones-leer', novelty: '2026-12-31', topic: 'Mi espacio', needs: 'library',
+    title: 'Leer la Revista, los Boletines y las Novedades',
+    summary: 'El menú «Comunicaciones» reúne la Revista Corporativa, los Boletines y las Novedades de nuestra Orden, separados de la Biblioteca Virtual.',
+    steps: [
+      'Abra «Comunicaciones» en el menú y elija la categoría «Novedades», «Revista Corporativa» o «Boletines».',
+      'En la revista y los boletines pulse «Ver» para leer el PDF aquí mismo o «Descargar» para guardarlo.',
+      'Las novedades se leen en pantalla: pulse «Leer» para abrir el texto completo con sus fotos. Si anuncian un evento presencial, muestran fecha, hora y lugar, y el botón «Agregar a mi calendario» (Google, Outlook o archivo .ics).',
+    ],
+    tip: 'Los libros, las planchas y los documentos siguen en la Biblioteca Virtual.',
+    target: { view: 'communications', label: 'Abrir Comunicaciones' },
+    keywords: 'comunicaciones revista corporativa horizonte masonico boletin boletines novedades noticias leer pdf',
+  },
+  {
+    id: 'comunicaciones-novedades-administrar', novelty: '2026-12-31', topic: 'Gran Logia', needs: 'communicationsManage',
+    title: 'Publicar novedades con fotos y vista previa',
+    summary: 'Escriba noticias, agregue fotos, revise cómo quedarán y publíquelas con aviso a los Hermanos.',
+    steps: [
+      'Abra «Comunicaciones», elija la categoría «Novedades» y pulse «Administrar novedades».',
+      'En «Nueva novedad» escriba título, resumen y texto, y marque desde qué grado puede verse.',
+      'Agregue fotos (PNG o JPG hasta 5 MB) con su título y pulse «Agregar a este contenido». La primera es la principal: elija si va arriba, a la izquierda o a la derecha del texto.',
+      'Si es un evento presencial, marque la casilla y escriba fecha, horas y lugar: los hermanos podrán agregarlo a su calendario.',
+      'Revise «Así lo verá un Hermano». «Guardar borrador» no lo muestra a nadie; «Publicar ahora» lo publica y, si deja marcada la casilla, avisa por la bandeja.',
+      'En «Editar novedades» puede corregir, publicar (con aviso por la bandeja si deja marcada la casilla), despublicar o eliminar borradores.',
+    ],
+    tip: 'El aviso se envía una sola vez por novedad. El texto y la imagen del encabezado de Comunicaciones se cambian con «Editar encabezado».',
+    target: { view: 'communications', label: 'Abrir Comunicaciones' },
+    keywords: 'comunicaciones novedades noticia publicar editar foto vista previa borrador aviso despublicar evento presencial calendario encabezado',
+  },
+  {
+    id: 'comunicaciones-colaboradores', novelty: '2026-12-31', topic: 'Gran Logia', needs: 'communicationsManage',
+    title: 'Nombrar colaboradores de Comunicaciones',
+    summary: 'Comunicaciones elige quién le ayuda con las Novedades, la Revista o los Boletines, qué puede hacer y hasta cuándo.',
+    steps: [
+      'Abra «Comunicaciones» y elija la categoría «Colaboradores» (solo la ve el perfil Comunicaciones).',
+      'Pulse «Agregar colaborador», elija la persona y la categoría: Novedades, Revista Corporativa o Boletines.',
+      'Marque lo que podrá hacer: crear borradores, subir archivos y fotos, editar o retirar borradores, y ponga una fecha de término si corresponde.',
+      'El colaborador entra a «Comunicaciones» y prepara los borradores; publicar queda siempre en manos de Comunicaciones.',
+      'Para terminar el permiso, pulse «Revocar»: pierde el acceso de inmediato.',
+    ],
+    tip: 'Ser colaborador no le quita al hermano ninguno de sus otros menús. El Bibliotecario administra sus bibliotecas y no gestiona Comunicaciones.',
+    target: { view: 'communications', label: 'Abrir Comunicaciones' },
+    keywords: 'comunicaciones colaboradores ayudante permiso delegar novedades revista boletin revocar',
+  },
+  {
     id: 'biblioteca', novelty: '2026-12-22', topic: 'Mi espacio', needs: 'library',
     title: 'Leer en la Biblioteca Virtual y elegir portadas',
-    summary: 'Libros, planchas, revistas y boletines según su grado; los PDF se leen en pantalla con «Ver» y cada publicación puede tener su portada.',
+    summary: 'Libros, planchas y documentos según su grado (la revista y los boletines están en el menú Comunicaciones); los PDF se leen en pantalla con «Ver» y cada publicación puede tener su portada.',
     steps: [
-      'Abra «Biblioteca» en el menú y elija una categoría.',
+      'Abra «Biblioteca Virtual» en el menú y elija una categoría.',
       'En los documentos PDF pulse «Ver» para leerlos aquí mismo; «Descargar» los guarda en su equipo. Los archivos Word, Excel o PowerPoint solo se descargan.',
       'Si su navegador no muestra el PDF dentro de la ventana (algunos celulares), usa «Abrir en otra pestaña» o «Descargar».',
-      'Bibliotecario: en cada tarjeta pulse «Elegir portada» (o «Cambiar portada») y escoja una imagen PNG o JPG de hasta 2 MB; «Quitar portada» vuelve al ícono de la categoría. Comunicaciones lo hace solo en Revista y Boletín.',
+      'Bibliotecario: en cada tarjeta pulse «Elegir portada» (o «Cambiar portada») y escoja una imagen PNG o JPG de hasta 2 MB; «Quitar portada» vuelve al ícono de la categoría. Comunicaciones lo hace en «Revista Corporativa» y «Boletines».',
     ],
     tip: 'La portada se ve solo para quienes pueden leer esa publicación. Si un Hermano no ve «Ver», el archivo no es PDF.',
     target: { view: 'library', label: 'Abrir la Biblioteca' },
-    keywords: 'biblioteca libros planchas revistas boletines leer ver pdf visor portada imagen',
+    keywords: 'biblioteca libros planchas leer ver pdf visor portada imagen',
   },
   {
     id: 'inventario-taller', novelty: '2026-12-14', topic: 'Mi Taller', needs: 'inventory',

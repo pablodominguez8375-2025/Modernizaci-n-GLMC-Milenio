@@ -58,3 +58,16 @@
 
 /* Personas destacadas dentro de la Línea de tiempo: se distinguen por un borde dorado. */
 .museum-timeline-person > .panel { border-left: 4px solid #FBAE17; }
+/* Celular: los grupos del editor no imponen el ancho del selector de archivos ni de los botones. */
+.museum-form,.museum-form>*,.museum-attachments>*,.museum-upload>*{min-width:0}
+.museum-form fieldset{min-inline-size:0}.museum-form input:not([type=radio]):not([type=checkbox]),.museum-form textarea,.museum-form select{max-width:100%;min-width:0;box-sizing:border-box}
+.museum-form textarea{font:inherit;padding:.6rem .75rem;border:1px solid #c9d2e3;border-radius:8px}
+.museum-attachment-fields,.museum-attachment-fields>*{min-width:0}@media (max-width:420px){.museum-attachment-head{grid-template-columns:1fr}}
+
+/* Novedades de Comunicaciones: evento presencial. */
+.news-toolbar{justify-content:flex-end;margin:0 0 1rem}
+.news-meeting{display:grid;gap:.3rem;margin:.8rem 0 1rem;padding:.8rem 1rem;border-left:4px solid #f3c609;border-radius:8px;background:#fffbea}
+.news-meeting strong{color:#06148e}
+.news-meeting-line{margin:.2rem 0 .8rem;color:#1d2b4f}
+.news-meeting-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:.7rem;margin-top:.6rem}
+.news-meeting-grid label{flex-direction:column;align-items:stretch}.news-meeting-grid .wide{grid-column:1/-1}

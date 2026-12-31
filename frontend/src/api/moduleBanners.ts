@@ -1,5 +1,5 @@
 /** Encabezados editables de Biblioteca Virtual, Biblioteca física, Museo y Documentos oficiales. Mismo contrato en la demo y en el sistema. */
-export type BannerModule = 'biblioteca-virtual' | 'biblioteca-fisica' | 'museo' | 'documentos-oficiales'
+export type BannerModule = 'biblioteca-virtual' | 'biblioteca-fisica' | 'museo' | 'documentos-oficiales' | 'comunicaciones'
 export interface ModuleBanner { module: BannerModule; paragraph: string | null; hasImage: boolean; imageVersion: number; imageAlt: string | null; canEdit: boolean }
 type Fetcher = (path: string, init?: RequestInit, accept?: string) => Promise<Response>
 

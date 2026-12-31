@@ -28,11 +28,11 @@ const demoFiles = new Map<string, Array<MuseumFile & { blob: Blob }>>([
 let demoNext = 1
 
 export class MuseumFilesClient {
-  constructor(private readonly fetcher: Fetcher, private readonly useMocks: boolean) {}
+  constructor(private readonly fetcher: Fetcher, private readonly useMocks: boolean, private readonly base = '/api/museo') {}
 
   async list(entryId: string): Promise<MuseumFile[]> {
     if (this.useMocks) return (demoFiles.get(entryId) ?? []).map(({ blob: _blob, ...rest }) => rest)
-    return ((await (await this.fetcher(`/api/museo/${encodeURIComponent(entryId)}/archivos`)).json()) as { items: MuseumFile[] }).items
+    return ((await (await this.fetcher(`${this.base}/${encodeURIComponent(entryId)}/archivos`)).json()) as { items: MuseumFile[] }).items
   }
 
   async download(fileId: string): Promise<Blob> {
@@ -40,7 +40,7 @@ export class MuseumFilesClient {
       for (const list of demoFiles.values()) { const hit = list.find(x => x.id === fileId); if (hit) return hit.blob }
       throw new Error('El archivo no existe.')
     }
-    return (await this.fetcher(`/api/museo/archivos/${encodeURIComponent(fileId)}`, {}, '*/*')).blob()
+    return (await this.fetcher(`${this.base}/archivos/${encodeURIComponent(fileId)}`, {}, '*/*')).blob()
   }
 
   async upload(entryId: string, file: File, input: MuseumFileInput): Promise<MuseumFile> {
@@ -52,17 +52,17 @@ export class MuseumFilesClient {
       demoFiles.set(entryId, [...list, item]); const { blob: _blob, ...rest } = item; return rest
     }
     const q = new URLSearchParams({ titulo: input.title.trim() }); if (input.story?.trim()) q.set('historia', input.story.trim()); if (input.credit?.trim()) q.set('credito', input.credit.trim())
-    return (await this.fetcher(`/api/museo/${encodeURIComponent(entryId)}/archivos?${q}`, { method: 'POST', headers: { 'Content-Type': file.type }, body: file })).json() as Promise<MuseumFile>
+    return (await this.fetcher(`${this.base}/${encodeURIComponent(entryId)}/archivos?${q}`, { method: 'POST', headers: { 'Content-Type': file.type }, body: file })).json() as Promise<MuseumFile>
   }
 
   async update(file: MuseumFile, input: MuseumFileInput): Promise<MuseumFile> {
     const title = input.title.trim(); if (title.length < 3 || title.length > 200) throw new Error('Escriba un título de 3 a 200 caracteres.')
     if (this.useMocks) { const hit = demoFiles.get(file.entryId)?.find(x => x.id === file.id); if (!hit) throw new Error('El archivo no existe.'); hit.title = title; hit.story = input.story?.trim() || null; hit.credit = input.credit?.trim() || null; const { blob: _blob, ...rest } = hit; return rest }
-    return (await this.fetcher(`/api/museo/archivos/${encodeURIComponent(file.id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, story: input.story ?? null, credit: input.credit ?? null, sortOrder: file.sortOrder }) })).json() as Promise<MuseumFile>
+    return (await this.fetcher(`${this.base}/archivos/${encodeURIComponent(file.id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, story: input.story ?? null, credit: input.credit ?? null, sortOrder: file.sortOrder }) })).json() as Promise<MuseumFile>
   }
 
   async remove(file: MuseumFile): Promise<void> {
     if (this.useMocks) { demoFiles.set(file.entryId, (demoFiles.get(file.entryId) ?? []).filter(x => x.id !== file.id)); return }
-    await this.fetcher(`/api/museo/archivos/${encodeURIComponent(file.id)}`, { method: 'DELETE' })
+    await this.fetcher(`${this.base}/archivos/${encodeURIComponent(file.id)}`, { method: 'DELETE' })
   }
 }

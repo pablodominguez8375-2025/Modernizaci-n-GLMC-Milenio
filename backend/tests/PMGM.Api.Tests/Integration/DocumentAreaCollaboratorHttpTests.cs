@@ -149,7 +149,7 @@ public sealed class DocumentAreaCollaboratorHttpTests
     }
 
     [Fact]
-    public async Task Librarian_can_delegate_only_magazine_and_revoke_with_audit()
+    public async Task Communications_can_delegate_only_magazine_and_revoke_with_audit()
     {
         var cs = Environment.GetEnvironmentVariable("PMGM_TEST_POSTGRES");
         if (string.IsNullOrWhiteSpace(cs)) return;
@@ -159,9 +159,9 @@ public sealed class DocumentAreaCollaboratorHttpTests
             await scope.ServiceProvider.GetRequiredService<PmgmDbContext>()
                 .Database.MigrateAsync(ct);
         using var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Librarian);
+        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Communications);
         var before = await client.GetFromJsonAsync<JsonElement>(
-            "/api/biblioteca/colaboradores", ct);
+            "/api/comunicaciones/colaboradores", ct);
         var version = before.GetProperty("version").GetInt32();
         var subject = "comunicaciones-" + Guid.NewGuid().ToString("N");
         var payload = new
@@ -175,7 +175,7 @@ public sealed class DocumentAreaCollaboratorHttpTests
         };
 
         using var invalid = await client.PostAsJsonAsync(
-            "/api/biblioteca/colaboradores",
+            "/api/comunicaciones/colaboradores",
             new { subject, category = "revistas", actions = new[] { "view", "edit" },
                 effectiveFrom = "2026-10-20", expectedVersion = version }, ct);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
@@ -184,14 +184,14 @@ public sealed class DocumentAreaCollaboratorHttpTests
             "/api/documentos/colaboradores", payload, ct);
         Assert.Equal(HttpStatusCode.Forbidden, otherArea.StatusCode);
         using var created = await client.PostAsJsonAsync(
-            "/api/biblioteca/colaboradores", payload, ct);
+            "/api/comunicaciones/colaboradores", payload, ct);
         Assert.Equal(HttpStatusCode.OK, created.StatusCode);
         var json = await created.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
         var assignmentId = json.GetProperty("assignmentId").GetGuid();
         Assert.Equal(version + 1, json.GetProperty("version").GetInt32());
-        // El Bibliotecario puede modificar exclusivamente sus colaboradores.
+        // Comunicaciones puede modificar exclusivamente sus colaboradores.
         using var librarianEdited = await client.PutAsJsonAsync(
-            $"/api/biblioteca/colaboradores/{assignmentId}",
+            $"/api/comunicaciones/colaboradores/{assignmentId}",
             new { subject, category = "magazine",
                 actions = new[] { "view", "edit" },
                 effectiveFrom = "2026-10-20", effectiveTo = "2026-12-30",
@@ -201,10 +201,10 @@ public sealed class DocumentAreaCollaboratorHttpTests
             .GetProperty("updated").GetBoolean());
 
         using var stale = await client.PostAsJsonAsync(
-            "/api/biblioteca/colaboradores", payload, ct);
+            "/api/comunicaciones/colaboradores", payload, ct);
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         var list = await client.GetFromJsonAsync<JsonElement>(
-            "/api/biblioteca/colaboradores", ct);
+            "/api/comunicaciones/colaboradores", ct);
         Assert.Contains(list.GetProperty("items").EnumerateArray(),
             entry => entry.GetProperty("assignmentId").GetGuid() == assignmentId);
         var nextVersion = list.GetProperty("version").GetInt32();
@@ -225,7 +225,7 @@ public sealed class DocumentAreaCollaboratorHttpTests
         }
 
         using var revoked = await client.DeleteAsync(
-            $"/api/biblioteca/colaboradores/{assignmentId}?expectedVersion={nextVersion}", ct);
+            $"/api/comunicaciones/colaboradores/{assignmentId}?expectedVersion={nextVersion}", ct);
         Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
 
         await using (var scope = factory.Services.CreateAsyncScope())
@@ -337,11 +337,11 @@ public sealed class DocumentAreaCollaboratorHttpTests
         }
 
         using var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Librarian);
+        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Communications);
         var before = await client.GetFromJsonAsync<JsonElement>(
-            "/api/biblioteca/colaboradores", ct);
+            "/api/comunicaciones/colaboradores", ct);
         var subject = "editor-revistas-" + Guid.NewGuid().ToString("N");
-        using var grant = await client.PostAsJsonAsync("/api/biblioteca/colaboradores",
+        using var grant = await client.PostAsJsonAsync("/api/comunicaciones/colaboradores",
             new
             {
                 subject,
@@ -432,9 +432,9 @@ public sealed class DocumentAreaCollaboratorHttpTests
 
         client.DefaultRequestHeaders.Remove("X-Collab-Subject");
         client.DefaultRequestHeaders.Remove("X-Collab-Role");
-        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Librarian);
+        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Communications);
         using var revoked = await client.DeleteAsync(
-            $"/api/biblioteca/colaboradores/{assignmentId}?expectedVersion={version}", ct);
+            $"/api/comunicaciones/colaboradores/{assignmentId}?expectedVersion={version}", ct);
         Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
         client.DefaultRequestHeaders.Remove("X-Collab-Role");
         client.DefaultRequestHeaders.Add("X-Collab-Role", "collaborator");
@@ -494,11 +494,11 @@ public sealed class DocumentAreaCollaboratorHttpTests
         }
 
         using var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Librarian);
+        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Communications);
         var catalog = await client.GetFromJsonAsync<JsonElement>(
-            "/api/biblioteca/colaboradores", ct);
+            "/api/comunicaciones/colaboradores", ct);
         var who = "creator-" + Guid.NewGuid().ToString("N");
-        using var granted = await client.PostAsJsonAsync("/api/biblioteca/colaboradores",
+        using var granted = await client.PostAsJsonAsync("/api/comunicaciones/colaboradores",
             new
             {
                 subject = who,
@@ -572,9 +572,9 @@ public sealed class DocumentAreaCollaboratorHttpTests
 
         client.DefaultRequestHeaders.Remove("X-Collab-Subject");
         client.DefaultRequestHeaders.Remove("X-Collab-Role");
-        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Librarian);
+        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Communications);
         using var revoked = await client.DeleteAsync(
-            $"/api/biblioteca/colaboradores/{grantId}?expectedVersion={nextVersion}", ct);
+            $"/api/comunicaciones/colaboradores/{grantId}?expectedVersion={nextVersion}", ct);
         Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
         client.DefaultRequestHeaders.Remove("X-Collab-Role");
         client.DefaultRequestHeaders.Add("X-Collab-Role", "collaborator");
@@ -639,12 +639,12 @@ public sealed class DocumentAreaCollaboratorHttpTests
         }
 
         using var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Librarian);
+        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Communications);
         var listing = await client.GetFromJsonAsync<JsonElement>(
-            "/api/biblioteca/colaboradores", ct);
+            "/api/comunicaciones/colaboradores", ct);
         var version = listing.GetProperty("version").GetInt32();
         using var invalidCategory = await client.PostAsJsonAsync(
-            "/api/biblioteca/colaboradores",
+            "/api/comunicaciones/colaboradores",
             new
             {
                 subject = "prohibido-" + Guid.NewGuid().ToString("N"),
@@ -657,7 +657,7 @@ public sealed class DocumentAreaCollaboratorHttpTests
 
         var user = "revista-writer-" + Guid.NewGuid().ToString("N");
         using var granted = await client.PostAsJsonAsync(
-            "/api/biblioteca/colaboradores",
+            "/api/comunicaciones/colaboradores",
             new
             {
                 subject = user,
@@ -772,9 +772,9 @@ public sealed class DocumentAreaCollaboratorHttpTests
 
         client.DefaultRequestHeaders.Remove("X-Collab-Subject");
         client.DefaultRequestHeaders.Remove("X-Collab-Role");
-        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Librarian);
+        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Communications);
         using var revoked = await client.DeleteAsync(
-            $"/api/biblioteca/colaboradores/{assignmentId}?expectedVersion={grantedVersion}", ct);
+            $"/api/comunicaciones/colaboradores/{assignmentId}?expectedVersion={grantedVersion}", ct);
         Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
         client.DefaultRequestHeaders.Remove("X-Collab-Role");
         client.DefaultRequestHeaders.Add("X-Collab-Role", "collaborator");
@@ -792,7 +792,7 @@ public sealed class DocumentAreaCollaboratorHttpTests
         // después del escaneo y de comparar la huella con el objeto real.
         client.DefaultRequestHeaders.Remove("X-Collab-Subject");
         client.DefaultRequestHeaders.Remove("X-Collab-Role");
-        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Librarian);
+        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Communications);
         using var pendingPublish = await client.PostAsJsonAsync(
             $"/api/biblioteca/editorial/revistas/{magazine.Id}/publicar",
             new { versionId = pendingId }, ct);
@@ -844,7 +844,7 @@ public sealed class DocumentAreaCollaboratorHttpTests
         Assert.Equal(HttpStatusCode.Forbidden, archivistDenied.StatusCode);
 
         client.DefaultRequestHeaders.Remove("X-Collab-Role");
-        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Librarian);
+        client.DefaultRequestHeaders.Add("X-Collab-Role", InstitutionalRoles.Communications);
         using var withdrawn = await client.PostAsync(
             $"/api/biblioteca/editorial/revistas/{magazine.Id}/retirar-publicacion", null, ct);
         Assert.Equal(HttpStatusCode.OK, withdrawn.StatusCode);

@@ -8,7 +8,7 @@ export const MUSEUM_CATEGORIES: Record<string, string> = {
 export const MUSEUM_AUDIENCES: Array<{ degree: number; label: string }> = [
   { degree: 1, label: 'Todos los Hermanos' }, { degree: 2, label: 'Desde Compañero' }, { degree: 3, label: 'Solo Maestros' },
 ]
-export const KIND_LABEL: Record<string, string> = { news: 'Noticia', person: 'Persona destacada', milestone: 'Hitos Históricos Gran Logia Mixta', album: 'Galería', museum_history: 'Historia del Museo' }
+export const KIND_LABEL: Record<string, string> = { news: 'Noticia', person: 'Persona destacada', milestone: 'Hitos Históricos Gran Logia Mixta', album: 'Galería', museum_history: 'Historia del Museo', order_news: 'Novedad' }
 
 export const audienceName = (degree: number): string => MUSEUM_AUDIENCES.find(x => x.degree === degree)?.label ?? 'Todos los Hermanos'
 export const lifeSpan = (e: Pick<MuseumEntry, 'birthYear' | 'deathYear'>): string =>
@@ -44,7 +44,7 @@ export const placementOf = (value?: string | null): ImagePlacement => value === 
 type ArticleEntry = Pick<MuseumEntry, 'kind' | 'title' | 'summary' | 'body' | 'sources' | 'eventYear' | 'birthYear' | 'deathYear'> & { imagePlacement?: string | null }
 
 /** Ficha del contenido tal como la lee un Hermano; la usan el lector y la vista previa de administración. */
-export function MuseumArticle({ entry, lead, more }: { entry: ArticleEntry; lead: ReactNode; more?: ReactNode }) {
+export function MuseumArticle({ entry, lead, more, meeting }: { entry: ArticleEntry; lead: ReactNode; more?: ReactNode; meeting?: ReactNode }) {
   const placement = placementOf(entry.imagePlacement)
   return <div className={`museum-article ${lead ? `placement-${placement}` : ''}`}>
     {lead && <figure className="museum-lead-figure">{lead}</figure>}
@@ -52,6 +52,7 @@ export function MuseumArticle({ entry, lead, more }: { entry: ArticleEntry; lead
       <p className="eyebrow">{KIND_LABEL[entry.kind] ?? 'Museo'}{entry.eventYear ? ` · ${entry.eventYear}` : ''}{lifeSpan(entry) ? ` · ${lifeSpan(entry)}` : ''}</p>
       <h2>{entry.title || 'Sin título'}</h2>
       {entry.summary && <p className="museum-lead">{entry.summary}</p>}
+      {meeting}
       {entry.body?.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
     </div>
     {more && <div className="museum-article-more">{more}</div>}
