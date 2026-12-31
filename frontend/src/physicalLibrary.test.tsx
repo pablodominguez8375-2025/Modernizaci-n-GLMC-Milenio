@@ -84,7 +84,8 @@ describe('Biblioteca física · pantallas', () => {
   it('el Hermano ve dónde está cada libro, sin acciones de administración', async () => {
     await show(<PhysicalLibraryPage api={api('brother')} />, 'Símbolos y valores')
     expect(host.textContent).toContain('Está en: Valparaíso y Santiago')
-    expect(host.textContent).toContain('Prestado, aún no devuelto')
+    expect(host.textContent).toMatch(/0 disponiblesDebía volver el \d+ de/)
+    expect(host.textContent).toMatch(/0 disponiblesVuelve el \d+ de/)
     expect(host.textContent).toMatch(/2 de 3 disponibles|3 de 3 disponibles/)
     expect(host.textContent).toMatch(/0 de 2 disponiblesEl más próximo vuelve el \d+ de/)
     expect(button('Nuevo libro')).toBeUndefined()

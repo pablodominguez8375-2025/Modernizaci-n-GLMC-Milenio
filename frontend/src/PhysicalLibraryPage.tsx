@@ -19,12 +19,13 @@ const placesOf = (book: PhysicalBook) => { const names = [...new Set(book.copies
 const available = (c: BookCopy): [string, string] => c.availability === 'available' ? ['Disponible', 'ok'] : c.availability === 'held' ? ['Apartado', 'wait'] : [loanedText(c.dueOn), 'wait']
 /** Cuántos quedan: «1 disponible» o, con varios ejemplares, «2 de 3 disponibles». */
 const freeText = (copies: BookCopy[]) => { const free = copies.filter(c => c.availability === 'available').length; return `${copies.length > 1 ? `${free} de ${copies.length}` : free} ${free === 1 ? 'disponible' : 'disponibles'}` }
-/** Si no queda ninguno, cuándo regresa el más próximo. Un plazo vencido no se anuncia como fecha de vuelta. */
+/** Si no queda ninguno: «Vuelve el…» o, con varios ejemplares, «El más próximo vuelve el…». Con todos los plazos vencidos dice «Debía volver el…»: esa fecha ya pasó. */
 function returnText(copies: BookCopy[]): string | null {
   if (copies.some(c => c.availability === 'available')) return null
-  const next = copies.map(c => c.dueOn).filter((d): d is string => Boolean(d) && d! >= today()).sort()[0]
+  const dates = copies.map(c => c.dueOn).filter((d): d is string => Boolean(d)).sort()
+  const next = dates.find(d => d >= today())
   if (next) return copies.length > 1 ? `El más próximo vuelve el ${longDate(next)}` : `Vuelve el ${longDate(next)}`
-  return copies.some(c => c.availability === 'loaned') ? 'Prestado, aún no devuelto' : 'Apartado para un hermano'
+  return dates.length > 0 ? `Debía volver el ${longDate(dates[0])}` : 'Apartado para un hermano'
 }
 const byPlace = (book: PhysicalBook) => { const groups = new Map<string, BookCopy[]>(); for (const c of book.copies) groups.set(c.placeId, [...groups.get(c.placeId) ?? [], c]); return [...groups.values()] }
 function Status({ book }: { book: PhysicalBook }) {

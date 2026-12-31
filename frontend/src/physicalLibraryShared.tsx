@@ -71,7 +71,7 @@ export function LabelSheet({ labels }: { labels: BookLabel[] }) {
 }
 
 /** Un plazo vencido no se anuncia como fecha de vuelta: ya pasó y confundiría a quien espera el libro. */
-export const loanedText = (dueOn: string | null) => dueOn && dueOn >= today() ? `Prestado, vuelve el ${longDate(dueOn)}` : 'Prestado, aún no devuelto'
+export const loanedText = (dueOn: string | null) => dueOn ? `Prestado, ${dueOn >= today() ? 'vuelve' : 'debía volver'} el ${longDate(dueOn)}` : 'Prestado'
 
 /** Portada opcional del libro (PNG o JPG hasta 1 MB) y su descripción para quienes no pueden verla. */
 export interface CoverDraft { file: File | null; alt: string }
