@@ -23,8 +23,7 @@ public static class InitialLoadWindowTransitionGuard
         InitialLoadAdmissionPolicy.Operation requested,
         InitialLoadAdmissionPolicy.Decision? trustedAdmission,
         DateTimeOffset nowUtc,
-        Guid proposedAuditEventId,
-        string? serverVerifiedLegalDigest = null)
+        Guid proposedAuditEventId)
     {
         static PlanResult Denied(string code) =>
             new(false, null, null, null, false, 0, code);
@@ -59,9 +58,6 @@ public static class InitialLoadWindowTransitionGuard
                 trustedAdmission.ProposedNextWindow != InitialLoadAdmissionPolicy.Window.Open)
                 return Denied("INVALID_WINDOW_TRANSITION");
 
-            if (!ValidDigest(serverVerifiedLegalDigest))
-                return Denied("LEGAL_APPROVAL_REQUIRED");
-
             return new PlanResult(true, InitialLoadWindow.Open, 0, 1, false, 0, "TRANSITION_PREPARED");
         }
 
@@ -75,18 +71,10 @@ public static class InitialLoadWindowTransitionGuard
             existing.OpenedAuditEventId == proposedAuditEventId)
             return Denied("INVALID_AUDIT_CONTEXT");
 
-        // Legal digest and opening audit proof must remain unchanged on close.
+        // The opening audit proof must remain unchanged on close.
         // A separate transactional service will persist both the closing
         // audit event and the state update together.
         return new PlanResult(true, InitialLoadWindow.Closed, 1, 2, false, 0, "TRANSITION_PREPARED");
     }
 
-    private static bool ValidDigest(string? digest)
-    {
-        if (digest?.Length != 64) return false;
-        foreach (var c in digest)
-            if (c is not (>= '0' and <= '9') and not (>= 'a' and <= 'f'))
-                return false;
-        return true;
-    }
 }

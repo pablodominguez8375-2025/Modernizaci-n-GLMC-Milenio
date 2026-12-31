@@ -12,7 +12,6 @@ public sealed class InitialLoadWindowAtomicTransitionTests
         new(2026, 10, 24, 20, 0, 0, TimeSpan.Zero);
     private static readonly Guid OpenEvent = Guid.Parse("48a7108e-20c0-4e45-95f0-cc203cab9df1");
     private static readonly Guid CloseEvent = Guid.Parse("8916d534-75e8-43ca-ae17-1b6ad4c845c0");
-    private const string Digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
     private static InitialLoadWindow Initial() => new()
     {
@@ -46,7 +45,7 @@ public sealed class InitialLoadWindowAtomicTransitionTests
             window, InitialLoadAdmissionPolicy.Operation.RequestOpen,
             Admission(InitialLoadAdmissionPolicy.Window.NotOpened,
                 InitialLoadAdmissionPolicy.Operation.RequestOpen),
-            Now, OpenEvent, Digest);
+            Now, OpenEvent);
         Assert.True(plan.PreconditionsSatisfied);
         return (window, plan);
     }
@@ -56,12 +55,12 @@ public sealed class InitialLoadWindowAtomicTransitionTests
     {
         var (window, plan) = ValidOpening();
         var next = InitialLoadWindowAtomicTransition.Materialize(
-            window, plan, Now, OpenEvent, Digest);
+            window, plan, Now, OpenEvent);
         Assert.NotNull(next);
         Assert.Equal(InitialLoadWindow.Open, next.Status);
         Assert.Equal(1, next.Version);
         Assert.Equal(OpenEvent, next.OpenedAuditEventId);
-        Assert.Equal(Digest, next.LegalApprovalDigest);
+        Assert.Null(next.LegalApprovalDigest);
         Assert.Equal(window.CreatedAtUtc, next.CreatedAtUtc);
         Assert.Null(next.ClosedAtUtc);
         Assert.Equal(InitialLoadWindow.NotOpened, window.Status);
@@ -70,11 +69,11 @@ public sealed class InitialLoadWindowAtomicTransitionTests
     }
 
     [Fact]
-    public void Closing_preserves_legal_and_opening_proof_and_is_terminal()
+    public void Closing_preserves_the_opening_proof_and_is_terminal()
     {
         var (window, plan) = ValidOpening();
         var opened = InitialLoadWindowAtomicTransition.Materialize(
-            window, plan, Now, OpenEvent, Digest)!;
+            window, plan, Now, OpenEvent)!;
         var closedAt = Now.AddMinutes(15);
         var closePlan = InitialLoadWindowTransitionGuard.Plan(
             opened, InitialLoadAdmissionPolicy.Operation.RequestClose,
@@ -82,7 +81,7 @@ public sealed class InitialLoadWindowAtomicTransitionTests
                 InitialLoadAdmissionPolicy.Operation.RequestClose),
             closedAt, CloseEvent);
         var closed = InitialLoadWindowAtomicTransition.Materialize(
-            opened, closePlan, closedAt, CloseEvent, null);
+            opened, closePlan, closedAt, CloseEvent);
         Assert.NotNull(closed);
         Assert.Equal(InitialLoadWindow.Closed, closed.Status);
         Assert.Equal(2, closed.Version);
@@ -93,7 +92,7 @@ public sealed class InitialLoadWindowAtomicTransitionTests
         Assert.Equal("OK", InitialLoadWindowStatusReader.Project(closed).Code);
         Assert.Equal(InitialLoadWindow.Open, opened.Status);
         Assert.Null(InitialLoadWindowAtomicTransition.Materialize(
-            closed, closePlan, closedAt.AddMinutes(1), Guid.NewGuid(), null));
+            closed, closePlan, closedAt.AddMinutes(1), Guid.NewGuid()));
     }
 
     [Fact]
@@ -101,51 +100,47 @@ public sealed class InitialLoadWindowAtomicTransitionTests
     {
         var (window, plan) = ValidOpening();
         Assert.Null(InitialLoadWindowAtomicTransition.Materialize(
-            window, plan with { ExpectedVersion = 1 }, Now, OpenEvent, Digest));
+            window, plan with { ExpectedVersion = 1 }, Now, OpenEvent));
         Assert.Null(InitialLoadWindowAtomicTransition.Materialize(
-            window, plan with { CanApply = true }, Now, OpenEvent, Digest));
+            window, plan with { CanApply = true }, Now, OpenEvent));
         Assert.Null(InitialLoadWindowAtomicTransition.Materialize(
-            window, plan with { WritesPerformed = 1 }, Now, OpenEvent, Digest));
+            window, plan with { WritesPerformed = 1 }, Now, OpenEvent));
         Assert.Null(InitialLoadWindowAtomicTransition.Materialize(
-            window, plan with { Code = "NOT_PREPARED" }, Now, OpenEvent, Digest));
+            window, plan with { Code = "NOT_PREPARED" }, Now, OpenEvent));
         Assert.Null(InitialLoadWindowAtomicTransition.Materialize(
-            window, plan with { ProposedVersion = 3 }, Now, OpenEvent, Digest));
+            window, plan with { ProposedVersion = 3 }, Now, OpenEvent));
         Assert.Null(InitialLoadWindowAtomicTransition.Materialize(
-            window, plan with { ProposedStatus = InitialLoadWindow.Closed }, Now, OpenEvent, Digest));
+            window, plan with { ProposedStatus = InitialLoadWindow.Closed }, Now, OpenEvent));
     }
 
     [Fact]
-    public void Invalid_legal_digest_audit_and_clock_fail_closed()
+    public void Invalid_audit_and_clock_fail_closed()
     {
         var (window, plan) = ValidOpening();
         Assert.Null(InitialLoadWindowAtomicTransition.Materialize(
-            window, plan, Now, Guid.Empty, Digest));
+            window, plan, Now, Guid.Empty));
         Assert.Null(InitialLoadWindowAtomicTransition.Materialize(
-            window, plan, Now, OpenEvent, "not-legal-proof"));
+            window, plan, Now.ToOffset(TimeSpan.FromHours(-3)), OpenEvent));
         Assert.Null(InitialLoadWindowAtomicTransition.Materialize(
-            window, plan, Now, OpenEvent, null));
-        Assert.Null(InitialLoadWindowAtomicTransition.Materialize(
-            window, plan, Now.ToOffset(TimeSpan.FromHours(-3)), OpenEvent, Digest));
-        Assert.Null(InitialLoadWindowAtomicTransition.Materialize(
-            window, plan, window.CreatedAtUtc.AddMinutes(-1), OpenEvent, Digest));
+            window, plan, window.CreatedAtUtc.AddMinutes(-1), OpenEvent));
     }
 
     [Fact]
-    public void Closing_cannot_replace_legal_digest_or_reuse_open_audit()
+    public void Closing_cannot_reuse_the_open_audit()
     {
         var (window, plan) = ValidOpening();
         var opened = InitialLoadWindowAtomicTransition.Materialize(
-            window, plan, Now, OpenEvent, Digest)!;
+            window, plan, Now, OpenEvent)!;
         var at = Now.AddMinutes(10);
         var closePlan = InitialLoadWindowTransitionGuard.Plan(
             opened, InitialLoadAdmissionPolicy.Operation.RequestClose,
             Admission(InitialLoadAdmissionPolicy.Window.Open,
                 InitialLoadAdmissionPolicy.Operation.RequestClose), at, CloseEvent);
+        Assert.NotNull(InitialLoadWindowAtomicTransition.Materialize(
+            opened, closePlan, at, CloseEvent));
         Assert.Null(InitialLoadWindowAtomicTransition.Materialize(
-            opened, closePlan, at, CloseEvent, Digest));
+            opened, closePlan, at, OpenEvent));
         Assert.Null(InitialLoadWindowAtomicTransition.Materialize(
-            opened, closePlan, at, OpenEvent, null));
-        Assert.Null(InitialLoadWindowAtomicTransition.Materialize(
-            null, closePlan, at, CloseEvent, null));
+            null, closePlan, at, CloseEvent));
     }
 }

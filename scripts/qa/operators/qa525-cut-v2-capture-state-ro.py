@@ -28,7 +28,6 @@ DEST = ["/root/qa525-schema-cut-plan.json", "/root/qa525-schema-cut-plan.json.pi
 BASE = "/opt/centenario/qa525-manual-cut-e5c40d3a"
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}\Z")
 ABS = re.compile(r"/[A-Za-z0-9._/-]{1,200}\Z")
-HEX64 = re.compile(r"[0-9a-f]{64}\Z")
 
 
 class Stop(Exception):
@@ -71,12 +70,9 @@ def api_settings(run, project, service):
             valid_secret = len(base64.b64decode(secret, validate=True)) >= 32
         except ValueError:
             valid_secret = False
-    digest = kv.get("InitialLoad__ExternalApprovalDigest")
     flag = kv.get("InitialLoad__ApplyEnabled")
     res = {"apply_enabled": "true" if flag == "true" else ("false" if flag is not None else "absent"),
            "receipt_secret": {"present": bool(secret), "valid_form": valid_secret},
-           "external_approval_digest": {"present": bool(digest), "valid_hex64": bool(digest and HEX64.fullmatch(digest)),
-                                        "sha256": _fp(digest) if digest else None},
            "master_subject_sha256": _fp(kv["InitialLoad__MasterSubject"]) if kv.get("InitialLoad__MasterSubject") else None,
            "master_issuer_sha256": _fp(kv["InitialLoad__MasterIssuer"]) if kv.get("InitialLoad__MasterIssuer") else None,
            "authority_matches_master_issuer": bool(kv.get("Authentication__Authority") and

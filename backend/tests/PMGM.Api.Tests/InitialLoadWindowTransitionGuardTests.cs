@@ -59,7 +59,7 @@ public sealed class InitialLoadWindowTransitionGuardTests
             Initial(), InitialLoadAdmissionPolicy.Operation.RequestOpen,
             Admission(InitialLoadAdmissionPolicy.Window.NotOpened,
                 InitialLoadAdmissionPolicy.Operation.RequestOpen),
-            Now, OpenAuditId, new string('c', 64));
+            Now, OpenAuditId);
         Assert.True(result.PreconditionsSatisfied);
         Assert.Equal(InitialLoadWindow.Open, result.ProposedStatus);
         Assert.Equal(0, result.ExpectedVersion);
@@ -92,14 +92,14 @@ public sealed class InitialLoadWindowTransitionGuardTests
             InitialLoadAdmissionPolicy.Operation.RequestOpen);
         var missing = InitialLoadWindowTransitionGuard.Plan(
             null, InitialLoadAdmissionPolicy.Operation.RequestOpen, admission,
-            Now, OpenAuditId, new string('a', 64));
+            Now, OpenAuditId);
         Assert.Equal("WINDOW_STATUS_UNAVAILABLE", missing.Code);
 
         var corrupt = Initial();
         corrupt.Version = 3;
         var bad = InitialLoadWindowTransitionGuard.Plan(
             corrupt, InitialLoadAdmissionPolicy.Operation.RequestOpen, admission,
-            Now, OpenAuditId, new string('a', 64));
+            Now, OpenAuditId);
         Assert.Equal("WINDOW_STATUS_UNAVAILABLE", bad.Code);
     }
 
@@ -111,7 +111,7 @@ public sealed class InitialLoadWindowTransitionGuardTests
             Evidence() with { LegalApprovalVerifiedByServer = false });
         var result = InitialLoadWindowTransitionGuard.Plan(
             Initial(), InitialLoadAdmissionPolicy.Operation.RequestOpen,
-            outsideSoftware, Now, OpenAuditId, new string('a', 64));
+            outsideSoftware, Now, OpenAuditId);
         Assert.Equal("TRANSITION_PREPARED", result.Code);
 
         var noMaster = Admission(InitialLoadAdmissionPolicy.Window.NotOpened,
@@ -119,24 +119,21 @@ public sealed class InitialLoadWindowTransitionGuardTests
             Evidence() with { MasterAccountVerifiedByServer = false });
         result = InitialLoadWindowTransitionGuard.Plan(
             Initial(), InitialLoadAdmissionPolicy.Operation.RequestOpen,
-            noMaster, Now, OpenAuditId, new string('a', 64));
+            noMaster, Now, OpenAuditId);
         Assert.Equal("AUTHORIZATION_REQUIRED", result.Code);
     }
 
-    [Theory]
-    [InlineData("not-a-hash")]
-    [InlineData("")]
-    [InlineData(null)]
-    public void Invalid_legal_digest_fails_closed_without_echoing_value(string? digest)
+    [Fact]
+    public void Opening_needs_no_approval_reference_and_the_plan_carries_none()
     {
         var result = InitialLoadWindowTransitionGuard.Plan(
             Initial(), InitialLoadAdmissionPolicy.Operation.RequestOpen,
             Admission(InitialLoadAdmissionPolicy.Window.NotOpened,
                 InitialLoadAdmissionPolicy.Operation.RequestOpen),
-            Now, OpenAuditId, digest);
-        Assert.Equal("LEGAL_APPROVAL_REQUIRED", result.Code);
+            Now, OpenAuditId);
+        Assert.Equal("TRANSITION_PREPARED", result.Code);
         Assert.False(result.CanApply);
-        Assert.DoesNotContain("not-a-hash", JsonSerializer.Serialize(result));
+        Assert.DoesNotContain("LEGAL", JsonSerializer.Serialize(result), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -146,7 +143,7 @@ public sealed class InitialLoadWindowTransitionGuardTests
             InitialLoadAdmissionPolicy.Operation.RequestOpen);
         var result = InitialLoadWindowTransitionGuard.Plan(
             Opened(), InitialLoadAdmissionPolicy.Operation.RequestOpen,
-            goodOpen, Now, CloseAuditId, new string('a', 64));
+            goodOpen, Now, CloseAuditId);
         Assert.Equal("INVALID_WINDOW_TRANSITION", result.Code);
 
         result = InitialLoadWindowTransitionGuard.Plan(
@@ -200,7 +197,7 @@ public sealed class InitialLoadWindowTransitionGuardTests
             Initial(), InitialLoadAdmissionPolicy.Operation.RequestOpen,
             Admission(InitialLoadAdmissionPolicy.Window.Open,
                 InitialLoadAdmissionPolicy.Operation.RequestClose),
-            Now, OpenAuditId, new string('a', 64));
+            Now, OpenAuditId);
         Assert.Equal("INVALID_WINDOW_TRANSITION", result.Code);
         result = InitialLoadWindowTransitionGuard.Plan(
             Initial(), InitialLoadAdmissionPolicy.Operation.RequestApply,
