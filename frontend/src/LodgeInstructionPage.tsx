@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { PmgmApiClient } from './api/pmgmApi'
 import type { LodgeApiClient, LodgeGrade, LodgeInstruction, LodgeInstructionAttendanceStatus, LodgeMemberOption } from './api/lodgeApi'
 import './lodgeManagement.css'
+import InstructionCategoryField from './InstructionCategoryField'
 import { ActionDrawer } from './actionKit'
 
 type TeachingGrade = Exclude<LodgeGrade, 'all'>
@@ -31,6 +32,8 @@ export default function LodgeInstructionPage({ api, lodgeApi, allowedGrades }: {
   const [instructionDate, setInstructionDate] = useState(todayInChile())
   const [grade, setGrade] = useState<TeachingGrade>(allowedGrades[0] ?? 'apprentice')
   const [topic, setTopic] = useState('')
+  const [categories, setCategories] = useState<string[]>([])
+  const [category, setCategory] = useState('')
   const [members, setMembers] = useState<LodgeMemberOption[]>([])
   const [instructions, setInstructions] = useState<LodgeInstruction[]>([])
   const [attendance, setAttendance] = useState<Record<string, LodgeInstructionAttendanceStatus | ''>>({})
@@ -47,6 +50,7 @@ export default function LodgeInstructionPage({ api, lodgeApi, allowedGrades }: {
   const refreshInstructions = async (id: string) => {
     const result = await lodgeApi.getInstructions(id)
     setInstructions(result.items)
+    setCategories(result.categories)
   }
 
   useEffect(() => {
@@ -79,6 +83,7 @@ export default function LodgeInstructionPage({ api, lodgeApi, allowedGrades }: {
     ]).then(([instructionResult, memberResult]) => {
       if (!active) return
       setInstructions(instructionResult.items)
+      setCategories(instructionResult.categories)
       setMembers(memberResult.items)
     }).catch(reason => { if (active) setError(messageOf(reason)) })
     return () => { active = false }
@@ -86,15 +91,16 @@ export default function LodgeInstructionPage({ api, lodgeApi, allowedGrades }: {
 
   const register = async (event: FormEvent) => {
     event.preventDefault()
-    if (!organizationId || !allowed.has(grade) || !topic.trim()) return
+    if (!organizationId || !allowed.has(grade) || !topic.trim() || !category.trim()) return
     setWorking(true); setError(null); setNotice(null)
     try {
-      const item = await lodgeApi.createInstruction(organizationId, { instructionDate, grade, topic: topic.trim() })
+      const item = await lodgeApi.createInstruction(organizationId, { instructionDate, grade, topic: topic.trim(), category: category.trim() })
       await refreshInstructions(organizationId)
       setSelectedId(item.id)
       setAttendance({})
       setTopic('')
-      setNotice('Instrucción registrada. Indica el estado de asistencia de cada hermano y marca la sesión como realizada para actualizar Mi ficha.')
+      setCategory('')
+      setNotice('Instrucción registrada. Indique el estado de asistencia de cada hermano y marque la sesión como realizada para actualizar Mi ficha.')
     } catch (reason) { setError(messageOf(reason)) } finally { setWorking(false) }
   }
 
@@ -103,7 +109,7 @@ export default function LodgeInstructionPage({ api, lodgeApi, allowedGrades }: {
     setWorking(true); setError(null); setNotice(null)
     try {
       if (!members.every(member => attendance[member.id])) {
-        setError('Selecciona Presente, Ausente o Justificada para cada hermano.')
+        setError('Seleccione Presente, Ausente o Justificada para cada hermano.')
         return
       }
       const items = members.map(member => ({ memberId: member.id, status: attendance[member.id] as LodgeInstructionAttendanceStatus }))
@@ -118,7 +124,7 @@ export default function LodgeInstructionPage({ api, lodgeApi, allowedGrades }: {
 
   return <div className="lodge-product-page">
     <section className="lodge-product-heading">
-      <div><p className="lodge-product-breadcrumb">Taller <span>›</span> Docencia</p><h1>Instrucciones por grado</h1><p>Registra la sesión realizada y su asistencia. El historial queda asociado a cada hermano.</p></div>
+      <div><p className="lodge-product-breadcrumb">Taller <span>›</span> Docencia</p><h1>Instrucciones por grado</h1><p>Registre la sesión realizada y su asistencia. El historial queda asociado a cada hermano.</p></div>
       <span className="lodge-organization-select"><span>Taller</span><strong>{organizationName || 'Cargando…'}</strong></span>
     </section>
     {error && <div className="error-banner" role="alert"><strong>No se pudo completar la operación.</strong><span>{error}</span></div>}
@@ -126,19 +132,20 @@ export default function LodgeInstructionPage({ api, lodgeApi, allowedGrades }: {
     <section className="lodge-instruction-workspace">
       <div className="lodge-instruction-heading"><div><p className="lodge-kicker">Docencia del Taller</p><h2>Registrar instrucción realizada</h2><p>Responsable del grado seleccionado: {officeLabel}. Los asistentes se determinan según su grado a la fecha registrada.</p></div><span className="lodge-live-chip">{api.useMocks ? 'Demostración con datos ficticios' : 'Operativo'}</span></div>
       <div className="lodge-instruction-workspace-grid">
-        <div className="action-bar lodge-instruction-actions"><ActionDrawer label="Registrar sesión" title="Registrar instrucción realizada" description="Fecha, grado y tema de la instrucción. Luego podrás marcar la asistencia." confirmMessage="Se registrará la sesión de instrucción."><form className="lodge-instruction-form" onSubmit={register}>
+        <div className="action-bar lodge-instruction-actions"><ActionDrawer label="Registrar sesión" title="Registrar instrucción realizada" description="Fecha, grado, categoría y tema de la instrucción. Luego se marca la asistencia." confirmMessage="Se registrará la sesión de instrucción."><form className="lodge-instruction-form" onSubmit={register}>
           <label><span>Fecha de la instrucción</span><input type="date" value={instructionDate} onChange={event => setInstructionDate(event.target.value)} required /></label>
           <label><span>Grado</span><select value={grade} onChange={event => setGrade(event.target.value as TeachingGrade)} disabled={allowedGrades.length === 1}>{allowedGrades.map(item => <option key={item} value={item}>{gradeLabels[item]}</option>)}</select></label>
+          <InstructionCategoryField categories={categories} value={category} onChange={setCategory} />
           <label className="lodge-instruction-topic"><span>Tema tratado</span><input maxLength={500} value={topic} onChange={event => setTopic(event.target.value)} placeholder="Tema de la instrucción" required /></label>
-          <div className="lodge-instruction-responsible"><small>Cargo responsable</small><strong>{officeLabel}</strong><span>{members.length} hermanos del grado para registrar asistencia</span></div>
-          <button className="lodge-blue-button" type="submit" disabled={working || !organizationId || !topic.trim()}>{working ? 'Guardando…' : 'Registrar sesión'}</button>
+          <div className="lodge-instruction-responsible"><small>Cargo responsable</small><strong>{officeLabel}</strong><span>{members.length} {members.length === 1 ? 'hermano' : 'hermanos'} del grado para registrar asistencia</span></div>
+          <button className="lodge-blue-button" type="submit" disabled={working || !organizationId || !topic.trim() || !category.trim()}>{working ? 'Guardando…' : 'Registrar sesión'}</button>
         </form></ActionDrawer></div>
         <article className="lodge-instruction-history"><div className="lodge-card-heading"><div><p className="lodge-kicker">Historial del Taller</p><h2>Sesiones de {gradeLabels[grade]}</h2></div></div>
-          {instructions.filter(item => allowed.has(item.grade)).map(item => <div className="lodge-instruction-history-row" key={item.id}><div><strong>{item.topic}</strong><span>{formatDate(item.instructionDate)} · {gradeLabels[item.grade]}</span></div><div><small>{officeLabels[item.responsibleOffice]}</small><em>{item.status === 'scheduled' ? 'Pendiente de asistencia' : item.status === 'held' ? 'Realizada' : 'Cancelada'}</em>{item.status === 'scheduled' && <button className="lodge-secondary-button" type="button" onClick={() => { setSelectedId(item.id); setAttendance({}) }}>Registrar asistencia</button>}</div></div>)}
+          {instructions.filter(item => allowed.has(item.grade)).map(item => <div className="lodge-instruction-history-row" key={item.id}><div><strong>{item.topic}</strong><span>{item.category && <b className="lodge-instruction-category">{item.category}</b>}{formatDate(item.instructionDate)} · {gradeLabels[item.grade]}</span></div><div><small>{officeLabels[item.responsibleOffice]}</small><em>{item.status === 'scheduled' ? 'Pendiente de asistencia' : item.status === 'held' ? 'Realizada' : 'Cancelada'}</em>{item.status === 'scheduled' && <button className="lodge-secondary-button" type="button" onClick={() => { setSelectedId(item.id); setAttendance({}) }}>Registrar asistencia</button>}</div></div>)}
           {instructions.filter(item => allowed.has(item.grade)).length === 0 && <p className="lodge-empty-copy">No hay instrucciones registradas para este grado.</p>}
         </article>
       </div>
-      {selectedInstruction && allowed.has(selectedInstruction.grade) && <section className="lodge-instruction-attendance"><div><p className="lodge-kicker">Asistencia · {formatDate(selectedInstruction.instructionDate)}</p><h3>{selectedInstruction.topic}</h3><p>Indica el estado real de cada hermano: Presente si asistió; Ausente si no asistió ni avisó; Justificada si avisó, tenía permiso o comunicó una razón.</p></div>{members.map(member => <div className="lodge-instruction-member" key={member.id}><strong>{member.displayName}</strong><select aria-label={`Asistencia de ${member.displayName}`} aria-required="true" value={attendance[member.id] ?? ''} onChange={event => setAttendance(current => ({ ...current, [member.id]: event.target.value as LodgeInstructionAttendanceStatus | '' }))}><option value="" disabled>Selecciona estado</option><option value="present">Presente</option><option value="absent">Ausente</option><option value="excused">Justificada</option></select></div>)}<button className="lodge-blue-button" type="button" disabled={working || members.length === 0} onClick={markHeld}>{working ? 'Guardando…' : 'Marcar realizada y guardar asistencia'}</button></section>}
+      {selectedInstruction && allowed.has(selectedInstruction.grade) && <section className="lodge-instruction-attendance"><div><p className="lodge-kicker">Asistencia · {formatDate(selectedInstruction.instructionDate)}</p><h3>{selectedInstruction.topic}</h3><p>Indique el estado real de cada hermano: Presente si asistió; Ausente si no asistió ni avisó; Justificada si avisó, tenía permiso o comunicó una razón.</p></div>{members.map(member => <div className="lodge-instruction-member" key={member.id}><strong>{member.displayName}</strong><select aria-label={`Asistencia de ${member.displayName}`} aria-required="true" value={attendance[member.id] ?? ''} onChange={event => setAttendance(current => ({ ...current, [member.id]: event.target.value as LodgeInstructionAttendanceStatus | '' }))}><option value="" disabled>Seleccione estado</option><option value="present">Presente</option><option value="absent">Ausente</option><option value="excused">Justificada</option></select></div>)}<button className="lodge-blue-button" type="button" disabled={working || members.length === 0} onClick={markHeld}>{working ? 'Guardando…' : 'Marcar realizada y guardar asistencia'}</button></section>}
     </section>
   </div>
 }

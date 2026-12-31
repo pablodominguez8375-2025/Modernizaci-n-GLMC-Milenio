@@ -88,6 +88,7 @@ public sealed class LodgeManagementDbContext(DbContextOptions<LodgeManagementDbC
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Grade).HasMaxLength(80).IsRequired();
             entity.Property(x => x.Topic).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.Category).HasMaxLength(80);
             entity.Property(x => x.ResponsibleOffice).HasMaxLength(80).IsRequired();
             entity.Property(x => x.Status).HasMaxLength(40).IsRequired();
             entity.Property(x => x.CreatedBySubject).HasMaxLength(320).IsRequired();

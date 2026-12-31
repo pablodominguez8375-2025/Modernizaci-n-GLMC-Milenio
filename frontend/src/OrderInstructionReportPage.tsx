@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { LodgeApiClient, LodgeGrade, OrderInstructionReport } from './api/lodgeApi'
 import './lodgeManagement.css'
+import './lodgeInstruction.css'
 import { organizationDisplayName } from './displayFormat'
 
 type Grade = Exclude<LodgeGrade, 'all'>
@@ -44,7 +45,7 @@ export default function OrderInstructionReportPage({ lodgeApi, allowedGrades, ca
       </div>
       <div className="lodge-instruction-heading"><h2>{report?.total ?? 0} instrucciones realizadas</h2></div>
       <div className="table-scroll"><table><thead><tr><th>Taller</th><th>Grado</th><th>Sesiones</th><th>Presentes</th><th>Justificadas</th><th>Ausentes</th></tr></thead><tbody>{report?.summary.filter(row => grade === 'all' || row.grade === grade).map(row => <tr key={`${row.organizationId}-${row.grade}`}><td>{organizationDisplayName(row.organizationName, row.organizationNumber)}</td><td>{labels[row.grade]}</td><td>{row.sessionCount}</td><td>{row.present}</td><td>{row.excused}</td><td>{row.absent}</td></tr>)}</tbody></table></div>
-      <div className="lodge-instruction-history">{report?.items.map(item => <article className="lodge-instruction-history-row" key={item.instructionId}><div><strong>{item.topic}</strong><span>{organizationDisplayName(item.organizationName, item.organizationNumber)} · {labels[item.grade]} · {formatDate(item.instructionDate)}</span></div><div><small>{item.present} presentes · {item.excused} justificadas · {item.absent} ausentes</small></div></article>)}{report?.items.length === 0 && <p className="lodge-empty-copy">No hay instrucciones realizadas para los filtros seleccionados.</p>}</div>
+      <div className="lodge-instruction-history">{report?.items.map(item => <article className="lodge-instruction-history-row" key={item.instructionId}><div><strong>{item.topic}</strong><span>{item.category && <b className="lodge-instruction-category">{item.category}</b>}{organizationDisplayName(item.organizationName, item.organizationNumber)} · {labels[item.grade]} · {formatDate(item.instructionDate)}</span></div><div><small>{item.present} presentes · {item.excused} justificadas · {item.absent} ausentes</small></div></article>)}{report?.items.length === 0 && <p className="lodge-empty-copy">No hay instrucciones realizadas para los filtros seleccionados.</p>}</div>
     </section>
   </div>
 }

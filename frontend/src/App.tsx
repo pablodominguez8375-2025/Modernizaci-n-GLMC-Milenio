@@ -338,6 +338,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
   // «Mi cuenta de plataforma»: solo Máster y Superusuarios de soporte (en la demo, sus perfiles).
   const canPlatformAccount = api.useMocks ? demoProfileKey === 'systemAdmin' || demoProfileKey === 'supportUser' : profile?.canChangeOwnEmail === true
   const helpAccess: HelpAccess = {
+    lodgeInstruction: canManageAnyInstruction,
     everyone: true, member: canMemberPortal, calendar: canCalendar, notifications: canNotifications,
     lodgeSecretariat: isLodgeSecretaryWorkspace && canLodge, grandSecretariat: canSecretariat, systemAdmin: canConfigureSystem,
     supportView: supportViewEnabled, library: canLibrary, regimen: canRegimen,
@@ -357,6 +358,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
       case 'library': case 'physicalLibrary': return canLibrary
       case 'physicalLibraryReports': case 'physicalLibraryDesk': return canPhysicalReports
       case 'myBooks': return canMyBooks
+      case 'lodgeInstruction': return canManageAnyInstruction
       case 'regimen': return canRegimen
       case 'inventory': return canInventory
       case 'museum': return canMuseum
