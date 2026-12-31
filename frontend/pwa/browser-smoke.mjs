@@ -193,21 +193,33 @@ try {
   observedSession = app
   await checkCache(app)
   console.log('PWA_STANDALONE_OK')
-  stage = 'ingreso con Keycloak en aplicación instalada'
+  stage = 'ingreso con Keycloak en aplicación instalada (botón Ingresar)'
   await until(() => evaluate(app, "!!document.querySelector('.access-button:not([disabled])')"))
   await evaluate(app, "document.querySelector('.access-button').click(); true")
+  stage = 'ingreso con Keycloak en aplicación instalada (formulario de Keycloak)'
   await until(() => evaluate(app, "location.pathname.startsWith('/identity/') && !!document.querySelector('input[name=username]') && !!document.querySelector('input[name=password]')"))
+  stage = 'ingreso con Keycloak en aplicación instalada (enviar formulario)'
   await evaluate(app, `(() => {
     document.querySelector('input[name=username]').value = ${JSON.stringify(username)};
     document.querySelector('input[name=password]').value = ${JSON.stringify(password)};
     const submit = document.querySelector('#kc-login, button[type=submit], input[type=submit]');
     if (!submit) return false; submit.click(); return true;
   })()`)
+  stage = 'ingreso con Keycloak en aplicación instalada (volver a la intranet con sesión)'
   await until(() => evaluate(app, `location.origin === ${JSON.stringify(origin)} && location.pathname === '/' &&
     (!!document.querySelector('.user-menu-trigger') || [...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Cerrar sesión')) &&
     matchMedia('(display-mode: standalone)').matches`))
+  stage = 'ingreso con Keycloak en aplicación instalada (caché sin datos)'
   await checkCache(app)
-  assert(seen.loginAuthorize && seen.loginCallback && seen.identity > 0 && seen.api > 0 && !seen.intercepted)
+  stage = 'ingreso con Keycloak en aplicación instalada (tráfico de identidad y API)'
+  // La primera llamada a /api puede salir unos instantes después de pintar el menú del usuario.
+  try { await until(() => seen.api > 0, 15_000) } catch { /* se informa abajo */ }
+  if (!(seen.loginAuthorize && seen.loginCallback && seen.identity > 0 && seen.api > 0 && !seen.intercepted)) {
+    // Solo booleanos y contadores: nada de URLs, tokens ni contraseñas.
+    console.error('PWA_INGRESO_DETALLE autorize=' + seen.loginAuthorize + ' callback=' + seen.loginCallback +
+      ' identity=' + seen.identity + ' api=' + seen.api + ' interceptado=' + seen.intercepted)
+    throw new Error('Tráfico de ingreso incompleto')
+  }
   console.log('PWA_OIDC_INGRESO_OK')
   stage = 'cierre de sesión en aplicación instalada'
   await evaluate(app, "document.querySelector('.user-menu-trigger')?.click(); true")
