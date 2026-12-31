@@ -1,3 +1,4 @@
+import { deweyClassOf } from './dewey'
 import type { AreaCollaboratorsDemo, AddAreaCollaborator, AreaCollaboratorCandidates, AreaCollaborators, CollaboratorArea } from './areaCollaborators'
 export type DocumentScope = 'order' | 'organization'
 export type DocumentClassification = 'internal' | 'confidential' | 'sensitive' | 'restricted'
@@ -38,6 +39,8 @@ export interface LibraryDocument {
   documentDate?: string | null
   topic?: string | null
   edition?: string | null
+  /** Número Dewey (opcional, solo libros), por ejemplo 297.4. */
+  deweyNumber?: string | null
   shortDescription?: string | null
   abstractText?: string | null
   officialDocumentType?: string | null
@@ -61,6 +64,7 @@ export interface LibrarySearchParams {
   documentType?: string
   degree?: number
   topic?: string
+  deweyClass?: string
   officialDocumentType?: string
   fromYear?: number
   toYear?: number
@@ -74,6 +78,7 @@ export interface LibraryCatalogMetadataRequest {
   documentDate?: string | null
   topic?: string | null
   edition?: string | null
+  deweyNumber?: string | null
   shortDescription?: string | null
   abstractText?: string | null
   officialDocumentType?: string | null
@@ -90,7 +95,7 @@ export interface MemberWorkPaper { id: string; title: string; shortDescription: 
 /** draft = aún sin enviar a revisión · pending_review = espera al Bibliotecario · returned = devuelta con motivo · approved = en Biblioteca. */
 export type WorkPaperReviewStatus = 'draft' | 'pending_review' | 'returned' | 'approved'
 export interface ManagedPublication { id: string; title: string; categoryCode: string; status: DocumentStatus; degree: number | null; author: string | null; topic: string | null; edition: string | null; description: string | null; createdAtUtc: string; publishedAtUtc: string | null }
-export interface ManagedPublicationInput { categoryCode: string; title: string; authorName?: string; topic?: string; edition?: string; description?: string; minimumDegreeRequired: number | null }
+export interface ManagedPublicationInput { categoryCode: string; title: string; authorName?: string; topic?: string; edition?: string; deweyNumber?: string; description?: string; minimumDegreeRequired: number | null }
 export interface WorkPaperReview { id: string; title: string; authorName: string | null; lodge: string | null; description: string | null; submittedAtUtc: string; degree: number | null; replacesPublished: boolean; versionId: string; fileName: string; sizeBytes: number }
 export interface MemberWorkPaperLink { documentId: string; authorMemberId: string | null; title: string; shortDescription: string }
 export type DocumentAccessTokenProvider = () => Promise<string | null>
@@ -155,6 +160,7 @@ const demoLibrary: LibraryDocument[] = [
     authorName: 'Autor demostrativo',
     topic: 'Historia masónica',
     edition: '2ª edición',
+    deweyNumber: '366.1',
     abstractText: 'Síntesis histórica demostrativa sobre el desarrollo de la masonería simbólica, sus instituciones y principales procesos en Chile.',
   },
   {
@@ -388,6 +394,7 @@ export class DocumentApiClient {
           item.officialDocumentType,
         ].filter(Boolean).join(' ')).includes(query))
       }
+      if (params.deweyClass) items = items.filter(item => deweyClassOf(item.deweyNumber) === params.deweyClass)
       if (params.collectionId) items = items.filter(item => item.collectionId === params.collectionId)
       if (params.documentType) items = items.filter(item => catalogTypeMatches(item.documentType, params.documentType!))
       if (params.degree) items = items.filter(item => item.minimumDegreeRequired === params.degree)
@@ -407,6 +414,7 @@ export class DocumentApiClient {
     if (params.documentType?.trim()) query.set('documentType', params.documentType.trim())
     if (params.degree) query.set('degree', String(params.degree))
     if (params.topic?.trim()) query.set('topic', params.topic.trim())
+    if (params.deweyClass) query.set('clase', params.deweyClass)
     if (params.officialDocumentType?.trim()) query.set('officialDocumentType', params.officialDocumentType.trim())
     if (params.fromYear) query.set('fromYear', String(params.fromYear))
     if (params.toYear) query.set('toYear', String(params.toYear))

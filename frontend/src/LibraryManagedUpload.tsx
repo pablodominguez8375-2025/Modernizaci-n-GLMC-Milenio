@@ -31,7 +31,7 @@ export default function LibraryManagedUpload({ api, categories, drafts, onChange
     setBusy(true)
     try {
       const degree = g('degree')
-      await api.uploadManagedPublication({ categoryCode: selected, title: g('title') ?? '', authorName: g('author'), topic: g('topic'), edition: g('edition'), description: g('description'), minimumDegreeRequired: degree ? Number(degree) : null }, file, publishNow)
+      await api.uploadManagedPublication({ categoryCode: selected, title: g('title') ?? '', authorName: g('author'), topic: g('topic'), edition: g('edition'), deweyNumber: isBook ? g('dewey') : undefined, description: g('description'), minimumDegreeRequired: degree ? Number(degree) : null }, file, publishNow)
       notify(publishNow ? `«${g('title')}» publicado en ${label(selected)}. Quedó visible según el grado indicado y registrado en auditoría.` : 'Borrador guardado con su archivo ya verificado. Nada es visible hasta publicarlo desde «Mis borradores».')
       if (publishNow) onPublished?.({ id: crypto.randomUUID(), title: g('title') ?? '', categoryCode: selected, status: 'published', degree: degree ? Number(degree) : null, author: g('author') ?? null, topic: g('topic') ?? null, edition: g('edition') ?? null, description: g('description') ?? null, createdAtUtc: new Date().toISOString(), publishedAtUtc: new Date().toISOString() })
       form.reset(); setFileName(''); onChanged()
@@ -53,6 +53,7 @@ export default function LibraryManagedUpload({ api, categories, drafts, onChange
         <label><span>Autor o fuente{isBook ? '' : ' (opcional)'}</span><input name="author" maxLength={320} required={isBook} /></label>
         <label><span>Tema{isBook ? '' : ' (opcional)'}</span><input name="topic" maxLength={240} required={isBook} /></label>
         <label><span>Edición / editorial / año{isBook ? '' : ' (opcional)'}</span><input name="edition" maxLength={120} required={isBook} /></label>
+        {isBook && <label><span>Número Dewey (opcional)</span><input name="dewey" maxLength={20} inputMode="decimal" placeholder="Por ejemplo 297.4" pattern="\d{3}([.,]\d{1,12})?" title="Tres dígitos y, si quiere, decimales; por ejemplo 297 o 297.4." /></label>}
         <label><span>Grado mínimo de acceso</span><select name="degree" defaultValue="">{degreeOptions.map(o => <option key={o.v} value={o.v}>{o.t}</option>)}</select></label>
         <label className="wide"><span>{isBook ? 'Abstract' : 'Descripción breve'}{isBook ? '' : ' (opcional)'}</span><textarea name="description" rows={3} maxLength={4000} required={isBook} /></label>
         <div className="library-admin-actions"><button type="submit" value="publish" disabled={busy} className="action-trigger primary">{busy ? 'Verificando archivo…' : 'Publicar'}</button><button type="submit" value="draft" disabled={busy} className="action-trigger secondary">Guardar borrador</button></div>

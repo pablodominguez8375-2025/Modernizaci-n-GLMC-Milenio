@@ -59,6 +59,7 @@ public sealed class DocumentManagementDbContext(DbContextOptions<DocumentManagem
             entity.Property(x => x.DocumentDate).HasColumnType("date");
             entity.Property(x => x.Topic).HasMaxLength(240);
             entity.Property(x => x.Edition).HasMaxLength(120);
+            entity.Property(x => x.DeweyNumber).HasMaxLength(20);
             entity.Property(x => x.ShortDescription).HasMaxLength(1000);
             entity.Property(x => x.AbstractText).HasMaxLength(4000);
             entity.Property(x => x.OfficialDocumentType).HasMaxLength(120);

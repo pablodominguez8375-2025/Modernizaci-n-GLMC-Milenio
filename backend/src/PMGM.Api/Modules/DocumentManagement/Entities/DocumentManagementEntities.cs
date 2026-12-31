@@ -35,6 +35,8 @@ public sealed class InstitutionalDocument
     public DateOnly? DocumentDate { get; set; }
     public string? Topic { get; set; }
     public string? Edition { get; set; }
+    /// <summary>Número de clasificación Dewey (opcional), por ejemplo 297.4. Solo lo llevan los libros; la clase se deduce de su primer dígito.</summary>
+    public string? DeweyNumber { get; set; }
     public string? ShortDescription { get; set; }
     public string? AbstractText { get; set; }
     public string? OfficialDocumentType { get; set; }

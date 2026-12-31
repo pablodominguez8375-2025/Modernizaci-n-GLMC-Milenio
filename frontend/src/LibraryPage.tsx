@@ -1,4 +1,5 @@
 import ModuleHeading from './ModuleHeading'
+import { DEWEY_CLASSES, deweyClassOf, deweyLabel } from './api/dewey'
 import type { PmgmApiClient } from './api/pmgmApi'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import InstitutionalIcon from './InstitutionalIcon'
@@ -55,6 +56,7 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
   const [documentType, setDocumentType] = useState('')
   const [degree, setDegree] = useState('')
   const [topic, setTopic] = useState('')
+  const [deweyClass, setDeweyClass] = useState('')
   const [officialDocumentType, setOfficialDocumentType] = useState('')
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
@@ -149,6 +151,7 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
         documentType: documentType || undefined,
         degree: degree ? Number(degree) : undefined,
         topic: topic || undefined,
+        deweyClass: deweyClass || undefined,
         officialDocumentType: officialDocumentType || undefined,
         page,
         pageSize,
@@ -163,7 +166,7 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
     }, query ? 250 : 0)
 
     return () => { active = false; window.clearTimeout(timer) }
-  }, [degree, documentApi, documentType, officialDocumentType, page, pageSize, query, reloadKey, topic])
+  }, [degree, deweyClass, documentApi, documentType, officialDocumentType, page, pageSize, query, reloadKey, topic])
 
   const demoCollectionId = facets.collections[0]?.value ?? items[0]?.collectionId ?? 'demo-library'
   const baseDemoCatalog = useMemo(() => documentApi.useMocks ? createDemoShowcaseCatalog(demoCollectionId) : [], [demoCollectionId, documentApi.useMocks])
@@ -176,7 +179,7 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
   const submissionsSeed = useMemo(() => documentApi.useMocks ? createDemoSubmissions(demoCollectionId) : [], [demoCollectionId, documentApi.useMocks])
   const allSubmissions = submissions.length || submissionsTouched.current ? submissions : submissionsSeed
   const visibleItems = documentApi.useMocks
-    ? filterDemoCatalog(demoCatalog, { query, documentType, documentTypes: documentType ? [documentType, ...childrenOf(categories, documentType).map(c => c.value)] : [], degree, topic, officialDocumentType })
+    ? filterDemoCatalog(demoCatalog, { deweyClass, query, documentType, documentTypes: documentType ? [documentType, ...childrenOf(categories, documentType).map(c => c.value)] : [], degree, topic, officialDocumentType })
     : items
   const visibleTotal = documentApi.useMocks ? visibleItems.length : total
   const categoryTotal = documentApi.useMocks ? demoCatalog.length : (facets.documentTypes.reduce((sum, item) => sum + item.count, 0) || total)
@@ -307,6 +310,7 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
         <div className="library-filters library-catalog-filters">
           <label className="document-field"><span>Grado</span><select value={degree} onChange={event => { setDegree(event.target.value); setPage(1) }}><option value="">Todos los habilitados</option><option value="1">1° grado</option><option value="2">2° grado</option><option value="3">3° grado</option></select></label>
           <label className="document-field"><span>{documentType === 'magazine' ? 'Mes de la edición' : documentType === 'bulletin' ? 'Tema' : 'Tema del libro'}</span><select value={topic} onChange={event => { setTopic(event.target.value); setPage(1) }}><option value="">Todos</option>{topicFacets.map(item => <option key={item.value} value={item.value}>{item.label} ({item.count})</option>)}</select></label>
+          {(documentType === 'book' || documentType === '') && <label className="document-field"><span>Clase Dewey</span><select value={deweyClass} onChange={event => { setDeweyClass(event.target.value); setPage(1) }}><option value="">Todas las clases</option>{DEWEY_CLASSES.map(c => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}</select></label>}
           {documentType === 'official_document' && <label className="document-field"><span>Tipo oficial</span><select value={officialDocumentType} onChange={event => { setOfficialDocumentType(event.target.value); setPage(1) }}><option value="">Todos</option>{officialTypeFacets.map(item => <option key={item.value} value={item.value}>{item.label} ({item.count})</option>)}</select></label>}
         </div>
       </div>
@@ -359,6 +363,7 @@ function LibraryCard({ item, api, downloading, viewing, hasCover, coverRevision,
         <Meta label="Autor" value={item.authorName} />
         <Meta label="Tema" value={item.topic} />
         <Meta label="Edición" value={item.edition} />
+        <Meta label="Clasificación Dewey" value={deweyLabel(item.deweyNumber) || null} />
         <Meta label="Grado" value={degreeLabel(item.minimumDegreeRequired)} />
       </dl>
       <CatalogText label="Abstract" value={item.abstractText} />
@@ -450,9 +455,9 @@ function createDemoShowcaseCatalog(collectionId: string): LibraryCatalogItem[] {
     { id: 'demo-work-1', collectionId, title: 'La piedra bruta y el trabajo interior', documentType: 'work_paper', collectionName, versionNumber: 1, contentType: 'application/pdf', sizeBytes: 366000, publishedAtUtc: '2026-09-10T15:00:00Z', minimumDegreeRequired: 1, authorName: 'Hno. Andrés Pérez', authorLodgeName: 'R∴L∴S∴ Aurora N° 12', documentDate: '2026-08-21', shortDescription: 'Reflexión breve sobre el trabajo interior del Aprendiz y el simbolismo de la piedra bruta.' },
     { id: 'demo-work-2', collectionId, title: 'Las herramientas del Compañero', documentType: 'work_paper', collectionName, versionNumber: 1, contentType: 'application/pdf', sizeBytes: 418000, publishedAtUtc: '2026-09-09T15:00:00Z', minimumDegreeRequired: 2, authorName: 'Hno. Martín Silva', authorLodgeName: 'R∴L∴S∴ Libertad N° 23', documentDate: '2026-07-18', shortDescription: 'Síntesis sobre las herramientas simbólicas y su aplicación al progreso del Compañero.' },
     { id: 'demo-work-3', collectionId, title: 'La responsabilidad del Maestro', documentType: 'work_paper', collectionName, versionNumber: 2, contentType: 'application/pdf', sizeBytes: 501000, publishedAtUtc: '2026-09-08T15:00:00Z', minimumDegreeRequired: 3, authorName: 'Hno. Felipe Rojas', authorLodgeName: 'R∴L∴S∴ Igualdad N° 31', documentDate: '2026-06-12', shortDescription: 'Consideraciones sobre liderazgo, transmisión y responsabilidad masónica en el Tercer Grado.' },
-    { id: 'demo-book-1', collectionId, title: 'Historia de la masonería simbólica en Chile', documentType: 'book', collectionName, versionNumber: 2, contentType: 'application/pdf', sizeBytes: 2485000, publishedAtUtc: '2026-09-07T15:00:00Z', minimumDegreeRequired: 1, authorName: 'Autor demostrativo', topic: 'Historia masónica', edition: '2ª edición', abstractText: 'Síntesis histórica demostrativa sobre el desarrollo de la masonería simbólica, sus instituciones y principales procesos en Chile.' },
-    { id: 'demo-book-2', collectionId, title: 'Símbolos y alegorías del oficio', documentType: 'book', collectionName, versionNumber: 1, contentType: 'application/pdf', sizeBytes: 1812000, publishedAtUtc: '2026-09-06T15:00:00Z', minimumDegreeRequired: 2, authorName: 'Autora demostrativa', topic: 'Simbolismo', edition: '1ª edición', abstractText: 'Estudio introductorio demostrativo sobre símbolos, alegorías y herramientas presentes en la formación masónica.' },
-    { id: 'demo-book-3', collectionId, title: 'Ética, virtud y construcción personal', documentType: 'book', collectionName, versionNumber: 3, contentType: 'application/pdf', sizeBytes: 1940000, publishedAtUtc: '2026-09-05T15:00:00Z', minimumDegreeRequired: null, authorName: 'Autor demostrativo', topic: 'Filosofía y ética', edition: '3ª edición', abstractText: 'Texto demostrativo orientado al estudio de la virtud, la ética y el perfeccionamiento personal desde una perspectiva humanista.' },
+    { id: 'demo-book-1', collectionId, title: 'Historia de la masonería simbólica en Chile', documentType: 'book', collectionName, versionNumber: 2, contentType: 'application/pdf', sizeBytes: 2485000, publishedAtUtc: '2026-09-07T15:00:00Z', minimumDegreeRequired: 1, authorName: 'Autor demostrativo', topic: 'Historia masónica', edition: '2ª edición', deweyNumber: '366.1', abstractText: 'Síntesis histórica demostrativa sobre el desarrollo de la masonería simbólica, sus instituciones y principales procesos en Chile.' },
+    { id: 'demo-book-2', collectionId, title: 'Símbolos y alegorías del oficio', documentType: 'book', collectionName, versionNumber: 1, contentType: 'application/pdf', sizeBytes: 1812000, publishedAtUtc: '2026-09-06T15:00:00Z', minimumDegreeRequired: 2, authorName: 'Autora demostrativa', topic: 'Simbolismo', edition: '1ª edición', deweyNumber: '366.12', abstractText: 'Estudio introductorio demostrativo sobre símbolos, alegorías y herramientas presentes en la formación masónica.' },
+    { id: 'demo-book-3', collectionId, title: 'Ética, virtud y construcción personal', documentType: 'book', collectionName, versionNumber: 3, contentType: 'application/pdf', sizeBytes: 1940000, publishedAtUtc: '2026-09-05T15:00:00Z', minimumDegreeRequired: null, authorName: 'Autor demostrativo', topic: 'Filosofía y ética', edition: '3ª edición', deweyNumber: '170', abstractText: 'Texto demostrativo orientado al estudio de la virtud, la ética y el perfeccionamiento personal desde una perspectiva humanista.' },
     { id: 'demo-magazine-1', collectionId, title: 'Horizonte Masónico · N° 3', documentType: 'magazine', collectionName, versionNumber: 1, contentType: 'application/pdf', sizeBytes: 5210000, publishedAtUtc: '2026-09-10T15:00:00Z', minimumDegreeRequired: null, documentDate: '2026-09-01', topic: 'Septiembre 2026', edition: 'N° 3', abstractText: 'Crónica de las actividades del mes, entrevistas a Talleres y artículo central de la edición.' },
     { id: 'demo-magazine-2', collectionId, title: 'Horizonte Masónico · N° 2', documentType: 'magazine', collectionName, versionNumber: 1, contentType: 'application/pdf', sizeBytes: 4870000, publishedAtUtc: '2026-08-10T15:00:00Z', minimumDegreeRequired: null, documentDate: '2026-08-01', topic: 'Agosto 2026', edition: 'N° 2', abstractText: 'Reportaje sobre la labor solidaria de los Talleres y columna de opinión de la Gran Maestra.' },
     { id: 'demo-magazine-3', collectionId, title: 'Horizonte Masónico · N° 1', documentType: 'magazine', collectionName, versionNumber: 1, contentType: 'application/pdf', sizeBytes: 4390000, publishedAtUtc: '2026-07-10T15:00:00Z', minimumDegreeRequired: null, documentDate: '2026-07-01', topic: 'Julio 2026', edition: 'N° 1', abstractText: 'Primera edición de la revista interna: presentación, historia breve de la Gran Logia y agenda del semestre.' },
@@ -469,12 +474,13 @@ function createDemoSubmissions(_collectionId: string): LibrarySubmission[] {
   return []
 }
 
-function filterDemoCatalog(items: LibraryCatalogItem[], filters: { query: string; documentType: string; documentTypes: string[]; degree: string; topic: string; officialDocumentType: string }) {
+function filterDemoCatalog(items: LibraryCatalogItem[], filters: { deweyClass: string; query: string; documentType: string; documentTypes: string[]; degree: string; topic: string; officialDocumentType: string }) {
   const normalizedQuery = normalizeSearch(filters.query)
   return items.filter(item => {
     if (filters.documentType && !filters.documentTypes.some(code => canonicalCatalogType(item.documentType) === canonicalCatalogType(code))) return false
     if (filters.degree && item.minimumDegreeRequired !== Number(filters.degree)) return false
     if (filters.topic && normalizeSearch(item.topic ?? '') !== normalizeSearch(filters.topic)) return false
+    if (filters.deweyClass && deweyClassOf(item.deweyNumber) !== filters.deweyClass) return false
     if (filters.officialDocumentType && normalizeSearch(item.officialDocumentType ?? '') !== normalizeSearch(filters.officialDocumentType)) return false
     if (!normalizedQuery) return true
     const searchable = [item.title, item.authorName, item.authorLodgeName, item.topic, item.edition, item.shortDescription, item.abstractText, item.officialDocumentType, item.collectionName].filter(Boolean).join(' ')
