@@ -104,6 +104,20 @@ export const helpGuides: HelpGuide[] = [
     keywords: 'dewey clasificacion decimal clase numero libro biblioteca virtual filtrar buscar catalogo',
   },
   {
+    id: 'delegaciones-delegados-regionales', novelty: '2026-12-30', topic: 'Gran Logia', needs: 'orderOffices',
+    title: 'Crear Delegaciones y asignarlas a los Delegados Regionales',
+    summary: 'Querido hermano, cada Delegación lleva un nombre y las ciudades que gestiona; el Delegado Regional ve, solo en lectura, los Talleres de esas ciudades.',
+    steps: [
+      'Abra «Cargos de la Orden» y baje hasta «Delegaciones y Delegados Regionales». Las seis Delegaciones actuales ya existen; las ciudades de cada una las asigna usted.',
+      'Pulse «Nueva Delegación» (o «Editar»), escriba el nombre y marque las ciudades de los Talleres. Si falta una, escríbala en «Otras ciudades».',
+      'Una ciudad solo puede estar en una Delegación; si ya pertenece a otra, aparece bloqueada con el nombre de esa Delegación.',
+      'Bajo «Delegados Regionales» marque las Delegaciones de cada Delegado. Un Delegado puede tener varias.',
+    ],
+    tip: 'Antes debe registrar el cargo «Delegado/a Regional» al Hermano en «Cargos de la Orden». Dar de baja una Delegación libera sus ciudades y la quita de los Delegados; el cambio queda auditado.',
+    target: { view: 'orderOffices', label: 'Abrir Cargos de la Orden' },
+    keywords: 'delegacion delegaciones delegado regional ciudades talleres region valparaiso maule araucania norte peru nuble bio bio',
+  },
+  {
     id: 'biblioteca-fisica-dewey', novelty: '2026-12-30', topic: 'Gran Logia', needs: 'physicalLibraryManage',
     title: 'Clasificar un libro con el sistema Dewey',
     summary: 'Querido hermano, cada libro puede llevar su número Dewey, y el catálogo se puede filtrar por las diez clases principales.',
