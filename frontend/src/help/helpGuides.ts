@@ -4,9 +4,9 @@
 
 export type HelpAccessKey =
   | 'everyone' | 'member' | 'calendar' | 'notifications' | 'lodgeSecretariat' | 'grandSecretariat'
-  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage' | 'lodgeInstruction'
+  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage' | 'lodgeInstruction' | 'workshopProfile'
 
-export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage' | 'lodgeInstruction'>, boolean> & { lodgeInstruction?: boolean; physicalLibraryManage?: boolean; orderOffices?: boolean; orderOfficesRead?: boolean; museumManage?: boolean; lodgeTreasury?: boolean; lodgeHospitalaria?: boolean }
+export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage' | 'lodgeInstruction' | 'workshopProfile'>, boolean> & { workshopProfile?: boolean; lodgeInstruction?: boolean; physicalLibraryManage?: boolean; orderOffices?: boolean; orderOfficesRead?: boolean; museumManage?: boolean; lodgeTreasury?: boolean; lodgeHospitalaria?: boolean }
 
 export type HelpTarget =
   | 'dashboard' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'calendar' | 'notifications'
@@ -104,6 +104,21 @@ export const helpGuides: HelpGuide[] = [
     tip: 'Un libro dado de baja no se borra: queda en el reporte «Dados de baja». El donante o proveedor solo lo ve el Bibliotecario.',
     target: { view: 'physicalLibrary', label: 'Abrir la Biblioteca física' },
     keywords: 'biblioteca fisica bibliotecario nuevo libro donacion compra etiqueta codigo de barras planilla excel baja ubicacion estante ejemplar',
+  },
+  {
+    id: 'ficha-taller-editar-logo', novelty: '2026-12-30', topic: 'Mi Taller', needs: 'workshopProfile',
+    title: 'Editar la ficha del Taller y elegir su logo',
+    summary: 'Querido hermano, el Venerable Maestro y la Secretaría del Taller pueden corregir los datos de nuestro Taller y subir su logo.',
+    steps: [
+      'Abra «Gestión Logial» y entre a la pestaña «Ficha del Taller».',
+      'Pulse «Editar ficha del Taller»: puede cambiar el nombre, la fecha de iniciación, el Oriente, la ciudad y el país.',
+      'En «Logo personalizado» pulse «Elegir archivo» y seleccione la imagen de su computador o teléfono. Debe ser PNG o JPEG de hasta 2 MiB; verá enseguida cómo queda.',
+      'Pulse «Guardar logo» para subirlo. Los datos de la ficha se guardan por separado con «Guardar ficha».',
+      'Si desea volver al emblema por defecto, pulse «Quitar logo».',
+    ],
+    tip: 'Use una imagen cuadrada y nítida del emblema de nuestro Taller. El archivo pasa por un análisis de seguridad antes de publicarse y, si no lo supera, se le avisará para que elija otro.',
+    target: { view: 'lodge', label: 'Abrir Gestión Logial' },
+    keywords: 'ficha taller editar logo emblema subir imagen png jpeg venerable maestro secretaria oriente ciudad nombre quitar logo',
   },
   {
     id: 'biblioteca-virtual-dewey', novelty: '2026-12-30', topic: 'Mi espacio', needs: 'library',

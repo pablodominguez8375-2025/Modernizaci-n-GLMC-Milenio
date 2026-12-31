@@ -193,8 +193,9 @@ public sealed class InstitutionalAccessServiceTests
 
     [Theory]
     [InlineData(InstitutionalRoles.TallerSecretaria, false)]
+    [InlineData(InstitutionalRoles.TallerVenerable, false)]
     [InlineData(InstitutionalRoles.GranSecretaria, true)]
-    public void WorkshopProfileMetadata_IsEditableOnlyByTwoSecretariatsWithinScope(string role, bool orderScoped)
+    public void WorkshopProfileMetadata_IsEditableBySecretariatsAndTheVenerableWithinScope(string role, bool orderScoped)
     {
         var ownOrganization = Guid.NewGuid();
         var claims = new List<Claim> { new(InstitutionalClaims.Role, role) };
@@ -210,7 +211,7 @@ public sealed class InstitutionalAccessServiceTests
     [Theory]
     [InlineData(InstitutionalRoles.GranTesoreria, true)]
     [InlineData(InstitutionalRoles.TallerTesoreria, false)]
-    [InlineData(InstitutionalRoles.TallerVenerable, false)]
+    [InlineData(InstitutionalRoles.TallerOrador, false)]
     [InlineData(InstitutionalRoles.GranLogiaAdmin, true)]
     [InlineData(InstitutionalRoles.PlatformSuperAdmin, true)]
     public void WorkshopProfileMetadata_IsNotEditableByTreasuryOrOtherWorkshopOfficers(string role, bool orderScoped)
@@ -223,6 +224,16 @@ public sealed class InstitutionalAccessServiceTests
 
         Assert.False(_service.CanManageWorkshopProfile(user, organizationId));
         Assert.False(_service.CanEditAnyWorkshopProfile(user));
+    }
+
+    [Fact]
+    public void Venerable_edits_only_the_profile_of_their_own_workshop()
+    {
+        var own = Guid.NewGuid();
+        var user = CreateUser(new Claim(InstitutionalClaims.Role, InstitutionalRoles.TallerVenerable), new Claim(InstitutionalClaims.Organization, own.ToString()));
+        Assert.True(_service.CanManageWorkshopProfile(user, own));
+        Assert.False(_service.CanManageWorkshopProfile(user, Guid.NewGuid()));
+        Assert.True(_service.CanEditAnyWorkshopProfile(user));
     }
 
     [Fact]

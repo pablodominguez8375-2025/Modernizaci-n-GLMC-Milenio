@@ -193,13 +193,14 @@ public sealed class InstitutionalAccessService : IInstitutionalAccessService
                HasRole(user, InstitutionalRoles.TallerAdmin, InstitutionalRoles.TallerSecretaria);
     }
 
+    /// <summary>Ficha y logo del Taller (Sponsor, 30-12-2026): Gran Secretaría, Secretaría del Taller y Venerable Maestro del propio Taller.</summary>
     public bool CanManageWorkshopProfile(ClaimsPrincipal user, Guid organizationId)
         => (HasOrderScope(user) && HasExplicitRole(user, InstitutionalRoles.GranSecretaria)) ||
-           (HasOrganizationClaim(user, organizationId) && HasExplicitRole(user, InstitutionalRoles.TallerSecretaria));
+           (HasOrganizationClaim(user, organizationId) && HasExplicitRole(user, InstitutionalRoles.TallerSecretaria, InstitutionalRoles.TallerVenerable));
 
     public bool CanEditAnyWorkshopProfile(ClaimsPrincipal user)
         => (HasOrderScope(user) && HasExplicitRole(user, InstitutionalRoles.GranSecretaria, InstitutionalRoles.RegimenInterior)) ||
-           (HasExplicitRole(user, InstitutionalRoles.TallerSecretaria) && user.Claims.Any(x =>
+           (HasExplicitRole(user, InstitutionalRoles.TallerSecretaria, InstitutionalRoles.TallerVenerable) && user.Claims.Any(x =>
                x.Type == InstitutionalClaims.Organization && Guid.TryParse(x.Value, out _)));
 
     private bool HasExplicitRole(ClaimsPrincipal user, params string[] roles)

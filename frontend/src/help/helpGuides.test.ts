@@ -7,6 +7,11 @@ const nobody: HelpAccess = {
 }
 
 describe('Centro de ayuda · guías', () => {
+  it('la ficha para editar el Taller y su logo la ven quienes pueden editarla', () => {
+    expect(visibleGuides({ ...nobody, workshopProfile: true }).some(guide => guide.id === 'ficha-taller-editar-logo')).toBe(true)
+    expect(visibleGuides(nobody).some(guide => guide.id === 'ficha-taller-editar-logo')).toBe(false)
+  })
+
   it('cada guía tiene tema conocido, pasos y un id único', () => {
     const ids = new Set<string>()
     for (const guide of helpGuides) {
