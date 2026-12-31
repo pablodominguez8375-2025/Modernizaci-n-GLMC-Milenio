@@ -10,7 +10,7 @@ export const HISTORY_EXISTS = 'La Historia del Museo ya existe: edítela en luga
 const PLACEMENTS = ['top', 'left', 'right']
 
 export function validateMuseumEntry(input: MuseumEntryInput): string | null {
-  if (!input.kind || !KINDS.includes(input.kind)) return 'Elija el tipo de contenido: noticia, persona destacada, hito, galería o historia del Museo.'
+  if (!input.kind || !KINDS.includes(input.kind)) return 'Elija el tipo de contenido: noticia, persona destacada, hito histórico de la Gran Logia Mixta, galería o historia del Museo.'
   const title = input.title?.trim() ?? ''
   if (title.length < 3 || title.length > 200) return 'Escriba un título de 3 a 200 caracteres.'
   if ((input.summary?.trim().length ?? 0) > 500) return 'El resumen admite hasta 500 caracteres.'
@@ -24,7 +24,7 @@ export function validateMuseumEntry(input: MuseumEntryInput): string | null {
     if (!yearOk(input.birthYear) || !yearOk(input.deathYear)) return 'Los años deben estar entre 1700 y 2100.'
     if (input.birthYear != null && input.deathYear != null && input.deathYear < input.birthYear) return 'El año de fallecimiento no puede ser anterior al de nacimiento.'
   } else if (input.kind === 'milestone') {
-    if (input.eventYear == null || !yearOk(input.eventYear)) return 'Indique el año del hito (1700 a 2100).'
+    if (input.eventYear == null || !yearOk(input.eventYear)) return 'Indique el año del hito histórico (1700 a 2100).'
   }
   return null
 }
