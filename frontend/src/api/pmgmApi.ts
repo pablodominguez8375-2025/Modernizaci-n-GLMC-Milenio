@@ -79,8 +79,8 @@ export interface PlatformAccount { accountType: 'master' | 'superuser'; displayN
 export interface SessionProfile { displayName: string; accessScope: 'order' | 'organization' | 'authenticated' | 'retired_workshop'; capabilities: SessionCapabilities; canChangeOwnEmail?: boolean }
 export interface OrderOffice { id:string; memberId:string; officeType:string; period:string; startDate:string|null; endDate:string|null; reason?:string|null; supportType?:string|null; supportReference?:string|null; supportDate?:string|null; supportAuthority?:string|null; member?:string }
 export type MuseumKind = 'news' | 'person' | 'milestone' | 'album' | 'museum_history'
-export interface MuseumEntry { id:string; kind:MuseumKind|string; title:string; summary:string|null; body:string|null; sources:string|null; category:string|null; birthYear:number|null; deathYear:number|null; eventYear:number|null; eventYearEnd?:number|null; eventNote?:string|null; minimumDegree:number; imagePlacement?:string; status:string; publishedAtUtc:string|null; notifiedAtUtc:string|null; updatedAtUtc:string }
-export interface MuseumEntryInput { kind?:string; title?:string; summary?:string|null; body?:string|null; sources?:string|null; category?:string|null; birthYear?:number|null; deathYear?:number|null; eventYear?:number|null; eventYearEnd?:number|null; eventNote?:string|null; minimumDegree?:number; imagePlacement?:string }
+export interface MuseumEntry { id:string; kind:MuseumKind|string; title:string; summary:string|null; body:string|null; sources:string|null; category:string|null; birthYear:number|null; deathYear:number|null; eventYear:number|null; eventYearEnd?:number|null; eventNote?:string|null; meetingStartsAtUtc?:string|null; meetingEndsAtUtc?:string|null; meetingPlace?:string|null; minimumDegree:number; imagePlacement?:string; status:string; publishedAtUtc:string|null; notifiedAtUtc:string|null; updatedAtUtc:string }
+export interface MuseumEntryInput { kind?:string; title?:string; summary?:string|null; body?:string|null; sources?:string|null; category?:string|null; birthYear?:number|null; deathYear?:number|null; eventYear?:number|null; eventYearEnd?:number|null; eventNote?:string|null; meetingStartsAtUtc?:string|null; meetingEndsAtUtc?:string|null; meetingPlace?:string|null; minimumDegree?:number; imagePlacement?:string }
 export interface MuseumManagementFilter { kind?:string; status?:string; degree?:number; q?:string; page?:number; pageSize?:number }
 export interface MuseumManagementPage { items:MuseumEntry[]; total:number; page:number; pageSize:number }
 export interface OrderOfficeCatalog { offices:OrderOffice[]; officeOptions:{code:string;name:string;category:string;isAdjunct:boolean;multiHolder?:boolean}[] }
@@ -1780,7 +1780,7 @@ export class PmgmApiClient {
     return import('./moduleBanners').then(m => new m.ModuleBannersClient((p, i, a) => this.authorizedResponse(p, i, a), this.useMocks, module => {
       const caps = getDemoProfile(this.demoAccessSubject.slice(5) as DemoProfileKey).capabilities
       // Igual que el servidor: ambas bibliotecas las edita el perfil Bibliotecario (no cualquiera con permiso de gestión).
-      return module === 'museo' ? caps.canManageMuseum === true : module === 'documentos-oficiales' ? caps.canManageGrandArchive === true : this.demoAccessSubject === 'demo:librarian'
+      return module === 'museo' ? caps.canManageMuseum === true : module === 'comunicaciones' ? caps.canManageCommunications === true : module === 'documentos-oficiales' ? caps.canManageGrandArchive === true : this.demoAccessSubject === 'demo:librarian'
     }))
   }
   private async authorizedResponse(path: string, init: RequestInit = {}, accept = 'application/json'): Promise<Response> {

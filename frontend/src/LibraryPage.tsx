@@ -46,14 +46,14 @@ const initialCategories: LibraryCategory[] = [
 const builtInCategoryCodes = ['work_paper', 'book', 'magazine', 'bulletin', 'official_document', 'video']
 
 /** Lo que publica Comunicaciones tiene su propio menú: la Revista Corporativa y los Boletines salen de la Biblioteca Virtual. */
-const editorialSections: Record<EditorialType, { section: 'revista' | 'boletin'; title: string; text: string; search: string }> = {
-  magazine: { section: 'revista', title: 'Revista Corporativa', text: 'La revista de nuestra Orden, Horizonte Masónico, en PDF y para todos los grados.', search: 'Título, tema, edición o descripción' },
-  bulletin: { section: 'boletin', title: 'Boletines', text: 'El Boletín mensual con las actividades de nuestra Orden, en PDF y para todos los grados.', search: 'Título, mes o descripción' },
+const editorialSections: Record<EditorialType, { section: 'revista' | 'boletin'; title: string; search: string }> = {
+  magazine: { section: 'revista', title: 'Revista Corporativa', search: 'Título, tema, edición o descripción' },
+  bulletin: { section: 'boletin', title: 'Boletines', search: 'Título, mes o descripción' },
 }
 
 export type LibraryEditorRole = 'librarian' | 'communications' | null
 
-/** Catálogo de publicaciones. Sin `editorial` es la Biblioteca Virtual; con `editorial` es la Revista Corporativa o los Boletines del menú Comunicaciones. */
+/** Catálogo de publicaciones. Sin `editorial` es la Biblioteca Virtual; con `editorial` es una categoría del menú Comunicaciones (Revista Corporativa o Boletines), sin encabezado propio. */
 export default function LibraryPage({ documentApi, editorRole = null, demoProfileKey, api, editorial }: { editorial?: EditorialType; documentApi: DocumentApiClient; editorRole?: LibraryEditorRole; demoProfileKey?: string; api?: PmgmApiClient }) {
   const editorialView = editorial ? editorialSections[editorial] : null
   const section = editorialView?.section ?? 'biblioteca'
@@ -276,9 +276,7 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
   }
 
   return <div className="library-page">
-    {editorialView ? <section className="page-heading"><div><p className="eyebrow">Comunicaciones</p><h1>{editorialView.title}</h1><p>{editorialView.text}</p></div>
-      <span className="count-badge">{loading && !documentApi.useMocks ? 'cargando…' : publicationCountLabel(visibleTotal)}</span></section>
-    : <ModuleHeading api={api} refreshKey={demoProfileKey} module="biblioteca-virtual" eyebrow="Conocimiento institucional" title="Biblioteca Virtual"
+    {!editorialView && <ModuleHeading api={api} refreshKey={demoProfileKey} module="biblioteca-virtual" eyebrow="Conocimiento institucional" title="Biblioteca Virtual"
       fallbackText="Planchas de Trabajo, libros y documentos oficiales catalogados para encontrar el material autorizado con mayor precisión."
       badge={<span className="count-badge">{loading && !documentApi.useMocks ? 'cargando…' : publicationCountLabel(visibleTotal)}</span>} />}
 
@@ -322,7 +320,7 @@ export default function LibraryPage({ documentApi, editorRole = null, demoProfil
 
       <div className="library-toolbar">
         <label className="search-field">
-          <span>{editorialView ? `Buscar en ${editorialView.title}` : 'Buscar en Biblioteca'}</span>
+          <span>{editorialView ? `Buscar en ${editorialView.title} · ${loading && !documentApi.useMocks ? 'cargando…' : publicationCountLabel(visibleTotal)}` : 'Buscar en Biblioteca'}</span>
           <input type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(1) }} placeholder={editorialView?.search ?? 'Título, autor, Taller, tema, descripción o tipo documental'} />
         </label>
         <div className="library-filters library-catalog-filters">

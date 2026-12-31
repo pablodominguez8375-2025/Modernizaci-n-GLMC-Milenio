@@ -7,7 +7,8 @@ public static class ModuleBannerKeys
     public const string PhysicalLibrary = "biblioteca-fisica";
     public const string Museum = "museo";
     public const string OfficialDocuments = "documentos-oficiales";
-    public static readonly string[] All = [VirtualLibrary, PhysicalLibrary, Museum, OfficialDocuments];
+    public const string Communications = "comunicaciones";
+    public static readonly string[] All = [VirtualLibrary, PhysicalLibrary, Museum, OfficialDocuments, Communications];
     public const int MaxParagraph = 400;
 }
 

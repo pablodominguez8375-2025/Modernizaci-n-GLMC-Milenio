@@ -5,6 +5,11 @@ import { sharedMuseumDemo } from './api/museumDemo'
 import { PmgmApiClient } from './api/pmgmApi'
 import MuseumAdmin from './MuseumAdmin'
 import OrderNewsPage from './OrderNewsPage'
+import CommunicationsPage from './CommunicationsPage'
+import { DocumentApiClient } from './api/documentApi'
+import { CalendarApiClient } from './api/calendarApi'
+import { NotificationApiClient } from './api/notificationApi'
+import { NewsMeeting, meetingInput, meetingLabel, meetingProblem, noMeeting } from './newsMeeting'
 
 describe('Novedades de Comunicaciones', () => {
   it('usa el editor del Museo con foto y vista previa, sin pedir el tipo de contenido', () => {
@@ -43,5 +48,41 @@ describe('Novedades de Comunicaciones', () => {
 
   it('un lector no ve la administración', () => {
     expect(renderToStaticMarkup(<OrderNewsPage api={new PmgmApiClient({ useMocks: true })} canManage={false} />)).not.toContain('Administrar')
+  })
+
+  it('Comunicaciones es un solo menú con sus categorías adentro y encabezado propio', () => {
+    const html = renderToStaticMarkup(<CommunicationsPage api={new PmgmApiClient({ useMocks: true })} documentApi={new DocumentApiClient({ useMocks: true })} editorRole={null} canManageNews={false} />)
+    expect(html).toContain('<h1>Comunicaciones</h1>')
+    expect(html).toContain('aria-label="Categorías de Comunicaciones"')
+    for (const label of ['Revista Corporativa', 'Boletines', 'Novedades']) expect(html).toContain(label)
+  })
+
+  it('la fecha del evento es opcional; con fecha pide las horas', () => {
+    expect(meetingProblem(noMeeting)).toBeNull()
+    expect(meetingProblem({ ...noMeeting, on: true, place: 'Templo' })).toBeNull()
+    expect(meetingProblem({ ...noMeeting, on: true })).toMatch(/lugar o la fecha/)
+    expect(meetingProblem({ ...noMeeting, on: true, date: '2027-01-16' })).toMatch(/hora de inicio/)
+    expect(meetingProblem({ on: true, date: '2027-01-16', start: '21:00', end: '19:30', place: '' })).toMatch(/posterior/)
+    const input = meetingInput({ on: true, date: '2027-01-16', start: '19:30', end: '21:00', place: 'Templo Principal' })
+    expect(input).toEqual({ meetingStartsAtUtc: '2027-01-16T22:30:00.000Z', meetingEndsAtUtc: '2027-01-17T00:00:00.000Z', meetingPlace: 'Templo Principal' })
+    expect(meetingLabel(input)).toMatch(/enero de 2027, 19:30 a 21:00 h/)
+    expect(meetingLabel({ meetingPlace: 'Templo' })).toBe('Fecha por confirmar')
+    const entry = { id: 'x', title: 'Evento', minimumDegree: 1 }
+    expect(renderToStaticMarkup(<NewsMeeting entry={{ ...entry, meetingStartsAtUtc: '2020-01-01T12:00:00Z', meetingEndsAtUtc: '2020-01-01T13:00:00Z' }} />)).not.toContain('Agregar a mi calendario')
+  })
+
+  it('demo: al publicar con fecha llega el aviso y el evento entra en la Agenda; al despublicar sale', async () => {
+    const client = new OrderNewsClient(() => Promise.reject(new Error('sin red')), true)
+    const agenda = new CalendarApiClient({ useMocks: true }); const inbox = new NotificationApiClient({ useMocks: true })
+    const titles = async () => (await agenda.getCalendar({ fromUtc: '2027-06-01T00:00:00Z', toUtc: '2027-07-01T00:00:00Z' })).events.map(e => e.title)
+    const { id } = await client.createMuseumEntry({ title: 'Encuentro de invierno', meetingStartsAtUtc: '2027-06-12T23:00:00.000Z', meetingEndsAtUtc: '2027-06-13T01:00:00.000Z', meetingPlace: 'Templo Principal' })
+    expect(await titles()).not.toContain('Encuentro de invierno')
+    await client.publishMuseumEntry(id, true); await client.publishMuseumEntry(id, true)
+    expect(await titles()).toContain('Encuentro de invierno')
+    const notices = (await inbox.getMine()).filter(n => n.relatedResourceId === id)
+    expect(notices).toHaveLength(1)
+    expect(notices[0]).toMatchObject({ actionUrl: `/novedades/${id}` })
+    await client.unpublishMuseumEntry(id)
+    expect(await titles()).not.toContain('Encuentro de invierno')
   })
 })

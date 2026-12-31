@@ -54,6 +54,7 @@ public sealed class OrderNewsHttpTests
             await scope.ServiceProvider.GetRequiredService<PmgmDbContext>().Database.MigrateAsync(ct);
             await scope.ServiceProvider.GetRequiredService<DocumentManagementDbContext>().Database.MigrateAsync(ct);
             await scope.ServiceProvider.GetRequiredService<NotificationDbContext>().Database.MigrateAsync(ct);
+            await scope.ServiceProvider.GetRequiredService<CalendarDbContext>().Database.MigrateAsync(ct);
             // El grado se guarda como texto: un aprendiz solo con el grado de su ficha y un maestro con su evento de grado.
             var db = scope.ServiceProvider.GetRequiredService<PmgmDbContext>();
             var workshop = new Organization { Name = $"Taller novedades {tag}", Number = $"NV-{tag}", Type = "workshop" };
@@ -105,13 +106,16 @@ public sealed class OrderNewsHttpTests
         }
 
         As(InstitutionalRoles.Communications, "comunicaciones");
-        using var created = await client.PostAsJsonAsync(news, new { kind = "museum_history", title, summary = "Resumen", body = "Texto", imagePlacement = "left", minimumDegree = 3 }, ct);
+        using var created = await client.PostAsJsonAsync(news, new { kind = "museum_history", title, summary = "Resumen", body = "Texto", imagePlacement = "left", minimumDegree = 3,
+            meetingStartsAtUtc = "2027-01-16T22:30:00Z", meetingEndsAtUtc = "2027-01-17T00:00:00Z", meetingPlace = "Templo Principal" }, ct);
         Assert.Equal(HttpStatusCode.OK, created.StatusCode);
         var entry = await created.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
         Assert.Equal("order_news", entry.GetProperty("kind").GetString());
         Assert.Equal("draft", entry.GetProperty("status").GetString());
         var id = entry.GetProperty("id").GetGuid();
+        Assert.Equal("Templo Principal", entry.GetProperty("meetingPlace").GetString());
         Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(HttpMethod.Post, news, new { title = "ab" }));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusAsync(HttpMethod.Post, news, new { title, meetingStartsAtUtc = "2027-01-16T22:30:00Z" }));
 
         using var uploaded = await client.PostAsync($"{news}/{id}/archivos?titulo=Foto", Image(png, "image/png"), ct);
         Assert.Equal(HttpStatusCode.OK, uploaded.StatusCode);
@@ -160,10 +164,28 @@ public sealed class OrderNewsHttpTests
             var messages = scope.ServiceProvider.GetRequiredService<NotificationDbContext>().NotificationMessages.AsNoTracking();
             async Task<string[]> RecipientsAsync(Guid entryId) => await messages.Where(x => x.RelatedResourceId == entryId.ToString() && x.RecipientSubject != null && x.RecipientSubject.EndsWith(tag))
                 .Select(x => x.TypeCode + "|" + x.RecipientSubject + "|" + x.ActionUrl).ToArrayAsync(ct);
-            Assert.Equal([$"communications.news.published|maestro{tag}|/novedades"], await RecipientsAsync(id));
+            Assert.Equal([$"communications.news.published|maestro{tag}|/novedades/{id}"], await RecipientsAsync(id));
+            var body = await messages.Where(x => x.RelatedResourceId == id.ToString()).Select(x => x.Body).FirstAsync(ct);
+            Assert.Contains("Evento presencial: sábado 16 de enero, 19:30 h (hora de Chile), Templo Principal.", body);
             Assert.Equal([$"museum.entry.published|maestro{tag}|/museo"], await RecipientsAsync(museumId));
         }
+        // Con fecha y publicada: queda en la Agenda de toda la Orden, para el mismo grado; al cambiar el lugar se actualiza sin duplicar.
+        async Task<PMGM.Api.Modules.InstitutionalCalendar.Entities.InstitutionalCalendarEvent?> AgendaAsync()
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<CalendarDbContext>().CalendarEvents.AsNoTracking()
+                .SingleOrDefaultAsync(x => x.SourceEntityType == "order-news" && x.SourceEntityId == id.ToString("N"), ct);
+        }
+        var agenda = await AgendaAsync();
+        Assert.NotNull(agenda);
+        Assert.Equal(("order", "institutional", "confirmed", "master", "Templo Principal"), (agenda.ScopeType, agenda.Visibility, agenda.Status, agenda.Grade, agenda.LocationDisplay));
+        Assert.Null(agenda.OrganizationId);
         As(InstitutionalRoles.Communications, "comunicaciones");
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Put, $"{news}/{id}", new { title, minimumDegree = 1, meetingStartsAtUtc = "2027-01-16T22:30:00Z", meetingEndsAtUtc = "2027-01-17T00:00:00Z", meetingPlace = "Salón de honor" }));
+        agenda = await AgendaAsync();
+        Assert.Equal(("Salón de honor", null), (agenda!.LocationDisplay, agenda.Grade));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Put, $"{news}/{id}", new { title, minimumDegree = 1 }));
+        Assert.Equal("cancelled", (await AgendaAsync())!.Status);
         Assert.Equal(HttpStatusCode.Conflict, await StatusAsync(HttpMethod.Delete, $"{news}/{id}"));
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, $"{news}/{id}/despublicar"));
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Delete, $"{news}/{id}"));

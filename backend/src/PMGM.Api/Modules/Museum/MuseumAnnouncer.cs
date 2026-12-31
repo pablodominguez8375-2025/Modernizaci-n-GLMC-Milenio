@@ -27,7 +27,7 @@ public sealed class MuseumAnnouncer(PmgmDbContext db, IInstitutionalNotification
         // Novedades de Comunicaciones usa su propia plantilla y abre su propia pantalla.
         var orderNews = entry.Kind == MuseumCodes.Kind.OrderNews;
         var template = orderNews ? MuseumCodes.OrderNewsNotificationTemplate : MuseumCodes.NotificationTemplate;
-        if (orderNews) variables.Remove("kind");
+        if (orderNews) { variables.Remove("kind"); variables["meeting"] = MeetingText(entry); }
         var queued = 0;
         var already = 0;
         foreach (var subject in subjects)
@@ -35,12 +35,21 @@ public sealed class MuseumAnnouncer(PmgmDbContext db, IInstitutionalNotification
             var result = await notifications.QueueAsync(new QueueNotificationCommand(
                 template, null, template, subject, null,
                 [NotificationCodes.Channel.Internal], variables,
-                $"museum-entry:{entry.Id:N}:{subject}", entry.Id.ToString("N"), entry.Id.ToString(), orderNews ? "/novedades" : "/museo", false, null, false, null,
+                $"museum-entry:{entry.Id:N}:{subject}", entry.Id.ToString("N"), entry.Id.ToString(), orderNews ? $"/novedades/{entry.Id}" : "/museo", false, null, false, null,
                 "museum_entry", entry.Id.ToString()), cancellationToken);
             if (result.Created) queued++; else already++;
         }
 
         return new MuseumAnnouncementResult(subjects.Count, queued, already);
+    }
+
+    /// <summary>« Evento presencial: sábado 16 de enero, 19:30 h (hora de Chile), Templo Principal.»; vacío si la novedad no es un evento.</summary>
+    public static string MeetingText(MuseumEntry entry)
+    {
+        var place = string.IsNullOrWhiteSpace(entry.MeetingPlace) ? null : entry.MeetingPlace.Trim();
+        if (entry.MeetingStartsAtUtc is not { } start) return place is null ? string.Empty : $" Evento presencial en {place}, con fecha por confirmar.";
+        var local = TimeZoneInfo.ConvertTime(start, TimeZoneInfo.FindSystemTimeZoneById("America/Santiago"));
+        return $" Evento presencial: {local.ToString("dddd d 'de' MMMM, HH:mm", System.Globalization.CultureInfo.GetCultureInfo("es-CL"))} h (hora de Chile){(place is null ? "" : $", {place}")}.";
     }
 
     public static string KindLabel(string kind) => kind switch

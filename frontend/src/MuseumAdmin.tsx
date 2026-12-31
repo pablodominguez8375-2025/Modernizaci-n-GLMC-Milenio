@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MuseumEntry, MuseumEntryInput, MuseumManagementPage } from './api/pmgmApi'
 import type { PublicationApi } from './api/orderNews'
+import { NewsMeeting, meetingDraftOf, meetingInput, meetingProblem, noMeeting, type MeetingDraft } from './newsMeeting'
 import { validateMuseumUpload, type MuseumFile, type MuseumFilesClient } from './api/museumFiles'
 import { IMAGE_PLACEMENTS, KIND_LABEL, MUSEUM_AUDIENCES, MUSEUM_CATEGORIES, MuseumArticle, audienceName, placementOf, type ImagePlacement } from './museumShared'
 
@@ -103,6 +104,8 @@ function EntryEditor({ api, files, entry, onDone, onCancel, orderNews }: { order
   const [draft, setDraft] = useState<MuseumEntryInput>(() => entry
     ? { kind: entry.kind, title: entry.title, summary: entry.summary ?? '', body: entry.body ?? '', sources: entry.sources ?? '', category: entry.category, birthYear: entry.birthYear, deathYear: entry.deathYear, eventYear: entry.eventYear, eventYearEnd: entry.eventYearEnd ?? null, eventNote: entry.eventNote ?? null, minimumDegree: entry.minimumDegree, imagePlacement: placementOf(entry.imagePlacement) }
     : orderNews ? { ...emptyDraft, kind: 'order_news' } : emptyDraft)
+  const [meeting, setMeeting] = useState<MeetingDraft>(() => entry ? meetingDraftOf(entry) : noMeeting)
+  const [notify, setNotify] = useState(true)
   const [entryId, setEntryId] = useState<string | null>(entry?.id ?? null)
   const [items, setItems] = useState<Attachment[]>([])
   const [removed, setRemoved] = useState<MuseumFile[]>([])
@@ -148,12 +151,15 @@ function EntryEditor({ api, files, entry, onDone, onCancel, orderNews }: { order
   const lead = items.find(x => x.kind === 'image' && x.preview)
   const others = items.filter(x => x !== lead)
 
-  const save = async () => {
+  const save = async (publish = false) => {
+    const problem = orderNews ? meetingProblem(meeting) : null
+    if (problem) { setError(problem); return }
+    const input = orderNews ? { ...draft, ...meetingInput(meeting) } : draft
     if (!files) { setError('Espere un momento: los archivos aún se están preparando.'); return }
     setBusy(true); setError('')
     let id = entryId
     try {
-      if (id) await api.updateMuseumEntry(id, draft); else { id = (await api.createMuseumEntry(draft)).id; setEntryId(id) }
+      if (id) await api.updateMuseumEntry(id, input); else { id = (await api.createMuseumEntry(input)).id; setEntryId(id) }
     } catch (e) { setError(errorText(e, 'No fue posible guardar el contenido.')); setBusy(false); return }
     let pending: Attachment | null = null
     try {
@@ -166,6 +172,12 @@ function EntryEditor({ api, files, entry, onDone, onCancel, orderNews }: { order
       }
     } catch (e) {
       setError(`El contenido se guardó, pero falló el archivo «${pending?.title ?? ''}»: ${errorText(e, 'no fue posible subirlo')}. Corrija y vuelva a guardar.`); setBusy(false); return
+    }
+    if (publish) {
+      try { await api.publishMuseumEntry(id, notify) } catch (e) { setError(`La novedad se guardó, pero no fue posible publicarla: ${errorText(e, 'intente nuevamente')}.`); setBusy(false); return }
+      setBusy(false)
+      await onDone(notify ? 'Novedad publicada. Se avisó por la bandeja a los Hermanos que pueden verla.' : 'Novedad publicada.')
+      return
     }
     setBusy(false)
     await onDone(entry || entryId ? 'Contenido actualizado.' : `Contenido guardado como borrador. Puede publicarlo desde «${orderNews ? 'Editar novedades' : 'Editar contenido'}».`)
@@ -199,6 +211,17 @@ function EntryEditor({ api, files, entry, onDone, onCancel, orderNews }: { order
           {MUSEUM_AUDIENCES.map(a => <label key={a.degree}><input type="radio" name={`museum-audience-${entry?.id ?? 'new'}`} checked={(draft.minimumDegree ?? 1) === a.degree} onChange={() => set({ minimumDegree: a.degree })} /> {a.label}</label>)}
         </fieldset>
 
+        {orderNews && <fieldset className="museum-audience news-meeting-fields"><legend>Evento</legend>
+          <label><input type="checkbox" checked={meeting.on} onChange={e => setMeeting({ ...meeting, on: e.target.checked })} /> Es un evento presencial</label>
+          {meeting.on && <div className="news-meeting-grid">
+            <label><span>Fecha (opcional)</span><input type="date" value={meeting.date} onChange={e => setMeeting({ ...meeting, date: e.target.value })} /></label>
+            <label><span>Desde</span><input type="time" value={meeting.start} onChange={e => setMeeting({ ...meeting, start: e.target.value })} /></label>
+            <label><span>Hasta</span><input type="time" value={meeting.end} onChange={e => setMeeting({ ...meeting, end: e.target.value })} /></label>
+            <label className="wide"><span>Lugar</span><input value={meeting.place} maxLength={200} onChange={e => setMeeting({ ...meeting, place: e.target.value })} /></label>
+            <small className="wide">Con fecha, al publicar aparece sola en la Agenda y los Hermanos pueden agregarla a su calendario. Sin fecha se muestra «Fecha por confirmar». Hora de Chile.</small>
+          </div>}
+        </fieldset>}
+
         <fieldset className="museum-attachments"><legend>Fotos y documentos</legend>
           {items.length > 0 && <ul>{items.map(it => <li key={it.key}>
             <div className="museum-attachment-head">
@@ -231,7 +254,7 @@ function EntryEditor({ api, files, entry, onDone, onCancel, orderNews }: { order
       <aside className="museum-preview" aria-label="Vista previa">
         <h3>Así lo verá un Hermano</h3>
         <div className="museum-preview-frame">
-          <MuseumArticle entry={previewEntry}
+          <MuseumArticle entry={previewEntry} meeting={orderNews && <NewsMeeting entry={{ id: entryId ?? 'vista-previa', title: draft.title ?? '', minimumDegree: draft.minimumDegree ?? 1, ...meetingInput(meeting) }} />}
             lead={lead ? <><img src={lead.preview} alt={lead.title} />{(lead.story || lead.credit) && <figcaption>{lead.story}{lead.credit && <span className="muted"> Crédito: {lead.credit}</span>}</figcaption>}</> : null}
             more={others.length > 0 ? <section><h3>Fotografías y documentos</h3><ul className="museum-files">{others.map(o => <li key={o.key}>
               {o.preview ? <img src={o.preview} alt={o.title} /> : <span className="secondary-action">Documento PDF</span>}<strong>{o.title || 'Sin título'}</strong>{o.story && <p>{o.story}</p>}{o.credit && <p className="muted">Crédito: {o.credit}</p>}</li>)}</ul></section> : null} />
@@ -239,8 +262,10 @@ function EntryEditor({ api, files, entry, onDone, onCancel, orderNews }: { order
       </aside>
     </div>
     {error && <div className="error-banner" role="alert">{error}</div>}
+    {orderNews && entry?.status !== 'published' && <label className="museum-notify"><input type="checkbox" checked={notify} onChange={e => setNotify(e.target.checked)} /> Al publicar, avisar por la bandeja a los Hermanos que pueden verla</label>}
     <div className="button-row">
-      <button type="button" className="primary-action" disabled={busy} onClick={() => void save()}>{busy ? 'Guardando…' : entry || entryId ? 'Guardar cambios' : 'Guardar borrador'}</button>
+      {orderNews && entry?.status !== 'published' && <button type="button" className="primary-action" disabled={busy} onClick={() => void save(true)}>Publicar ahora</button>}
+      <button type="button" className={orderNews && entry?.status !== 'published' ? 'secondary-action' : 'primary-action'} disabled={busy} onClick={() => void save()}>{busy ? 'Guardando…' : entry || entryId ? 'Guardar cambios' : 'Guardar borrador'}</button>
       {onCancel && <button type="button" className="secondary-action" onClick={onCancel}>Volver al listado</button>}
     </div>
   </section>

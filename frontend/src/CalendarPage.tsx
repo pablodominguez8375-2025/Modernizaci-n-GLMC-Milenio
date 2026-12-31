@@ -10,7 +10,7 @@ const PublishActivityPanel = lazy(() => import('./PublishActivityPanel'))
 
 type CalendarMode = 'agenda' | 'month'
 
-export default function CalendarPage({ api, calendarApi, membershipApi, canManage, canPublishOrder = canManage, canPublishLodge = canManage }: { api: PmgmApiClient; calendarApi: CalendarApiClient; membershipApi?: MembershipApiClient; canManage: boolean; canPublishOrder?: boolean; canPublishLodge?: boolean }) {
+export default function CalendarPage({ api, calendarApi, membershipApi, canManage, canPublishOrder = canManage, canPublishLodge = canManage, onOpenNews }: { api: PmgmApiClient; calendarApi: CalendarApiClient; membershipApi?: MembershipApiClient; canManage: boolean; canPublishOrder?: boolean; canPublishLodge?: boolean; onOpenNews?: (id: string) => void }) {
   const [mode, setMode] = useState<CalendarMode>('agenda')
   const [anchor, setAnchor] = useState(() => monthStart(new Date()))
   const [events, setEvents] = useState<CalendarEvent[]>([])
@@ -143,14 +143,14 @@ export default function CalendarPage({ api, calendarApi, membershipApi, canManag
     {operationMessage && <div className="calendar-operation-message" role="status">{operationMessage}</div>}
 
     {loading ? <section className="panel"><LoadingRows /></section> : mode === 'agenda'
-      ? <Agenda events={filtered} organizations={organizations} />
+      ? <Agenda onOpenNews={onOpenNews} events={filtered} organizations={organizations} />
       : <MonthView anchor={anchor} events={filtered} />}
     </div>
     </div>
   </>
 }
 
-function Agenda({ events, organizations }: { events: CalendarEvent[]; organizations: OrganizationOption[] }) {
+function Agenda({ events, organizations, onOpenNews }: { onOpenNews?: (id: string) => void; events: CalendarEvent[]; organizations: OrganizationOption[] }) {
   const groups = useMemo(() => {
     const result = new Map<string, CalendarEvent[]>()
     for (const event of [...events].sort((a, b) => a.startsAtUtc.localeCompare(b.startsAtUtc))) {
@@ -166,17 +166,18 @@ function Agenda({ events, organizations }: { events: CalendarEvent[]; organizati
 
   return <section className="calendar-agenda">{groups.map(([day, dayEvents]) => <article className="agenda-day" key={day}>
     <header><span className="agenda-day-number">{day.slice(8, 10)}</span><div><strong>{weekdayLabel(day)}</strong><small>{longDateLabel(day)}</small></div></header>
-    <div className="agenda-events">{dayEvents.map(event => <EventCard key={event.id} event={event} organization={organizations.find(org => org.id === event.organizationId)} />)}</div>
+    <div className="agenda-events">{dayEvents.map(event => <EventCard onOpenNews={onOpenNews} key={event.id} event={event} organization={organizations.find(org => org.id === event.organizationId)} />)}</div>
   </article>)}</section>
 }
 
-function EventCard({ event, organization }: { event: CalendarEvent; organization?: OrganizationOption }) {
+function EventCard({ event, organization, onOpenNews }: { onOpenNews?: (id: string) => void; event: CalendarEvent; organization?: OrganizationOption }) {
   const allDay = isInstitutionalAllDay(event)
   return <article className={event.isMasked ? 'calendar-event-card masked' : 'calendar-event-card'}>
     <div className="event-time"><strong>{allDay ? 'Todo el día' : timeRange(event)}</strong><small>{event.locationDisplay ?? (event.spaceId ? 'Espacio institucional' : 'Sin espacio asignado')}</small></div>
     <div className="event-main"><div className="event-title-row"><div><span className={`event-kind kind-${eventKind(event.eventType)}`}>{eventTypeLabel(event.eventType)}</span><h3>{event.title}</h3></div><span className={`status-pill calendar-status ${statusClass(event.status)}`}>{statusLabel(event.status)}</span></div>
       {!event.isMasked && <div className="event-meta"><span className={`event-grade ${gradeClass(event.grade)}`}>{gradeLabel(event.grade)}</span><span>{organization ? `${organizationDisplayName(organization.name, organization.number)}` : 'Ámbito institucional'}</span>{event.sourceModule && <span>Fuente: {sourceLabel(event.sourceModule)}</span>}</div>}
       {!event.isMasked && event.status !== 'cancelled' && event.status !== 'draft' && <Suspense fallback={null}><AddToCalendarMenu event={event} /></Suspense>}
+      {onOpenNews && !event.isMasked && event.sourceEntityType === 'order-news' && event.sourceEntityId && <button type="button" className="secondary-button" onClick={() => onOpenNews(event.sourceEntityId!)}>Leer la novedad</button>}
       {event.isMasked && <p className="privacy-note">Detalle protegido. Sólo se expone la ocupación necesaria para coordinar agenda y espacios.</p>}
     </div>
   </article>
@@ -219,8 +220,8 @@ function capitalize(value: string) { return value.charAt(0).toUpperCase() + valu
 function statusClass(status: string) { return status === 'confirmed' || status === 'completed' ? 'complete' : status === 'cancelled' ? 'cancelled' : 'active' }
 function statusLabel(status: string) { return status === 'confirmed' ? 'Confirmado' : status === 'completed' ? 'Realizado' : status === 'cancelled' ? 'Cancelado' : status === 'tentative' ? 'Tentativo' : 'Borrador' }
 function eventKind(type: string) { return type.includes('ceremony') ? 'ceremony' : type.includes('meeting') ? 'meeting' : type.includes('instruction') ? 'instruction' : type.includes('reservation') ? 'space' : 'other' }
-function eventTypeLabel(type: string) { return type === 'ceremony_day' ? 'Ceremonia' : type === 'ceremony_reservation' ? 'Reserva ceremonia' : type === 'space_reservation' ? 'Reserva espacio' : type === 'lodge_meeting_day' ? 'Tenida' : type === 'lodge_instruction_day' ? 'Docencia' : type === 'occupancy' ? 'Ocupación protegida' : type.replaceAll('_', ' ') }
-function sourceLabel(source: string) { return source === 'grand-secretariat' ? 'Gran Secretaría' : source === 'lodge-management' ? 'Gestión Logial' : source === 'ceremonies' ? 'Ceremonias' : source }
+function eventTypeLabel(type: string) { return type === 'ceremony_day' ? 'Ceremonia' : type === 'ceremony_reservation' ? 'Reserva ceremonia' : type === 'space_reservation' ? 'Reserva espacio' : type === 'lodge_meeting_day' ? 'Tenida' : type === 'lodge_instruction_day' ? 'Docencia' : type === 'activity' ? 'Actividad' : type === 'order_news_event' ? 'Evento' : type === 'occupancy' ? 'Ocupación protegida' : type.replaceAll('_', ' ') }
+function sourceLabel(source: string) { return source === 'grand-secretariat' ? 'Gran Secretaría' : source === 'lodge-management' ? 'Gestión Logial' : source === 'ceremonies' ? 'Ceremonias' : source === 'communications' ? 'Comunicaciones' : source === 'calendar' ? 'Agenda' : source }
 
 function gradeClass(grade?: string | null) { return grade === 'apprentice' ? 'grade-1' : grade === 'fellow_craft' ? 'grade-2' : grade === 'master' ? 'grade-3' : 'grade-all' }
 /** Etiqueta simple del grado del evento; sin grado = general (lo ve todo hermano del Taller). */

@@ -148,6 +148,8 @@ function actionLabel(actionUrl: string | null, actionRequired = false) {
   if (actionUrl === '/lodge') return 'Ir a Gestión Logial'
   if (actionUrl === '/documents') return 'Ver documentos'
   if (actionUrl === '/official-documents') return 'Ver documento oficial'
+  if (actionUrl?.startsWith('/novedades')) return 'Leer novedad'
+  if (actionUrl === '/museo') return 'Ver el Museo'
   return 'Abrir'
 }
 
@@ -167,6 +169,8 @@ function typeLabel(typeCode: string) {
   if (typeCode.includes('calendar')) return 'Calendario'
   if (typeCode.includes('grandarchive')) return 'Documentos oficiales'
   if (typeCode.includes('privacy')) return 'Privacidad'
+  if (typeCode.includes('communications')) return 'Comunicaciones'
+  if (typeCode.includes('museum')) return 'Museo'
   if (typeCode.includes('lodge')) return 'Gestión Logial'
   return 'Institucional'
 }

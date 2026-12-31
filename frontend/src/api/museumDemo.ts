@@ -18,6 +18,13 @@ export function validateMuseumEntry(input: MuseumEntryInput): string | null {
   const degree = input.minimumDegree ?? 1
   if (degree < 1 || degree > 3) return 'El grado mínimo debe ser Aprendiz, Compañero o Maestro.'
   if (input.imagePlacement && !PLACEMENTS.includes(input.imagePlacement)) return 'La fotografía puede ir arriba, a la izquierda o a la derecha del texto.'
+  const place = input.meetingPlace?.trim() ?? ''
+  if (input.meetingStartsAtUtc || input.meetingEndsAtUtc || place) {
+    if (input.kind !== 'order_news') return 'Solo una novedad de Comunicaciones lleva evento presencial.'
+    if (!input.meetingStartsAtUtc || !input.meetingEndsAtUtc) return 'Indique la fecha, la hora de inicio y la hora de término del evento.'
+    if (input.meetingEndsAtUtc <= input.meetingStartsAtUtc) return 'La hora de término del evento debe ser posterior a la de inicio.'
+    if (place.length < 3 || place.length > 200) return 'Indique el lugar del evento en 3 a 200 caracteres.'
+  }
   const yearOk = (y?: number | null) => y == null || (y >= 1700 && y <= 2100)
   if (input.kind === 'person') {
     if (!input.category || !PERSON_CATEGORIES.includes(input.category)) return 'Elija la categoría de la persona destacada.'
@@ -96,6 +103,8 @@ export class MuseumDemo {
     e.birthYear = e.kind === 'person' ? i.birthYear ?? null : null; e.deathYear = e.kind === 'person' ? i.deathYear ?? null : null
     e.eventYear = e.kind === 'milestone' || e.kind === 'person' ? i.eventYear ?? null : null
     e.eventYearEnd = e.kind === 'person' ? i.eventYearEnd ?? null : null; e.eventNote = e.kind === 'person' ? i.eventNote?.trim() || null : null
+    const orderNews = e.kind === 'order_news'
+    e.meetingStartsAtUtc = orderNews ? i.meetingStartsAtUtc ?? null : null; e.meetingEndsAtUtc = orderNews ? i.meetingEndsAtUtc ?? null : null; e.meetingPlace = orderNews ? i.meetingPlace?.trim() || null : null
     e.minimumDegree = i.minimumDegree ?? 1; e.imagePlacement = i.imagePlacement ?? 'top'; e.updatedAtUtc = new Date().toISOString()
   }
 }

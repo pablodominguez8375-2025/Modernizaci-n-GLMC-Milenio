@@ -19,8 +19,8 @@ public sealed class AddOrderNewsPublishedNotification : Migration
             VALUES ('7b1f0c52-93de-4a86-b0f4-2c6a58d1e937'::uuid,
                     'communications.news.published', 1, 'Nueva novedad de Comunicaciones',
                     'Novedades de la Orden: {{title}}',
-                    'Comunicaciones publicó una novedad: «{{title}}». Puede leerla en el menú Comunicaciones, opción Novedades.',
-                    '["title"]'::jsonb, 'internal', 'active',
+                    'Comunicaciones publicó una novedad: «{{title}}».{{meeting}} Puede leerla en el menú Comunicaciones, categoría Novedades.',
+                    '["title","meeting"]'::jsonb, 'internal', 'active',
                     '2026-12-31T00:00:00+00'::timestamptz,
                     '2026-12-31T00:00:00+00'::timestamptz)
             ON CONFLICT ("Code", "Version") DO NOTHING;

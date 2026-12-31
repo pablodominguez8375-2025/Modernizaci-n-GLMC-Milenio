@@ -10,7 +10,7 @@ export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'orderOf
 
 export type HelpTarget =
   | 'dashboard' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'calendar' | 'notifications'
-  | 'privacy' | 'platformAccount' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'hospitalaria' | 'museum' | 'magazine' | 'bulletins' | 'orderNews' | 'physicalLibrary' | 'physicalLibraryReports' | 'physicalLibraryDesk' | 'myBooks' | 'lodgeInstruction' | 'delegatedWorkshops'
+  | 'privacy' | 'platformAccount' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'hospitalaria' | 'museum' | 'communications' | 'physicalLibrary' | 'physicalLibraryReports' | 'physicalLibraryDesk' | 'myBooks' | 'lodgeInstruction' | 'delegatedWorkshops'
 
 export type HelpTopic = 'Primeros pasos' | 'Mi espacio' | 'Mi Taller' | 'Gran Logia' | 'Sistema'
 
@@ -515,12 +515,12 @@ export const helpGuides: HelpGuide[] = [
     title: 'Leer la Revista, los Boletines y las Novedades',
     summary: 'El menú «Comunicaciones» reúne la Revista Corporativa, los Boletines y las Novedades de nuestra Orden, separados de la Biblioteca Virtual.',
     steps: [
-      'Abra el grupo «Comunicaciones» del menú y elija «Revista Corporativa», «Boletines» o «Novedades».',
+      'Abra «Comunicaciones» en el menú y elija la categoría «Revista Corporativa», «Boletines» o «Novedades».',
       'En la revista y los boletines pulse «Ver» para leer el PDF aquí mismo o «Descargar» para guardarlo.',
-      'Las novedades se leen en pantalla: pulse «Leer» para abrir el texto completo con sus fotos.',
+      'Las novedades se leen en pantalla: pulse «Leer» para abrir el texto completo con sus fotos. Si anuncian un evento presencial, muestran fecha, hora y lugar, y el botón «Agregar a mi calendario» (Google, Outlook o archivo .ics).',
     ],
     tip: 'Los libros, las planchas y los documentos siguen en la Biblioteca Virtual.',
-    target: { view: 'orderNews', label: 'Abrir Novedades' },
+    target: { view: 'communications', label: 'Abrir Comunicaciones' },
     keywords: 'comunicaciones revista corporativa horizonte masonico boletin boletines novedades noticias leer pdf',
   },
   {
@@ -528,15 +528,16 @@ export const helpGuides: HelpGuide[] = [
     title: 'Publicar novedades con fotos y vista previa',
     summary: 'Escriba noticias, agregue fotos, revise cómo quedarán y publíquelas con aviso a los Hermanos.',
     steps: [
-      'Abra «Comunicaciones», entre a «Novedades» y pulse «Administrar novedades».',
+      'Abra «Comunicaciones», elija la categoría «Novedades» y pulse «Administrar novedades».',
       'En «Nueva novedad» escriba título, resumen y texto, y marque desde qué grado puede verse.',
       'Agregue fotos (PNG o JPG hasta 5 MB) con su título y pulse «Agregar a este contenido». La primera es la principal: elija si va arriba, a la izquierda o a la derecha del texto.',
-      'Revise «Así lo verá un Hermano» y pulse «Guardar borrador»; todavía no lo ve nadie.',
+      'Si es un evento presencial, marque la casilla y escriba fecha, horas y lugar: los hermanos podrán agregarlo a su calendario.',
+      'Revise «Así lo verá un Hermano». «Guardar borrador» no lo muestra a nadie; «Publicar ahora» lo publica y, si deja marcada la casilla, avisa por la bandeja.',
       'En «Editar novedades» puede corregir, publicar (con aviso por la bandeja si deja marcada la casilla), despublicar o eliminar borradores.',
     ],
-    tip: 'Antes de publicar fotografías de personas, confirme su autorización.',
-    target: { view: 'orderNews', label: 'Abrir Novedades' },
-    keywords: 'comunicaciones novedades noticia publicar editar foto vista previa borrador aviso despublicar',
+    tip: 'El aviso se envía una sola vez por novedad. El texto y la imagen del encabezado de Comunicaciones se cambian con «Editar encabezado».',
+    target: { view: 'communications', label: 'Abrir Comunicaciones' },
+    keywords: 'comunicaciones novedades noticia publicar editar foto vista previa borrador aviso despublicar evento presencial calendario encabezado',
   },
   {
     id: 'biblioteca', novelty: '2026-12-22', topic: 'Mi espacio', needs: 'library',

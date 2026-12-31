@@ -45,12 +45,14 @@ public static class MuseumEndpoints
     private static object Card(MuseumEntry x) => new
     {
         x.Id, x.Kind, x.Title, x.Summary, x.Category, x.BirthYear, x.DeathYear, x.EventYear, x.EventYearEnd, x.EventNote,
+        x.MeetingStartsAtUtc, x.MeetingEndsAtUtc, x.MeetingPlace,
         x.MinimumDegree, x.ImagePlacement, x.Status, x.PublishedAtUtc
     };
 
     private static object Detail(MuseumEntry x) => new
     {
         x.Id, x.Kind, x.Title, x.Summary, x.Body, x.Sources, x.Category, x.BirthYear, x.DeathYear, x.EventYear, x.EventYearEnd, x.EventNote,
+        x.MeetingStartsAtUtc, x.MeetingEndsAtUtc, x.MeetingPlace,
         x.MinimumDegree, x.ImagePlacement, x.Status, x.PublishedAtUtc, x.NotifiedAtUtc, x.UpdatedAtUtc
     };
 

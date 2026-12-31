@@ -7,8 +7,8 @@ using PMGM.Api.Modules.DocumentManagement;
 namespace PMGM.Api.Modules.ModuleBanners;
 
 /// <summary>
-/// Encabezados editables de Biblioteca Virtual, Biblioteca física, Museo y Documentos oficiales. Cualquier usuario autenticado
-/// los ve; solo los edita quien administra cada módulo (Bibliotecario para ambas bibliotecas, Museo, Gran Archivero).
+/// Encabezados editables de Biblioteca Virtual, Biblioteca física, Museo, Comunicaciones y Documentos oficiales. Cualquier usuario autenticado
+/// los ve; solo los edita quien administra cada módulo (Bibliotecario para ambas bibliotecas, Museo, Comunicaciones, Gran Archivero).
 /// La imagen sigue las mismas reglas de seguridad que las fotografías del Museo.
 /// </summary>
 public static class ModuleBannerEndpoints
@@ -28,6 +28,7 @@ public static class ModuleBannerEndpoints
     {
         ModuleBannerKeys.VirtualLibrary or ModuleBannerKeys.PhysicalLibrary => LibraryMagazineMetadataAuthorization.IsLibrarianProfile(http.User, access),
         ModuleBannerKeys.Museum => access.CanManageMuseum(http.User),
+        ModuleBannerKeys.Communications => access.CanManageCommunications(http.User),
         ModuleBannerKeys.OfficialDocuments => access.CanManageGrandArchive(http.User),
         _ => false
     };
