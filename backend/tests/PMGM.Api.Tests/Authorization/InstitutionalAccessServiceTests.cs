@@ -9,6 +9,21 @@ public sealed class InstitutionalAccessServiceTests
     private readonly InstitutionalAccessService _service = new();
 
     [Fact]
+    public void Master_edits_candidate_profiles_but_still_cannot_decide_on_them()
+    {
+        var organization = Guid.NewGuid();
+        var master = CreateUser(new Claim(InstitutionalClaims.Scope, "order"), new Claim(InstitutionalClaims.Role, InstitutionalRoles.PlatformSuperAdmin));
+        Assert.True(_service.CanEditCandidateProfile(master, organization));
+        Assert.False(_service.CanManageOrganization(master, organization));
+        Assert.False(_service.CanAuthorizeCeremonies(master));
+
+        var stranger = CreateUser(new Claim(InstitutionalClaims.Role, InstitutionalRoles.TallerVenerable), new Claim(InstitutionalClaims.Organization, organization.ToString()));
+        Assert.False(_service.CanEditCandidateProfile(stranger, organization));
+        var secretary = CreateUser(new Claim(InstitutionalClaims.Role, InstitutionalRoles.TallerSecretaria), new Claim(InstitutionalClaims.Organization, organization.ToString()));
+        Assert.True(_service.CanEditCandidateProfile(secretary, organization));
+    }
+
+    [Fact]
     public void MasterAdmin_CanConfigurePlatform_ButCannotPerformInstitutionalActs()
     {
         var organization = Guid.NewGuid();

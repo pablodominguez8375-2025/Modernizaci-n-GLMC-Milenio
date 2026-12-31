@@ -597,7 +597,8 @@ public static class CandidateWorkflowEndpoints
         var ceremony = await GetInitiationAsync(requestId, coreDb, cancellationToken, asNoTracking: true);
         if (ceremony is null) return Results.NotFound();
         if (!access.CanReviewCeremonies(httpContext.User, ceremony.OrganizationId) &&
-            !access.CanReadOrganization(httpContext.User, ceremony.OrganizationId))
+            !access.CanReadOrganization(httpContext.User, ceremony.OrganizationId) &&
+            !access.IsPlatformSuperAdmin(httpContext.User))
             return Results.Forbid();
 
         var types = new[]

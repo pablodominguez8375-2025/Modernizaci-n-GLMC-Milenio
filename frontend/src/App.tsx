@@ -83,6 +83,7 @@ const WorkbenchPage = lazy(() => import('./WorkbenchPage'))
 const OrderOfficePage = lazy(() => import('./OrderOfficePage'))
 const MuseumPage = lazy(() => import('./MuseumPage'))
 const DelegatedWorkshopsPage = lazy(() => import('./DelegatedWorkshopsPage'))
+const MasterCandidatesPage = lazy(() => import('./MasterCandidatesPage'))
 const PhysicalLibraryPage = lazy(() => import('./PhysicalLibraryPage'))
 const PhysicalLibraryMine = lazy(() => import('./PhysicalLibraryMine'))
 const PhysicalLibraryDesk = lazy(() => import('./PhysicalLibraryDesk'))
@@ -240,7 +241,8 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
   const canReadLodgeSecretariat = (capabilities?.canReadLodgeSecretariat ?? false) && canView('lodge')
   const canManageLodgeSecretariat = (capabilities?.canManageLodgeSecretariat ?? false) && canView('lodge')
   const canEditOffices = (((capabilities as { canEditLodgeOffices?: boolean } | undefined)?.canEditLodgeOffices ?? false) && canView('lodge')) || canManageLodgeSecretariat
-  const canCandidateProfile = (canSecretariat || canLodge) && canView('candidateprofile')
+  const isPlatformMaster = capabilities?.canBootstrapInstitutional ?? false
+  const canCandidateProfile = (canSecretariat || canLodge || isPlatformMaster) && canView('candidateprofile')
   const initiationEntry: View | null = canCandidates ? 'candidates' : canCandidateProfile ? 'candidateProfile' : canCeremonies && canView('initiationcircuit') ? 'initiationCircuit' : null
   const initiationViews: View[] = ['candidates', 'candidateProfile', 'initiationCircuit']
   const isInitiationView = initiationViews.includes(view)
@@ -554,12 +556,12 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
           initiationCircuit: 'Seguimiento de hitos hasta la ceremonia',
         } }} tabs={[
           ...(canCandidates ? [{ id: 'candidates' as View, label: 'Publicados', icon: 'candidate' as const }] : []),
-          ...(canCandidateProfile ? [{ id: 'candidateProfile' as View, label: canSecretariat ? 'Revisión' : 'Carga', badge: badges.candidateProfile, icon: 'documents' as const }] : []),
-          ...((canCandidateProfile || canCeremonies) && canView('initiationcircuit') ? [{ id: 'initiationCircuit' as View, label: 'Circuito de Iniciación', icon: 'ceremony' as const }] : []),
+          ...(canCandidateProfile ? [{ id: 'candidateProfile' as View, label: canSecretariat ? 'Revisión' : isPlatformMaster ? 'Fichas y plazos' : 'Carga', badge: badges.candidateProfile, icon: 'documents' as const }] : []),
+          ...(((canCandidateProfile && !isPlatformMaster) || canCeremonies) && canView('initiationcircuit') ? [{ id: 'initiationCircuit' as View, label: 'Circuito de Iniciación', icon: 'ceremony' as const }] : []),
         ]} />}
         {view === 'interviews' && canMemberPortal && <CandidateInterviewAssignmentsPage api={candidateIntakeApi} canDesignate={canManageLodgeSummaryAccess} />}
         {view === 'candidates' && <CandidatePortal portal={portal} loading={loading} api={candidateIntakeApi} />}
-        {view === 'candidateProfile' && canCandidateProfile && (canSecretariat ? <CandidateProfilePage api={candidateIntakeApi} canReview={canSecretariat} onBack={() => setView('candidates')} /> : <CandidateWorkshopIntakePage api={candidateIntakeApi} membershipApi={membershipApi} onBack={() => setView('candidates')} />)}
+        {view === 'candidateProfile' && canCandidateProfile && (canSecretariat ? <CandidateProfilePage api={candidateIntakeApi} canReview={canSecretariat} onBack={() => setView('candidates')} /> : isPlatformMaster ? <MasterCandidatesPage api={candidateIntakeApi} membershipApi={membershipApi} onBack={() => setView('candidates')} /> : <CandidateWorkshopIntakePage api={candidateIntakeApi} membershipApi={membershipApi} onBack={() => setView('candidates')} />)}
         {view === 'initiationCircuit' && (canCandidateProfile || canCeremonies) && <InitiationCircuitPage api={api} candidateApi={candidateIntakeApi} />}
         {view === 'admissions' && (canManageLodgeSecretariat || canSecretariat) && <AdmissionsPage candidateIntakeApi={candidateIntakeApi} demoProfileKey={api.useMocks ? demoProfileKey : undefined} api={api} membershipApi={membershipApi} documentApi={documentApi} />}
         {view === 'inventory' && canInventory && <Suspense fallback={null}><InventoryPage key={demoProfileKey} api={api} inventoryApi={lodgeInventoryApi} canManage={canManageInventory} /></Suspense>}
