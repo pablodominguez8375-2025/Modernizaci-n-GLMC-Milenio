@@ -4,13 +4,13 @@
 
 export type HelpAccessKey =
   | 'everyone' | 'member' | 'calendar' | 'notifications' | 'lodgeSecretariat' | 'grandSecretariat'
-  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage' | 'lodgeInstruction' | 'workshopProfile'
+  | 'systemAdmin' | 'supportView' | 'library' | 'regimen' | 'calendarPublish' | 'inventory' | 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage' | 'lodgeInstruction' | 'workshopProfile' | 'regionalDelegate'
 
-export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage' | 'lodgeInstruction' | 'workshopProfile'>, boolean> & { workshopProfile?: boolean; lodgeInstruction?: boolean; physicalLibraryManage?: boolean; orderOffices?: boolean; orderOfficesRead?: boolean; museumManage?: boolean; lodgeTreasury?: boolean; lodgeHospitalaria?: boolean }
+export type HelpAccess = Record<Exclude<HelpAccessKey, 'orderOffices' | 'orderOfficesRead' | 'lodgeTreasury' | 'lodgeHospitalaria' | 'museumManage' | 'physicalLibraryManage' | 'lodgeInstruction' | 'workshopProfile' | 'regionalDelegate'>, boolean> & { regionalDelegate?: boolean; workshopProfile?: boolean; lodgeInstruction?: boolean; physicalLibraryManage?: boolean; orderOffices?: boolean; orderOfficesRead?: boolean; museumManage?: boolean; lodgeTreasury?: boolean; lodgeHospitalaria?: boolean }
 
 export type HelpTarget =
   | 'dashboard' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'calendar' | 'notifications'
-  | 'privacy' | 'platformAccount' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'hospitalaria' | 'museum' | 'physicalLibrary' | 'physicalLibraryReports' | 'physicalLibraryDesk' | 'myBooks' | 'lodgeInstruction'
+  | 'privacy' | 'platformAccount' | 'lodge' | 'secretariat' | 'system' | 'library' | 'regimen' | 'candidates' | 'inventory' | 'orderOffices' | 'lodgeTreasury' | 'hospitalaria' | 'museum' | 'physicalLibrary' | 'physicalLibraryReports' | 'physicalLibraryDesk' | 'myBooks' | 'lodgeInstruction' | 'delegatedWorkshops'
 
 export type HelpTopic = 'Primeros pasos' | 'Mi espacio' | 'Mi Taller' | 'Gran Logia' | 'Sistema'
 
@@ -104,6 +104,19 @@ export const helpGuides: HelpGuide[] = [
     tip: 'Un libro dado de baja no se borra: queda en el reporte «Dados de baja». El donante o proveedor solo lo ve el Bibliotecario.',
     target: { view: 'physicalLibrary', label: 'Abrir la Biblioteca física' },
     keywords: 'biblioteca fisica bibliotecario nuevo libro donacion compra etiqueta codigo de barras planilla excel baja ubicacion estante ejemplar',
+  },
+  {
+    id: 'talleres-a-mi-cargo', novelty: '2026-12-30', topic: 'Mi Taller', needs: 'regionalDelegate',
+    title: 'Velar por los Talleres a mi cargo',
+    summary: 'Querido hermano, como Delegado Regional usted consulta, solo en lectura, los Talleres de las ciudades de sus Delegaciones.',
+    steps: [
+      'Abra «Talleres a mi cargo» en el menú, bajo «Taller», y elija el Taller en la lista.',
+      'En «Resumen» vea los Hermanos activos, las Tenidas y la asistencia de los últimos 12 meses, la docencia y los cargos vigentes. Si algo requiere su atención, aparece señalado.',
+      'Use las pestañas «Hermanos», «Cargos», «Asistencia» y «Docencia» para ver el detalle de cada Taller.',
+    ],
+    tip: 'Es una consulta: no modifica nada. Los Hermanos se muestran sin RUT ni datos de contacto y la asistencia, solo en cantidades. Su propio Taller lo ve con los permisos de su cargo allí.',
+    target: { view: 'delegatedWorkshops', label: 'Abrir Talleres a mi cargo' },
+    keywords: 'delegado regional delegacion talleres a cargo supervisar velar hermanos cargos asistencia docencia resumen ciudades',
   },
   {
     id: 'ficha-taller-editar-logo', novelty: '2026-12-30', topic: 'Mi Taller', needs: 'workshopProfile',

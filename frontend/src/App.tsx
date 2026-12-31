@@ -82,12 +82,13 @@ const SystemConfigurationPage = lazy(() => import('./SystemConfigurationPage'))
 const WorkbenchPage = lazy(() => import('./WorkbenchPage'))
 const OrderOfficePage = lazy(() => import('./OrderOfficePage'))
 const MuseumPage = lazy(() => import('./MuseumPage'))
+const DelegatedWorkshopsPage = lazy(() => import('./DelegatedWorkshopsPage'))
 const PhysicalLibraryPage = lazy(() => import('./PhysicalLibraryPage'))
 const PhysicalLibraryMine = lazy(() => import('./PhysicalLibraryMine'))
 const PhysicalLibraryDesk = lazy(() => import('./PhysicalLibraryDesk'))
 const PhysicalLibraryReports = lazy(() => import('./PhysicalLibraryReports'))
 
-type View = 'museum' | 'physicalLibrary' | 'physicalLibraryReports' | 'physicalLibraryDesk' | 'myBooks' | 'interviews' | 'admissions' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'dashboard' | 'bootstrap' | 'system' | 'candidates' | 'candidateProfile' | 'initiationCircuit' | 'members' | 'lodgeProfile' | 'reporting' | 'memberControl' | 'dataQuality' | 'caseQueue' | 'calendar' | 'notifications' | 'ceremonies' | 'regimen' | 'reports' | 'treasury' | 'lodgeTreasury' | 'hospitalaria' | 'secretariat' | 'lodge' | 'lodgeInstruction' | 'orderInstructionReport' | 'library' | 'documents' | 'grandArchive' | 'officialDocuments' | 'workbench' | 'privacy' | 'platformAccount' | 'help' | 'orderOffices' | 'inventory'
+type View = 'delegatedWorkshops' | 'museum' | 'physicalLibrary' | 'physicalLibraryReports' | 'physicalLibraryDesk' | 'myBooks' | 'interviews' | 'admissions' | 'memberPortal' | 'memberPayments' | 'memberAttendance' | 'dashboard' | 'bootstrap' | 'system' | 'candidates' | 'candidateProfile' | 'initiationCircuit' | 'members' | 'lodgeProfile' | 'reporting' | 'memberControl' | 'dataQuality' | 'caseQueue' | 'calendar' | 'notifications' | 'ceremonies' | 'regimen' | 'reports' | 'treasury' | 'lodgeTreasury' | 'hospitalaria' | 'secretariat' | 'lodge' | 'lodgeInstruction' | 'orderInstructionReport' | 'library' | 'documents' | 'grandArchive' | 'officialDocuments' | 'workbench' | 'privacy' | 'platformAccount' | 'help' | 'orderOffices' | 'inventory'
 type ExtendedCapabilities = SessionProfile['capabilities'] & { canBootstrapInstitutional?: boolean; canConfigureSystem?: boolean; canManageAccessProfiles?: boolean; canManageLodgeOperations?: boolean; canReadLodgeSecretariat?: boolean; canManageLodgeSecretariat?: boolean; canManageDocuments?: boolean; canReadLibrary?: boolean; canReadOfficialDocuments?: boolean; canPublishOfficialDocuments?: boolean; canManageGrandArchive?: boolean; canReadLodgeHospitalaria?: boolean; canManageLodgeHospitalaria?: boolean; canApproveLodgeExpenses?: boolean; canConfirmCeremonyAgreement?: boolean; canReadLodgeCouncilSummary?: boolean; canManageLodgeCouncilSummaryAccess?: boolean; canManageAnyWorkshopProfile?: boolean; canEditOrderOffices?: boolean }
 
 interface AppProps {
@@ -248,6 +249,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
   const canDocuments = (capabilities?.canManageDocuments ?? false) && canView('documentmanager')
   const canGrandArchive = (capabilities?.canManageGrandArchive ?? false) && canView('grandarchive')
   const canOfficialDocuments = effectiveProfile !== null && (capabilities?.canReadOfficialDocuments ?? false)
+  const canDelegatedWorkshops = effectiveProfile !== null && (capabilities?.canViewDelegatedWorkshops ?? false)
   const canMuseum = effectiveProfile !== null && (capabilities?.canReadMuseum ?? false)
   const canMyBooks = canMemberPortal && canLibrary
   const canPhysicalReports = canLibrary && (capabilities?.canManagePhysicalLibrary ?? false)
@@ -338,7 +340,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
   // «Mi cuenta de plataforma»: solo Máster y Superusuarios de soporte (en la demo, sus perfiles).
   const canPlatformAccount = api.useMocks ? demoProfileKey === 'systemAdmin' || demoProfileKey === 'supportUser' : profile?.canChangeOwnEmail === true
   const helpAccess: HelpAccess = {
-    lodgeInstruction: canManageAnyInstruction, workshopProfile: canManageWorkshopProfile && canLodge,
+    lodgeInstruction: canManageAnyInstruction, regionalDelegate: canDelegatedWorkshops, workshopProfile: canManageWorkshopProfile && canLodge,
     everyone: true, member: canMemberPortal, calendar: canCalendar, notifications: canNotifications,
     lodgeSecretariat: isLodgeSecretaryWorkspace && canLodge, grandSecretariat: canSecretariat, systemAdmin: canConfigureSystem,
     supportView: supportViewEnabled, library: canLibrary, regimen: canRegimen,
@@ -362,6 +364,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
       case 'regimen': return canRegimen
       case 'inventory': return canInventory
       case 'museum': return canMuseum
+      case 'delegatedWorkshops': return canDelegatedWorkshops
       case 'lodgeTreasury': return canOpenLodgeTreasury
       case 'hospitalaria': return canHospitalariaWorkspace
       case 'candidates': return initiationEntry !== null
@@ -398,6 +401,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
       ...entry(canSecretariat, 'secretariat', 'Gran Secretaría', 'Gestión institucional', 'secretariat', 'planchas templos salas'),
       ...entry(canGrandArchive, 'grandArchive', 'Gran Archivero', 'Gestión institucional', 'archive', 'archivo'),
       ...entry(canReadOrderInstructions, 'orderInstructionReport', 'Docencia', 'Docencia', 'library', 'instruccion grado talleres'),
+      ...entry(canDelegatedWorkshops, 'delegatedWorkshops', 'Talleres a mi cargo', 'Delegación', 'lodge', 'delegado regional delegacion talleres supervisar hermanos cargos asistencia docencia'),
       ...entry(canLodgeProfile && !canLodge, 'lodgeProfile', 'Ficha del Taller', 'Taller', 'lodge'),
       ...entry(canLodge, 'lodge', lodgeMenuLabel, 'Taller', 'lodge', 'tenidas actas asistencia'),
       ...entry(canManageAnyInstruction, 'lodgeInstruction', 'Docencia del Taller', 'Taller', 'library', 'instruccion'),
@@ -499,6 +503,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
         {canOrderOfficesView && (!hasInstitutionalManagement || useWorkbench) && <><div className="nav-section">La Orden</div><ModuleAccess icon="members" label="Cargos de la Orden" allowed active={view === 'orderOffices'} onOpen={() => setView('orderOffices')} /></>}
         {!useWorkbench && canReadOrderInstructions && <div className="nav-section">Docencia</div>}
         {!useWorkbench && <ModuleAccess icon="library" label="Docencia" allowed={canReadOrderInstructions} active={view === 'orderInstructionReport'} onOpen={canReadOrderInstructions ? () => setView('orderInstructionReport') : undefined} />}
+        {canDelegatedWorkshops && <><div className="nav-section">Delegación</div><ModuleAccess icon="lodge" label="Talleres a mi cargo" allowed active={view === 'delegatedWorkshops'} onOpen={() => setView('delegatedWorkshops')} /></>}
         {(canLodgeProfile || canLodge || canInventory || canLodgeTreasury || canApproveLodgeExpenses || canReadLodgeHospitalaria || canManageAnyInstruction) && <>
           <div className="nav-section">Mi Taller</div>
           <ModuleAccess icon="lodge" label="Ficha del Taller" allowed={canLodgeProfile && !canLodge} active={view === 'lodgeProfile'} onOpen={canLodgeProfile ? () => setView('lodgeProfile') : undefined} />
@@ -586,6 +591,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
         {view === 'myBooks' && canMyBooks && <PhysicalLibraryMine key={demoProfileKey} api={api} onBrowse={() => setView('physicalLibrary')} />}
         {view === 'physicalLibraryDesk' && canPhysicalReports && <PhysicalLibraryDesk api={api} />}
         {view === 'physicalLibraryReports' && canPhysicalReports && <PhysicalLibraryReports api={api} />}
+        {view === 'delegatedWorkshops' && canDelegatedWorkshops && <DelegatedWorkshopsPage api={api} />}
         {view === 'museum' && canMuseum && <MuseumPage api={api} documentApi={documentApi} canManage={canManageMuseum} />}
         {view === 'officialDocuments' && canOfficialDocuments && <OfficialDocumentsPage archiveApi={grandArchiveApi} api={api} />}
         {view === 'lodge' && canLodge && (capabilities?.canConfirmCeremonyAgreement ?? false) && <Suspense fallback={null}><AdvancementRequestPanel api={api} membershipApi={membershipApi} mode="venerable" /></Suspense>}

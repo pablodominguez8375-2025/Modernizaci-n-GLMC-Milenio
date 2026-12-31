@@ -1,6 +1,6 @@
 import type { SessionProfile } from './api/pmgmApi'
 
-export type DemoProfileKey = 'brother' | 'lodge' | 'lodgeTreasurer' | 'lodgeSecretary' | 'lodgeHospitalaria' | 'lodgeOrator' | 'lodgeMasterOfCeremonies' | 'lodgeFirstWarden' | 'lodgeSecondWarden' | 'lodgePastMaster' | 'grandFirstWarden' | 'grandSecondWarden' | 'grandOrator' | 'immediatePastGrandMaster' | 'instructionDepartmentHead' | 'regimen' | 'treasury' | 'hospitalaria' | 'secretariat' | 'grandMaster' | 'grandArchivist' | 'librarian' | 'communications' | 'museum' | 'systemAdmin' | 'supportUser' | 'grandLodge'
+export type DemoProfileKey = 'regionalDelegate' | 'brother' | 'lodge' | 'lodgeTreasurer' | 'lodgeSecretary' | 'lodgeHospitalaria' | 'lodgeOrator' | 'lodgeMasterOfCeremonies' | 'lodgeFirstWarden' | 'lodgeSecondWarden' | 'lodgePastMaster' | 'grandFirstWarden' | 'grandSecondWarden' | 'grandOrator' | 'immediatePastGrandMaster' | 'instructionDepartmentHead' | 'regimen' | 'treasury' | 'hospitalaria' | 'secretariat' | 'grandMaster' | 'grandArchivist' | 'librarian' | 'communications' | 'museum' | 'systemAdmin' | 'supportUser' | 'grandLodge'
 
 type ExtendedDemoCapabilities = SessionProfile['capabilities'] & {
   canBootstrapInstitutional?: boolean
@@ -47,6 +47,7 @@ const deniedCoreCapabilities: SessionProfile['capabilities'] = {
   canManageLodgeSecretariat: false,
   canReadOfficialDocuments: true,
   canReadMuseum: true,
+  canViewDelegatedWorkshops: false,
 }
 
 export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
@@ -187,6 +188,11 @@ export const demoProfiles: Record<DemoProfileKey, DemoSessionProfile> = {
     displayName: 'Administración de Museo · Demostración',
     accessScope: 'order',
     capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageMuseum: true, canManageCommunications: false, canManageLibrary: false, canManageDocuments: false, canManageGrandArchive: false },
+  },
+  regionalDelegate: {
+    displayName: 'Delegado Regional · Demostración',
+    accessScope: 'order',
+    capabilities: { ...deniedCoreCapabilities, canReadLibrary: true, canManageMuseum: false, canViewDelegatedWorkshops: true, canManageCommunications: false, canManageLibrary: false, canManageDocuments: false, canManageGrandArchive: false },
   },
   grandLodge: {
     displayName: 'Autoridad de Gran Logia · Demostración',

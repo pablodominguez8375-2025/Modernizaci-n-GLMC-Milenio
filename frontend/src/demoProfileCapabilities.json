@@ -22,7 +22,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canViewDelegatedWorkshops": false
     }
   },
   "lodge": {
@@ -56,7 +57,8 @@
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false,
-      "canReadOrderOffices": true
+      "canReadOrderOffices": true,
+      "canViewDelegatedWorkshops": false
     }
   },
   "lodgeTreasurer": {
@@ -82,7 +84,8 @@
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false,
-      "canReadOrderOffices": true
+      "canReadOrderOffices": true,
+      "canViewDelegatedWorkshops": false
     }
   },
   "lodgeSecretary": {
@@ -108,7 +111,8 @@
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false,
-      "canReadOrderOffices": true
+      "canReadOrderOffices": true,
+      "canViewDelegatedWorkshops": false
     }
   },
   "lodgeHospitalaria": {
@@ -134,7 +138,8 @@
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false,
-      "canReadOrderOffices": true
+      "canReadOrderOffices": true,
+      "canViewDelegatedWorkshops": false
     }
   },
   "lodgeOrator": {
@@ -160,7 +165,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canViewDelegatedWorkshops": false
     }
   },
   "lodgeMasterOfCeremonies": {
@@ -182,7 +188,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canViewDelegatedWorkshops": false
     }
   },
   "lodgeFirstWarden": {
@@ -206,7 +213,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canViewDelegatedWorkshops": false
     }
   },
   "lodgeSecondWarden": {
@@ -230,7 +238,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canViewDelegatedWorkshops": false
     }
   },
   "lodgePastMaster": {
@@ -254,7 +263,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canViewDelegatedWorkshops": false
     }
   },
   "grandFirstWarden": {
@@ -275,7 +285,8 @@
       "canReadOrderFellowcraftInstructions": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canViewDelegatedWorkshops": false
     }
   },
   "grandSecondWarden": {
@@ -296,7 +307,8 @@
       "canReadOrderApprenticeInstructions": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canViewDelegatedWorkshops": false
     }
   },
   "immediatePastGrandMaster": {
@@ -317,7 +329,8 @@
       "canReadOrderMasterInstructions": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canViewDelegatedWorkshops": false
     }
   },
   "instructionDepartmentHead": {
@@ -341,7 +354,8 @@
       "canReadOrderMasterInstructions": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canViewDelegatedWorkshops": false
     }
   },
   "regimen": {
@@ -364,7 +378,8 @@
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": true,
       "canValidateCeremonyInternalAffairs": true,
-      "canReadOrderOffices": true
+      "canReadOrderOffices": true,
+      "canViewDelegatedWorkshops": false
     }
   },
   "treasury": {
@@ -385,7 +400,8 @@
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false,
-      "canReadOrderOffices": true
+      "canReadOrderOffices": true,
+      "canViewDelegatedWorkshops": false
     }
   },
   "hospitalaria": {
@@ -406,7 +422,8 @@
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false,
-      "canReadOrderOffices": true
+      "canReadOrderOffices": true,
+      "canViewDelegatedWorkshops": false
     }
   },
   "secretariat": {
@@ -430,7 +447,8 @@
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false,
-      "canReadOrderOffices": true
+      "canReadOrderOffices": true,
+      "canViewDelegatedWorkshops": false
     }
   },
   "grandMaster": {
@@ -452,7 +470,8 @@
       "canReviewCeremonies": true,
       "canRunRegimenInteriorReports": false,
       "canValidateCeremonyInternalAffairs": false,
-      "canReadOrderOffices": true
+      "canReadOrderOffices": true,
+      "canViewDelegatedWorkshops": false
     }
   },
   "grandArchivist": {
@@ -473,7 +492,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canViewDelegatedWorkshops": false
     }
   },
   "librarian": {
@@ -498,7 +518,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canViewDelegatedWorkshops": false
     }
   },
   "communications": {
@@ -522,7 +543,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canViewDelegatedWorkshops": false
     }
   },
   "museum": {
@@ -547,7 +569,8 @@
       "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canViewDelegatedWorkshops": false
     }
   },
   "grandOrator": {
@@ -571,7 +594,34 @@
       "canReadMuseum": true,
       "canReviewCeremonies": false,
       "canRunRegimenInteriorReports": false,
-      "canValidateCeremonyInternalAffairs": false
+      "canValidateCeremonyInternalAffairs": false,
+      "canViewDelegatedWorkshops": false
+    }
+  },
+  "regionalDelegate": {
+    "supportProfile": "delegado-regional",
+    "capabilities": {
+      "canApproveTransfers": false,
+      "canAuthorizeCeremonies": false,
+      "canEvaluateCeremonies": false,
+      "canManageCommunications": false,
+      "canManageDocuments": false,
+      "canManageGrandArchive": false,
+      "canManageGrandSecretariat": false,
+      "canManageHospitalariaRegularity": false,
+      "canManageLibrary": false,
+      "canManageLodgeSecretariat": false,
+      "canManageMuseum": false,
+      "canManagePrivacy": false,
+      "canManageTreasuryRegularity": false,
+      "canReadLibrary": true,
+      "canReadLodgeSecretariat": false,
+      "canReadOfficialDocuments": true,
+      "canReadMuseum": true,
+      "canReviewCeremonies": false,
+      "canRunRegimenInteriorReports": false,
+      "canValidateCeremonyInternalAffairs": false,
+      "canViewDelegatedWorkshops": true
     }
   }
 }

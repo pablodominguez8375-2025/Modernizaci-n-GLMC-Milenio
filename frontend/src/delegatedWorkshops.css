@@ -1,0 +1,15 @@
+/* Talleres a mi cargo (Delegado Regional): solo lectura. Medidas en rem, objetivos táctiles ≥44px. */
+.delegated-picker { display: flex; flex-direction: column; gap: .3rem; max-width: 34rem; margin: 0 0 1rem; font-weight: 600; color: #06148E; }
+.delegated-picker select { min-height: 2.75rem; font: inherit; }
+.delegated-figures { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .8rem; margin: 1rem 0; }
+.delegated-figures div { background: #F4F7FD; border-left: 4px solid #F3C609; border-radius: .5rem; padding: .7rem .9rem; }
+.delegated-figures dt { font-size: .85rem; color: #44546a; }
+.delegated-figures dd { margin: .15rem 0 0; font-size: 1.5rem; font-weight: 700; color: #06148E; }
+.delegated-attention { background: #FFF8E0; border: 1px solid #FBAE17; border-radius: .5rem; padding: .8rem 1rem; }
+.delegated-attention ul { margin: .4rem 0 0; padding-left: 1.2rem; }
+.delegated-ok { color: #0b5d2a; font-weight: 600; }
+.delegated-table { width: 100%; border-collapse: collapse; background: #fff; }
+.delegated-table caption { text-align: left; font-weight: 600; color: #06148E; padding: .4rem 0; }
+.delegated-table th, .delegated-table td { text-align: left; padding: .6rem .7rem; border-bottom: 1px solid #e3e8f4; }
+.delegated-table thead th { background: #06148E; color: #fff; }
+.delegated-heading h2 { margin: .1rem 0 .3rem; color: #06148E; }

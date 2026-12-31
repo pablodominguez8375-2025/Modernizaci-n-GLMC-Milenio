@@ -41,6 +41,7 @@ public static class SupportViewProfiles
         new("bibliotecario", "Bibliotecario", GrandLodge, [InstitutionalRoles.Librarian], true),
         new("comunicaciones", "Comunicaciones", GrandLodge, [InstitutionalRoles.Communications], true),
         new("administracion-museo", "Administración de Museo", GrandLodge, [InstitutionalRoles.MuseumAdmin], true),
+        new("delegado-regional", "Delegado Regional", GrandLodge, [InstitutionalRoles.DelegadoRegional], false),
     ];
 
     public static SupportViewProfile? Find(string? key)
