@@ -5,6 +5,8 @@ In QA (Keycloak 26.7.3) the mapper `pmgm-api-audience` of the public client `pmg
 `included.client.audience=pmgm-api`.  From Keycloak 26.8 the audience of a client that is disabled or bearer-only is
 no longer added that way, so the API would answer 401 to every token after the upgrade.  The repo realms and the real
 server installer already use `included.custom.audience=pmgm-api`, which works on both versions.
+`pmgm-api` is NOT a client of the realm (by design the realm only has `pmgm-web`): it is only the audience the API
+validates.  Keycloak 26.8 no longer adds the `aud` of a client that does not exist, hence this change.
 
 This changes ONLY that key of that mapper (the other config keys are kept as they are):
   included.client.audience=pmgm-api   ->   included.custom.audience=pmgm-api
@@ -148,14 +150,12 @@ def backup(m, tag):
 
 def check(kc):
     web = client_id(kc, WEB)
-    client_id(kc, API)
     m = the_mapper(kc, web)
     print("%s=CHECK_OK mapper=%s token_aud_api=%s" % (OUT, state(m), token_aud(kc, web)))
 
 
 def switch(kc, want, tag, done):
     web = client_id(kc, WEB)
-    client_id(kc, API)
     m = the_mapper(kc, web)
     s = state(m)
     if s == want:
