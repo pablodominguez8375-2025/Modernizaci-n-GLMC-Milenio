@@ -24,7 +24,7 @@ class FakeKeycloak:
                                   "userinfo.token.claim": "false"}}
         self.other = {"id": "m-2", "name": "pmgm-account-admin-audience", "protocolMapper": "oidc-audience-mapper",
                       "config": {"included.custom.audience": "pmgm-account-admin", "access.token.claim": "true"}}
-        self.updates, self.removed_cfg = [], False
+        self.updates, self.removed_cfg, self.client_queries = [], False, []
 
     def __call__(self, argv, timeout=60, stdin=None):
         if argv[1] == "ps":
@@ -38,7 +38,9 @@ class FakeKeycloak:
         verb, path = args[0], args[1]
         if verb == "get" and path == "clients":
             cid = args[args.index("-q") + 1].split("=", 1)[1]
-            return 0, json.dumps([{"id": "id-" + cid, "clientId": cid}]).encode()
+            self.client_queries.append(cid)
+            # As in glmdch and the repo realms: only pmgm-web exists; pmgm-api is just an audience.
+            return 0, json.dumps([{"id": "id-" + cid, "clientId": cid}] if cid == "pmgm-web" else []).encode()
         if verb == "get" and path.endswith("/protocol-mappers/models"):
             return 0, json.dumps([self.mapper, self.other]).encode()
         if verb == "get" and path == "users":
@@ -88,6 +90,12 @@ class Case(unittest.TestCase):
         self.assertEqual(len(self.backups), 1)
         self.assertEqual(oct(self.backups[0].stat().st_mode & 0o777), "0o600")
         self.assertIn("included.client.audience", json.loads(self.backups[0].read_text())["config"])
+
+    def test_does_not_require_a_pmgm_api_client(self):
+        f = FakeKeycloak()
+        rc, out = self.go(["--check"], f)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(f.client_queries, ["pmgm-web"])
 
     def test_apply_is_idempotent(self):
         f = FakeKeycloak(key="included.custom.audience")
