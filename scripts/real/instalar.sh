@@ -151,6 +151,18 @@ check_host
 check_env
 echo "SMTP_KEY=$([ -n "${PMGM_SMTP_ENCRYPTION_KEY:-}" ] && echo true || echo false)"
 export PMGM_REAL_SOURCE_SHA; PMGM_REAL_SOURCE_SHA="$(source_sha)"
+# Versión visible en la aplicación (menú del usuario): X.Y.Z de la etiqueta vX.Y.Z si el commit instalado la
+# tiene; si no (QA, dev, pruebas), «dev-<sha8>». Solo caracteres seguros.
+release_version(){
+  local v=""
+  if [ -f "$ROOT/BUILD-INFO.txt" ]; then v="$(awk -F= '$1=="RELEASE_VERSION" {print $2}' "$ROOT/BUILD-INFO.txt")"
+  else v="$(git -C "$ROOT" describe --tags --exact-match --match 'v[0-9]*' HEAD 2>/dev/null || true)"; fi
+  v="${v#v}"
+  [ -n "$v" ] || v="dev-${PMGM_REAL_SOURCE_SHA:0:8}"
+  printf '%s' "$v" | tr -cd 'A-Za-z0-9.+-'
+}
+export PMGM_RELEASE_VERSION; PMGM_RELEASE_VERSION="$(release_version)"
+echo "VERSION_VISIBLE=$PMGM_RELEASE_VERSION"
 install -d -m 750 "$PMGM_REAL_STATE_DIR"
 python3 "$ROOT/scripts/real/render-real.py" "$PMGM_REAL_STATE_DIR"
 chmod 640 "$PMGM_REAL_STATE_DIR"/pmgm-realm.json "$PMGM_REAL_STATE_DIR"/Caddyfile

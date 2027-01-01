@@ -111,6 +111,12 @@ interface AppProps {
   onLogout?: () => void
 }
 
+/** Versión instalada: «v1.0.1» para una versión oficial, «dev-1f8bd3e4» fuera de una etiqueta. */
+function formatApiVersion(version?: string | null): string {
+  if (!version) return 'v—'
+  return /^\d/.test(version) ? `v${version}` : version
+}
+
 export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeApi: rawLodgeApi, membershipApi: rawMembershipApi, organizationProfileApi: rawOrganizationProfileApi, reportingApi: rawReportingApi, internalAffairsApi: rawInternalAffairsApi, dataQualityCaseApi: rawDataQualityCaseApi, documentApi: rawDocumentApi, grandArchiveApi: rawGrandArchiveApi, calendarApi: rawCalendarApi, notificationApi: rawNotificationApi, lodgeInventoryApi: rawLodgeInventoryApi, candidateIntakeApi: rawCandidateIntakeApi, onLogout }: AppProps) {
   const [view, setView] = useState<View>('dashboard')
   const [supportCorrections, setSupportCorrections] = useState<MySupportCorrection[]>([])
@@ -462,7 +468,7 @@ export default function App({ api: rawApi, bootstrapApi: rawBootstrapApi, lodgeA
     if (path === '/official-documents' && canOfficialDocuments) return setView('officialDocuments')
   }
 
-  const versionLabel = api.useMocks ? `UI QA v0.${import.meta.env.VITE_SHOWCASE_BUILD || '192'}` : `API v${systemInfo?.version ?? '—'}`
+  const versionLabel = api.useMocks ? `UI QA v0.${import.meta.env.VITE_SHOWCASE_BUILD || '192'}` : `API ${formatApiVersion(systemInfo?.version)}`
   return <LodgeCouncilApiProvider api={councilApi}><div className="app-shell">
     <SupportViewBanner onExit={exitSupportView} />
     {api.useMocks && <div className="demo-strip" role="region" aria-label="Controles de la demostración"><span className="demo-badge">QA demostración</span><DemoProfileSwitcher value={demoProfileKey} onChange={changeDemoProfile} /><span className="demo-version">{versionLabel}</span></div>}
