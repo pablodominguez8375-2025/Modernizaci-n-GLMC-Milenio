@@ -1,0 +1,100 @@
+name: QA525 keycloak update image
+
+# Plan «Keycloak 26.8.4 en QA» (Issue #1010, doc claude/qa525-plan-keycloak-26-8-4-qa-20270101.md), Fase 2.
+# Builds the Keycloak image of a dev SHA from infrastructure/keycloak/Dockerfile (the same one the real server uses)
+# for scripts/qa/operators/qa525-keycloak-update.py.  glmdch has no egress: the Sponsor's phone carries the assets.
+# build = unprivileged; publish = contents:write, no checkout.  Runs when this file or
+# ops/qa525/keycloak-update/request.txt changes on dev.  No secrets, no host access.
+on:
+  push:
+    branches: [dev]
+    paths:
+      - .github/workflows/qa-keycloak-update-image.yml
+      - ops/qa525/keycloak-update/request.txt
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa525-keycloak-update-image
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Only dev
+        run: test "$GITHUB_REF" = "refs/heads/dev"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build Keycloak image (up to 3 attempts, Maven Central gives intermittent 429)
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do
+            if docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "pmgm-keycloak:qa-$GITHUB_SHA" \
+                 -f infrastructure/keycloak/Dockerfile infrastructure; then exit 0; fi
+            echo "attempt $i failed"; sleep 90
+          done
+          exit 1
+      - name: Check version label against the Dockerfile
+        run: |
+          set -euo pipefail
+          want=$(sed -n 's#^FROM quay.io/keycloak/keycloak:\([0-9.]*\)$#\1#p' infrastructure/keycloak/Dockerfile | sort -u)
+          got=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "pmgm-keycloak:qa-$GITHUB_SHA")
+          echo "dockerfile=$want label=$got"
+          test -n "$want" && test "$(printf '%s\n' "$want" | wc -l)" = 1 && test "$want" = "$got"
+      - name: Save image, manifest and host tool
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/out"; mkdir "$out"
+          docker save "pmgm-keycloak:qa-$GITHUB_SHA" | gzip -n -6 > "$out/keycloak-image.tar.gz"
+          cp scripts/qa/operators/qa525-keycloak-update.py "$out/"
+          python3 -I - "$out" "$GITHUB_SHA" <<'PY'
+          import hashlib, json, subprocess, sys
+          out, sha = sys.argv[1], sys.argv[2]
+          ref = "pmgm-keycloak:qa-%s" % sha
+          iid = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", ref]).decode().strip()
+          ver = subprocess.check_output(["docker", "image", "inspect", "--format",
+                                         '{{index .Config.Labels "org.opencontainers.image.version"}}', ref]).decode().strip()
+          f = "keycloak-image.tar.gz"
+          h = hashlib.sha256(open("%s/%s" % (out, f), "rb").read()).hexdigest()
+          m = {"schema": "pmgm-qa525-keycloak-update-v1", "sha": sha, "keycloak_version": ver,
+               "image": {"file": f, "sha256": h, "image_id": iid}}
+          raw = json.dumps(m, sort_keys=True, separators=(",", ":")) + "\n"
+          open(out + "/manifest.json", "w").write(raw)
+          print("QA525_KEYCLOAK_MANIFEST_SHA256=" + hashlib.sha256(raw.encode()).hexdigest())
+          PY
+          { echo '```'; echo "sha=$GITHUB_SHA"; (cd "$out" && sha256sum manifest.json keycloak-image.tar.gz qa525-keycloak-update.py); cat "$out/manifest.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: qa-keycloak-${{ github.sha }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: qa-keycloak-${{ github.sha }}
+          path: ${{ runner.temp }}/out
+      - name: Publish prerelease qa-keycloak-<sha>
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/out"
+          printf 'manifest_sha256=%s\n' "$(sha256sum manifest.json | cut -c1-64)" > notes.txt
+          gh release create "qa-keycloak-$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "QA525 keycloak update ${GITHUB_SHA:0:12}" --notes-file notes.txt \
+            manifest.json keycloak-image.tar.gz qa525-keycloak-update.py
