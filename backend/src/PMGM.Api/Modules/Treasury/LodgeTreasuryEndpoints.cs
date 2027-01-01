@@ -730,7 +730,8 @@ public static partial class LodgeTreasuryEndpoints
     {
         if (!access.CanReadLodgeTreasury(context.User, organizationId)) return Results.Forbid();
         if (!await DynamicTreasuryAccess.AllowsAsync(db, context.User, organizationId, "view", ct)) return Results.Forbid();
-        var start = from ?? new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+        var chileToday = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("America/Santiago"));
+        var start = from ?? new DateOnly(chileToday.Year, chileToday.Month, 1);
         var end = to ?? start.AddMonths(1).AddDays(-1);
         if (end < start) return Results.BadRequest(new { message = "El rango de fechas no es válido." });
         var activeCurrency = await TreasuryCurrency.ForOrganizationAsync(db, organizationId, ct);
