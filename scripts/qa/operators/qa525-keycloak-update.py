@@ -169,7 +169,9 @@ class Host:
                               stdin=query.encode("utf-8"), timeout=timeout)
         if rc != 0:
             raise Stop("SQL_FAILED")
-        return [r for r in out.decode("utf-8", "replace").splitlines() if r]
+        # psql -At also prints the command tag of `SET default_transaction_read_only=on` ("SET"): not a row.
+        # (r1 2027-01-01 20:48 CLT = STOP KC_DB_OWNER_UNKNOWN for that reason, after the image load, Keycloak untouched.)
+        return [r for r in out.decode("utf-8", "replace").splitlines() if r and r != "SET"]
 
 
 def env_value(info, key):
@@ -393,7 +395,7 @@ def run(h, sha, src, msha):
     if os.path.exists(state_path):
         raise Stop("RUN_ALREADY_ATTEMPTED")
     work = os.path.join(STATE, sha)
-    os.makedirs(work, mode=0o700)
+    os.makedirs(work, mode=0o700, exist_ok=True)  # a STOP before the state file (no effect) may be retried
     # 1. payload copied to a root directory, re-hashed, loaded, id and version checked
     dst = os.path.join(work, m["image"]["file"])
     shutil.copyfile(f["tar"], dst)

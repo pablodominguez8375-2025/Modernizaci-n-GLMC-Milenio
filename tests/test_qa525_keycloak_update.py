@@ -106,17 +106,18 @@ class FakeHost:
                     self.kc_db_version = "26.7.3"
                     return 0, b""
                 q = stdin.decode()
+                tag = b"SET\n" if q.startswith("SET ") else b""  # like psql -At: the SET command tag comes first
                 if "DROP DATABASE" in q:
                     self.dropped = True
                     return 0, b""
                 if "protocol_mapper" in q:
                     rows = (["access.token.claim=true", "included.custom.audience=pmgm-api"] if self.mapper == "custom"
                             else ["access.token.claim=true", "included.client.audience=pmgm-api"])
-                    return 0, ("\n".join(rows) + "\n").encode()
+                    return 0, tag + ("\n".join(rows) + "\n").encode()
                 if "migration_model" in q:
-                    return 0, (self.kc_db_version + "\n").encode()
+                    return 0, tag + (self.kc_db_version + "\n").encode()
                 if "pg_database" in q:
-                    return 0, b"pmgm_kc_owner\n"
+                    return 0, tag + b"pmgm_kc_owner\n"
                 raise AssertionError(q)
             if cid == CIDS["keycloak"]:
                 if cmd[0] == "sh":
@@ -234,6 +235,12 @@ class Case(unittest.TestCase):
                                      % (SHA[:12], PREV[7:19])))
         self.assertTrue(f.restored)
         self.assertEqual(f.kc_image, PREV)
+
+    def test_retry_after_stop_before_state_file(self):
+        f = FakeHost(self.tmp)
+        os.makedirs(os.path.join(kcu.STATE, SHA))  # left by a STOP after the image load and before the state file
+        rc, out = self.go(["--run", SHA, self.src, self.msha], f)
+        self.assertEqual(rc, 0, out)
 
     def test_rollback_without_state(self):
         rc, out = self.go(["--rollback", SHA], FakeHost(self.tmp))
