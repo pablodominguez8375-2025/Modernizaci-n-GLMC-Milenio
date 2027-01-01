@@ -1,0 +1,1 @@
+2027-01-01 Keycloak 26.8.4 en QA glmdch (plan claude/qa525-plan-keycloak-26-8-4-qa-20270101.md); mapper ya en included.custom.audience (Fase 1 PASS 19:38)
