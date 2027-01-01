@@ -179,7 +179,8 @@ public sealed class InitialLoadApplyEndpointPostgreSqlTests
         var member = await core.Members.SingleAsync(ct);
         Assert.False(await core.DegreeEvents.AnyAsync(x => x.MemberId == member.Id, ct)); // el importador no los crea
         // Número institucional automático GLMCH-AAAA-NNNN, correlativo por año.
-        var year = DateTime.UtcNow.Year;
+        // El año del número lo calcula la función de BD en hora de Chile, no en UTC (difiere de 21:00 a 00:00 del 31-12).
+        var year = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, "America/Santiago").Year;
         Assert.Matches(@"^GLMCH-\d{4}-\d{4}$", member.InstitutionalNumber);
         var extraPerson = new PMGM.Api.Modules.Core.Entities.Person { FirstNames = "Otro", LastNames = "Hermano", Rut = "QA-" + Guid.NewGuid().ToString("N")[..12] };
         var extra = new PMGM.Api.Modules.Membership.Entities.Member { Person = extraPerson, PersonId = extraPerson.Id };

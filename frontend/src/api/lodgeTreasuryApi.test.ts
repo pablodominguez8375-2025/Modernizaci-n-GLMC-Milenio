@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { PmgmApiClient } from './pmgmApi'
 import { OrganizationProfileApiClient } from './organizationProfileApi'
 
@@ -76,9 +76,17 @@ describe('Tesorería del Taller en demostración', () => {
   })
 
   it('cierra un ejercicio, conserva el arrastre y bloquea movimientos retroactivos', async () => {
+    // Fecha fija: los datos de demostración son de 2026 y no dependen del año en que corra la prueba.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-06-15T12:00:00Z'))
+    try { await closeYearScenario() } finally { vi.useRealTimers() }
+  })
+})
+
+async function closeYearScenario() {
     const api = new PmgmApiClient({ useMocks: true })
     const organizationId = '23232323-2323-2323-2323-232323232323'
-    const year = new Date().getFullYear() - 1
+    const year = 2025
     const closure = await api.closeLodgeTreasuryYear(organizationId, year)
     expect(closure.accountingYear).toBe(year)
     expect(closure.closingBalance).toBe(closure.openingBalance + closure.income - closure.authorizedExpenses)
@@ -87,5 +95,4 @@ describe('Tesorería del Taller en demostración', () => {
       category: 'Ajuste', amount: 1000, incomeDate: year + '-12-31', description: 'Ajuste de demostración'
     })).rejects.toThrow('ejercicio cerrado')
     await expect(api.closeLodgeTreasuryYear(organizationId, year)).rejects.toThrow('ya está cerrado')
-  })
-})
+}

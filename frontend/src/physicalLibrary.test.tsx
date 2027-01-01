@@ -99,10 +99,14 @@ describe('Biblioteca física · pantallas', () => {
     for (const label of ['Editar libro', 'Agregar ejemplar', 'Cambiar ubicación', 'Imprimir etiqueta', 'Dar de baja']) expect(button(label)).toBeDefined()
   })
   it('los reportes muestran inventario, nuevos y bajas', async () => {
-    await show(<PhysicalLibraryReports api={api('librarian')} />, 'Historia de la Orden')
-    act(() => button('Dados de baja')!.click())
-    await vi.waitFor(async () => { await act(async () => { await Promise.resolve() }); expect(host.textContent).toContain('Dañado por humedad') })
-    expect(host.textContent).toContain('Dónde estaba')
+    // La baja de demostración es de diciembre de 2026: se fija la fecha para que el período por defecto no dependa del año en que corre la prueba.
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-31T12:00:00Z'))
+    try {
+      await show(<PhysicalLibraryReports api={api('librarian')} />, 'Historia de la Orden')
+      act(() => button('Dados de baja')!.click())
+      await vi.waitFor(async () => { await act(async () => { await Promise.resolve() }); expect(host.textContent).toContain('Dañado por humedad') })
+      expect(host.textContent).toContain('Dónde estaba')
+    } finally { vi.useRealTimers() }
   })
   it('un Hermano no puede pedir reportes ni registrar libros en la demo', async () => {
     const client = await api('brother').physicalLibrary()
