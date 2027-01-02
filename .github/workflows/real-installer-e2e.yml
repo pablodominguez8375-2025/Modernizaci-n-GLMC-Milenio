@@ -200,6 +200,8 @@ jobs:
           sudo bash scripts/real/instalar.sh | tee /tmp/instalar.log
           grep -q '^CUENTAS_OK' /tmp/instalar.log
           grep -q '^AUDIENCIA_API_OK' /tmp/instalar.log
+          grep -q '^KC_ADMIN_API_SCOPE_OK' /tmp/instalar.log
+          grep -q '^ADMIN_API_OK' /tmp/instalar.log
           # Sin etiqueta vX.Y.Z en el commit del CI: la API debe informar «dev-<sha8>» (no el texto fijo del .csproj).
           esperado="dev-$(git rev-parse --short=8 HEAD)"
           grep -qx "VERSION_VISIBLE=$esperado" /tmp/instalar.log
@@ -243,6 +245,8 @@ jobs:
           sudo bash scripts/real/instalar.sh | tee /tmp/reinstalar.log
           grep -q '^CUENTAS_CONFIG_CREADA' /tmp/reinstalar.log
           grep -q '^CUENTAS_OK' /tmp/reinstalar.log
+          grep -q '^KC_ADMIN_API_SCOPE_OK' /tmp/reinstalar.log
+          grep -q '^ADMIN_API_OK' /tmp/reinstalar.log
           sudo grep -q '^PMGM_ACCOUNT_ISSUER=https://127.0.0.1/identity/realms/pmgm$' /etc/pmgm/real.env
           sudo bash scripts/real/probar-instalacion.sh
 

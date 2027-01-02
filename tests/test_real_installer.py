@@ -132,6 +132,12 @@ class RealInstallerRenderTest(unittest.TestCase):
         self.assertIn("--rolename view-users --rolename manage-users --rolename view-realm", installer)
         self.assertIn("directAccessGrantsEnabled=false", installer)
         self.assertIn("CUENTAS_OK", installer)
+        # Keycloak 26.8.2+: la Admin REST API exige el alcance kc-admin-api en el cliente de cuentas.
+        self.assertIn("default-client-scopes/$sid", installer)
+        self.assertIn("kc-admin-api", installer)
+        self.assertIn("KC_ADMIN_API_SCOPE_OK", installer)
+        self.assertIn("/identity/admin/realms/pmgm/users?max=1", installer)
+        self.assertIn("ADMIN_API_OK", installer)
 
     def test_silo_uses_the_glibc_patched_image_built_from_the_vendor_digest(self):
         compose = (ROOT / "infrastructure/real/docker-compose.real.yml").read_text(encoding="utf-8")

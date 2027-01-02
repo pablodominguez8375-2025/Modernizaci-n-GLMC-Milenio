@@ -237,11 +237,29 @@ if [ -n "$web" ]; then
     echo "AUDIENCIA_API_OK"
   fi
 fi
+# Keycloak 26.8.2+ exige el alcance integrado «kc-admin-api» en los tokens que llaman a la Admin REST API
+# (sin él responde 401 y la validación de cuentas, el alta y el cambio de correo fallan). Se asigna como alcance
+# por defecto del cliente de cuentas (idempotente). Versiones anteriores no traen el alcance: se omite.
+cid="$($K get clients --config $C -r pmgm -q clientId="$PMGM_CLIENTE" --fields id --format csv --noquotes)"
+sid=""
+while IFS=, read -r i n; do if [ "$n" = kc-admin-api ]; then sid="$i"; fi; done \
+  < <($K get client-scopes --config $C -r pmgm --fields id,name --format csv --noquotes)
+if [ -n "$sid" ] && [ -n "$cid" ]; then
+  $K update "clients/$cid/default-client-scopes/$sid" --config $C -r pmgm -n
+  echo "KC_ADMIN_API_SCOPE_OK"
+else
+  echo "KC_ADMIN_API_SCOPE_OMITIDO (este Keycloak no trae el alcance kc-admin-api)"
+fi
 ' </dev/null || die "no se pudo preparar el cliente de cuentas en Keycloak"
-token_ok="$("${curl_local[@]}" -X POST "$PMGM_REAL_PUBLIC_URL/identity/realms/pmgm/protocol/openid-connect/token" \
+cuentas_token="$("${curl_local[@]}" -X POST "$PMGM_REAL_PUBLIC_URL/identity/realms/pmgm/protocol/openid-connect/token" \
   --data-urlencode grant_type=client_credentials --data-urlencode "client_id=${PMGM_ACCOUNT_CLIENT_ID:-pmgm-account-admin}" \
-  --data-urlencode "client_secret=$PMGM_ACCOUNT_CLIENT_SECRET" 2>/dev/null | python3 -c 'import json,sys;print(bool(json.load(sys.stdin).get("access_token")))' 2>/dev/null || true)"
-[ "$token_ok" = True ] || die "el cliente de cuentas no obtiene token (revise PMGM_ACCOUNT_CLIENT_SECRET)"
+  --data-urlencode "client_secret=$PMGM_ACCOUNT_CLIENT_SECRET" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("access_token",""))' 2>/dev/null || true)"
+[ -n "$cuentas_token" ] || die "el cliente de cuentas no obtiene token (revise PMGM_ACCOUNT_CLIENT_SECRET)"
+# La Admin REST API debe aceptar ese token (la validación en vivo de cuentas usa exactamente esta ruta).
+admin_code="$("${curl_local[@]}" -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $cuentas_token" \
+  "$PMGM_REAL_PUBLIC_URL/identity/admin/realms/pmgm/users?max=1" 2>/dev/null || true)"
+[ "$admin_code" = 200 ] || die "la Admin REST API de Keycloak rechazó al cliente de cuentas (HTTP $admin_code; ¿falta el alcance kc-admin-api?)"
+echo "ADMIN_API_OK"
 echo "CUENTAS_OK (la API puede crear cuentas y cambiar correos)"
 
 step "6/6 Resumen"
