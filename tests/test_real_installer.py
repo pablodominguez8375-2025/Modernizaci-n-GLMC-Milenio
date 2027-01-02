@@ -113,6 +113,23 @@ class RealInstallerRenderTest(unittest.TestCase):
         self.assertIn("-K \"$tmpd/curl.cfg\"", alert)
         self.assertNotIn("--user", alert)
 
+    def test_installer_passes_the_installed_release_version_to_the_api(self):
+        installer = (ROOT / "scripts/real/instalar.sh").read_text(encoding="utf-8")
+        compose = (ROOT / "infrastructure/real/docker-compose.real.yml").read_text(encoding="utf-8")
+        dockerfile = (ROOT / "backend/Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("describe --tags --exact-match --match 'v[0-9]*'", installer)
+        self.assertIn('v="dev-${PMGM_REAL_SOURCE_SHA:0:8}"', installer)
+        self.assertIn("export PMGM_RELEASE_VERSION", installer)
+        self.assertIn("PMGM_RELEASE_VERSION: ${PMGM_RELEASE_VERSION:-}", compose)
+        self.assertIn("ARG PMGM_RELEASE_VERSION=", dockerfile)
+        self.assertIn("-p:InformationalVersion=$PMGM_RELEASE_VERSION", dockerfile)
+
+    def test_installer_grants_kc_admin_api_scope_to_the_account_client(self):
+        installer = (ROOT / "scripts/real/instalar.sh").read_text(encoding="utf-8")
+        self.assertIn('if [ "$n" = kc-admin-api ]', installer)
+        self.assertIn('default-client-scopes/$sid', installer)
+        self.assertIn('ADMIN_API_CUENTAS_OK', installer)
+
     def test_installer_configures_the_keycloak_account_admin_client(self):
         installer = (ROOT / "scripts/real/instalar.sh").read_text(encoding="utf-8")
         self.assertIn("PMGM_ACCOUNT_CLIENT_SECRET=$(secret)", installer)
