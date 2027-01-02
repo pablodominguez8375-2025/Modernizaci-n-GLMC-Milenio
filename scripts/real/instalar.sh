@@ -250,16 +250,27 @@ if [ -n "$sid" ] && [ -n "$cid" ]; then
 else
   echo "KC_ADMIN_API_SCOPE_OMITIDO (este Keycloak no trae el alcance kc-admin-api)"
 fi
-' </dev/null || die "no se pudo preparar el cliente de cuentas en Keycloak"
-cuentas_token="$("${curl_local[@]}" -X POST "$PMGM_REAL_PUBLIC_URL/identity/realms/pmgm/protocol/openid-connect/token" \
-  --data-urlencode grant_type=client_credentials --data-urlencode "client_id=${PMGM_ACCOUNT_CLIENT_ID:-pmgm-account-admin}" \
-  --data-urlencode "client_secret=$PMGM_ACCOUNT_CLIENT_SECRET" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("access_token",""))' 2>/dev/null || true)"
-[ -n "$cuentas_token" ] || die "el cliente de cuentas no obtiene token (revise PMGM_ACCOUNT_CLIENT_SECRET)"
-# La Admin REST API debe aceptar ese token (la validación en vivo de cuentas usa exactamente esta ruta).
-admin_code="$("${curl_local[@]}" -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $cuentas_token" \
-  "$PMGM_REAL_PUBLIC_URL/identity/admin/realms/pmgm/users?max=1" 2>/dev/null || true)"
-[ "$admin_code" = 200 ] || die "la Admin REST API de Keycloak rechazó al cliente de cuentas (HTTP $admin_code; ¿falta el alcance kc-admin-api?)"
+# La Admin REST API debe aceptar el token del cliente de cuentas. Se prueba por la ruta interna (la misma que usa
+# la API; el gateway público no expone /admin). Sin curl en la imagen de Keycloak: solo bash (/dev/tcp).
+http(){  # método ruta [cabecera-extra] [cuerpo]  → imprime la respuesta completa
+  local cuerpo="${4:-}"
+  exec 3<>/dev/tcp/localhost/8080
+  printf "%s %s HTTP/1.1\r\nHost: localhost:8080\r\nConnection: close\r\n%sContent-Length: %s\r\n\r\n%s" "$1" "$2" "${3:-}" "${#cuerpo}" "$cuerpo" >&3
+  cat <&3; exec 3<&-
+}
+resp="$(http POST /identity/realms/pmgm/protocol/openid-connect/token "Content-Type: application/x-www-form-urlencoded"$'"'"'\r\n'"'"' \
+  "grant_type=client_credentials&client_id=$PMGM_CLIENTE&client_secret=$PMGM_SECRETO")"
+tok=""; if [[ "$resp" =~ \"access_token\":\"([^\"]+)\" ]]; then tok="${BASH_REMATCH[1]}"; fi
+[ -n "$tok" ] || { echo "ADMIN_API_SIN_TOKEN"; exit 1; }
+resp="$(http GET "/identity/admin/realms/pmgm/users?max=1" "Authorization: Bearer $tok"$'"'"'\r\n'"'"')"
+code="${resp%%$'"'"'\r'"'"'*}"; code="${code#* }"; code="${code%% *}"
+[ "$code" = 200 ] || { echo "ADMIN_API_RECHAZADA http=$code"; exit 1; }
 echo "ADMIN_API_OK"
+' </dev/null || die "no se pudo preparar el cliente de cuentas en Keycloak"
+token_ok="$("${curl_local[@]}" -X POST "$PMGM_REAL_PUBLIC_URL/identity/realms/pmgm/protocol/openid-connect/token" \
+  --data-urlencode grant_type=client_credentials --data-urlencode "client_id=${PMGM_ACCOUNT_CLIENT_ID:-pmgm-account-admin}" \
+  --data-urlencode "client_secret=$PMGM_ACCOUNT_CLIENT_SECRET" 2>/dev/null | python3 -c 'import json,sys;print(bool(json.load(sys.stdin).get("access_token")))' 2>/dev/null || true)"
+[ "$token_ok" = True ] || die "el cliente de cuentas no obtiene token (revise PMGM_ACCOUNT_CLIENT_SECRET)"
 echo "CUENTAS_OK (la API puede crear cuentas y cambiar correos)"
 
 step "6/6 Resumen"
