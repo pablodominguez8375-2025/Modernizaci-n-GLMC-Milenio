@@ -200,6 +200,8 @@ jobs:
           sudo bash scripts/real/instalar.sh | tee /tmp/instalar.log
           grep -q '^CUENTAS_OK' /tmp/instalar.log
           grep -q '^AUDIENCIA_API_OK' /tmp/instalar.log
+          grep -q '^ADMIN_API_SCOPE_OK' /tmp/instalar.log
+          grep -q '^ADMIN_API_CUENTAS_OK' /tmp/instalar.log
           # Sin etiqueta vX.Y.Z en el commit del CI: la API debe informar «dev-<sha8>» (no el texto fijo del .csproj).
           esperado="dev-$(git rev-parse --short=8 HEAD)"
           grep -qx "VERSION_VISIBLE=$esperado" /tmp/instalar.log
