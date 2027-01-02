@@ -124,6 +124,12 @@ class RealInstallerRenderTest(unittest.TestCase):
         self.assertIn("ARG PMGM_RELEASE_VERSION=", dockerfile)
         self.assertIn("-p:InformationalVersion=$PMGM_RELEASE_VERSION", dockerfile)
 
+    def test_installer_grants_kc_admin_api_scope_to_the_account_client(self):
+        installer = (ROOT / "scripts/real/instalar.sh").read_text(encoding="utf-8")
+        self.assertIn('if [ "$n" = kc-admin-api ]', installer)
+        self.assertIn('default-client-scopes/$sid', installer)
+        self.assertIn('ADMIN_API_CUENTAS_OK', installer)
+
     def test_installer_configures_the_keycloak_account_admin_client(self):
         installer = (ROOT / "scripts/real/instalar.sh").read_text(encoding="utf-8")
         self.assertIn("PMGM_ACCOUNT_CLIENT_SECRET=$(secret)", installer)

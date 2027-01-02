@@ -212,8 +212,8 @@ echo "OIDC_ISSUER_OK"
 # confidencial, solo service account, con view-users/manage-users/view-realm de realm-management.
 "${compose[@]}" exec -T -e PMGM_SECRETO="$PMGM_ACCOUNT_CLIENT_SECRET" -e PMGM_CLIENTE="${PMGM_ACCOUNT_CLIENT_ID:-pmgm-account-admin}" keycloak bash -c '
 set -euo pipefail
-K=/opt/keycloak/bin/kcadm.sh; C=/tmp/kcadm-cuentas.config
-trap "rm -f $C" EXIT
+K=/opt/keycloak/bin/kcadm.sh; C=/tmp/kcadm-cuentas.config; C2=/tmp/kcadm-prueba-cuentas.config
+trap "rm -f $C $C2" EXIT
 $K config credentials --config $C --server http://localhost:8080/identity --realm master \
   --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null
 id="$($K get clients --config $C -r pmgm -q clientId="$PMGM_CLIENTE" --fields id --format csv --noquotes)"
@@ -223,6 +223,16 @@ if [ -z "$id" ]; then $K create clients --config $C -r pmgm -s clientId="$PMGM_C
 else $K update "clients/$id" --config $C -r pmgm "${comun[@]}"; fi
 $K add-roles --config $C -r pmgm --uusername "service-account-$PMGM_CLIENTE" --cclientid realm-management \
   --rolename view-users --rolename manage-users --rolename view-realm
+# Keycloak 26.8.2+: la Admin REST API exige el scope «kc-admin-api» (y su audiencia) en el token; sin él, 401.
+# Se asigna como scope por defecto del cliente de cuentas (idempotente; el scope lo crea Keycloak al actualizar).
+id="$($K get clients --config $C -r pmgm -q clientId="$PMGM_CLIENTE" --fields id --format csv --noquotes)"
+sid=""
+while IFS=, read -r i n; do if [ "$n" = kc-admin-api ]; then sid="$i"; fi; done \
+  < <($K get client-scopes --config $C -r pmgm --fields id,name --format csv --noquotes)
+if [ -n "$sid" ]; then
+  $K update "clients/$id/default-client-scopes/$sid" --config $C -r pmgm
+  echo "ADMIN_API_SCOPE_OK"
+fi
 # Keycloak 26.8 ya no agrega «aud» de un cliente que no existe en el realm: la audiencia pmgm-api del cliente
 # pmgm-web pasa a audiencia fija (custom). Corrige también realms importados antes de 26.8 (idempotente).
 web="$($K get clients --config $C -r pmgm -q clientId=pmgm-web --fields id --format csv --noquotes)"
@@ -237,6 +247,12 @@ if [ -n "$web" ]; then
     echo "AUDIENCIA_API_OK"
   fi
 fi
+# Prueba real: el propio cliente de cuentas lee usuarios por la Admin REST API (lo que hace la API al crear
+# cuentas, restablecer acceso o cambiar correos). Falla si falta el scope o algún rol.
+$K config credentials --config $C2 --server http://localhost:8080/identity --realm pmgm \
+  --client "$PMGM_CLIENTE" --secret "$PMGM_SECRETO" >/dev/null
+$K get users --config $C2 -r pmgm --limit 1 --fields id >/dev/null
+echo "ADMIN_API_CUENTAS_OK"
 ' </dev/null || die "no se pudo preparar el cliente de cuentas en Keycloak"
 token_ok="$("${curl_local[@]}" -X POST "$PMGM_REAL_PUBLIC_URL/identity/realms/pmgm/protocol/openid-connect/token" \
   --data-urlencode grant_type=client_credentials --data-urlencode "client_id=${PMGM_ACCOUNT_CLIENT_ID:-pmgm-account-admin}" \
